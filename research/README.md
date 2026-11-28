@@ -1,0 +1,53 @@
+# FinAI Research Lab
+
+This folder is the isolated home for research-backed architecture candidates. Nothing here should change production routing or behavior unless a feature flag is enabled and the candidate has passed its relevant benchmark, regression, and security gates.
+
+## Guiding principle
+
+**Minimum sufficient intelligence:** use the least complex reliable mechanism that meets the task requirements. Deterministic arithmetic, explicit rules, structured data, statistical methods, graph algorithms, causal models, retrieval, concept systems, and LLMs are complementary; none is assumed to be the universal default.
+
+## Research tracks
+
+| Track | Research target | Initial benchmark |
+|---|---|---|
+| Financial Semantic IR (FSFR) | Explicit events, entities, semantic roles, values/units, conditions and temporal constraints | Role/entity/slot accuracy; multilingual consistency; ambiguity |
+| Paninian-inspired semantics | Kāraka-like role abstractions and language-neutral event representation; careful attribution to source grammar | Cross-language equivalent queries map to the same IR |
+| Concept/NCM | Concept-bottleneck, prototype, compositional, neural-concept candidates; don't conflate distinct definitions of NCM | Concept fidelity, task accuracy, robustness, explainability |
+| Structure-aware retrieval/STAIR | Reproduce the actual STAIR paper method where feasible; distinguish from generic hierarchical retrieval | Recall@K, section/leaf accuracy, context completeness, citation accuracy |
+| Knowledge substrate | Fact, concept, rule, graph, document, temporal stores with common provenance | Query-specific precision, freshness, provenance coverage |
+| Retrieval alternatives | FTS5, FAISS, hybrid/RRF, hierarchy/STAIR, graph, ontology, temporal, direct lookup | Retrieval recall, precision, latency, update cost |
+| Non-LLM reasoning | Deterministic, symbolic, statistical, graph, causal, simulation, optimization | Correctness, calibration, constraint satisfaction, reproducibility |
+| Intelligence routing | Minimum-sufficient pathway; optional LLM escalation | Accuracy/cost/latency trade-offs, safe fallback rate |
+
+## Experiment lifecycle
+
+1. Literature and prior-art discovery (paper, code, patents, claims and limitations).
+2. Specify one task and one falsifiable hypothesis.
+3. Freeze dataset, splits, and baseline.
+4. Prototype in an isolated package.
+5. Run reproducible offline/keyless tests.
+6. Benchmark and ablate.
+7. Record decision: **REPLACE / ADD / HYBRIDIZE / DEFER / REJECT**.
+8. Integrate only behind explicit feature flag after approval and CI evidence.
+
+## Research card template
+
+Each candidate should document:
+- ID/title and category
+- Primary sources and implementation links
+- Problem and hypothesis
+- Existing FinAI baseline
+- Dataset, split, leakage controls
+- Metrics and expected resource budget
+- Prototype, tests and commands
+- Results with commit SHA
+- Limitations, failure cases and reproducibility
+- Decision and integration status
+
+## Resource constraints
+
+The developer environment has previously been described as a Windows laptop with an RTX 4060 Laptop GPU (8 GB VRAM), 16 GB RAM, and no provider API keys. Research must prioritize CPU/keyless tests, small models, reproducible fixtures, and realistic memory budgets. GPU experiments must be optional and never required for baseline test execution.
+
+## Production boundary
+
+Research modules must not write user accounts, place trades, move money, or change portfolio state. Experimental routing and model outputs are advisory/read-only until a separately reviewed production integration is approved.
