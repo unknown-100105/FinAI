@@ -1,0 +1,22 @@
+name: FinAI Research Semantic IR
+on:
+  push:
+    branches:
+      - work/finai-completion-research
+  pull_request:
+    branches:
+      - main
+      - work/finai-completion-research
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  semantic-ir-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run dependency-free research prototype tests
+        run: python -m unittest discover -s research/semantic_ir/tests -v
