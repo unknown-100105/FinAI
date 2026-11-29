@@ -7,13 +7,16 @@ never fabricated.
 from __future__ import annotations
 
 import re
+import os
+from decimal import Decimal
 from dataclasses import asdict
 from datetime import datetime, timezone
 from typing import Any, Literal, Optional
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from paper_trading.ledger import PaperTradingLedger, LedgerError
 
 from finance_engine.engine import FinanceEngine
 from portfolio.engine import PortfolioEngine
@@ -91,6 +94,18 @@ class PortfolioRequest(BaseModel):
     periods_per_year: int = Field(default=252, gt=0, le=366)
 
 
+class PaperOrderRequest(BaseModel):
+    symbol: str = Field(min_length=1, max_length=16)
+    side: Literal["BUY", "SELL"]
+    quantity: Decimal = Field(gt=0, le=Decimal("1000000000"))
+    price: Decimal = Field(gt=0, le=Decimal("1000000000"))
+    fee_rate: Decimal = Field(default=Decimal("0.001"), ge=0, le=Decimal("0.02"))
+
+
+class PaperResetRequest(BaseModel):
+    confirm: bool = False
+
+
 class ChatRequest(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     language: str = Field(default="English", max_length=40)
@@ -164,6 +179,17 @@ def _parse_sip_text(text: str) -> dict[str, Optional[float]]:
         "annual_return": float(rate_match.group(1)) if rate_match else None,
         "years": int(years_match.group(1)) if years_match else None,
     }
+
+
+_paper_ledger: Optional[PaperTradingLedger] = None
+
+
+def get_paper_ledger() -> PaperTradingLedger:
+    global _paper_ledger
+    if _paper_ledger is None:
+        db_path = os.environ.get("FINAI_PAPER_DB", "data/paper_trading.sqlite3")
+        _paper_ledger = PaperTradingLedger(db_path)
+    return _paper_ledger
 
 
 def _offline_chat(text: str, language: str, persona: str) -> dict[str, Any]:
@@ -292,6 +318,38 @@ def analyze_portfolio(payload: PortfolioRequest) -> dict[str, Any]:
     }
 
 
+@app.get("/api/v1/paper-trading/portfolio")
+def paper_portfolio() -> dict[str, Any]:
+    return get_paper_ledger().portfolio()
+
+
+@app.get("/api/v1/paper-trading/orders")
+def paper_orders(limit: int = Query(default=50, ge=1, le=200)) -> dict[str, Any]:
+    return {"orders": get_paper_ledger().orders(limit)}
+
+
+@app.post("/api/v1/paper-trading/orders")
+def paper_place_order(payload: PaperOrderRequest) -> dict[str, Any]:
+    try:
+        order = get_paper_ledger().place_order(
+            symbol=payload.symbol,
+            side=payload.side,
+            quantity=payload.quantity,
+            price=payload.price,
+            fee_rate=payload.fee_rate,
+        )
+    except LedgerError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"status": "FILLED_SIMULATED", "order": order, "portfolio": get_paper_ledger().portfolio()}
+
+
+@app.post("/api/v1/paper-trading/reset")
+def paper_reset(payload: PaperResetRequest) -> dict[str, Any]:
+    if not payload.confirm:
+        raise HTTPException(status_code=400, detail="Explicit confirmation is required to reset the simulation.")
+    return get_paper_ledger().reset()
+
+
 @app.get("/api/v1/resources")
 def resources() -> dict[str, Any]:
     return {"count": len(RESOURCE_CATALOG), "items": RESOURCE_CATALOG}
@@ -334,5 +392,5 @@ def bitcoin_mining() -> dict[str, Any]:
 
 @app.get("/api/v1/system/capabilities")
 def capabilities() -> dict[str, Any]:
-    return {"offline": True, "api_keys_required_for_core": False, "live_market_data": False, "banking_connectors": False, "features": ["chat_offline", "emi_calculator", "sip_projection", "compound_interest", "portfolio_analysis", "finance_study_hub"]}
+    return {"offline": True, "api_keys_required_for_core": False, "live_market_data": False, "banking_connectors": False, "features": ["chat_offline", "emi_calculator", "sip_projection", "compound_interest", "portfolio_analysis", "paper_trading_simulation", "finance_study_hub"]}
 
