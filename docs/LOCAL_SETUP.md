@@ -33,6 +33,7 @@ Open http://localhost:5173. If the backend is hosted elsewhere, create
 - Chat provides small offline knowledge cards and routes EMI/SIP/compound-interest
   requests to deterministic calculators.
 - EMI, SIP, compound-interest and portfolio analysis endpoints are deterministic.
+- Paper trading uses a persistent SQLite ledger with simulated cash, fills, fees, holdings, and order history. It does not connect to a broker.
 - Market and crypto endpoints return `PROVIDER_UNCONFIGURED` and empty data until
   real providers are configured. They never label demo data as live.
 - The model registry describes registered model candidates; actual local model
@@ -47,7 +48,7 @@ CUDA-specific setup. These extras are not needed for the offline API or frontend
 
 ## Verification
 ```powershell
-python -m pytest -q tests/test_api_bootstrap.py tests/test_finance_engine.py tests/test_portfolio_engine.py tests/test_portfolio_service.py tests/test_authority_contract.py tests/test_model_gateway.py
+python -m pytest -q tests/test_api_bootstrap.py tests/test_new_api_routes.py tests/test_route_registration.py tests/test_router_offline.py tests/test_paper_ledger.py tests/test_paper_trading.py tests/test_finance_engine.py tests/test_portfolio_engine.py tests/test_portfolio_service.py tests/test_authority_contract.py tests/test_model_gateway.py
 cd frontend
 npm run build
 ```
