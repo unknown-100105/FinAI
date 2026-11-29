@@ -1,5 +1,5 @@
 # Lightweight dependencies for the offline API and core tests.
-fastapi>=0.110,<1.0
+fastapi>=0.110,<0.116
 uvicorn[standard]>=0.27,<1.0
 pytest>=8.0,<9.0
 httpx>=0.27,<1.0
