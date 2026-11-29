@@ -244,36 +244,3 @@ function PaperTrading({portfolio,orders,form,onFormChange,onSubmit,onReset,error
   </section>;
 }
 
-type PaperTradingProps = {
-  portfolio: PaperPortfolio | null;
-  orders: PaperOrder[];
-  form: PaperOrderForm;
-  onFormChange: (key:keyof PaperOrderForm,value:string) => void;
-  onSubmit: (event:FormEvent) => void;
-  onReset: () => void;
-  error: string;
-  busy: boolean;
-};
-function PaperTrading({portfolio,orders,form,onFormChange,onSubmit,onReset,error,busy}:PaperTradingProps) {
-  return <section className="paper-page">
-    <div className="page-heading"><div><p className="eyebrow">SIMULATED ORDERS ONLY</p><h1>Paper trading</h1><p className="muted">Practice order flows with a local cash ledger. Entered prices are simulation inputs, never live quotes.</p></div><span className="mode-tag"><Coins size={14}/> Simulation</span></div>
-    <div className="paper-account-grid">
-      <div className="paper-account-card"><span>Cash available</span><strong>{portfolio?currency(Number(portfolio.cash_balance)):"Loading…"}</strong></div>
-      <div className="paper-account-card"><span>Simulated equity</span><strong>{portfolio?currency(Number(portfolio.equity)):"Loading…"}</strong></div>
-      <div className="paper-account-card"><span>Open position value</span><strong>{portfolio?currency(Number(portfolio.total_market_value)):"Loading…"}</strong></div>
-      <div className="paper-account-card"><span>Unrealized P/L</span><strong>{portfolio?currency(Number(portfolio.total_unrealized_pl)):"Loading…"}</strong></div>
-    </div>
-    <div className="paper-layout">
-      <div className="panel"><h2>Place simulated order</h2><form className="position-form" onSubmit={onSubmit}>
-        <Field label="Symbol" value={form.symbol} onChange={v=>onFormChange("symbol",v)} inputType="text" placeholder="e.g. NIFTY"/>
-        <label className="field"><span>Side</span><select value={form.side} onChange={e=>onFormChange("side",e.target.value as PaperSide)}><option value="BUY">Buy</option><option value="SELL">Sell</option></select></label>
-        <Field label="Quantity" value={form.quantity} onChange={v=>onFormChange("quantity",v)}/>
-        <Field label="Order price (₹)" value={form.price} onChange={v=>onFormChange("price",v)}/>
-        <button className="primary-button" type="submit" disabled={busy}>{busy?"Processing…":form.side==="BUY"?"Simulate buy":"Simulate sell"}</button>
-      </form>{error&&<div className="error-banner">{error}</div>}<button className="text-button paper-reset" onClick={onReset} disabled={busy}>Reset simulation account</button></div>
-      <div className="panel"><div className="panel-title-row"><h2>Positions</h2><span className="muted">{portfolio?.positions.length??0} symbols</span></div>{portfolio?.positions.length? <div className="table-wrap"><table><thead><tr><th>Symbol</th><th>Qty</th><th>Avg. cost</th><th>Last fill</th><th>Unrealized</th></tr></thead><tbody>{portfolio.positions.map(p=><tr key={p.symbol}><td>{p.symbol}</td><td>{p.quantity}</td><td>{currency(Number(p.average_cost))}</td><td>{currency(Number(p.last_simulated_price))}</td><td>{currency(Number(p.unrealized_pl))}</td></tr>)}</tbody></table></div>:<div className="empty-state"><Wallet size={22}/><p>No paper positions yet</p><span>Simulate a buy order to populate the ledger.</span></div>}</div>
-    </div>
-    <div className="panel paper-orders-panel"><div className="panel-title-row"><h2>Order history</h2><span className="muted">Latest {orders.length} fills</span></div>{orders.length? <div className="table-wrap"><table><thead><tr><th>Order</th><th>Symbol</th><th>Side</th><th>Quantity</th><th>Fill</th><th>Fees</th><th>Realized P/L</th></tr></thead><tbody>{orders.map(order=><tr key={order.order_id}><td>#{order.order_id}</td><td>{order.symbol}</td><td><span className={order.side==="BUY"?"side-buy":"side-sell"}>{order.side}</span></td><td>{order.quantity}</td><td>{currency(Number(order.price))}</td><td>{currency(Number(order.fees))}</td><td>{currency(Number(order.realized_pl))}</td></tr>)}</tbody></table></div>:<div className="empty-state"><Activity size={22}/><p>No orders yet</p><span>Your simulated order history will appear here.</span></div>}</div>
-    <p className="disclaimer-text">{portfolio?.disclaimer??"Local-only paper trading simulation. No brokerage connection or real money."}</p>
-  </section>;
-}
