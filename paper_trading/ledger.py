@@ -136,7 +136,7 @@ class PaperTradingLedger:
                    VALUES(?,?,?,?)
                    ON CONFLICT(symbol) DO UPDATE SET quantity=excluded.quantity,
                      average_cost=excluded.average_cost, last_simulated_price=excluded.last_simulated_price""",
-                (symbol, str(new_qty), str(new_avg_cost), str(unit_price),
+                (symbol, str(new_qty), str(new_avg_cost), str(unit_price)),
             )
             cursor = con.execute(
                 """INSERT INTO paper_orders(created_at,symbol,side,quantity,price,gross_value,fees,realized_pl)
