@@ -13,6 +13,7 @@ def status() -> dict[str, Any]:
             "/api/v1/chat",
             "/api/v1/finance",
             "/api/v1/portfolio",
+            "/api/v1/paper-trading",
             "/api/v1/market",
             "/api/v1/market/analyst",
             "/api/v1/crypto",
