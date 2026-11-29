@@ -17,9 +17,9 @@ def models(capability: Optional[str] = Query(default=None)) -> Dict[str, Any]:
                 "capabilities": list(spec.capabilities),
                 "enabled": spec.model_id in enabled,
                 "configuration_note": (
-                    "Enabled by environment configuration."
+                    "Registry-enabled; provider credentials and runtime readiness are not verified."
                     if spec.model_id in enabled else
-                    "Registered but not enabled in the current environment."
+                    "Registered but disabled in the model registry."
                 ),
             }
             for spec in specs
