@@ -1,7 +1,8 @@
-import { useEffect, useState, type ComponentType, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   Activity, ArrowRight, BarChart3, BookOpen, Calculator, CheckCircle2, CircleDollarSign,
   Coins, GraduationCap, MessageCircle, Plus, Send, ShieldCheck, Sparkles, Wallet, X,
+  type LucideIcon,
 } from "lucide-react";
 import StudyHub from "./components/StudyHub";
 import { api } from "./api/client";
@@ -103,7 +104,7 @@ export default function App() {
     }
   }
 
-  const navigation: Array<{id: Tab; label: string; icon: ComponentType<{size?: number}>}> = [
+  const navigation: Array<{id: Tab; label: string; icon: LucideIcon}> = [
     {id: "overview", label: "Overview", icon: BarChart3},
     {id: "chat", label: "FinAI Chat", icon: MessageCircle},
     {id: "calculators", label: "Calculators", icon: Calculator},
