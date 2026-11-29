@@ -1,0 +1,220 @@
+"""Persistent local paper-trading ledger. This module never connects to a broker."""
+from __future__ import annotations
+
+import sqlite3
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from pathlib import Path
+from typing import Any
+
+CENT = Decimal("0.01")
+QUANTITY_STEP = Decimal("0.00000001")
+DEFAULT_STARTING_CASH = Decimal("1000000.00")
+
+
+class LedgerError(ValueError):
+    """Invalid or unaffordable simulation order."""
+
+
+def _money(value: Decimal) -> Decimal:
+    return value.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def _qty(value: Decimal) -> Decimal:
+    return value.quantize(QUANTITY_STEP, rounding=ROUND_HALF_UP)
+
+
+def _decimal(value: Any, label: str) -> Decimal:
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, ValueError, TypeError):
+        raise LedgerError(f"{label} must be a valid number.") from None
+    if not result.is_finite():
+        raise LedgerError(f"{label} must be finite.")
+    return result
+
+
+class PaperTradingLedger:
+    """SQLite-backed simulator with cash, position-cost and order history."""
+
+    def __init__(self, db_path: str | Path, starting_cash: Any = DEFAULT_STARTING_CASH):
+        self.db_path = Path(db_path)
+        self.starting_cash = _money(_decimal(starting_cash, "Starting cash"))
+        if self.starting_cash <= 0:
+            raise LedgerError("Starting cash must be greater than zero.")
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._initialize()
+
+    def _connect(self) -> sqlite3.Connection:
+        con = sqlite3.connect(str(self.db_path), timeout=10)
+        con.row_factory = sqlite3.Row
+        con.execute("PRAGMA foreign_keys=ON")
+        return con
+
+    def _initialize(self) -> None:
+        with self._connect() as con:
+            con.executescript("""
+                CREATE TABLE IF NOT EXISTS paper_account (
+                    account_id INTEGER PRIMARY KEY CHECK (account_id = 1),
+                    cash_balance TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS paper_positions (
+                    symbol TEXT PRIMARY KEY,
+                    quantity TEXT NOT NULL,
+                    average_cost TEXT NOT NULL,
+                    last_simulated_price TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS paper_orders (
+                    order_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    created_at TEXT NOT NULL,
+                    symbol TEXT NOT NULL,
+                    side TEXT NOT NULL CHECK (side IN ('BUY', 'SELL')),
+                    quantity TEXT NOT NULL,
+                    price TEXT NOT NULL,
+                    gross_value TEXT NOT NULL,
+                    fees TEXT NOT NULL,
+                    realized_pl TEXT NOT NULL
+                );
+            """)
+            con.execute(
+                "INSERT OR IGNORE INTO paper_account (account_id, cash_balance) VALUES (1, ?)",
+                (str(self.starting_cash),),
+            )
+
+    def place_order(self, symbol: str, side: str, quantity: Any, price: Any, fee_rate: Any = Decimal("0.001")) -> dict[str, Any]:
+        symbol = str(symbol).strip().upper()
+        if not symbol or len(symbol) > 16 or any(not (ch.isalnum() or ch in ".-_") for ch in symbol):
+            raise LedgerError("Symbol must be 1–16 letters, digits, dots, hyphens or underscores.")
+        side = str(side).strip().upper()
+        if side not in {"BUY", "SELL"}:
+            raise LedgerError("Side must be BUY or SELL.")
+        qty = _qty(_decimal(quantity, "Quantity"))
+        unit_price = _money(_decimal(price, "Price"))
+        rate = _decimal(fee_rate, "Fee rate")
+        if qty <= 0:
+            raise LedgerError("Quantity must be greater than zero.")
+        if unit_price <= 0:
+            raise LedgerError("Price must be greater than zero.")
+        if rate < 0 or rate > Decimal("0.02"):
+            raise LedgerError("Fee rate must be between 0 and 2 percent.")
+        gross = _money(qty * unit_price)
+        fees = _money(gross * rate)
+        realized_pl = Decimal("0.00")
+        now = datetime.now(timezone.utc).isoformat()
+
+        con = self._connect()
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            account = con.execute("SELECT cash_balance FROM paper_account WHERE account_id=1").fetchone()
+            if account is None:
+                raise LedgerError("Paper account is not initialized.")
+            cash = _money(Decimal(account["cash_balance"]))
+            position = con.execute("SELECT quantity, average_cost FROM paper_positions WHERE symbol=?", (symbol,)).fetchone()
+            held_qty = _qty(Decimal(position["quantity"])) if position else Decimal("0")
+            avg_cost = Decimal(position["average_cost"]) if position else Decimal("0")
+
+            if side == "BUY":
+                total_debit = _money(gross + fees)
+                if total_debit > cash:
+                    raise LedgerError(f"Insufficient simulated cash. Required {_money(total_debit)}, available {_money(cash)}.")
+                new_qty = _qty(held_qty + qty)
+                total_cost = _money(held_qty * avg_cost + gross + fees)
+                new_avg_cost = (total_cost / new_qty).quantize(Decimal("0.00000001"), rounding=ROUND_HALF_UP)
+                cash = _money(cash - total_debit)
+            else:
+                if qty > held_qty:
+                    raise LedgerError(f"Insufficient simulated holdings. Available quantity: {held_qty}.")
+                net_credit = _money(gross - fees)
+                realized_pl = _money(net_credit - (qty * avg_cost))
+                new_qty = _qty(held_qty - qty)
+                new_avg_cost = avg_cost if new_qty > 0 else Decimal("0")
+                cash = _money(cash + net_credit)
+
+            con.execute("UPDATE paper_account SET cash_balance=? WHERE account_id=1", (str(cash),))
+            con.execute(
+                """INSERT INTO paper_positions(symbol, quantity, average_cost, last_simulated_price)
+                   VALUES(?,?,?,?)
+                   ON CONFLICT(symbol) DO UPDATE SET quantity=excluded.quantity,
+                     average_cost=excluded.average_cost, last_simulated_price=excluded.last_simulated_price""",
+                (symbol, str(new_qty), str(new_avg_cost), str(unit_price),
+            )
+            cursor = con.execute(
+                """INSERT INTO paper_orders(created_at,symbol,side,quantity,price,gross_value,fees,realized_pl)
+                   VALUES(?,?,?,?,?,?,?,?)""",
+                (now, symbol, side, str(qty), str(unit_price), str(gross), str(fees), str(realized_pl),
+            )
+            order_id = cursor.lastrowid
+            con.commit()
+            return {
+                "order_id": order_id,
+                "created_at": now,
+                "symbol": symbol,
+                "side": side,
+                "quantity": str(qty),
+                "price": str(unit_price),
+                "gross_value": str(gross),
+                "fees": str(fees),
+                "realized_pl": str(realized_pl),
+                "cash_balance": str(cash),
+                "status": "FILLED_SIMULATED",
+            }
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
+
+    def portfolio(self) -> dict[str, Any]:
+        with self._connect() as con:
+            account = con.execute("SELECT cash_balance FROM paper_account WHERE account_id=1").fetchone()
+            cash = _money(Decimal(account["cash_balance"]))
+            rows = con.execute("SELECT symbol,quantity,average_cost,last_simulated_price FROM paper_positions WHERE CAST(quantity AS REAL)>0 ORDER BY symbol").fetchall()
+        positions = []
+        total_market_value = Decimal("0")
+        total_cost_basis = Decimal("0")
+        for row in rows:
+            qty = Decimal(row["quantity"])
+            average_cost = Decimal(row["average_cost"])
+            last_price = Decimal(row["last_simulated_price"])
+            market_value = _money(qty * last_price)
+            cost_basis = _money(qty * average_cost)
+            unrealized = _money(market_value - cost_basis)
+            total_market_value += market_value
+            total_cost_basis += cost_basis
+            positions.append({
+                "symbol": row["symbol"],
+                "quantity": str(qty),
+                "average_cost": str(average_cost),
+                "last_simulated_price": str(last_price),
+                "market_value": str(market_value),
+                "cost_basis": str(cost_basis),
+                "unrealized_pl": str(unrealized),
+            })
+        total_market_value = _money(total_market_value)
+        total_cost_basis = _money(total_cost_basis)
+        return {
+            "mode": "PAPER_TRADING",
+            "cash_balance": str(cash),
+            "total_market_value": str(total_market_value),
+            "equity": str(_money(cash + total_market_value)),
+            "total_cost_basis": str(total_cost_basis),
+            "total_unrealized_pl": str(_money(total_market_value - total_cost_basis)),
+            "positions": positions,
+            "price_source": "last_simulated_fill_only",
+            "disclaimer": "Prices are simulated order inputs, not live quotes. This ledger is not connected to a broker.",
+        }
+
+    def orders(self, limit: int = 50) -> list[dict[str, Any]]:
+        limit = max(1, min(int(limit), 200))
+        with self._connect() as con:
+            rows = con.execute("SELECT * FROM paper_orders ORDER BY order_id DESC LIMIT ?", (limit,)).fetchall()
+        return [dict(row) for row in rows]
+
+    def reset(self) -> dict[str, Any]:
+        with self._connect() as con:
+            con.execute("BEGIN IMMEDIATE")
+            con.execute("DELETE FROM paper_orders")
+            con.execute("DELETE FROM paper_positions")
+            con.execute("UPDATE paper_account SET cash_balance=? WHERE account_id=1", (str(self.starting_cash),))
+            con.commit()
+        return {"status": "RESET", "cash_balance": str(self.starting_cash), "message": "Paper-trading simulation reset. No real funds were involved."}
