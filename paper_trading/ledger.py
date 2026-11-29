@@ -141,7 +141,7 @@ class PaperTradingLedger:
             cursor = con.execute(
                 """INSERT INTO paper_orders(created_at,symbol,side,quantity,price,gross_value,fees,realized_pl)
                    VALUES(?,?,?,?,?,?,?,?)""",
-                (now, symbol, side, str(qty), str(unit_price), str(gross), str(fees), str(realized_pl),
+                (now, symbol, side, str(qty), str(unit_price), str(gross), str(fees), str(realized_pl)),
             )
             order_id = cursor.lastrowid
             con.commit()
