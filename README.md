@@ -7,6 +7,7 @@ runs without provider API keys and does not fabricate live market or account dat
 - Offline finance chat with small knowledge cards and calculator routing
 - EMI, SIP and compound-interest calculators (deterministic)
 - Manual portfolio valuation, P/L, allocation and concentration analysis
+- Persistent local paper-trading simulator with simulated fills, fees, cash limits, average-cost basis, realized/unrealized P/L and order history
 - Study Hub and links to official Indian finance sources
 - API documentation, health status and model registry
 - Market/crypto endpoint contracts that clearly report providers as unconfigured
@@ -20,12 +21,12 @@ See [Local setup](docs/LOCAL_SETUP.md). Requires Python 3.11 and Node 20.
 - Chat: `POST /api/v1/chat`
 - Calculators: `POST /api/v1/finance/emi`, `/sip`, `/compound-interest`
 - Portfolio: `POST /api/v1/portfolio/analyze`
+- Paper trading: `GET /api/v1/paper-trading/portfolio`, `GET/POST /api/v1/paper-trading/orders`, `POST /api/v1/paper-trading/reset`
 - Catalogs: `GET /api/v1/resources`, `/api/v1/compliance/catalog`
 
 ## Safety and limitations
 This is a demo and educational application. Calculator results depend on the supplied
-assumptions. No bank account connection, real payment, card operation or trade
-execution is enabled. Live market and crypto data require providers that are not
+assumptions. No bank account connection, real payment, card operation or broker trade execution is enabled. Paper trading is a local simulator only, uses entered prices, and has no live quote feed. Live market and crypto data require providers that are not
 configured in this repository's keyless default. Model candidates are not proof of
 runtime availability. Do not use this build as a production financial system.
 
