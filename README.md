@@ -1,0 +1,36 @@
+# FinAI
+
+Offline-first financial learning and calculation workspace. The default experience
+runs without provider API keys and does not fabricate live market or account data.
+
+## Features currently exposed in the local demo
+- Offline finance chat with small knowledge cards and calculator routing
+- EMI, SIP and compound-interest calculators (deterministic)
+- Manual portfolio valuation, P/L, allocation and concentration analysis
+- Study Hub and links to official Indian finance sources
+- API documentation, health status and model registry
+- Market/crypto endpoint contracts that clearly report providers as unconfigured
+
+## Quick start
+See [Local setup](docs/LOCAL_SETUP.md). Requires Python 3.11 and Node 20.
+
+## API
+- FastAPI docs: `/docs`
+- Health: `/health`
+- Chat: `POST /api/v1/chat`
+- Calculators: `POST /api/v1/finance/emi`, `/sip`, `/compound-interest`
+- Portfolio: `POST /api/v1/portfolio/analyze`
+- Catalogs: `GET /api/v1/resources`, `/api/v1/compliance/catalog`
+
+## Safety and limitations
+This is a demo and educational application. Calculator results depend on the supplied
+assumptions. No bank account connection, real payment, card operation or trade
+execution is enabled. Live market and crypto data require providers that are not
+configured in this repository's keyless default. Model candidates are not proof of
+runtime availability. Do not use this build as a production financial system.
+
+## Project
+Core backend code remains under `app/`, finance calculations under
+`finance_engine/`, portfolio logic under `portfolio/`, and the research lab under
+`research/`. This completion branch is intended for review and local testing;
+it does not merge into `main`.

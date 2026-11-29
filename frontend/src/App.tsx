@@ -1,0 +1,155 @@
+import { useEffect, useState } from "react";
+import {
+  Activity, ArrowRight, BarChart3, BookOpen, Calculator, CheckCircle2, CircleDollarSign,
+  Coins, GraduationCap, MessageCircle, Plus, Send, ShieldCheck, Sparkles, Wallet, X,
+} from "lucide-react";
+import StudyHub from "./components/StudyHub";
+import { api } from "./api/client";
+
+type Tab = "overview" | "chat" | "calculators" | "portfolio" | "study";
+type Calc = "emi" | "sip" | "compound";
+type Message = { role: "user" | "assistant"; text: string; details?: string };
+
+const currency = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value);
+const numberValue = (value: string) => Number(value);
+
+export default function App() {
+  const [tab, setTab] = useState<Tab>("overview");
+  const [apiStatus, setApiStatus] = useState<"checking" | "online" | "offline">("checking");
+  const [calc, setCalc] = useState<Calc>("emi");
+  const [chatInput, setChatInput] = useState("");
+  const [sending, setSending] = useState(false);
+  const [messages, setMessages] = useState<Message[]>([
+    { role: "assistant", text: "Welcome to FinAI's offline workspace. I can explain financial concepts and run deterministic EMI, SIP and compound-interest projections. Live market data and AI model providers are not connected in this demo." },
+  ]);
+  const [calcResult, setCalcResult] = useState<Record<string, unknown> | null>(null);
+  const [calcError, setCalcError] = useState("");
+  const [emiForm, setEmiForm] = useState({principal: "1000000", annual_rate: "8.5", tenure_months: "240"});
+  const [sipForm, setSipForm] = useState({monthly_investment: "5000", annual_return: "12", years: "10"});
+  const [compoundForm, setCompoundForm] = useState({principal: "100000", annual_rate: "8", years: "5", compounding_frequency: "12"});
+  const [portfolioRows, setPortfolioRows] = useState<Array<{name: string; quantity: number; current_price: number; cost_basis?: number}>>([]);
+  const [positionForm, setPositionForm] = useState({name: "", quantity: "", current_price: "", cost_basis: ""});
+  const [portfolioResult, setPortfolioResult] = useState<Record<string, unknown> | null>(null);
+  const [portfolioError, setPortfolioError] = useState("");
+
+  useEffect(() => {
+    api.health().then(() => setApiStatus("online")).catch(() => setApiStatus("offline"));
+  }, []);
+
+  async function sendMessage(event?: React.FormEvent) {
+    event?.preventDefault();
+    const text = chatInput.trim();
+    if (!text || sending) return;
+    setMessages(current => [...current, {role: "user", text}]);
+    setChatInput("");
+    setSending(true);
+    try {
+      const result = await api.chat(text);
+      setMessages(current => [...current, {role: "assistant", text: String(result.response || result.message || "No response returned."), details: result.status ? String(result.status) : undefined}]);
+    } catch (error) {
+      setMessages(current => [...current, {role: "assistant", text: `I could not reach the local API. Start the backend at localhost:8000 and retry. ${error instanceof Error ? error.message : ""}`}]);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function calculate(event: React.FormEvent) {
+    event.preventDefault();
+    setCalcError("");
+    setCalcResult(null);
+    try {
+      let response;
+      if (calc === "emi") {
+        response = await api.emi({principal: numberValue(emiForm.principal), annual_rate: numberValue(emiForm.annual_rate), tenure_months: numberValue(emiForm.tenure_months)});
+      } else if (calc === "sip") {
+        response = await api.sip({monthly_investment: numberValue(sipForm.monthly_investment), annual_return: numberValue(sipForm.annual_return), years: numberValue(sipForm.years)});
+      } else {
+        response = await api.compound({principal: numberValue(compoundForm.principal), annual_rate: numberValue(compoundForm.annual_rate), years: numberValue(compoundForm.years), compounding_frequency: numberValue(compoundForm.compounding_frequency)});
+      }
+      setCalcResult(response.result as Record<string, unknown>);
+    } catch (error) {
+      setCalcError(error instanceof Error ? error.message : "Calculation failed.");
+    }
+  }
+
+  function addPosition(event: React.FormEvent) {
+    event.preventDefault();
+    const name = positionForm.name.trim();
+    const quantity = numberValue(positionForm.quantity);
+    const current_price = numberValue(positionForm.current_price);
+    if (!name || !Number.isFinite(quantity) || quantity <= 0 || !Number.isFinite(current_price) || current_price < 0) {
+      setPortfolioError("Enter a name, positive quantity, and non-negative current price.");
+      return;
+    }
+    const row = {name, quantity, current_price, ...(positionForm.cost_basis ? {cost_basis: numberValue(positionForm.cost_basis)} : {})};
+    setPortfolioRows(rows => [...rows, row]);
+    setPortfolioResult(null);
+    setPortfolioError("");
+    setPositionForm({name: "", quantity: "", current_price: "", cost_basis: ""});
+  }
+
+  async function analyzePortfolio() {
+    setPortfolioError("");
+    setPortfolioResult(null);
+    if (!portfolioRows.length) {
+      setPortfolioError("Add at least one holding to analyze.");
+      return;
+    }
+    try {
+      const result = await api.portfolio({assets: portfolioRows});
+      setPortfolioResult(result);
+    } catch (error) {
+      setPortfolioError(error instanceof Error ? error.message : "Portfolio analysis failed.");
+    }
+  }
+
+  const navigation: Array<{id: Tab; label: string; icon: React.ComponentType<{size?: number}>}> = [
+    {id: "overview", label: "Overview", icon: BarChart3},
+    {id: "chat", label: "FinAI Chat", icon: MessageCircle},
+    {id: "calculators", label: "Calculators", icon: Calculator},
+    {id: "portfolio", label: "Portfolio", icon: Wallet},
+    {id: "study", label: "Study Hub", icon: BookOpen},
+  ];
+
+  return <div className="app-shell">
+    <aside className="sidebar">
+      <div className="brand"><div className="brand-mark"><Sparkles size={20}/></div><div><strong>FinAI</strong><span>Personal finance intelligence</span></div></div>
+      <div className="nav-label">Workspace</div>
+      <nav className="nav-list">{navigation.map(item => {const Icon=item.icon; return <button key={item.id} className={tab===item.id?"nav-item active":"nav-item"} onClick={()=>setTab(item.id)}><Icon size={18}/><span>{item.label}</span>{tab===item.id&&<span className="nav-active-dot"/>}</button>})}</nav>
+      <div className="sidebar-bottom"><div className="offline-card"><ShieldCheck size={16}/><div><strong>Safe demo mode</strong><span>No bank or trading actions</span></div></div><div className="sidebar-version">FinAI v0.1.0</div></div>
+    </aside>
+    <main className="main-panel">
+      <header className="topbar"><div className="breadcrumb">FinAI <span>/</span> {navigation.find(n=>n.id===tab)?.label}</div><div className="topbar-right"><span className={apiStatus==="online"?"api-pill online":"api-pill"}><span className="status-dot"/>{apiStatus==="checking"?"Checking API":apiStatus==="online"?"Local API connected":"API offline"}</span><div className="avatar">F</div></div></header>
+      <div className="page-content">
+        {tab==="overview"&&<Overview setTab={setTab} apiStatus={apiStatus}/>}
+        {tab==="chat"&&<section className="chat-page"><div className="page-heading"><div><p className="eyebrow">OFFLINE ASSISTANT</p><h1>Ask FinAI</h1><p className="muted">Finance explanations and deterministic calculations. Live data and model providers are disabled.</p></div><span className="mode-tag"><Sparkles size={14}/> Local demo</span></div><div className="chat-card"><div className="chat-messages">{messages.map((message,index)=><div key={index} className={message.role==="user"?"message user-message":"message assistant-message"}><div className="message-label">{message.role==="user"?"You":"FinAI"}{message.details&&<span>{message.details}</span>}</div><div className="message-bubble">{message.text}</div></div>)}{sending&&<div className="message assistant-message"><div className="message-label">FinAI</div><div className="message-bubble loading-dots">Thinking locally…</div></div>}</div><form className="chat-composer" onSubmit={sendMessage}><input value={chatInput} onChange={event=>setChatInput(event.target.value)} placeholder="Ask about EMI, SIP, inflation, diversification…" aria-label="Chat message"/><button type="submit" disabled={sending||!chatInput.trim()}><Send size={16}/> Send</button></form></div><div className="suggestion-row">{["What is diversification?","EMI for ₹10 lakh at 8.5% for 20 years","SIP 5000 at 12% for 10 years"].map(suggestion=><button key={suggestion} onClick={()=>setChatInput(suggestion)}>{suggestion}</button>)}</div></section>}
+        {tab==="calculators"&&<section><div className="page-heading"><div><p className="eyebrow">DETERMINISTIC TOOLS</p><h1>Finance calculators</h1><p className="muted">Transparent math with assumptions you control.</p></div><span className="mode-tag"><Calculator size={14}/> Offline</span></div><div className="calculator-card"><div className="calc-tabs">{(["emi","sip","compound"] as Calc[]).map(id=><button key={id} className={calc===id?"selected":""} onClick={()=>{setCalc(id);setCalcResult(null);setCalcError("");}}>{id==="emi"?"Loan EMI":id==="sip"?"SIP projection":"Compound interest"}</button>)}</div><form onSubmit={calculate} className="calc-form">{calc==="emi"&&<><Field label="Loan principal (₹)" value={emiForm.principal} onChange={v=>setEmiForm(f=>({...f,principal:v}))}/><Field label="Annual interest rate (%)" value={emiForm.annual_rate} onChange={v=>setEmiForm(f=>({...f,annual_rate:v}))}/><Field label="Tenure (months)" value={emiForm.tenure_months} onChange={v=>setEmiForm(f=>({...f,tenure_months:v}))}/></>}{calc==="sip"&&<><Field label="Monthly investment (₹)" value={sipForm.monthly_investment} onChange={v=>setSipForm(f=>({...f,monthly_investment:v}))}/><Field label="Assumed annual return (%)" value={sipForm.annual_return} onChange={v=>setSipForm(f=>({...f,annual_return:v}))}/><Field label="Duration (years)" value={sipForm.years} onChange={v=>setSipForm(f=>({...f,years:v}))}/></>}{calc==="compound"&&<><Field label="Principal (₹)" value={compoundForm.principal} onChange={v=>setCompoundForm(f=>({...f,principal:v}))}/><Field label="Annual rate (%)" value={compoundForm.annual_rate} onChange={v=>setCompoundForm(f=>({...f,annual_rate:v}))}/><Field label="Duration (years)" value={compoundForm.years} onChange={v=>setCompoundForm(f=>({...f,years:v}))}/><label className="field"><span>Compounding frequency</span><select value={compoundForm.compounding_frequency} onChange={e=>setCompoundForm(f=>({...f,compounding_frequency:e.target.value}))}><option value="1">Annual</option><option value="2">Half-yearly</option><option value="4">Quarterly</option><option value="12">Monthly</option><option value="365">Daily</option></select></label></>}</label><button className="primary-button calculate-button" type="submit"><Calculator size={16}/> Calculate projection</button></form>{calcError&&<div className="error-banner">{calcError}</div>}{calcResult&&<CalculatorResults calc={calc} result={calcResult}/>}<p className="disclaimer-text">Projections assume constant inputs. Actual returns, rates, fees, taxes and lender terms can differ.</p></div></section>}
+        {tab==="portfolio"&&<section><div className="page-heading"><div><p className="eyebrow">HOLDINGS ANALYSIS</p><h1>Portfolio workspace</h1><p className="muted">Add your holdings manually. FinAI uses only the values you enter.</p></div><span className="mode-tag"><Wallet size={14}/> No live prices</span></div><div className="portfolio-layout"><div className="panel"><h2>Add holding</h2><form className="position-form" onSubmit={addPosition}><Field label="Asset / ticker" value={positionForm.name} onChange={v=>setPositionForm(f=>({...f,name:v}))} placeholder="e.g. NIFTY ETF"/><Field label="Quantity" value={positionForm.quantity} onChange={v=>setPositionForm(f=>({...f,quantity:v}))}/><Field label="Current price (₹)" value={positionForm.current_price} onChange={v=>setPositionForm(f=>({...f,current_price:v}))}/><Field label="Total cost basis (₹, optional)" value={positionForm.cost_basis} onChange={v=>setPositionForm(f=>({...f,cost_basis:v}))}/><button className="secondary-button" type="submit"><Plus size={15}/> Add holding</button></form></div><div className="panel holdings-panel"><div className="panel-title-row"><h2>Your holdings</h2><button className="text-button" onClick={()=>{setPortfolioRows([]);setPortfolioResult(null);}} disabled={!portfolioRows.length}>Clear all</button></div>{portfolioRows.length===0?<div className="empty-state"><Wallet size={22}/><p>No holdings yet</p><span>Add assets to analyze allocation and concentration.</span></div>:<div className="holdings-list">{portfolioRows.map((row,index)=><div className="holding-row" key={index}><div><strong>{row.name}</strong><span>{row.quantity} units · {currency(row.current_price)} each</span></div><strong>{currency(row.quantity*row.current_price)}</strong><button className="icon-button" onClick={()=>{setPortfolioRows(rows=>rows.filter((_,i)=>i!==index));setPortfolioResult(null);}} aria-label="Remove holding"><X size={15}/></button></div>)}</div>}<button className="primary-button analyze-button" onClick={analyzePortfolio} disabled={!portfolioRows.length}><BarChart3 size={16}/> Analyze portfolio</button>{portfolioError&&<div className="error-banner">{portfolioError}</div>}</div></div>{portfolioResult&&<PortfolioSummary data={portfolioResult}/>}<p className="disclaimer-text">This is a calculation based on your inputs only. No live quotes, personalized advice, or trade execution.</p></section>}
+        {tab==="study"&&<StudyHub/>}
+      </div>
+    </main>
+  </div>;
+}
+
+function Overview({setTab,apiStatus}:{setTab:(tab:Tab)=>void;apiStatus:string}) {
+  return <section className="overview-page"><div className="hero-panel"><div className="hero-copy"><p className="eyebrow">FINANCE WORKSPACE · KEYLESS MODE</p><h1>Understand your money.<br/>Make better-informed decisions.</h1><p>Explore financial concepts, model scenarios with deterministic calculators and inspect portfolio concentration—without connecting accounts.</p><div className="hero-actions"><button className="primary-button" onClick={()=>setTab("chat")}><MessageCircle size={16}/> Start a conversation</button><button className="secondary-button" onClick={()=>setTab("calculators")}>Open calculators <ArrowRight size={15}/></button></div></div><div className="hero-art"><div className="art-ring ring-one"/><div className="art-ring ring-two"/><div className="art-center"><CircleDollarSign size={38}/></div><div className="art-float float-top"><Activity size={16}/><span>Scenario modeling</span></div><div className="art-float float-bottom"><ShieldCheck size={16}/><span>Transparent calculations</span></div></div></div><div className="stat-grid"><Stat icon={<CheckCircle2 size={17}/>} title="Offline ready" detail={apiStatus==="online"?"Local API reachable":"No provider keys required"}/><Stat icon={<Calculator size={17}/>} title="3 calculators" detail="EMI · SIP · Compound interest"/><Stat icon={<Wallet size={17}/>} title="Portfolio tools" detail="Weights · P/L · Concentration"/><Stat icon={<GraduationCap size={17}/>} title="Study library" detail="Concepts & official sources"/></div><div className="section-head"><div><p className="eyebrow">QUICK ACCESS</p><h2>Explore the workspace</h2></div><span className="muted">Choose a tool to get started</span></div><div className="quick-grid"><QuickCard icon={<MessageCircle size={18}/>} title="Ask FinAI" description="Finance questions answered using offline knowledge cards." onClick={()=>setTab("chat")}/><QuickCard icon={<Calculator size={18}/>} title="Financial projections" description="Model loan EMI, recurring investments and compound interest." onClick={()=>setTab("calculators")}/><QuickCard icon={<Wallet size={18}/>} title="Portfolio analysis" description="Review market value, cost basis, P/L and concentration." onClick={()=>setTab("portfolio")}/><QuickCard icon={<BookOpen size={18}/>} title="Learn finance" description="Study markets, funds, tax, fixed income and more." onClick={()=>setTab("study")}/></div><div className="notice-panel"><ShieldCheck size={17}/><div><strong>Designed for honest offline behavior</strong><p>Live market data, banking actions and hosted AI providers are not enabled. FinAI displays their status instead of generating fake data.</p></div></div></section>;
+}
+function Stat({icon,title,detail}:{icon:React.ReactNode;title:string;detail:string}){return <div className="stat-card"><div className="stat-icon">{icon}</div><div><strong>{title}</strong><span>{detail}</span></div></div>}
+function QuickCard({icon,title,description,onClick}:{icon:React.ReactNode;title:string;description:string;onClick:()=>void}){return <button className="quick-card" onClick={onClick}><div className="quick-icon">{icon}</div><div><strong>{title}</strong><p>{description}</p></div><ArrowRight size={16} className="quick-arrow"/></button>}
+function Field({label,value,onChange,placeholder}:{label:string;value:string;onChange:(value:string)=>void;placeholder?:string}){return <label className="field"><span>{label}</span><input value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} type="number" min="0" step="any"/></label>}
+function CalculatorResults({calc,result}:{calc:Calc;result:Record<string,unknown>}) {
+  const items: Array<[string, string]> = calc==="emi"?[
+    ["Monthly EMI",currency(Number(result.monthly_emi))],["Total repayment",currency(Number(result.total_payment))],["Total interest",currency(Number(result.total_interest))],
+  ]:calc==="sip"?[
+    ["Total invested",currency(Number(result.total_invested))],["Projected value",currency(Number(result.estimated_value))],["Projected profit",currency(Number(result.estimated_profit))],
+  ]:[
+    ["Future value",currency(Number(result.final_amount))],["Total interest",currency(Number(result.total_interest))],
+  ];
+  return <div className="result-panel"><p className="eyebrow">CALCULATION RESULT</p><div className="result-grid">{items.map(([label,value])=><div className="result-tile" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div></div>;
+}
+function PortfolioSummary({data}:{data:Record<string,unknown>}) {
+  const valuation=data.valuation as Record<string,unknown>;
+  const concentration=data.concentration as Record<string,unknown>;
+  const positions=(valuation.positions as Array<Record<string,unknown>>)||[];
+  return <div className="panel portfolio-results"><p className="eyebrow">ANALYSIS REPORT</p><div className="result-grid"><div className="result-tile"><span>Market value</span><strong>{currency(Number(valuation.total_market_value))}</strong></div><div className="result-tile"><span>Unrealized P/L</span><strong>{currency(Number(valuation.total_unrealized_pl))}</strong></div><div className="result-tile"><span>Largest position</span><strong>{Number(concentration.largest_position_percent).toFixed(2)}%</strong></div><div className="result-tile"><span>Concentration index</span><strong>{Number(concentration.hhi_concentration_index).toFixed(0)}</strong></div></div><div className="table-wrap"><table><thead><tr><th>Asset</th><th>Value</th><th>Weight</th><th>P/L</th></tr></thead><tbody>{positions.map((p,index)=><tr key={index}><td>{String(p.name)}</td><td>{currency(Number(p.market_value))}</td><td>{Number(p.weight_percent).toFixed(2)}%</td><td>{currency(Number(p.unrealized_pl))}</td></tr>)}</tbody></table></div></div>;
+}

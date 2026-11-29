@@ -1,0 +1,338 @@
+"""FinAI API application.
+
+The default API is intentionally keyless/offline. It exposes deterministic finance
+calculators and demo research catalogs; live account, market and model data are
+never fabricated.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import asdict
+from datetime import datetime, timezone
+from typing import Any, Literal, Optional
+
+from fastapi import FastAPI, Query
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from finance_engine.engine import FinanceEngine
+from portfolio.engine import PortfolioEngine
+
+APP_VERSION = "0.1.0"
+DISCLAIMER = (
+    "Educational demo only. Calculations are deterministic projections, not "
+    "financial advice or guarantees. Live market data and account integrations "
+    "are not configured in this offline build."
+)
+
+app = FastAPI(
+    title="FinAI",
+    description="Offline-first finance education, deterministic calculators, and portfolio analysis.",
+    version=APP_VERSION,
+)
+
+origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5174",
+]
+extra_origins = [
+    origin.strip()
+    for origin in __import__("os").environ.get("FINAI_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(dict.fromkeys(origins + extra_origins)),
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+    allow_credentials=False,
+)
+
+from app.models_api import router as models_router
+from app.system_api import router as system_router
+
+app.include_router(system_router)
+app.include_router(models_router)
+
+
+class EMIRequest(BaseModel):
+    principal: float = Field(gt=0, le=1_000_000_000_000)
+    annual_rate: float = Field(ge=0, le=100)
+    tenure_months: int = Field(gt=0, le=600)
+
+
+class SIPRequest(BaseModel):
+    monthly_investment: float = Field(gt=0, le=1_000_000_000)
+    annual_return: float = Field(ge=0, le=100)
+    years: int = Field(gt=0, le=100)
+
+
+class CompoundRequest(BaseModel):
+    principal: float = Field(gt=0, le=1_000_000_000_000)
+    annual_rate: float = Field(ge=0, le=100)
+    years: int = Field(gt=0, le=100)
+    compounding_frequency: Literal[1, 2, 4, 12, 365] = 12
+
+
+class PortfolioPosition(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    quantity: float = Field(ge=0, le=1_000_000_000)
+    current_price: float = Field(ge=0, le=1_000_000_000)
+    # Total cost basis for the position, not cost per unit.
+    cost_basis: Optional[float] = Field(default=None, ge=0, le=1_000_000_000_000)
+
+
+class PortfolioRequest(BaseModel):
+    assets: list[PortfolioPosition] = Field(min_length=1, max_length=100)
+    periodic_returns: Optional[list[float]] = Field(default=None, min_length=2, max_length=5000)
+    risk_free_rate_annual: float = Field(default=0.0, ge=0, le=1)
+    periods_per_year: int = Field(default=252, gt=0, le=366)
+
+
+class ChatRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+    language: str = Field(default="English", max_length=40)
+    persona: Literal["neutral", "encouraging", "strict"] = "neutral"
+
+
+RESOURCE_CATALOG = [
+    {"id": "foundations", "title": "Financial foundations", "description": "Money, inflation, banking, central banks, interest rates and financial literacy."},
+    {"id": "markets", "title": "Markets and trading", "description": "Exchanges, order books, price discovery, indices and market microstructure."},
+    {"id": "fixed-income", "title": "Fixed income", "description": "Bonds, coupons, yields, duration, yield curves, T-bills and repo."},
+    {"id": "funds", "title": "Funds and investments", "description": "Mutual funds, NAV, SIP, ETFs, REITs, InvITs, PMS and AIFs."},
+    {"id": "derivatives", "title": "Derivatives", "description": "Futures, options, forwards, swaps, margin, MTM and hedging."},
+    {"id": "portfolio", "title": "Portfolio management", "description": "Allocation, diversification, correlation, volatility, drawdown and rebalancing."},
+    {"id": "valuation", "title": "Valuation", "description": "P/E, P/B, EV/EBITDA, discounted cash flow and assumptions."},
+    {"id": "personal-finance", "title": "Personal finance", "description": "Budgeting, emergency funds, loans, credit scores, insurance and retirement."},
+    {"id": "india-regulation", "title": "Indian regulation", "description": "SEBI, RBI, FEMA, LODR, ICDR, investor protection and compliance."},
+    {"id": "tax", "title": "Tax", "description": "Income tax, TDS, AIS, capital gains, VDA and tax planning basics."},
+    {"id": "crypto", "title": "Crypto and blockchain", "description": "Wallets, consensus, tokens, smart contracts, stablecoins and DeFi risks."},
+    {"id": "corporate-finance", "title": "Corporate finance", "description": "Capital structure, cost of capital, dividends, buybacks, IPOs and fundraising."},
+    {"id": "accounting", "title": "Accounting", "description": "Balance sheets, P&L, cash flow, working capital, ratios and statements."},
+]
+
+COMPLIANCE_CATALOG = [
+    {"name": "SEBI Investor", "scope": "Investor education and investor protection", "url": "https://investor.sebi.gov.in/"},
+    {"name": "Reserve Bank of India", "scope": "Banking, payments, monetary policy and financial education", "url": "https://www.rbi.org.in/"},
+    {"name": "National Stock Exchange", "scope": "Market education and exchange information", "url": "https://www.nseindia.com/learn"},
+    {"name": "Income Tax Department", "scope": "Official income tax information and filing portal", "url": "https://www.incometax.gov.in/iec/foportal/"},
+    {"name": "PFRDA", "scope": "Pension and National Pension System information", "url": "https://pfrda.org.in/"},
+    {"name": "GST Portal", "scope": "Goods and Services Tax portal and taxpayer guidance", "url": "https://www.gst.gov.in/"},
+]
+
+INVESTMENT_ROUTES = [
+    {"id": "sip", "title": "SIP projection", "endpoint": "/api/v1/finance/sip", "description": "Estimate future value of a recurring monthly investment."},
+    {"id": "emi", "title": "Loan EMI", "endpoint": "/api/v1/finance/emi", "description": "Calculate monthly installment, total repayment and total interest."},
+    {"id": "compound", "title": "Compound interest", "endpoint": "/api/v1/finance/compound-interest", "description": "Project a lump sum under a chosen compounding frequency."},
+    {"id": "portfolio", "title": "Portfolio analysis", "endpoint": "/api/v1/portfolio/analyze", "description": "Calculate valuation, P/L, weights and concentration from user-supplied holdings."},
+]
+
+OFFLINE_KNOWLEDGE = {
+    "emi": "EMI (equated monthly instalment) is a fixed monthly payment that combines interest and principal. For a fixed-rate amortizing loan, the payment depends on principal, monthly interest rate and number of payments. Use FinAI's EMI calculator to compare assumptions; lender fees and rate resets may not be included.",
+    "sip": "A SIP is a way to invest a fixed amount at regular intervals. A calculator projection assumes a constant return, but actual market returns vary and are not guaranteed. Contributions, fees, taxes and timing affect outcomes.",
+    "compound": "Compound interest means returns are calculated on the principal plus accumulated interest. A projection is sensitive to rate, time and compounding frequency; it is not a forecast of actual returns.",
+    "inflation": "Inflation is a sustained increase in the general price level, reducing purchasing power. Compare nominal returns with inflation and consider taxes and costs before interpreting real returns.",
+    "diversification": "Diversification spreads exposure across assets or risk factors. It can reduce concentration risk, but does not eliminate losses, especially when markets move together.",
+    "mutual fund": "A mutual fund pools investors' money and follows a stated investment mandate. Review the scheme documents, costs, riskometer, holdings, benchmark, liquidity and tax treatment before investing.",
+    "portfolio": "Portfolio risk depends on position sizes, asset relationships, liquidity and your time horizon. FinAI can calculate weights and concentration from supplied holdings; without a price feed it cannot update market values.",
+    "budget": "A budget compares income with spending, savings and debt obligations. Start with actual transactions, separate essential and discretionary expenses, and set a realistic savings target rather than relying on estimates.",
+    "credit score": "A credit score summarizes credit-history information. Paying on time, keeping borrowing manageable and checking reports for errors may help maintain a healthy profile; scoring methods differ by bureau and lender.",
+    "tax": "Tax treatment depends on current rules, asset type, holding period, residency and other facts. Use official government sources and a qualified tax professional for decisions; this offline knowledge base is not a current tax-law source.",
+    "bond": "A bond is a debt instrument. Its price can move as yields, credit risk, liquidity and expectations change. Duration is a measure of sensitivity to yield changes, not a guarantee of price behavior.",
+    "stock": "A share represents ownership in a company. Stock value can reflect earnings, growth, valuation, risk, liquidity and market expectations; price movements are uncertain.",
+    "insurance": "Insurance transfers specified risks in exchange for a premium, subject to policy terms, exclusions and limits. Compare coverage and exclusions, not only premiums.",
+}
+
+
+def _money(value: float) -> str:
+    return f"₹{value:,.2f}"
+
+
+def _parse_sip_text(text: str) -> dict[str, Optional[float]]:
+    amount_match = re.search(r"(?<!\d)(\d[\d,]*(?:\.\d+)?)\s*(crore|cr|lakh|lac|k)?", text, re.IGNORECASE)
+    rate_match = re.search(r"(\d+(?:\.\d+)?)\s*%", text)
+    years_match = re.search(r"(\d+)\s*(?:years?|yrs?)", text, re.IGNORECASE)
+    amount = None
+    if amount_match:
+        amount = float(amount_match.group(1).replace(",", ""))
+        unit = (amount_match.group(2) or "").lower()
+        amount *= {"crore": 10_000_000, "cr": 10_000_000, "lakh": 100_000, "lac": 100_000, "k": 1_000}.get(unit, 1)
+    return {
+        "monthly_investment": amount,
+        "annual_return": float(rate_match.group(1)) if rate_match else None,
+        "years": int(years_match.group(1)) if years_match else None,
+    }
+
+
+def _offline_chat(text: str, language: str, persona: str) -> dict[str, Any]:
+    query = text.strip()
+    lower = query.lower()
+    if not query:
+        return {"status": "EMPTY", "intent": "UNKNOWN", "response": "Please enter a question.", "result": None}
+
+    if re.search(r"\b(emi|loan instalment|loan installment|monthly repayment)\b", lower):
+        from finance_engine.emi_service import EMIService
+        calculation = EMIService().process(query)
+        result = calculation.get("result")
+        if result:
+            message = (
+                f"Monthly EMI: {_money(result['monthly_emi'])}. Total repayment: "
+                f"{_money(result['total_payment'])}. Total interest: {_money(result['total_interest'])}."
+            )
+        else:
+            message = calculation.get("message", "Please provide loan amount, annual interest rate and tenure.")
+        return {"status": calculation.get("status", "UNAVAILABLE"), "intent": "EMI_QUERY", "response": message, "result": result, "source": "deterministic_finance_engine", "disclaimer": DISCLAIMER}
+
+    if re.search(r"\b(sip|systematic investment)\b", lower):
+        params = _parse_sip_text(query)
+        missing = [key for key, value in params.items() if value is None]
+        if missing:
+            message = "For a SIP projection, provide monthly amount, expected annual return (%) and duration in years. Example: SIP ₹5,000 at 12% for 10 years."
+            return {"status": "MISSING_PARAMETERS", "intent": "SIP_QUERY", "response": message, "result": None, "parameters": params, "disclaimer": DISCLAIMER}
+        if params["monthly_investment"] <= 0 or params["annual_return"] < 0 or params["years"] <= 0:
+            return {"status": "INVALID_PARAMETERS", "intent": "SIP_QUERY", "response": "Please enter a positive monthly amount and duration, and a non-negative return assumption.", "result": None, "disclaimer": DISCLAIMER}
+        result = asdict(FinanceEngine.calculate_sip(**params))
+        message = f"Projected value: {_money(result['estimated_value'])}; invested: {_money(result['total_invested'])}; projected profit: {_money(result['estimated_profit'])}."
+        return {"status": "CALCULATED", "intent": "SIP_QUERY", "response": message, "result": result, "source": "deterministic_finance_engine", "disclaimer": DISCLAIMER}
+
+    if re.search(r"\b(compound interest|compounding)\b", lower):
+        from finance_engine.interest_service import InterestService
+        calculation = InterestService().process(query)
+        result = calculation.get("result")
+        if result:
+            message = f"Projected value: {_money(result['final_amount'])}; total interest: {_money(result['total_interest'])}."
+        else:
+            message = calculation.get("message", "Please provide principal, annual rate and duration.")
+        return {"status": calculation.get("status", "UNAVAILABLE"), "intent": "INTEREST_QUERY", "response": message, "result": result, "source": "deterministic_finance_engine", "disclaimer": DISCLAIMER}
+
+    for topic, answer in OFFLINE_KNOWLEDGE.items():
+        if topic in lower:
+            return {"status": "OFFLINE_ANSWER", "intent": "FINANCIAL_EDUCATION", "response": answer, "result": None, "source": "offline_knowledge_cards", "disclaimer": DISCLAIMER}
+
+    response = (
+        "FinAI is running in offline demo mode. I can explain common finance concepts and "
+        "calculate EMI, SIP and compound-interest projections, or analyze holdings you provide. "
+        "Live market feeds, connected bank accounts and configured language models are not available "
+        "in this build. Try a question such as “What is diversification?” or open the calculators."
+    )
+    return {"status": "OFFLINE_FALLBACK", "intent": "GENERAL_FINANCE", "response": response, "result": None, "source": "offline_fallback", "disclaimer": DISCLAIMER}
+
+
+@app.get("/")
+def root() -> dict[str, str]:
+    return {"name": "FinAI", "version": APP_VERSION, "docs": "/docs", "health": "/health"}
+
+
+@app.get("/health")
+@app.get("/api/v1/health")
+def health() -> dict[str, str]:
+    return {"status": "ok", "mode": "offline_demo", "version": APP_VERSION}
+
+
+@app.post("/api/v1/chat")
+def chat(payload: ChatRequest) -> dict[str, Any]:
+    return {"timestamp": datetime.now(timezone.utc).isoformat(), **_offline_chat(payload.text, payload.language, payload.persona)}
+
+
+@app.post("/api/v1/finance/emi")
+def calculate_emi(payload: EMIRequest) -> dict[str, Any]:
+    result = FinanceEngine.calculate_emi(payload.principal, payload.annual_rate, payload.tenure_months)
+    return {"status": "CALCULATED", "result": asdict(result), "disclaimer": DISCLAIMER}
+
+
+@app.post("/api/v1/finance/sip")
+def calculate_sip(payload: SIPRequest) -> dict[str, Any]:
+    result = FinanceEngine.calculate_sip(payload.monthly_investment, payload.annual_return, payload.years)
+    return {"status": "CALCULATED", "result": asdict(result), "disclaimer": DISCLAIMER}
+
+
+@app.post("/api/v1/finance/compound-interest")
+def calculate_compound(payload: CompoundRequest) -> dict[str, Any]:
+    result = FinanceEngine.calculate_compound_interest(payload.principal, payload.annual_rate, payload.years, payload.compounding_frequency)
+    return {"status": "CALCULATED", "result": asdict(result), "disclaimer": DISCLAIMER}
+
+
+@app.post("/api/v1/portfolio/analyze")
+def analyze_portfolio(payload: PortfolioRequest) -> dict[str, Any]:
+    assets = [asset.model_dump() for asset in payload.assets]
+    engine = PortfolioEngine()
+    valuation = engine.valuation(assets)
+    concentration = engine.concentration(valuation)
+    historical_risk = None
+    if payload.periodic_returns:
+        volatility = engine.annualized_volatility(payload.periodic_returns, payload.periods_per_year)
+        drawdown = engine.maximum_drawdown(payload.periodic_returns)
+        try:
+            sharpe = engine.sharpe_ratio(payload.periodic_returns, payload.risk_free_rate_annual, payload.periods_per_year)
+        except ValueError:
+            sharpe = None
+        historical_risk = {
+            "observations": len(payload.periodic_returns),
+            "periods_per_year": payload.periods_per_year,
+            "annualized_volatility_percent": volatility,
+            "sharpe_ratio": sharpe,
+            "maximum_drawdown_percent": drawdown,
+            "risk_free_rate_annual": payload.risk_free_rate_annual,
+            "source": "user_supplied_return_series",
+        }
+    return {
+        "status": "ANALYZED",
+        "valuation": valuation,
+        "concentration": concentration,
+        "historical_risk": historical_risk,
+        "xai": {
+            "valuation_source": "user_supplied_holdings",
+            "concentration_source": "derived_from_current_holdings",
+            "historical_risk_source": "user_supplied_return_series" if historical_risk else None,
+            "limitations": ["No live prices are fetched.", "Returns are not forecast.", "Metrics describe only the supplied inputs."],
+        },
+        "disclaimer": DISCLAIMER,
+    }
+
+
+@app.get("/api/v1/resources")
+def resources() -> dict[str, Any]:
+    return {"count": len(RESOURCE_CATALOG), "items": RESOURCE_CATALOG}
+
+
+@app.get("/api/v1/compliance/catalog")
+def compliance_catalog() -> dict[str, Any]:
+    return {"count": len(COMPLIANCE_CATALOG), "items": COMPLIANCE_CATALOG, "notice": "Links point to official public sources. FinAI does not provide legal or tax advice."}
+
+
+@app.get("/api/v1/knowledge/investment-routes")
+def investment_routes() -> dict[str, Any]:
+    return {"count": len(INVESTMENT_ROUTES), "items": INVESTMENT_ROUTES}
+
+
+@app.get("/api/v1/market/analyst")
+def market_analyst(symbol: str = Query(default="NIFTY", max_length=24)) -> dict[str, Any]:
+    return {"status": "PROVIDER_UNCONFIGURED", "symbol": symbol.upper(), "data": None, "message": "No live market-data provider is configured. FinAI intentionally does not invent prices or signals."}
+
+
+@app.get("/api/v1/market/analyst/explain")
+def market_explain(symbol: str = Query(default="NIFTY", max_length=24)) -> dict[str, Any]:
+    return {"status": "PROVIDER_UNCONFIGURED", "symbol": symbol.upper(), "explanation": None, "message": "Live price, indicators and market context are unavailable without a data provider. No investment recommendation is generated."}
+
+
+@app.get("/api/v1/crypto/ohlcv")
+def crypto_ohlcv(symbol: str = Query(default="BTCUSDT", max_length=24), interval: str = Query(default="1d", max_length=12)) -> dict[str, Any]:
+    return {"status": "PROVIDER_UNCONFIGURED", "symbol": symbol.upper(), "interval": interval, "candles": [], "message": "Crypto OHLCV feed is not configured; no sample candles are presented as live data."}
+
+
+@app.get("/api/v1/crypto/arbitrage/scan-all")
+def crypto_arbitrage() -> dict[str, Any]:
+    return {"status": "PROVIDER_UNCONFIGURED", "opportunities": [], "message": "Exchange connections, fees and executable quotes are required before arbitrage analysis can be performed."}
+
+
+@app.get("/api/v1/crypto/mining/btc")
+def bitcoin_mining() -> dict[str, Any]:
+    return {"status": "PROVIDER_UNCONFIGURED", "data": None, "message": "Current difficulty, hashrate, network fees and electricity prices are not connected. No profitability estimate is shown."}
+
+
+@app.get("/api/v1/system/capabilities")
+def capabilities() -> dict[str, Any]:
+    return {"offline": True, "api_keys_required_for_core": False, "live_market_data": False, "banking_connectors": False, "features": ["chat_offline", "emi_calculator", "sip_projection", "compound_interest", "portfolio_analysis", "finance_study_hub"]}
+
