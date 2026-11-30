@@ -32,7 +32,7 @@ Open http://localhost:5173. If the backend is hosted elsewhere, create
 ## Keyless functionality
 - Chat provides small offline knowledge cards and routes EMI/SIP/compound-interest
   requests to deterministic calculators.
-- EMI, SIP, compound-interest and portfolio analysis endpoints are deterministic.
+- EMI, SIP, compound-interest, monthly budget analysis and portfolio endpoints are deterministic.
 - Paper trading uses a persistent SQLite ledger with simulated cash, fills, fees, holdings, and order history. It does not connect to a broker.
 - Market and crypto endpoints return `PROVIDER_UNCONFIGURED` and empty data until
   real providers are configured. They never label demo data as live.
@@ -41,7 +41,7 @@ Open http://localhost:5173. If the backend is hosted elsewhere, create
 - No real bank accounts, card operations, payments or trade execution are exposed
   by this demo API.
 
-## Optional dependency groups
+## Monthly budget analysis\n`POST /api/v1/finance/budget` accepts `monthly_income`, an optional `monthly_savings_goal`, and a `monthly_expenses` object with categories (`housing`, `utilities`, `groceries`, `transport`, `healthcare`, `insurance`, `debt_payments`, `education`, `entertainment`, `subscriptions`, `other`). It returns cash-flow surplus/deficit, expense and savings ratios, essential/discretionary totals, debt-to-income, a category breakdown and transparent heuristic insights. All inputs are user-supplied; no data is saved. The budgeting thresholds are guidelines, not personalized advice.\n\n## Optional dependency groups
 `requirements-rag.txt` installs the CPU FAISS retrieval stack.
 `requirements-ml.txt` is for local model training/inference and may require
 CUDA-specific setup. These extras are not needed for the offline API or frontend.
