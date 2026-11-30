@@ -120,3 +120,15 @@ When the retrieval extras are installed:
 python -m pip install -r requirements-rag.txt
 python -m pytest -q tests/test_hybrid_retriever.py tests/test_hybrid_engine_rag.py tests/test_hybrid_response_integration.py tests/test_hybrid_risk_integration.py
 ```
+
+## Full offline regression CI
+
+The `FinAI Full Python Regression` workflow runs the keyless unit suites under
+`tests/`, `finai/tests/` and `research/semantic_ir/tests/`. It installs CPU-only
+PyTorch and optional retrieval/embedding libraries for adapter contract tests,
+but does **not** run root-level or `scripts/test_*` model-loading smoke scripts
+that may download large checkpoints, require Hugging Face access, or require
+CUDA. Those model-load and multilingual generation checks remain manual,
+credential/network/GPU-dependent validation gates.
+
+The full regression workflow uploads a JUnit report artifact even on failure.
