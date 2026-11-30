@@ -7,6 +7,7 @@ def test_route_registry_has_new_modules():
     paths = {route.path for route in app.routes}
     expected = {
         "/api/v1/compliance/catalog",
+        "/api/v1/finance/budget",
         "/api/v1/resources",
         "/api/v1/models",
         "/api/v1/market/analyst",
