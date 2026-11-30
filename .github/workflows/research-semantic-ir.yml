@@ -18,3 +18,4 @@ jobs:
         run: |
           python -m unittest discover -s research/semantic_ir/tests -v
           python -m unittest discover -s research/stair/tests -v
+          python -m unittest discover -s research/msi/tests -v
