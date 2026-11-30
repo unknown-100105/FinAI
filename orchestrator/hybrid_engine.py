@@ -51,6 +51,7 @@ class FinAIHybridEngine:
                 "title": doc.title,
                 "source": doc.source,
                 "date": doc.date,
+                "url": getattr(doc, "url", None),
                 "text": doc.text,
                 "lexical_score": doc.lexical_score,
                 "semantic_score": doc.semantic_score,
