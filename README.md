@@ -5,6 +5,7 @@ runs without provider API keys and does not fabricate live market or account dat
 
 ## Features currently exposed in the local demo
 - Offline finance chat with small knowledge cards and calculator routing
+- Compact educational seed corpus for lexical RAG; optional semantic retrieval
 - EMI, SIP, compound-interest and monthly budget planner (deterministic)
 - Manual portfolio valuation, P/L, allocation and concentration analysis
 - Persistent local paper-trading simulator with simulated fills, fees, cash limits, average-cost basis, realized/unrealized P/L and order history

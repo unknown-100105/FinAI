@@ -50,7 +50,7 @@ jobs:
       - name: Install core and optional CPU retrieval dependencies
         run: python -m pip install -r requirements.txt -r requirements-rag.txt
       - name: Run hybrid retrieval and orchestration contract tests
-        run: python -m pytest -q tests/test_hybrid_retriever.py tests/test_hybrid_engine_rag.py tests/test_hybrid_response_integration.py tests/test_hybrid_risk_integration.py
+        run: python -m pytest -q tests/test_hybrid_retriever.py tests/test_hybrid_engine_rag.py tests/test_hybrid_response_integration.py tests/test_hybrid_risk_integration.py tests/test_rag_seed_corpus.py
 
   windows-launcher-parse:
     runs-on: windows-latest

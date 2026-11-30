@@ -305,7 +305,7 @@ class HybridRetriever:
         )
 
         # Semantic retrieval is optional. If the model/index fails, preserve
-        # # the FTS5 evidence and make the fallback visible in returned metadata.
+        # the FTS5 evidence and make the fallback visible in returned metadata.
         semantic_error = None
         try:
             semantic = self._semantic_search(

@@ -78,6 +78,30 @@ This branch's CI runs the keyless backend contract set, frontend build, and opti
 The complete legacy test suite, model downloads, GPU training and external-provider
 integrations are still separate validation gates.
 
+## Build the offline retrieval corpus
+The repository includes a compact educational seed corpus so FTS5 retrieval can be
+built without downloading external datasets. From the repository root:
+
+```powershell
+python scripts/build_rag_index.py
+```
+
+The builder also imports optional chunk files under `data/domain_chunks/` when
+present; those larger datasets are not included in the repository. With only the
+seed corpus, retrieval is limited and uses lexical matching.
+
+To build the optional semantic index, install the retrieval and embedding extras
+and download the Qwen model weights:
+
+```powershell
+python -m pip install -r requirements-rag.txt -r requirements-embeddings.txt
+python scripts/build_rag_faiss.py
+```
+
+For CUDA, install a CUDA-enabled PyTorch build compatible with your driver before
+installing the embedding runtime. The default device policy is auto; use
+`FINAI_EMBEDDING_DEVICE=cpu` to force CPU or `cuda` to require CUDA.
+
 ## Optional RAG verification
 When the retrieval extras are installed:
 ```powershell

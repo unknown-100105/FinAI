@@ -8,6 +8,10 @@ ROOT = Path(__file__).resolve().parent.parent
 INPUT_FILES = [
     ROOT
     / "data"
+    / "rag_seed_corpus.jsonl",
+
+    ROOT
+    / "data"
     / "domain_chunks"
     / "finllm_india_clean_chunks.jsonl",
 
