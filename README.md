@@ -22,7 +22,7 @@ Quick launch on Windows 11: run `powershell -ExecutionPolicy Bypass -File .\scri
 - Chat: `POST /api/v1/chat`
 - Calculators: `POST /api/v1/finance/emi`, `/sip`, `/compound-interest`, `/budget`
 - Portfolio: `POST /api/v1/portfolio/analyze`
-- Paper trading: `GET /api/v1/paper-trading/portfolio`, `GET/POST /api/v1/paper-trading/orders`, `POST /api/v1/paper-trading/reset`
+- Paper trading: `GET /api/v1/paper-trading/portfolio`, `GET/POST /api/v1/paper-trading/orders`, `POST /api/v1/paper-trading/reset`; all-history statistics: `GET /api/v1/paper-trading/summary`
 - Catalogs: `GET /api/v1/resources`, `/api/v1/compliance/catalog`
 - Knowledge search: `POST /api/v1/knowledge/search` (local RAG, lexical fallback)
 
