@@ -3,6 +3,45 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000").
 export type PaperPosition = {symbol:string;quantity:string;average_cost:string;last_simulated_price:string;market_value:string;cost_basis:string;unrealized_pl:string};
 export type PaperOrder = {order_id:number;created_at:string;symbol:string;side:"BUY"|"SELL";quantity:string;price:string;gross_value:string;fees:string;realized_pl:string};
 export type PaperPortfolio = {mode:string;cash_balance:string;total_market_value:string;equity:string;total_cost_basis:string;total_unrealized_pl:string;positions:PaperPosition[];price_source:string;disclaimer:string};
+export type PaperSymbolStatistics = {
+  symbol: string;
+  order_count: number;
+  buy_count: number;
+  sell_count: number;
+  quantity_bought: string;
+  quantity_sold: string;
+  open_quantity: string;
+  gross_buy_value: string;
+  gross_sell_value: string;
+  gross_turnover: string;
+  fees: string;
+  realized_pl: string;
+};
+export type PaperStatistics = {
+  mode: string;
+  starting_cash: string;
+  cash_balance: string;
+  equity: string;
+  total_unrealized_pl: string;
+  total_return: string;
+  total_return_percent: string;
+  order_count: number;
+  buy_count: number;
+  sell_count: number;
+  winning_sells: number;
+  losing_sells: number;
+  breakeven_sells: number;
+  win_rate_percent: string;
+  gross_buy_value: string;
+  gross_sell_value: string;
+  gross_turnover: string;
+  total_fees: string;
+  total_realized_pl: string;
+  gross_profit: string;
+  gross_loss: string;
+  profit_factor: string | null;
+  per_symbol: PaperSymbolStatistics[];
+};
 
 export type BudgetCategory = {
   key: string;
@@ -67,6 +106,7 @@ export const api = {
   portfolio: (payload: {assets: Array<{name: string; quantity: number; current_price: number; cost_basis?: number}>; periodic_returns?: number[]}) => request<APIResponse>("/api/v1/portfolio/analyze", payload),
   paperPortfolio: () => request<PaperPortfolio>("/api/v1/paper-trading/portfolio"),
   paperOrders: () => request<{orders: PaperOrder[]}>("/api/v1/paper-trading/orders"),
+  paperStatistics: () => request<PaperStatistics>("/api/v1/paper-trading/summary"),
   paperOrder: (payload: {symbol: string; side: "BUY"|"SELL"; quantity: number; price: number}) => request<{status: string; order: PaperOrder; portfolio: PaperPortfolio}>("/api/v1/paper-trading/orders", payload),
   paperReset: (confirm: boolean) => request<{status: string; cash_balance: string; message: string}>("/api/v1/paper-trading/reset", {confirm}),
   paperExportUrl: () => `${API_BASE}/api/v1/paper-trading/export`,
