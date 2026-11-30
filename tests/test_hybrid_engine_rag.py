@@ -46,3 +46,30 @@ def test_finance_path_is_unchanged():
     assert result["execution_plan"]["capability"] == "finance_engine"
     assert result["status"] == "CALCULATED"
     assert result["stage"] == "finance_engine"
+
+class LexicalOnlyRetriever:
+    def retrieve(self, query, top_k=5):
+        return [
+            RetrievedDocument(
+                document_id=210523,
+                title="Offline KYC reference",
+                source="local_fixture",
+                date="2025-01-01",
+                text="KYC documents are used to verify identity.",
+                lexical_score=1.2,
+                semantic_score=None,
+                fused_score=1 / 61,
+                retrieval_method="lexical_rrf",
+                retrieval_warning="Semantic retrieval unavailable; lexical-only fallback used.",
+            )
+        ]
+
+
+def test_rag_reports_lexical_only_fallback_without_claiming_hybrid():
+    engine = FinAIHybridEngine(rag_retriever=LexicalOnlyRetriever())
+    result = engine.process(user_text="What documents are required for KYC?")
+
+    assert result["status"] == "RETRIEVED"
+    assert result["rag"]["retrieval_method"] == "lexical_rrf"
+    assert "lexical-only fallback" in result["rag"]["retrieval_warning"]
+    assert result["rag"]["documents"][0]["retrieval_method"] == "lexical_rrf"

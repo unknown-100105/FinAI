@@ -346,3 +346,42 @@ def test_faiss_id_count_mismatch_fails(tmp_path):
             "loan",
             top_k=3,
         )
+
+class BrokenEmbeddingAdapter:
+    def embed(self, texts, **kwargs):
+        raise RuntimeError("simulated model load failure")
+
+
+def test_retrieve_falls_back_to_lexical_when_embedding_adapter_missing(tmp_path):
+    db_path = build_test_database(tmp_path)
+    retriever = HybridRetriever(
+        db_path=db_path,
+        faiss_index_path=tmp_path / "missing.faiss",
+        document_ids_path=tmp_path / "missing.npy",
+        embedding_adapter=None,
+    )
+
+    results = retriever.retrieve("loan interest", top_k=3, candidate_k=3)
+
+    assert results
+    assert results[0].document_id == 1
+    assert results[0].retrieval_method == "lexical_rrf"
+    assert all(result.semantic_score is None for result in results)
+    assert all("lexical-only fallback" in result.retrieval_warning for result in results)
+
+
+def test_retrieve_falls_back_to_lexical_when_semantic_model_fails(tmp_path):
+    db_path = build_test_database(tmp_path)
+    index_path, ids_path = build_test_faiss(tmp_path)
+    retriever = HybridRetriever(
+        db_path=db_path,
+        faiss_index_path=index_path,
+        document_ids_path=ids_path,
+        embedding_adapter=BrokenEmbeddingAdapter(),
+    )
+
+    results = retriever.retrieve("loan interest", top_k=3, candidate_k=3)
+
+    assert results
+    assert results[0].retrieval_method == "lexical_rrf"
+    assert all("RuntimeError" in result.retrieval_warning for result in results)

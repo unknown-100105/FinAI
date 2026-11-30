@@ -20,6 +20,8 @@ class RetrievedDocument:
     lexical_score: Optional[float] = None
     semantic_score: Optional[float] = None
     fused_score: float = 0.0
+    retrieval_method: str = "hybrid_rrf"
+    retrieval_warning: Optional[str] = None
 
 
 class HybridRetriever:
@@ -302,10 +304,45 @@ class HybridRetriever:
             candidate_k,
         )
 
-        semantic = self._semantic_search(
-            query,
-            candidate_k,
+        # Semantic retrieval is optional. If the model/index fails, preserve
+        # # the FTS5 evidence and make the fallback visible in returned metadata.
+        semantic_error = None
+        try:
+            semantic = self._semantic_search(
+                query,
+                candidate_k,
+            )
+        except Exception as exc:
+            semantic = []
+            semantic_error = type(exc).__name__
+
+        if lexical and semantic:
+            retrieval_method = "hybrid_rrf"
+        elif lexical:
+            retrieval_method = "lexical_rrf"
+        elif semantic:
+            retrieval_method = "semantic_rrf"
+        else:
+            retrieval_method = "no_results"
+
+        if semantic_error and lexical:
+            retrieval_warning = (
+                f"Semantic retrieval unavailable ({semantic_error}); lexical-only fallback used."
         )
+        elif semantic_error:
+            retrieval_warning = (
+                f"Semantic retrieval unavailable ({semantic_error}) and lexical retrieval returned no evidence."
+            )
+        elif not semantic and lexical:
+            retrieval_warning = (
+                "Semantic retrieval returned no candidates; lexical-only fallback used."
+            )
+        elif semantic and not lexical:
+            retrieval_warning = (
+                "Lexical retrieval returned no candidates; semantic-only results returned."
+            )
+        else:
+            retrieval_warning = None
 
         merged = {}
 
@@ -399,6 +436,8 @@ class HybridRetriever:
                 fused_score=item[
                     "fused_score"
                 ],
+                retrieval_method=retrieval_method,
+                retrieval_warning=retrieval_warning,
             )
             for item in ranked[:top_k]
         ]
