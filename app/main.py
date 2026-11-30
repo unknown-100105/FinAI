@@ -74,8 +74,8 @@ class SIPRequest(BaseModel):
 
 
 class CompoundRequest(BaseModel):
-    principal: float = Field(gt=0, le=1_000_000_000_000)
-    annual_rate: float = Field(ge=0, le=100)
+    principal: FiniteFloat = Field(gt=0, le=1_000_000_000_000)
+    annual_rate: FiniteFloat = Field(ge=0, le=100)
     years: int = Field(gt=0, le=100)
     compounding_frequency: Literal[1, 2, 4, 12, 365] = 12
 
