@@ -267,8 +267,7 @@ class PaperTradingLedger:
             quantity = Decimal(order["quantity"])
             gross = Decimal(order["gross_value"])
             fees = Decimal(order["fees"])
-            realized = Decimal(order["realized_pl"]
-            )
+            realized = Decimal(order["realized_pl"])
             total_fees += fees
             entry = symbols.setdefault(symbol, {
                 "order_count": 0, "buy_count": 0, "sell_count": 0,
