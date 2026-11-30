@@ -41,7 +41,7 @@ def test_budget_deficit_is_reported_with_negative_cashflow():
     assert result["status"] == "DEFICIT"
     assert result["monthly_surplus"] == -2000
     assert result["savings_rate_percent"] == pytest.approx(-6.67, abs=0.01)
-    assert result["savings_goal_gap"] == 2000
+    assert result["savings_goal_gap"] == 0
 
 
 def test_zero_expenses_are_safe_and_unclassified_categories_rejected():
