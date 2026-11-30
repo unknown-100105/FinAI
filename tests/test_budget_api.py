@@ -46,3 +46,8 @@ def test_budget_api_rejects_negative_or_nonfinite_values():
     })
     assert negative.status_code == 422
     assert nonfinite.status_code == 422
+    unknown_category = client.post("/api/v1/finance/budget", json={
+        "monthly_income": 10000,
+        "monthly_expenses": {"unrecognized": 250},
+    })
+    assert unknown_category.status_code == 422
