@@ -13,6 +13,7 @@ TRUSTED_REFERENCE_HOSTS = {
     "www.incometax.gov.in",
     "www.cibil.com",
     "irdai.gov.in",
+    "bimabharosa.irdai.gov.in",
 }
 
 
