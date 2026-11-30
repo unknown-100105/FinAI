@@ -14,7 +14,7 @@ def test_finance_and_portfolio_endpoints_reject_nonfinite_inputs():
             "monthly_investment": 5000, "annual_return": "NaN", "years": 10,
         }),
         ("/api/v1/finance/compound-interest", {
-            "principal": 10000, "annual_rate": "Infinity", "years": 5,
+            "principal": "NaN", "annual_rate": 8, "years": 5,
         }),
         ("/api/v1/portfolio/analyze", {
             "assets": [{"name": "A", "quantity": 1, "current_price": "NaN"}],
