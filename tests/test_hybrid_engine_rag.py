@@ -11,6 +11,7 @@ class MockRetriever:
                 source="test_source",
                 date="2025-01-01",
                 text="Payment system operators must store payment transaction data.",
+                url="https://example.org/payment-data-guide",
                 lexical_score=2.1,
                 semantic_score=0.91,
                 fused_score=0.032,
@@ -33,6 +34,7 @@ def test_rag_capability_execution():
     assert result["rag"]["retrieval_method"] == "hybrid_rrf"
     assert result["rag"]["evidence_count"] == 1
     assert result["rag"]["documents"][0]["document_id"] == 210522
+    assert result["rag"]["documents"][0]["url"] == "https://example.org/payment-data-guide"
 
 
 def test_finance_path_is_unchanged():
