@@ -10,7 +10,7 @@ from typing import Any, Mapping
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
-MAX_AMOUNT = Decimal("1000000000.00"
+MAX_AMOUNT = Decimal("1000000000.00")
 CATEGORY_ORDER = (
     "housing", "utilities", "groceries", "transport", "healthcare",
     "insurance", "debt_payments", "education", "entertainment",
