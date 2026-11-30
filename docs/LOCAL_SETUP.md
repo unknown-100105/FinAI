@@ -75,8 +75,20 @@ npm run build
 ```
 
 This branch's CI runs the keyless backend contract set, frontend build, and optional CPU hybrid-retrieval tests. For the retrieval tests, install `requirements-rag.txt` first.
-The complete legacy test suite, model downloads, GPU training and external-provider
-integrations are still separate validation gates.
+The full offline Python regression workflow runs the remaining deterministic and
+mock-based tests with optional model libraries installed. It deliberately excludes
+`hf_test.py` (live Hugging Face access), `test_languages.py` (downloads and
+generates with the full model), and `llm/test_sarvam_response.py` (loads the
+base model and adapter). GPU training and external-provider integration remain
+separate validation gates.
+
+For the extended offline suite:
+
+```powershell
+python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+python -m pip install -r requirements.txt -r requirements-rag.txt -r requirements-test-ml.txt
+python -m pytest -q --ignore=hf_test.py --ignore=test_languages.py --ignore=llm/test_sarvam_response.py
+```
 
 ## Build the offline retrieval corpus
 The repository includes a compact educational seed corpus so FTS5 retrieval can be
