@@ -53,6 +53,10 @@ Open http://localhost:5173. If the backend is hosted elsewhere, create
 - No real bank accounts, card operations, payments or trade execution are exposed
   by this demo API.
 
+## Local API rate limit
+
+The local API applies a process-local sliding-window limit to mutating `/api/` requests by direct client IP (default: 120 requests per minute). It does not trust `X-Forwarded-For`. Set `FINAI_RATE_LIMIT_PER_MINUTE=0` to disable for a local development session, or change it to a non-negative integer to adjust the threshold. This is a development safety guard, not a distributed production rate limiter; deployments behind proxies need a trusted-proxy-aware gateway or rate-limiting service.
+
 ## Monthly budget analysis
 `POST /api/v1/finance/budget` accepts `monthly_income`, an optional `monthly_savings_goal`, and a `monthly_expenses` object with categories (`housing`, `utilities`, `groceries`, `transport`, `healthcare`, `insurance`, `debt_payments`, `education`, `entertainment`, `subscriptions`, `other`). It returns cash-flow surplus/deficit, expense and savings ratios, essential/discretionary totals, debt-to-income, a category breakdown and transparent heuristic insights. All inputs are user-supplied; no data is saved. The budgeting thresholds are guidelines, not personalized advice.
 
