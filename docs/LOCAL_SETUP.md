@@ -45,7 +45,7 @@ Open http://localhost:5173. If the backend is hosted elsewhere, create
 - Chat provides small offline knowledge cards and routes EMI/SIP/compound-interest
   requests to deterministic calculators.
 - EMI, SIP, compound-interest, monthly budget analysis and portfolio endpoints are deterministic.
-- Paper trading uses a persistent SQLite ledger with simulated cash, fills, fees, holdings, and order history. It does not connect to a broker.
+- Paper trading uses a persistent SQLite ledger with simulated cash, fills, fees, holdings, and order history. It does not connect to a broker. The `GET /api/v1/paper-trading/summary` endpoint reports all-history realized performance, fees, sell-order win rate, profit factor, turnover, equity return and per-symbol aggregates.
 - Market and crypto endpoints return `PROVIDER_UNCONFIGURED` and empty data until
   real providers are configured. They never label demo data as live.
 - The model registry describes registered model candidates; actual local model
