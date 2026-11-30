@@ -425,5 +425,5 @@ def bitcoin_mining() -> dict[str, Any]:
 
 @app.get("/api/v1/system/capabilities")
 def capabilities() -> dict[str, Any]:
-    return {"offline": True, "api_keys_required_for_core": False, "live_market_data": False, "banking_connectors": False, "features": ["chat_offline", "emi_calculator", "sip_projection", "compound_interest", "portfolio_analysis", "paper_trading_simulation", "finance_study_hub"]}
+    return {"offline": True, "api_keys_required_for_core": False, "live_market_data": False, "banking_connectors": False, "features": ["chat_offline", "emi_calculator", "sip_projection", "compound_interest", "portfolio_analysis", "paper_trading_simulation", "finance_study_hub", "budget_planner"]}
 
