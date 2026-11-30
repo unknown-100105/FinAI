@@ -405,6 +405,12 @@ def paper_orders(limit: int = Query(default=50, ge=1, le=200)) -> dict[str, Any]
     return {"orders": get_paper_ledger().orders(limit)}
 
 
+@app.get("/api/v1/paper-trading/summary")
+def paper_statistics() -> dict[str, Any]:
+    """All-history performance summary for the local paper-trading simulator."""
+    return get_paper_ledger().statistics()
+
+
 @app.get("/api/v1/paper-trading/export")
 def paper_export() -> JSONResponse:
     snapshot = get_paper_ledger().export_snapshot()
