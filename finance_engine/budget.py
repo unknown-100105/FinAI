@@ -87,7 +87,7 @@ class BudgetAnalyzer:
         )
         discretionary_total = total - essential_total
         debt = expenses["debt_payments"]
-        goal_gap = max(goal - surplus, ZERO)
+        goal_gap = max(goal - surplus, ZERO) if goal > ZERO else ZERO
 
         category_breakdown = []
         for key in CATEGORY_ORDER:
