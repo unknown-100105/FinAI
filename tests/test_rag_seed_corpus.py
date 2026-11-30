@@ -1,11 +1,19 @@
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from rag.hybrid_retriever import HybridRetriever
 from scripts import build_rag_index as index_builder
 
 ROOT = Path(__file__).resolve().parents[1]
 SEED_FILE = ROOT / "data" / "rag_seed_corpus.jsonl"
+TRUSTED_REFERENCE_HOSTS = {
+    "investor.sebi.gov.in",
+    "www.rbi.org.in",
+    "www.incometax.gov.in",
+    "www.cibil.com",
+    "irdai.gov.in",
+}
 
 
 def _load_seed_records():
@@ -29,12 +37,22 @@ def _seed_db(tmp_path, monkeypatch):
 
 def test_seed_corpus_has_unique_ids_and_required_fields():
     records = _load_seed_records()
-    required = {"source", "document_id", "chunk_id", "title", "text"}
+    required = {"source", "document_id", "chunk_id", "title", "text", "url"}
     assert len(records) >= 20
     assert all(required <= record.keys() for record in records)
     assert len({record["document_id"] for record in records}) == len(records)
     assert all(record["text"].strip() for record in records)
     assert SEED_FILE in index_builder.INPUT_FILES
+
+
+def test_seed_corpus_has_https_official_reference_links():
+    records = _load_seed_records()
+    assert all(record["source"].startswith("FinAI summary — ") for record in records)
+    for record in records:
+        parsed = urlsplit(record["url"])
+        assert parsed.scheme == "https"
+        assert parsed.hostname in TRUSTED_REFERENCE_HOSTS
+        assert not parsed.username and not parsed.password
 
 
 def test_seed_corpus_supports_lexical_rag_without_semantic_model(tmp_path, monkeypatch):
@@ -55,3 +73,6 @@ def test_seed_corpus_supports_lexical_rag_without_semantic_model(tmp_path, monke
     assert any("SIP" in result.title for result in results)
     assert all(result.retrieval_method == "lexical_rrf" for result in results)
     assert all(result.retrieval_warning for result in results)
+    sip_result = next(result for result in results if "SIP" in result.title)
+    assert sip_result.url.startswith("https://investor.sebi.gov.in/")
+    assert "SEBI Investor official reference" in sip_result.source
