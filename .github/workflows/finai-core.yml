@@ -1,12 +1,8 @@
 name: FinAI Core Validation
 on:
-  push:
-    branches:
-      - work/finai-completion-research
   pull_request:
     branches:
       - main
-      - work/finai-completion-research
   workflow_dispatch:
 permissions:
   contents: read
