@@ -17,6 +17,7 @@ def test_expected_api_routes_are_registered():
     expected = {
         "/api/v1/chat",
         "/api/v1/finance/emi",
+        "/api/v1/finance/budget",
         "/api/v1/finance/sip",
         "/api/v1/finance/compound-interest",
         "/api/v1/portfolio/analyze",
