@@ -41,7 +41,7 @@ def test_budget_api_rejects_negative_or_nonfinite_values():
         "monthly_expenses": {"groceries": -5},
     })
     nonfinite = client.post("/api/v1/finance/budget", json={
-        "monthly_income": float("nan"),
+        "monthly_income": "NaN",
         "monthly_expenses": {},
     })
     assert negative.status_code == 422
