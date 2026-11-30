@@ -16,6 +16,7 @@ def test_route_registry_has_new_modules():
         "/api/v1/crypto/arbitrage/scan-all",
         "/api/v1/crypto/mining/btc",
         "/api/v1/knowledge/investment-routes",
+        "/api/v1/knowledge/search",
         "/api/v1/system/status",
     }
     assert expected <= paths

@@ -135,6 +135,48 @@ class ChatRequest(BaseModel):
     persona: Literal["neutral", "encouraging", "strict"] = "neutral"
 
 
+class KnowledgeSearchRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    query: str = Field(min_length=3, max_length=1000)
+    top_k: int = Field(default=5, ge=1, le=10)
+
+
+def _get_knowledge_retriever():
+    cached = getattr(app.state, "knowledge_retriever", None)
+    if cached is not None:
+        return cached
+
+    from rag.hybrid_retriever import HybridRetriever
+
+    embedding_adapter = None
+    try:
+        from llm.device_policy import resolve_embedding_device
+        from llm.qwen_embedding_adapter import QwenEmbeddingAdapter
+
+        embedding_adapter = QwenEmbeddingAdapter(
+            device=resolve_embedding_device(),
+            max_seq_length=640,
+        )
+    except ImportError:
+        # Core API remains keyless and can use FTS5 without the model runtime.
+        embedding_adapter = None
+
+    retriever = HybridRetriever(
+        db_path=os.environ.get("FINAI_RAG_DB_PATH", "data/rag/finai_rag.db"),
+        faiss_index_path=os.environ.get(
+            "FINAI_RAG_FAISS_INDEX_PATH",
+            "data/rag/embeddings/finai_rag.faiss",
+        ),
+        document_ids_path=os.environ.get(
+            "FINAI_RAG_DOCUMENT_IDS_PATH",
+            "data/rag/embeddings/document_ids.npy",
+        ),
+        embedding_adapter=embedding_adapter,
+    )
+    app.state.knowledge_retriever = retriever
+    return retriever
+
+
 RESOURCE_CATALOG = [
     {"id": "foundations", "title": "Financial foundations", "description": "Money, inflation, banking, central banks, interest rates and financial literacy."},
     {"id": "markets", "title": "Markets and trading", "description": "Exchanges, order books, price discovery, indices and market microstructure."},
@@ -396,6 +438,58 @@ def compliance_catalog() -> dict[str, Any]:
 @app.get("/api/v1/knowledge/investment-routes")
 def investment_routes() -> dict[str, Any]:
     return {"count": len(INVESTMENT_ROUTES), "items": INVESTMENT_ROUTES}
+
+
+@app.post("/api/v1/knowledge/search")
+def knowledge_search(payload: KnowledgeSearchRequest) -> dict[str, Any]:
+    query = payload.query.strip()
+    if not query:
+        raise HTTPException(status_code=422, detail="Query must contain searchable text.")
+
+    try:
+        documents = _get_knowledge_retriever().retrieve(query, top_k=payload.top_k)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "RAG_UNAVAILABLE",
+                "message": (
+                    "Install the optional retrieval dependencies and build the local "
+                    "corpus before searching."
+                ),
+                "cause": type(exc).__name__,
+            },
+        ) from None
+
+    method = documents[0].retrieval_method if documents else "no_results"
+    warning = documents[0].retrieval_warning if documents else None
+    return {
+        "status": "RETRIEVED" if documents else "NO_EVIDENCE",
+        "query": query,
+        "retrieval_method": method,
+        "retrieval_warning": warning,
+        "evidence_count": len(documents),
+        "documents": [
+            {
+                "document_id": doc.document_id,
+                "title": doc.title,
+                "source": doc.source,
+                "date": doc.date,
+                "url": getattr(doc, "url", None),
+                "text": doc.text,
+                "lexical_score": doc.lexical_score,
+                "semantic_score": doc.semantic_score,
+                "fused_score": doc.fused_score,
+                "retrieval_method": doc.retrieval_method,
+                "retrieval_warning": doc.retrieval_warning,
+            }
+            for doc in documents
+        ],
+        "disclaimer": (
+            "Local educational excerpts only. The seed corpus is small and may be "
+            "incomplete or outdated; verify source material and current rules."
+        ),
+    }
 
 
 @app.get("/api/v1/market/analyst")

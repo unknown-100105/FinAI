@@ -25,6 +25,10 @@ python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 
 Open http://127.0.0.1:8000/docs to explore the API. Health check: http://127.0.0.1:8000/health
 
+The knowledge-search endpoint is `POST /api/v1/knowledge/search`; it returns local
+evidence, retrieval mode, warnings and source links. Build the corpus first using
+the instructions below.
+
 ## Start the frontend
 In a second terminal:
 

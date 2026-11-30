@@ -24,6 +24,7 @@ Quick launch on Windows 11: run `powershell -ExecutionPolicy Bypass -File .\scri
 - Portfolio: `POST /api/v1/portfolio/analyze`
 - Paper trading: `GET /api/v1/paper-trading/portfolio`, `GET/POST /api/v1/paper-trading/orders`, `POST /api/v1/paper-trading/reset`
 - Catalogs: `GET /api/v1/resources`, `/api/v1/compliance/catalog`
+- Knowledge search: `POST /api/v1/knowledge/search` (local RAG, lexical fallback)
 
 ## Safety and limitations
 This is a demo and educational application. Calculator results depend on the supplied
