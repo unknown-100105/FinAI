@@ -5,6 +5,7 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
+from urllib.parse import urlsplit
 
 import faiss
 import numpy as np
@@ -22,6 +23,24 @@ class RetrievedDocument:
     fused_score: float = 0.0
     retrieval_method: str = "hybrid_rrf"
     retrieval_warning: Optional[str] = None
+    url: Optional[str] = None
+
+
+def _safe_source_url(value: Optional[str]) -> Optional[str:
+    if not isinstance(value, str):
+        return None
+    candidate = value.strip()
+    if not candidate:
+        return None
+    try:
+        parsed = urlsplit(candidate)
+    except ValueError:
+        return None
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        return None
+    if parsed.username or parsed.password:
+        return None
+    return candidate
 
 
 class HybridRetriever:
@@ -130,6 +149,7 @@ class HybridRetriever:
                     d.title,
                     d.source,
                     d.date,
+                    d.url,
                     d.text,
                     bm25(documents_fts) AS score
                 FROM documents_fts
@@ -154,8 +174,9 @@ class HybridRetriever:
                     "title": row[1] or "",
                     "source": row[2] or "",
                     "date": row[3] or "",
-                    "text": row[4] or "",
-                    "score": float(-row[5]),
+                    "url": _safe_source_url(row[4]),
+                    "text": row[5] or "",
+                    "score": float(-row[6]),
                 }
             )
 
@@ -239,6 +260,7 @@ class HybridRetriever:
                     title,
                     source,
                     date,
+                    url,
                     text
                 FROM documents
                 WHERE id IN ({placeholders})
@@ -251,7 +273,8 @@ class HybridRetriever:
                 "title": row[1] or "",
                 "source": row[2] or "",
                 "date": row[3] or "",
-                "text": row[4] or "",
+                "url": _safe_source_url(row[4]),
+                "text": row[5] or "",
             }
             for row in rows
         }
@@ -359,6 +382,7 @@ class HybridRetriever:
                     "title": item["title"],
                     "source": item["source"],
                     "date": item["date"],
+                    "url": item.get("url"),
                     "text": item["text"],
                     "lexical_score": None,
                     "semantic_score": None,
@@ -388,6 +412,7 @@ class HybridRetriever:
                     "title": "",
                     "source": "",
                     "date": "",
+                    "url": None,
                     "text": "",
                     "lexical_score": None,
                     "semantic_score": None,
@@ -410,6 +435,7 @@ class HybridRetriever:
                         "title": item["title"],
                         "source": item["source"],
                         "date": item["date"],
+                        "url": item.get("url"),
                         "text": item["text"],
                     }
                 )
@@ -438,6 +464,7 @@ class HybridRetriever:
                 ],
                 retrieval_method=retrieval_method,
                 retrieval_warning=retrieval_warning,
+                url=item.get("url"),
             )
             for item in ranked[:top_k]
         ]
