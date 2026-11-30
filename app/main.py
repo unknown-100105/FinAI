@@ -15,7 +15,7 @@ from typing import Any, Literal, Optional
 
 from fastapi import FastAPI, Query, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, FiniteFloat
 from paper_trading.ledger import PaperTradingLedger, LedgerError
 
 from finance_engine.engine import FinanceEngine
@@ -62,14 +62,14 @@ app.include_router(models_router)
 
 
 class EMIRequest(BaseModel):
-    principal: float = Field(gt=0, le=1_000_000_000_000)
-    annual_rate: float = Field(ge=0, le=100)
+    principal: FiniteFloat = Field(gt=0, le=1_000_000_000_000)
+    annual_rate: FiniteFloat = Field(ge=0, le=100)
     tenure_months: int = Field(gt=0, le=600)
 
 
 class SIPRequest(BaseModel):
-    monthly_investment: float = Field(gt=0, le=1_000_000_000)
-    annual_return: float = Field(ge=0, le=100)
+    monthly_investment: FiniteFloat = Field(gt=0, le=1_000_000_000)
+    annual_return: FiniteFloat = Field(ge=0, le=100)
     years: int = Field(gt=0, le=100)
 
 
@@ -104,16 +104,16 @@ class BudgetRequest(BaseModel):
 
 class PortfolioPosition(BaseModel):
     name: str = Field(min_length=1, max_length=80)
-    quantity: float = Field(ge=0, le=1_000_000_000)
-    current_price: float = Field(ge=0, le=1_000_000_000)
+    quantity: FiniteFloat = Field(ge=0, le=1_000_000_000)
+    current_price: FiniteFloat = Field(ge=0, le=1_000_000_000)
     # Total cost basis for the position, not cost per unit.
-    cost_basis: Optional[float] = Field(default=None, ge=0, le=1_000_000_000_000)
+    cost_basis: Optional[FiniteFloat] = Field(default=None, ge=0, le=1_000_000_000_000)
 
 
 class PortfolioRequest(BaseModel):
     assets: list[PortfolioPosition] = Field(min_length=1, max_length=100)
-    periodic_returns: Optional[list[float]] = Field(default=None, min_length=2, max_length=5000)
-    risk_free_rate_annual: float = Field(default=0.0, ge=0, le=1)
+    periodic_returns: Optional[list[FiniteFloat]] = Field(default=None, min_length=2, max_length=5000)
+    risk_free_rate_annual: FiniteFloat = Field(default=0.0, ge=0, le=1)
     periods_per_year: int = Field(default=252, gt=0, le=366)
 
 
