@@ -142,16 +142,13 @@ def rebuild_fts(connection):
 
     print("\nBuilding full-text search index...")
 
+    # documents_fts is an external-content FTS5 table. The special rebuild
+    # command replaces its index from the documents table and is safe to run
+    # repeatedly; inserting rows again by rowid fails on an already indexed DB.
     cursor.execute(
         """
-        INSERT INTO documents_fts(
-            rowid,
-            text
-        )
-        SELECT
-            id,
-            text
-        FROM documents
+        INSERT INTO documents_fts(documents_fts)
+        VALUES ('rebuild')
         """
     )
 
