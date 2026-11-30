@@ -5,7 +5,7 @@ runs without provider API keys and does not fabricate live market or account dat
 
 ## Features currently exposed in the local demo
 - Offline finance chat with small knowledge cards and calculator routing
-- EMI, SIP and compound-interest calculators (deterministic)
+- EMI, SIP, compound-interest and monthly budget planner (deterministic)
 - Manual portfolio valuation, P/L, allocation and concentration analysis
 - Persistent local paper-trading simulator with simulated fills, fees, cash limits, average-cost basis, realized/unrealized P/L and order history
 - Study Hub and links to official Indian finance sources
