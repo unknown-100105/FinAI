@@ -220,6 +220,140 @@ class PaperTradingLedger:
             rows = con.execute("SELECT * FROM paper_orders ORDER BY order_id DESC LIMIT ?", (limit,)).fetchall()
         return [dict(row) for row in rows]
 
+    def statistics(self) -> dict[str, Any]:
+        """Return all-history performance statistics for the local simulation.
+
+        Metrics are derived from the persisted order ledger and a consistent
+        account/position snapshot. SELL orders are used as the closed-trade
+        denominator for win rate; realized P/L already includes sell fees and
+        buy fees are incorporated into average-cost basis.
+        """
+        con = self._connect()
+        try:
+            con.execute("BEGIN")
+            account = con.execute("SELECT cash_balance FROM paper_account WHERE account_id=1").fetchone()
+            if account is None:
+                raise LedgerError("Paper account is not initialized.")
+            cash = _money(Decimal(account["cash_balance"]))
+            position_rows = con.execute(
+                "SELECT symbol,quantity,average_cost,last_simulated_price FROM paper_positions "
+                "WHERE CAST(quantity AS REAL)>0 ORDER BY symbol"
+            ).fetchall()
+            order_rows = con.execute(
+                "SELECT order_id,created_at,symbol,side,quantity,price,gross_value,fees,realized_pl "
+                "FROM paper_orders ORDER BY order_id ASC"
+            ).fetchall()
+            portfolio = self._portfolio_snapshot(cash, position_rows)
+            orders = [dict(row) for row in order_rows]
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
+
+        total_fees = Decimal("0")
+        gross_buy = Decimal("0")
+        gross_sell = Decimal("0")
+        realized_total = Decimal("0")
+        gross_profit = Decimal("0")
+        gross_loss = Decimal("0")
+        buy_count = sell_count = wins = losses = breakeven = 0
+        symbols: dict[str, dict[str, Any]] = {}
+
+        for order in orders:
+            symbol = order["symbol"]
+            side = order["side"]
+            quantity = Decimal(order["quantity"])
+            gross = Decimal(order["gross_value"])
+            fees = Decimal(order["fees"])
+            realized = Decimal(order["realized_pl"]
+            )
+            total_fees += fees
+            entry = symbols.setdefault(symbol, {
+                "order_count": 0, "buy_count": 0, "sell_count": 0,
+                "quantity_bought": Decimal("0"), "quantity_sold": Decimal("0"),
+                "gross_buy_value": Decimal("0"), "gross_sell_value": Decimal("0"),
+                "fees": Decimal("0"), "realized_pl": Decimal("0"),
+            })
+            entry["order_count"] += 1
+            entry["fees"] += fees
+            if side == "BUY":
+                buy_count += 1
+                gross_buy += gross
+                entry["buy_count"] += 1
+                entry["quantity_bought"] += quantity
+                entry["gross_buy_value"] += gross
+            else:
+                sell_count += 1
+                gross_sell += gross
+                realized_total += realized
+                entry["sell_count"] += 1
+                entry["quantity_sold"] += quantity
+                entry["gross_sell_value"] += gross
+                entry["realized_pl"] += realized
+                if realized > 0:
+                    wins += 1
+                    gross_profit += realized
+                elif realized < 0:
+                    losses += 1
+                    gross_loss += realized
+                else:
+                    breakeven += 1
+
+        closed_count = sell_count
+        win_rate = (Decimal(wins) / Decimal(closed_count) * Decimal("100")) if closed_count else Decimal("0")
+        equity = Decimal(portfolio["equity"])
+        total_return = _money(equity - self.starting_cash)
+        return_percent = (total_return / self.starting_cash * Decimal("100")) if self.starting_cash else Decimal("0")
+        profit_factor = (_money(gross_profit / abs(gross_loss))) if gross_loss < 0 else None
+        open_quantities = {p["symbol"]: Decimal(p["quantity"]) for p in portfolio["positions"]}
+
+        per_symbol = []
+        for symbol, entry in sorted(symbols.items()):
+            buy_value = _money(entry["gross_buy_value"])
+            sell_value = _money(entry["gross_sell_value"])
+            per_symbol.append({
+                "symbol": symbol,
+                "order_count": entry["order_count"],
+                "buy_count": entry["buy_count"],
+                "sell_count": entry["sell_count"],
+                "quantity_bought": str(_qty(entry["quantity_bought"])),
+                "quantity_sold": str(_qty(entry["quantity_sold"])),
+                "open_quantity": str(open_quantities.get(symbol, Decimal("0"))),
+                "gross_buy_value": str(buy_value),
+                "gross_sell_value": str(sell_value),
+                "gross_turnover": str(_money(buy_value + sell_value)),
+                "fees": str(_money(entry["fees"])),
+                "realized_pl": str(_money(entry["realized_pl"])),
+            })
+
+        return {
+            "mode": "PAPER_TRADING",
+            "starting_cash": str(_money(self.starting_cash)),
+            "cash_balance": portfolio["cash_balance"],
+            "equity": portfolio["equity"],
+            "total_unrealized_pl": portfolio["total_unrealized_pl"],
+            "total_return": str(total_return),
+            "total_return_percent": str(_money(return_percent)),
+            "order_count": len(orders),
+            "buy_count": buy_count,
+            "sell_count": sell_count,
+            "winning_sells": wins,
+            "losing_sells": losses,
+            "breakeven_sells": breakeven,
+            "win_rate_percent": str(_money(win_rate)),
+            "gross_buy_value": str(_money(gross_buy)),
+            "gross_sell_value": str(_money(gross_sell)),
+            "gross_turnover": str(_money(gross_buy + gross_sell)),
+            "total_fees": str(_money(total_fees)),
+            "total_realized_pl": str(_money(realized_total)),
+            "gross_profit": str(_money(gross_profit)),
+            "gross_loss": str(_money(gross_loss)),
+            "profit_factor": str(profit_factor) if profit_factor is not None else None,
+            "per_symbol": per_symbol,
+        }
+
     def export_snapshot(self) -> dict[str, Any]:
         """Export a consistent, versioned JSON backup of the local simulation.
 
