@@ -1,6 +1,6 @@
 from typing import Any
 from fastapi import APIRouter
-from app.main import APP_VERSION
+from app.constants import APP_VERSION
 
 router = APIRouter(prefix="/api/v1/system", tags=["system"])
 

@@ -23,12 +23,7 @@ from finance_engine.engine import FinanceEngine
 from finance_engine.budget import BudgetAnalyzer
 from portfolio.engine import PortfolioEngine
 
-APP_VERSION = "0.1.0"
-DISCLAIMER = (
-    "Educational demo only. Calculations are deterministic projections, not "
-    "financial advice or guarantees. Live market data and account integrations "
-    "are not configured in this offline build."
-)
+from app.constants import APP_VERSION, DISCLAIMER
 
 app = FastAPI(
     title="FinAI",
