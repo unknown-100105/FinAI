@@ -26,7 +26,7 @@ class RetrievedDocument:
     url: Optional[str] = None
 
 
-def _safe_source_url(value: Optional[str]) -> Optional[str:
+def _safe_source_url(value: Optional[str]) -> Optional[str]:
     if not isinstance(value, str):
         return None
     candidate = value.strip()
