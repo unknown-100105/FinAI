@@ -19,7 +19,7 @@ See [Local setup](docs/LOCAL_SETUP.md). Requires Python 3.11 and Node 20.
 - FastAPI docs: `/docs`
 - Health: `/health`
 - Chat: `POST /api/v1/chat`
-- Calculators: `POST /api/v1/finance/emi`, `/sip`, `/compound-interest`
+- Calculators: `POST /api/v1/finance/emi`, `/sip`, `/compound-interest`, `/budget`
 - Portfolio: `POST /api/v1/portfolio/analyze`
 - Paper trading: `GET /api/v1/paper-trading/portfolio`, `GET/POST /api/v1/paper-trading/orders`, `POST /api/v1/paper-trading/reset`
 - Catalogs: `GET /api/v1/resources`, `/api/v1/compliance/catalog`
