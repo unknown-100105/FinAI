@@ -13,7 +13,7 @@ runs without provider API keys and does not fabricate live market or account dat
 - Market/crypto endpoint contracts that clearly report providers as unconfigured
 
 ## Quick start
-Quick launch on Windows 11: run `powershell -ExecutionPolicy Bypass -File .\\scripts\\start-finai.ps1` (it creates the Python virtual environment, installs dependencies, starts the local API and frontend, and opens the app). See [Local setup](docs/LOCAL_SETUP.md). Requires Python 3.11 and Node 20.
+Quick launch on Windows 11: run `powershell -ExecutionPolicy Bypass -File .\scripts\start-finai.ps1` (it creates the Python virtual environment, installs dependencies, starts the local API and frontend, and opens the app). See [Local setup](docs/LOCAL_SETUP.md). Requires Python 3.11 and Node 20.
 
 ## API
 - FastAPI docs: `/docs`
