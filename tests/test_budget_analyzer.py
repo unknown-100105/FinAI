@@ -51,6 +51,8 @@ def test_zero_expenses_are_safe_and_unclassified_categories_rejected():
     assert result["categories"][0]["percent_of_expenses"] == 0
     with pytest.raises(ValueError, match="Unknown expense categories"):
         BudgetAnalyzer.analyze(10000, {"rent": 2000})
+    with pytest.raises(ValueError, match="Unknown expense categories"):
+        BudgetAnalyzer.analyze(10000, {"rent": 2000, 1: 300})
 
 
 @pytest.mark.parametrize("income,expenses,goal", [
