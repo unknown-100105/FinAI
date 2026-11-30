@@ -81,6 +81,7 @@ class CompoundRequest(BaseModel):
 
 
 class BudgetExpenses(BaseModel):
+    model_config = {"extra": "forbid"}
     housing: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
     utilities: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
     groceries: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
@@ -95,6 +96,7 @@ class BudgetExpenses(BaseModel):
 
 
 class BudgetRequest(BaseModel):
+    model_config = {"extra": "forbid"}
     monthly_income: float = Field(gt=0, le=1_000_000_000, allow_inf_nan=False)
     monthly_savings_goal: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
     monthly_expenses: BudgetExpenses = Field(default_factory=BudgetExpenses)
