@@ -48,7 +48,7 @@ CUDA-specific setup. These extras are not needed for the offline API or frontend
 
 ## Verification
 ```powershell
-python -m pytest -q tests/test_api_bootstrap.py tests/test_new_api_routes.py tests/test_route_registration.py tests/test_router_offline.py tests/test_paper_ledger.py tests/test_paper_trading.py tests/test_finance_engine.py tests/test_portfolio_engine.py tests/test_portfolio_service.py tests/test_authority_contract.py tests/test_model_gateway.py tests/test_budget_analyzer.py tests/test_budget_api.py
+python -m pytest -q tests/test_api_bootstrap.py tests/test_new_api_routes.py tests/test_route_registration.py tests/test_router_offline.py tests/test_paper_ledger.py tests/test_paper_trading.py tests/test_finance_engine.py tests/test_portfolio_engine.py tests/test_portfolio_service.py tests/test_authority_contract.py tests/test_model_gateway.py tests/test_budget_analyzer.py tests/test_budget_api.py tests/test_finance_api_validation.py
 cd frontend
 npm run build
 ```
