@@ -4,6 +4,35 @@ export type PaperPosition = {symbol:string;quantity:string;average_cost:string;l
 export type PaperOrder = {order_id:number;created_at:string;symbol:string;side:"BUY"|"SELL";quantity:string;price:string;gross_value:string;fees:string;realized_pl:string};
 export type PaperPortfolio = {mode:string;cash_balance:string;total_market_value:string;equity:string;total_cost_basis:string;total_unrealized_pl:string;positions:PaperPosition[];price_source:string;disclaimer:string};
 
+export type BudgetCategory = {
+  key: string;
+  label: string;
+  expense: number;
+  percent_of_income: number;
+  percent_of_expenses: number;
+  classification: "essential" | "discretionary";
+};
+export type BudgetResult = {
+  status: "DEFICIT" | "BALANCED" | "SURPLUS";
+  monthly_income: number;
+  total_monthly_expenses: number;
+  monthly_surplus: number;
+  savings_rate_percent: number;
+  total_expense_ratio_percent: number;
+  essential_expenses_total: number;
+  essential_expense_ratio_percent: number;
+  discretionary_expenses_total: number;
+  discretionary_expense_ratio_percent: number;
+  debt_payments: number;
+  debt_to_income_percent: number;
+  savings_goal_monthly: number;
+  savings_goal_gap: number;
+  categories: BudgetCategory[];
+  recommendations: string[];
+  xai: Record<string, unknown>;
+  disclaimer: string;
+};
+
 export type APIResponse<T = unknown> = {
   status?: string;
   result?: T;
@@ -33,6 +62,7 @@ export const api = {
   emi: (payload: {principal: number; annual_rate: number; tenure_months: number}) => request<APIResponse>("/api/v1/finance/emi", payload),
   sip: (payload: {monthly_investment: number; annual_return: number; years: number}) => request<APIResponse>("/api/v1/finance/sip", payload),
   compound: (payload: {principal: number; annual_rate: number; years: number; compounding_frequency: number}) => request<APIResponse>("/api/v1/finance/compound-interest", payload),
+  budget: (payload: {monthly_income: number; monthly_savings_goal?: number; monthly_expenses: Record<string, number>}) => request<{status: string; result: BudgetResult; disclaimer: string}>("/api/v1/finance/budget", payload),
   portfolio: (payload: {assets: Array<{name: string; quantity: number; current_price: number; cost_basis?: number}>; periodic_returns?: number[]}) => request<APIResponse>("/api/v1/portfolio/analyze", payload),
   paperPortfolio: () => request<PaperPortfolio>("/api/v1/paper-trading/portfolio"),
   paperOrders: () => request<{orders: PaperOrder[]}>("/api/v1/paper-trading/orders"),
