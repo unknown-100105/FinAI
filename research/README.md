@@ -17,7 +17,7 @@ This folder is the isolated home for research-backed architecture candidates. No
 | Knowledge substrate | Fact, concept, rule, graph, document, temporal stores with common provenance | Query-specific precision, freshness, provenance coverage |
 | Retrieval alternatives | FTS5, FAISS, hybrid/RRF, hierarchy/STAIR, graph, ontology, temporal, direct lookup | Retrieval recall, precision, latency, update cost |
 | Non-LLM reasoning | Deterministic, symbolic, statistical, graph, causal, simulation, optimization | Correctness, calibration, constraint satisfaction, reproducibility |
-| Intelligence routing | Minimum-sufficient pathway; optional LLM escalation | Accuracy/cost/latency trade-offs, safe fallback rate |
+| Intelligence routing | Minimum-sufficient pathway; optional LLM escalation | Accuracy/cost/latency trade-offs, safe fallback rate | Prototype: `research/msi` planner, local-first and capability/budget/latency-aware |
 
 ## Experiment lifecycle
 
