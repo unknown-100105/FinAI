@@ -2,6 +2,8 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import sqlite3
+
 from rag.hybrid_retriever import HybridRetriever
 from scripts import build_rag_index as index_builder
 
@@ -77,3 +79,39 @@ def test_seed_corpus_supports_lexical_rag_without_semantic_model(tmp_path, monke
     sip_result = next(result for result in results if "SIP" in result.title)
     assert sip_result.url.startswith("https://investor.sebi.gov.in/")
     assert "SEBI Investor official reference" in sip_result.source
+
+
+def test_fts_rebuild_is_idempotent_and_tracks_content_updates(tmp_path, monkeypatch):
+    db_path, inserted = _seed_db(tmp_path, monkeypatch)
+    assert inserted == len(_load_seed_records())
+
+    with sqlite3.connect(db_path) as connection:
+        # Rebuilding twice must not duplicate rowids or fail on the existing index.
+        index_builder.rebuild_fts(connection)
+        index_builder.rebuild_fts(connection)
+        assert connection.execute(
+            "SELECT COUNT(*) FROM documents_fts WHERE documents_fts MATCH ?",
+            ("rebuildsentinelterm",),
+        ).fetchone()[0] == 0
+
+        connection.execute(
+            "UPDATE documents SET text = text || ' rebuildsentinelterm' WHERE document_id = ?",
+            ("seed-sip",),
+        )
+        connection.commit()
+        index_builder.rebuild_fts(connection)
+        assert connection.execute(
+            "SELECT COUNT(*) FROM documents_fts WHERE documents_fts MATCH ?",
+            ("rebuildsentinelterm",),
+        ).fetchone()[0] == 1
+
+        connection.execute(
+            "UPDATE documents SET text = replace(text, 'rebuildsentinelterm', '') WHERE document_id = ?",
+            ("seed-sip",),
+        )
+        connection.commit()
+        index_builder.rebuild_fts(connection)
+        assert connection.execute(
+            "SELECT COUNT(*) FROM documents_fts WHERE documents_fts MATCH ?",
+            ("rebuildsentinelterm",),
+        ).fetchone()[0] == 0
