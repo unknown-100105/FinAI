@@ -7,7 +7,7 @@ import {
 import StudyHub from "./components/StudyHub";
 import BudgetPlanner from "./components/BudgetPlanner";
 import KnowledgeSearch from "./components/KnowledgeSearch";
-import { api, type PaperOrder, type PaperPortfolio } from "./api/client";
+import { api, type PaperOrder, type PaperPortfolio, type PaperStatistics } from "./api/client";
 
 type Tab = "overview" | "chat" | "knowledge" | "calculators" | "budget" | "portfolio" | "paper" | "study";
 type Calc = "emi" | "sip" | "compound";
@@ -37,6 +37,7 @@ export default function App() {
   const [portfolioResult, setPortfolioResult] = useState<Record<string, unknown> | null>(null);
   const [portfolioError, setPortfolioError] = useState("");
   const [paperPortfolio, setPaperPortfolio] = useState<PaperPortfolio | null>(null);
+  const [paperStatistics, setPaperStatistics] = useState<PaperStatistics | null>(null);
   const [paperOrders, setPaperOrders] = useState<PaperOrder[]>([]);
   const [paperForm, setPaperForm] = useState<PaperOrderForm>({symbol:"NIFTY",side:"BUY",quantity:"1",price:"100"});
   const [paperError, setPaperError] = useState("");
@@ -51,9 +52,10 @@ export default function App() {
   }, [tab]);
 
   async function refreshPaper() {
-    const [account, orderList] = await Promise.all([api.paperPortfolio(), api.paperOrders()]);
+    const [account, orderList, stats] = await Promise.all([api.paperPortfolio(), api.paperOrders(), api.paperStatistics()]);
     setPaperPortfolio(account);
     setPaperOrders(orderList.orders);
+    setPaperStatistics(stats);
   }
 
   async function placePaperOrder(event: FormEvent) {
@@ -186,7 +188,7 @@ export default function App() {
         {tab==="calculators"&&<section><div className="page-heading"><div><p className="eyebrow">DETERMINISTIC TOOLS</p><h1>Finance calculators</h1><p className="muted">Transparent math with assumptions you control.</p></div><span className="mode-tag"><Calculator size={14}/> Offline</span></div><div className="calculator-card"><div className="calc-tabs">{(["emi","sip","compound"] as Calc[]).map(id=><button key={id} className={calc===id?"selected":""} onClick={()=>{setCalc(id);setCalcResult(null);setCalcError("");}}>{id==="emi"?"Loan EMI":id==="sip"?"SIP projection":"Compound interest"}</button>)}</div><form onSubmit={calculate} className="calc-form">{calc==="emi"&&<><Field label="Loan principal (₹)" value={emiForm.principal} onChange={v=>setEmiForm(f=>({...f,principal:v}))}/><Field label="Annual interest rate (%)" value={emiForm.annual_rate} onChange={v=>setEmiForm(f=>({...f,annual_rate:v}))}/><Field label="Tenure (months)" value={emiForm.tenure_months} onChange={v=>setEmiForm(f=>({...f,tenure_months:v}))}/></>}{calc==="sip"&&<><Field label="Monthly investment (₹)" value={sipForm.monthly_investment} onChange={v=>setSipForm(f=>({...f,monthly_investment:v}))}/><Field label="Assumed annual return (%)" value={sipForm.annual_return} onChange={v=>setSipForm(f=>({...f,annual_return:v}))}/><Field label="Duration (years)" value={sipForm.years} onChange={v=>setSipForm(f=>({...f,years:v}))}/></>}{calc==="compound"&&<><Field label="Principal (₹)" value={compoundForm.principal} onChange={v=>setCompoundForm(f=>({...f,principal:v}))}/><Field label="Annual rate (%)" value={compoundForm.annual_rate} onChange={v=>setCompoundForm(f=>({...f,annual_rate:v}))}/><Field label="Duration (years)" value={compoundForm.years} onChange={v=>setCompoundForm(f=>({...f,years:v}))}/><label className="field"><span>Compounding frequency</span><select value={compoundForm.compounding_frequency} onChange={e=>setCompoundForm(f=>({...f,compounding_frequency:e.target.value}))}><option value="1">Annual</option><option value="2">Half-yearly</option><option value="4">Quarterly</option><option value="12">Monthly</option><option value="365">Daily</option></select></label></>}<button className="primary-button calculate-button" type="submit"><Calculator size={16}/> Calculate projection</button></form>{calcError&&<div className="error-banner">{calcError}</div>}{calcResult&&<CalculatorResults calc={calc} result={calcResult}/>}<p className="disclaimer-text">Projections assume constant inputs. Actual returns, rates, fees, taxes and lender terms can differ.</p></div></section>}
         {tab==="budget"&&<BudgetPlanner/>}
         {tab==="portfolio"&&<section><div className="page-heading"><div><p className="eyebrow">HOLDINGS ANALYSIS</p><h1>Portfolio workspace</h1><p className="muted">Add your holdings manually. FinAI uses only the values you enter.</p></div><span className="mode-tag"><Wallet size={14}/> No live prices</span></div><div className="portfolio-layout"><div className="panel"><h2>Add holding</h2><form className="position-form" onSubmit={addPosition}><Field label="Asset / ticker" value={positionForm.name} onChange={v=>setPositionForm(f=>({...f,name:v}))} placeholder="e.g. NIFTY ETF" inputType="text"/><Field label="Quantity" value={positionForm.quantity} onChange={v=>setPositionForm(f=>({...f,quantity:v}))}/><Field label="Current price (₹)" value={positionForm.current_price} onChange={v=>setPositionForm(f=>({...f,current_price:v}))}/><Field label="Total cost basis (₹, optional)" value={positionForm.cost_basis} onChange={v=>setPositionForm(f=>({...f,cost_basis:v}))}/><button className="secondary-button" type="submit"><Plus size={15}/> Add holding</button></form></div><div className="panel holdings-panel"><div className="panel-title-row"><h2>Your holdings</h2><button className="text-button" onClick={()=>{setPortfolioRows([]);setPortfolioResult(null);}} disabled={!portfolioRows.length}>Clear all</button></div>{portfolioRows.length===0?<div className="empty-state"><Wallet size={22}/><p>No holdings yet</p><span>Add assets to analyze allocation and concentration.</span></div>:<div className="holdings-list">{portfolioRows.map((row,index)=><div className="holding-row" key={index}><div><strong>{row.name}</strong><span>{row.quantity} units · {currency(row.current_price)} each</span></div><strong>{currency(row.quantity*row.current_price)}</strong><button className="icon-button" onClick={()=>{setPortfolioRows(rows=>rows.filter((_,i)=>i!==index));setPortfolioResult(null);}} aria-label="Remove holding"><X size={15}/></button></div>)}</div>}<button className="primary-button analyze-button" onClick={analyzePortfolio} disabled={!portfolioRows.length}><BarChart3 size={16}/> Analyze portfolio</button>{portfolioError&&<div className="error-banner">{portfolioError}</div>}</div></div>{portfolioResult&&<PortfolioSummary data={portfolioResult}/>}<p className="disclaimer-text">This is a calculation based on your inputs only. No live quotes, personalized advice, or trade execution.</p></section>}
-        {tab==="paper"&&<PaperTrading portfolio={paperPortfolio} orders={paperOrders} form={paperForm} onFormChange={changePaperField} onSubmit={placePaperOrder} onReset={resetPaper} error={paperError} busy={paperBusy}/>}
+        {tab==="paper"&&<PaperTrading portfolio={paperPortfolio} statistics={paperStatistics} orders={paperOrders} form={paperForm} onFormChange={changePaperField} onSubmit={placePaperOrder} onReset={resetPaper} error={paperError} busy={paperBusy}/>}
         {tab==="study"&&<StudyHub/>}
       </div>
     </main>
@@ -218,6 +220,7 @@ function PortfolioSummary({data}:{data:Record<string,unknown>}) {
 
 type PaperTradingProps = {
   portfolio: PaperPortfolio | null;
+  statistics: PaperStatistics | null;
   orders: PaperOrder[];
   form: PaperOrderForm;
   onFormChange: (key:keyof PaperOrderForm,value:string) => void;
@@ -226,7 +229,7 @@ type PaperTradingProps = {
   error: string;
   busy: boolean;
 };
-function PaperTrading({portfolio,orders,form,onFormChange,onSubmit,onReset,error,busy}:PaperTradingProps) {
+function PaperTrading({portfolio,statistics,orders,form,onFormChange,onSubmit,onReset,error,busy}:PaperTradingProps) {
   return <section className="paper-page">
     <div className="page-heading"><div><p className="eyebrow">SIMULATED ORDERS ONLY</p><h1>Paper trading</h1><p className="muted">Practice order flows with a local cash ledger. Entered prices are simulation inputs, never live quotes.</p></div><span className="mode-tag"><Coins size={14}/> Simulation</span></div>
     <div className="paper-account-grid">
@@ -245,6 +248,18 @@ function PaperTrading({portfolio,orders,form,onFormChange,onSubmit,onReset,error
       </form>{error&&<div className="error-banner">{error}</div>}<button className="text-button paper-reset" onClick={onReset} disabled={busy}>Reset simulation account</button></div>
       <div className="panel"><div className="panel-title-row"><h2>Positions</h2><span className="muted">{portfolio?.positions.length??0} symbols</span></div>{portfolio?.positions.length? <div className="table-wrap"><table><thead><tr><th>Symbol</th><th>Qty</th><th>Avg. cost</th><th>Last fill</th><th>Unrealized</th></tr></thead><tbody>{portfolio.positions.map(p=><tr key={p.symbol}><td>{p.symbol}</td><td>{p.quantity}</td><td>{currency(Number(p.average_cost))}</td><td>{currency(Number(p.last_simulated_price))}</td><td>{currency(Number(p.unrealized_pl))}</td></tr>)}</tbody></table></div>:<div className="empty-state"><Wallet size={22}/><p>No paper positions yet</p><span>Simulate a buy order to populate the ledger.</span></div>}</div>
     </div>
+    {statistics&&<div className="panel paper-stats-panel">
+      <div className="panel-title-row"><h2>Performance statistics</h2><span className="muted">{statistics.order_count} orders · all history</span></div>
+      <div className="result-grid">
+        <div className="result-tile"><span>Total realized P/L</span><strong>{currency(Number(statistics.total_realized_pl))}</strong></div>
+        <div className="result-tile"><span>Fees paid</span><strong>{currency(Number(statistics.total_fees))}</strong></div>
+        <div className="result-tile"><span>Sell-order win rate</span><strong>{Number(statistics.win_rate_percent).toFixed(2)}%</strong></div>
+        <div className="result-tile"><span>Profit factor</span><strong>{statistics.profit_factor??"—"}</strong></div>
+      </div>
+      <p className="muted">Net equity return: {currency(Number(statistics.total_return))} ({Number(statistics.total_return_percent).toFixed(2)}%) · Gross turnover: {currency(Number(statistics.gross_turnover))} · {statistics.winning_sells} winning / {statistics.losing_sells} losing sells</p>
+      <div className="panel-title-row"><h3>Per-symbol totals</h3></div>
+      {statistics.per_symbol.length?<div className="table-wrap"><table><thead><tr><th>Symbol</th><th>Orders</th><th>Open qty</th><th>Buy value</th><th>Sell value</th><th>Fees</th><th>Realized P/L</th></tr></thead><tbody>{statistics.per_symbol.map(item=><tr key={item.symbol}><td>{item.symbol}</td><td>{item.order_count}</td><td>{item.open_quantity}</td><td>{currency(Number(item.gross_buy_value))}</td><td>{currency(Number(item.gross_sell_value))}</td><td>{currency(Number(item.fees))}</td><td>{currency(Number(item.realized_pl))}</td></tr>)}</tbody></table></div>:<div className="empty-state"><Activity size={22}/><p>No completed simulation activity</p></div>}
+    </div>}
     <div className="panel paper-orders-panel"><div className="panel-title-row"><h2>Order history</h2><div style={{display:"flex",alignItems:"center",gap:10}}><span className="muted">Latest {orders.length} fills</span><a className="secondary-button" style={{padding:"6px 9px",textDecoration:"none"}} href={api.paperExportUrl()} download="finai-paper-trading-backup.json">Export backup</a></div></div>{orders.length? <div className="table-wrap"><table><thead><tr><th>Order</th><th>Symbol</th><th>Side</th><th>Quantity</th><th>Fill</th><th>Fees</th><th>Realized P/L</th></tr></thead><tbody>{orders.map(order=><tr key={order.order_id}><td>#{order.order_id}</td><td>{order.symbol}</td><td><span className={order.side==="BUY"?"side-buy":"side-sell"}>{order.side}</span></td><td>{order.quantity}</td><td>{currency(Number(order.price))}</td><td>{currency(Number(order.fees))}</td><td>{currency(Number(order.realized_pl))}</td></tr>)}</tbody></table></div>:<div className="empty-state"><Activity size={22}/><p>No orders yet</p><span>Your simulated order history will appear here.</span></div>}</div>
     <p className="disclaimer-text">{portfolio?.disclaimer??"Local-only paper trading simulation. No brokerage connection or real money."}</p>
   </section>;
