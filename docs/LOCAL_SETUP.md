@@ -122,6 +122,22 @@ For CUDA, install a CUDA-enabled PyTorch build compatible with your driver befor
 installing the embedding runtime. The default device policy is auto; use
 `FINAI_EMBEDDING_DEVICE=cpu` to force CPU or `cuda` to require CUDA.
 
+### Refresh only the FTS5 search index
+
+If you have already imported or edited documents in the SQLite database and need
+to refresh the search index without deleting or re-importing the corpus, run:
+
+```powershell
+python scripts/rebuild_rag_fts.py
+```
+
+The command supports a custom database path with `--db <path>` (or the
+`FINAI_RAG_DB_PATH` environment variable). It validates that the database contains
+the required tables, rebuilds the external-content FTS5 index in a transaction,
+and leaves the `documents` rows unchanged. It is safe to run repeatedly. The
+normal `build_rag_index.py` command remains a full corpus rebuild workflow and
+may delete the existing database after confirmation.
+
 ## Optional RAG verification
 When the retrieval extras are installed:
 ```powershell
