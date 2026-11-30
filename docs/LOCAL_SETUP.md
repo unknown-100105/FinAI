@@ -5,7 +5,15 @@
 - Node.js 20+
 - Git
 
-## One-command Windows launch\nFrom the repository root in PowerShell:\n\n```powershell\npowershell -ExecutionPolicy Bypass -File .\scripts\start-finai.ps1\n```\nThe script installs core dependencies when needed, starts the backend and frontend on loopback, and opens the frontend. If a local API/frontend is already healthy it reuses it; conflicting ports are reported. This launcher has a Windows parser check in CI but still needs a real Windows runtime smoke test.\n\n## Start the backend manually
+## One-command Windows launch
+From the repository root in PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\start-finai.ps1
+```
+The script installs core dependencies when needed, starts the backend and frontend on loopback, and opens the frontend. If a local API/frontend is already healthy it reuses it; conflicting ports are reported. This launcher has a Windows parser check in CI but still needs a real Windows runtime smoke test.
+
+## Start the backend manually
 From the repository root:
 
 ```powershell
@@ -41,7 +49,10 @@ Open http://localhost:5173. If the backend is hosted elsewhere, create
 - No real bank accounts, card operations, payments or trade execution are exposed
   by this demo API.
 
-## Monthly budget analysis\n`POST /api/v1/finance/budget` accepts `monthly_income`, an optional `monthly_savings_goal`, and a `monthly_expenses` object with categories (`housing`, `utilities`, `groceries`, `transport`, `healthcare`, `insurance`, `debt_payments`, `education`, `entertainment`, `subscriptions`, `other`). It returns cash-flow surplus/deficit, expense and savings ratios, essential/discretionary totals, debt-to-income, a category breakdown and transparent heuristic insights. All inputs are user-supplied; no data is saved. The budgeting thresholds are guidelines, not personalized advice.\n\n## Optional dependency groups
+## Monthly budget analysis
+`POST /api/v1/finance/budget` accepts `monthly_income`, an optional `monthly_savings_goal`, and a `monthly_expenses` object with categories (`housing`, `utilities`, `groceries`, `transport`, `healthcare`, `insurance`, `debt_payments`, `education`, `entertainment`, `subscriptions`, `other`). It returns cash-flow surplus/deficit, expense and savings ratios, essential/discretionary totals, debt-to-income, a category breakdown and transparent heuristic insights. All inputs are user-supplied; no data is saved. The budgeting thresholds are guidelines, not personalized advice.
+
+## Optional dependency groups
 `requirements-rag.txt` installs the CPU FAISS retrieval stack.
 `requirements-ml.txt` is for local model training/inference and may require
 CUDA-specific setup. These extras are not needed for the offline API or frontend.
