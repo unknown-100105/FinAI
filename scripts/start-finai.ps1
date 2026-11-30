@@ -10,7 +10,14 @@ Write-Host "Repository: $Root"
 if (-not (Test-Path $PythonExe)) {
     if (Get-Command py -ErrorAction SilentlyContinue) {
         & py -3.11 -m venv $Venv
-        if ($LASTEXITCODE -ne 0) { throw "Could not create the Python 3.11 virtual environment. Install Python 3.11 and retry." }
+        if ($LASTEXITCODE -ne 0) {
+            if (Get-Command python -ErrorAction SilentlyContinue) {
+                $version = & python -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"
+                if ([version]$version -lt [version]"3.11") { throw "Python 3.11 or newer is required." }
+                & python -m venv $Venv
+                if ($LASTEXITCODE -ne 0) { throw "Could not create the virtual environment." }
+            } else { throw "Could not create the Python 3.11 virtual environment. Install Python 3.11 and retry." }
+        }
     } elseif (Get-Command python -ErrorAction SilentlyContinue) {
         $version = & python -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"
         if ([version]$version -lt [version]"3.11") { throw "Python 3.11 or newer is required." }
@@ -26,14 +33,12 @@ if ($LASTEXITCODE -ne 0) { throw "Backend dependencies failed to install." }
 
 $Npm = (Get-Command npm.cmd -ErrorAction SilentlyContinue).Source
 if (-not $Npm) { throw "Node.js 20+ and npm.cmd are required." }
-if (-not (Test-Path (Join-Path $Frontend "node_modules"))) {
-    Push-Location $Frontend
-    try {
-        & $Npm install
-        if ($LASTEXITCODE -ne 0) { throw "Frontend dependencies failed to install." }
-    } finally {
-        Pop-Location
-    }
+Push-Location $Frontend
+try {
+    & $Npm install
+    if ($LASTEXITCODE -ne 0) { throw "Frontend dependencies failed to install." }
+} finally {
+    Pop-Location
 }
 
 $BackendReady = $false
