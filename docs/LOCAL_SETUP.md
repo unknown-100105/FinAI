@@ -53,6 +53,17 @@ Open http://localhost:5173. If the backend is hosted elsewhere, create
 - No real bank accounts, card operations, payments or trade execution are exposed
   by this demo API.
 
+## Paper-trading backup export
+
+From the Paper Trading workspace, use **Export backup** to download a versioned
+JSON snapshot. The same download is available at
+`GET /api/v1/paper-trading/export`. It contains the simulator account summary
+and complete order history (not only the most recent 200 orders), with a UTC
+export timestamp. It does not include the database path, provider secrets, or
+real account information. Import/restore is not implemented yet; keep a copy of
+the original SQLite database before resetting the simulator if you need a full
+local recovery path.
+
 ## Local API rate limit
 
 The local API applies a process-local sliding-window limit to mutating `/api/` requests by direct client IP (default: 120 requests per minute). It does not trust `X-Forwarded-For`. Set `FINAI_RATE_LIMIT_PER_MINUTE=0` to disable for a local development session, or change it to a non-negative integer to adjust the threshold. This is a development safety guard, not a distributed production rate limiter; deployments behind proxies need a trusted-proxy-aware gateway or rate-limiting service.

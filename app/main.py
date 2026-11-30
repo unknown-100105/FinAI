@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from typing import Any, Literal, Optional
 
 from fastapi import FastAPI, Query, HTTPException
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.rate_limit import LocalRateLimitMiddleware, configured_requests_per_minute
 from pydantic import BaseModel, Field, FiniteFloat
@@ -402,6 +403,17 @@ def paper_portfolio() -> dict[str, Any]:
 @app.get("/api/v1/paper-trading/orders")
 def paper_orders(limit: int = Query(default=50, ge=1, le=200)) -> dict[str, Any]:
     return {"orders": get_paper_ledger().orders(limit)}
+
+
+@app.get("/api/v1/paper-trading/export")
+def paper_export() -> JSONResponse:
+    snapshot = get_paper_ledger().export_snapshot()
+    return JSONResponse(
+        content=snapshot,
+        headers={
+            "Content-Disposition": 'attachment; filename="finai-paper-trading-backup.json"'
+        },
+    )
 
 
 @app.post("/api/v1/paper-trading/orders")

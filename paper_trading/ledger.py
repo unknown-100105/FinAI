@@ -210,6 +210,33 @@ class PaperTradingLedger:
             rows = con.execute("SELECT * FROM paper_orders ORDER BY order_id DESC LIMIT ?", (limit,)).fetchall()
         return [dict(row) for row in rows]
 
+    def export_snapshot(self) -> dict[str, Any]:
+        """Export a versioned JSON-friendly backup of the local simulation.
+
+        This includes every order, not only the UI's paginated recent-order view.
+        It contains no broker credentials or database filesystem path.
+        """
+        account_snapshot = self.portfolio()
+        with self._connect() as con:
+            rows = con.execute(
+                "SELECT order_id, created_at, symbol, side, quantity, price, gross_value, fees, realized_pl "
+                "FROM paper_orders ORDER BY order_id ASC"
+            ).fetchall()
+        order_history = [dict(row) for row in rows]
+        return {
+            "format": "finai.paper-trading-backup",
+            "schema_version": 1,
+            "exported_at_utc": datetime.now(timezone.utc).isoformat(),
+            "account": account_snapshot,
+            "order_history": order_history,
+            "order_count": len(order_history),
+            "notes": [
+                "Paper-trading simulation only; no real funds or broker activity.",
+                "Prices are simulated order inputs, not live market quotes.",
+                "Restore/import is not supported by this backup format yet.",
+            ],
+        }
+
     def reset(self) -> dict[str, Any]:
         with self._connect() as con:
             con.execute("BEGIN IMMEDIATE")
