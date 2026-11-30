@@ -53,9 +53,19 @@ Open http://localhost:5173. If the backend is hosted elsewhere, create
 `POST /api/v1/finance/budget` accepts `monthly_income`, an optional `monthly_savings_goal`, and a `monthly_expenses` object with categories (`housing`, `utilities`, `groceries`, `transport`, `healthcare`, `insurance`, `debt_payments`, `education`, `entertainment`, `subscriptions`, `other`). It returns cash-flow surplus/deficit, expense and savings ratios, essential/discretionary totals, debt-to-income, a category breakdown and transparent heuristic insights. All inputs are user-supplied; no data is saved. The budgeting thresholds are guidelines, not personalized advice.
 
 ## Optional dependency groups
-`requirements-rag.txt` installs the CPU FAISS retrieval stack.
+`requirements-rag.txt` installs the CPU FAISS retrieval stack used by lexical/hybrid retrieval tests.
+`requirements-embeddings.txt` adds the Sentence Transformers runtime for Qwen semantic embeddings.
 `requirements-ml.txt` is for local model training/inference and may require
 CUDA-specific setup. These extras are not needed for the offline API or frontend.
+
+For semantic RAG, the embedding runtime and model weights must be installed/downloaded.
+The embedding device defaults to automatic selection: CUDA is used when PyTorch
+reports it available; otherwise CPU is selected. Set `FINAI_EMBEDDING_DEVICE=cpu`
+to force CPU, or `cuda` to explicitly require CUDA. If the optional embedding
+runtime, model, or FAISS index cannot be loaded, the retriever falls back to
+FTS5 lexical retrieval when the database and FTS index are present. Responses
+label that mode as `lexical_rrf` and include a warning; it is not reported as
+hybrid semantic retrieval.
 
 ## Verification
 ```powershell
