@@ -15,6 +15,7 @@ from typing import Any, Literal, Optional
 
 from fastapi import FastAPI, Query, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from app.rate_limit import LocalRateLimitMiddleware, configured_requests_per_minute
 from pydantic import BaseModel, Field, FiniteFloat
 from paper_trading.ledger import PaperTradingLedger, LedgerError
 
@@ -46,6 +47,11 @@ extra_origins = [
     for origin in __import__("os").environ.get("FINAI_ALLOWED_ORIGINS", "").split(",")
     if origin.strip()
 ]
+app.add_middleware(
+    LocalRateLimitMiddleware,
+    limit=configured_requests_per_minute(),
+)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(dict.fromkeys(origins + extra_origins)),
