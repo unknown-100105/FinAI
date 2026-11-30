@@ -47,7 +47,7 @@ class TaskProfile:
             raise TypeError("required_capabilities must be a collection, not a string")
         normalized = frozenset(self.required_capabilities)
         if not normalized or any(not isinstance(c, str) or not c.strip() for c in normalized):
-            raise Value ValueError("required_capabilities must contain non-empty strings")
+            raise ValueError("required_capabilities must contain non-empty strings")
         object.__setattr__(self, "required_capabilities", normalized)
         if not isinstance(self.allow_cloud, bool) or not isinstance(self.safety_sensitive, bool):
             raise TypeError("allow_cloud and safety_sensitive must be bool")
