@@ -53,7 +53,7 @@ def build_test_database(tmp_path: Path):
             "",
             "",
             "2025-01-01",
-            "",
+            "https://example.org/loan-guide",
             "Home loan interest rates affect monthly repayment.",
             "",
             "",
@@ -68,7 +68,7 @@ def build_test_database(tmp_path: Path):
             "",
             "",
             "2025-01-02",
-            "",
+            "javascript:alert(1)",
             "UPI fraud detection and transaction security.",
             "",
             "",
@@ -196,6 +196,7 @@ def test_fts_search(tmp_path):
     assert results
     assert results[0]["document_id"] == 1
     assert "Home Loan Interest" in results[0]["title"]
+    assert results[0]["url"] == "https://example.org/loan-guide"
 
 
 def test_semantic_search(tmp_path):
@@ -223,6 +224,7 @@ def test_semantic_search(tmp_path):
     assert results
     assert results[0]["document_id"] == 1
     assert results[0]["score"] > 0.9
+    assert results[0]["url"] == "https://example.org/loan-guide"
 
 
 def test_hybrid_retrieval_merges_results(tmp_path):
@@ -256,6 +258,8 @@ def test_hybrid_retrieval_merges_results(tmp_path):
     ]
 
     assert 1 in ids
+    assert any(result.document_id == 1 and result.url == "https://example.org/loan-guide" for result in results)
+    assert all(result.url is None or result.url.startswith("https://") for result in results)
 
     for result in results:
         assert result.fused_score > 0
