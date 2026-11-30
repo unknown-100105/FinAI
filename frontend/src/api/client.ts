@@ -58,6 +58,7 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
 
 export const api = {
   health: () => request<{status: string; mode: string; version: string}>("/health"),
+  knowledgeSearch: (payload: {query: string; top_k?: number}) => request<KnowledgeSearchResponse>("/api/v1/knowledge/search", payload),
   chat: (text: string, language = "English") => request<APIResponse>("/api/v1/chat", {text, language}),
   emi: (payload: {principal: number; annual_rate: number; tenure_months: number}) => request<APIResponse>("/api/v1/finance/emi", payload),
   sip: (payload: {monthly_investment: number; annual_return: number; years: number}) => request<APIResponse>("/api/v1/finance/sip", payload),
@@ -69,4 +70,27 @@ export const api = {
   paperOrder: (payload: {symbol: string; side: "BUY"|"SELL"; quantity: number; price: number}) => request<{status: string; order: PaperOrder; portfolio: PaperPortfolio}>("/api/v1/paper-trading/orders", payload),
   paperReset: (confirm: boolean) => request<{status: string; cash_balance: string; message: string}>("/api/v1/paper-trading/reset", {confirm}),
 
+};
+
+export type KnowledgeDocument = {
+  document_id: number;
+  title: string;
+  source: string;
+  date: string;
+  url?: string | null;
+  text: string;
+  lexical_score?: number | null;
+  semantic_score?: number | null;
+  fused_score: number;
+  retrieval_method: string;
+  retrieval_warning?: string | null;
+};
+export type KnowledgeSearchResponse = {
+  status: "RETRIEVED" | "NO_EVIDENCE";
+  query: string;
+  retrieval_method: string;
+  retrieval_warning?: string | null;
+  evidence_count: number;
+  documents: KnowledgeDocument[];
+  disclaimer: string;
 };
