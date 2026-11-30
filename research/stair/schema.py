@@ -22,19 +22,33 @@ class LeafSection:
 
 
 def validate_toc(nodes: Iterable[TocNode]) -> None:
+    """Validate a tree before flattening it into leaf retrieval targets."""
     seen: set[str] = set()
     active: set[int] = set()
 
     def walk(node: TocNode) -> None:
         if not isinstance(node, TocNode):
-            raise Type TypeError("ToC entries must be TocNode instances")
+            raise TypeError("ToC entries must be TocNode instances")
+
         marker = id(node)
         if marker in active:
             raise ValueError("ToC contains a cycle")
+
+        if not isinstance(node.node_id, str):
+            raise TypeError("ToC node IDs must be strings")
+        if not isinstance(node.title, str):
+            raise TypeError("ToC titles must be strings")
+        if not isinstance(node.content_excerpt, str):
+            raise TypeError("ToC content excerpts must be strings")
+        if not isinstance(node.children, tuple):
+            raise TypeError("ToC children must be a tuple")
         if not node.node_id.strip() or not node.title.strip():
             raise ValueError("ToC node IDs and titles must be non-empty")
+        if node.node_id != node.node_id.strip():
+            raise ValueError("ToC node IDs must not have surrounding whitespace")
         if node.node_id in seen:
             raise ValueError(f"Duplicate ToC node ID: {node.node_id}")
+
         seen.add(node.node_id)
         active.add(marker)
         for child in node.children:
