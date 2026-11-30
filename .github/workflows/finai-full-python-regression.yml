@@ -14,8 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
           cache: pip
@@ -27,7 +27,7 @@ jobs:
         run: python -m pytest -q tests finai/tests research/semantic_ir/tests research/stair/tests research/msi/tests --junitxml=full-suite-results.xml
       - name: Upload regression report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: finai-full-python-regression-report
           path: full-suite-results.xml
