@@ -72,7 +72,7 @@ class BudgetAnalyzer:
 
         if not isinstance(monthly_expenses, Mapping):
             raise ValueError("Monthly expenses must be a category mapping.")
-        unknown = sorted(str(key) for key in monthly_expenses if key not in CATEGORY_ORDER
+        unknown = sorted(str(key) for key in monthly_expenses if key not in CATEGORY_ORDER)
         if unknown:
             raise ValueError("Unknown expense categories: " + ", ".join(unknown))
 
