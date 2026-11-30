@@ -70,6 +70,10 @@ class MinimumSufficientIntelligenceTests(unittest.TestCase):
             TaskProfile(frozenset({"generation"}), max_cost_units=-1)
         with self.assertRaises(TypeError):
             select_route(TaskProfile(frozenset({"generation"})), routes=(object(),))
+        with self.assertRaises(ValueError):
+            TaskProfile(frozenset({" "}))
+        with self.assertRaises(ValueError):
+            RouteSpec("bad_cost", frozenset({"generation"}), 1.5, 5, True)
 
 
 if __name__ == "__main__":
