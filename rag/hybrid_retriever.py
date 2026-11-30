@@ -34,11 +34,16 @@ def _safe_source_url(value: Optional[str]) -> Optional[str]:
         return None
     try:
         parsed = urlsplit(candidate)
+        hostname = parsed.hostname
+        # Accessing .port validates malformed ports and range boundaries.
+        parsed_port = parsed.port
     except ValueError:
         return None
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+    if parsed.scheme not in {"http", "https"} or not hostname:
         return None
     if parsed.username or parsed.password:
+        return None
+    if parsed_port is not None and not (1 <= parsed_port <= 65535):
         return None
     return candidate
 
