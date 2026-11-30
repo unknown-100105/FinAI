@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from paper_trading.ledger import PaperTradingLedger, LedgerError
 
 from finance_engine.engine import FinanceEngine
+from finance_engine.budget import BudgetAnalyzer
 from portfolio.engine import PortfolioEngine
 
 APP_VERSION = "0.1.0"
@@ -77,6 +78,26 @@ class CompoundRequest(BaseModel):
     annual_rate: float = Field(ge=0, le=100)
     years: int = Field(gt=0, le=100)
     compounding_frequency: Literal[1, 2, 4, 12, 365] = 12
+
+
+class BudgetExpenses(BaseModel):
+    housing: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    utilities: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    groceries: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    transport: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    healthcare: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    insurance: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    debt_payments: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    education: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    entertainment: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    subscriptions: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    other: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+
+
+class BudgetRequest(BaseModel):
+    monthly_income: float = Field(gt=0, le=1_000_000_000, allow_inf_nan=False)
+    monthly_savings_goal: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
+    monthly_expenses: BudgetExpenses = Field(default_factory=BudgetExpenses)
 
 
 class PortfolioPosition(BaseModel):
@@ -278,6 +299,16 @@ def calculate_sip(payload: SIPRequest) -> dict[str, Any]:
 def calculate_compound(payload: CompoundRequest) -> dict[str, Any]:
     result = FinanceEngine.calculate_compound_interest(payload.principal, payload.annual_rate, payload.years, payload.compounding_frequency)
     return {"status": "CALCULATED", "result": asdict(result), "disclaimer": DISCLAIMER}
+
+
+@app.post("/api/v1/finance/budget")
+def analyze_budget(payload: BudgetRequest) -> dict[str, Any]:
+    result = BudgetAnalyzer.analyze(
+        payload.monthly_income,
+        payload.monthly_expenses.model_dump(),
+        payload.monthly_savings_goal,
+    )
+    return {"status": "ANALYZED", "result": result, "disclaimer": result["disclaimer"]}
 
 
 @app.post("/api/v1/portfolio/analyze")
