@@ -1,8 +1,8 @@
 import json
-import sqlite3
 from pathlib import Path
 
 from rag.hybrid_retriever import HybridRetriever
+from scripts import build_rag_index as index_builder
 
 ROOT = Path(__file__).resolve().parents[1]
 SEED_FILE = ROOT / "data" / "rag_seed_corpus.jsonl"
@@ -16,49 +16,15 @@ def _load_seed_records():
     ]
 
 
-def _seed_db(tmp_path, records):
+def _seed_db(tmp_path, monkeypatch):
     db_path = tmp_path / "seed.db"
-    with sqlite3.connect(db_path) as con:
-        con.execute("""
-            CREATE TABLE documents (
-                id INTEGER PRIMARY KEY,
-                source TEXT,
-                document_id TEXT,
-                chunk_id TEXT,
-                title TEXT,
-                company TEXT,
-                ticker TEXT,
-                exchange TEXT,
-                date TEXT,
-                url TEXT,
-                text TEXT,
-                sentiment TEXT,
-                summary TEXT
-            )
-        """)
-        con.execute("""
-            CREATE VIRTUAL TABLE documents_fts
-            USING fts5(text, content='documents', content_rowid='id')
-        """)
-        con.executemany(
-            """
-            INSERT INTO documents(
-                source, document_id, chunk_id, title, company, ticker, exchange,
-                date, url, text, sentiment, summary
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            [
-                (
-                    record["source"], record["document_id"], record["chunk_id"],
-                    record["title"], record["company"], record["ticker"],
-                    record["exchange"], record["date"], record["url"],
-                    record["text"], record["sentiment"], record["summary"],
-                )
-                for record in records
-            ],
-        )
-        con.execute("INSERT INTO documents_fts(rowid, text) SELECT id, text FROM documents")
-    return db_path
+    monkeypatch.setattr(index_builder, "RAG_DIR", tmp_path / "rag")
+    monkeypatch.setattr(index_builder, "DB_FILE", db_path)
+    connection = index_builder.create_database()
+    inserted = index_builder.insert_file(connection, SEED_FILE)
+    index_builder.rebuild_fts(connection)
+    connection.close()
+    return db_path, inserted
 
 
 def test_seed_corpus_has_unique_ids_and_required_fields():
@@ -68,11 +34,14 @@ def test_seed_corpus_has_unique_ids_and_required_fields():
     assert all(required <= record.keys() for record in records)
     assert len({record["document_id"] for record in records}) == len(records)
     assert all(record["text"].strip() for record in records)
+    assert SEED_FILE in index_builder.INPUT_FILES
 
 
-def test_seed_corpus_supports_lexical_rag_without_semantic_model(tmp_path):
+def test_seed_corpus_supports_lexical_rag_without_semantic_model(tmp_path, monkeypatch):
     records = _load_seed_records()
-    db_path = _seed_db(tmp_path, records)
+    db_path, inserted = _seed_db(tmp_path, monkeypatch)
+    assert inserted == len(records)
+
     retriever = HybridRetriever(
         db_path=db_path,
         faiss_index_path=tmp_path / "missing.faiss",
