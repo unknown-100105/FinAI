@@ -269,12 +269,11 @@ class FinAIHybridEngine:
                     generate_response
                     and calculation["status"] == "CALCULATED"
                 ):
-                    from llm.response_service import ResponseService
-
-                    service = (
-                        self.response_service
-                        or ResponseService()
-                    )
+                    if self.response_service is None:
+                        from llm.response_service import ResponseService
+                        service = ResponseService()
+                    else:
+                        service = self.response_service
 
                     response_result = service.generate(
                         user_text=user_text,
