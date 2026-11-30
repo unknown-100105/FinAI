@@ -59,7 +59,7 @@ def test_zero_expenses_are_safe_and_unclassified_categories_rejected():
     (10000, {"groceries": -1}, 0),
     (10000, {"groceries": "NaN"}, 0),
     (10000, {}, "Infinity"),
-    (10000, {}, -5),
+    (10000, {}, -5),\n    (1_000_000_001, {}, 0),\n    (10000, {"housing": 1_000_000_001}, 0),
 ])
 def test_budget_rejects_invalid_values(income, expenses, goal):
     with pytest.raises(ValueError):
