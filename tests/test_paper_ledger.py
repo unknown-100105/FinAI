@@ -96,3 +96,28 @@ def test_statistics_summarize_full_history_and_sell_win_rate(tmp_path):
     assert stats["per_symbol"][0]["quantity_bought"] == "15.00000000"
     assert stats["per_symbol"][0]["quantity_sold"] == "6.00000000"
     assert stats["per_symbol"][0]["open_quantity"] == "9.00000000"
+
+
+def test_statistics_empty_account_has_safe_zero_denominators(tmp_path):
+    ledger = PaperTradingLedger(tmp_path / "empty-statistics.sqlite3", starting_cash=25000)
+    stats = ledger.statistics()
+    assert stats["order_count"] == 0
+    assert stats["sell_count"] == 0
+    assert stats["win_rate_percent"] == "0.00"
+    assert stats["profit_factor"] is None
+    assert stats["gross_turnover"] == "0.00"
+    assert stats["total_return"] == "0.00"
+    assert stats["total_return_percent"] == "0.00"
+    assert stats["per_symbol"] == []
+
+
+def test_statistics_count_all_orders_not_recent_order_page(tmp_path):
+    ledger = PaperTradingLedger(tmp_path / "long-statistics.sqlite3", starting_cash=1000)
+    for _ in range(205):
+        ledger.place_order("ABC", "BUY", 1, 1)
+    stats = ledger.statistics()
+    assert stats["order_count"] == 205
+    assert stats["buy_count"] == 205
+    assert stats["gross_buy_value"] == "205.00"
+    assert stats["per_symbol"][0]["order_count"] == 205
+    assert stats["per_symbol"][0]["open_quantity"] == "205.00000000"
