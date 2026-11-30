@@ -22,14 +22,14 @@ class RouteSpec:
     local_only: bool
 
     def __post_init__(self) -> None:
-        if not self.route_id or not self.route_id.strip():
+        if not isinstance(self.route_id, str) or not self.route_id.strip():
             raise ValueError("route_id must be non-empty")
         if not isinstance(self.capabilities, frozenset) or not self.capabilities:
             raise ValueError("capabilities must be a non-empty frozenset")
-        if any(not isinstance(c, str) or not c.strip() for c in self.capabilities):
-            raise ValueError("capabilities must be non-empty strings")
-        if self.cost_units < 0 or self.latency_ms < 0:
-            raise ValueError("cost and latency estimates must be non-negative")
+        if any(not isinstance(c, str) or not c.strip() or c != c.strip() for c in self.capabilities):
+            raise ValueError("capabilities must be non-empty trimmed strings")
+        if any(not isinstance(value, int) or isinstance(value, bool) or value < 0 for value in (self.cost_units, self.latency_ms)):
+            raise ValueError("cost and latency estimates must be non-negative integers")
         if not isinstance(self.local_only, bool):
             raise TypeError("local_only must be bool")
 
@@ -48,6 +48,9 @@ class TaskProfile:
         normalized = frozenset(self.required_capabilities)
         if not normalized or any(not isinstance(c, str) or not c.strip() for c in normalized):
             raise ValueError("required_capabilities must contain non-empty strings")
+        normalized = frozenset(c.strip() for c in normalized)
+        if not normalized:
+            raise Value ValueError("required_capabilities must contain non-empty strings")
         object.__setattr__(self, "required_capabilities", normalized)
         if not isinstance(self.allow_cloud, bool) or not isinstance(self.safety_sensitive, bool):
             raise TypeError("allow_cloud and safety_sensitive must be bool")
