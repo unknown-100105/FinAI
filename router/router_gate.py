@@ -105,6 +105,7 @@ class FinAIRouterGate:
             ("PAYMENT_PENDING", r"\b(?:payment|upi|transfer)\b.*\b(?:pending|not received|not credited)\b"),
             ("PAYMENT_FAILED", r"\bpayment\b.*\b(?:failed|failure|declined)\b"),
             ("REFUND_PENDING", r"\brefund\b.*\b(?:pending|processing|not received)\b"),
+            ("KYC_DOCUMENTS", r"\b(?:kyc|know your customer)\b.*\b(?:documents?|documentations?|proofs?)\b|\b(?:documents?|proofs?)\b.*\b(?:kyc|know your customer)\b"),
             ("TRANSACTION_HISTORY", r"\b(?:transaction history|recent transactions|statement)\b"),
             ("ACCOUNT_BALANCE", r"\b(?:account balance|balance in my account|available balance)\b"),
             ("EMI_QUERY", r"\b(?:emi|loan installment|loan instalment)\b"),
