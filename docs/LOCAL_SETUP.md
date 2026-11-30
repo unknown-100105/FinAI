@@ -5,7 +5,7 @@
 - Node.js 20+
 - Git
 
-## One-command Windows launch\nFrom the repository root in PowerShell:\n\n```powershell\npowershell -ExecutionPolicy Bypass -File .\\scripts\\start-finai.ps1\n```\nThe script installs core dependencies when needed, starts the backend and frontend on loopback, and opens the frontend. If a local API/frontend is already healthy it reuses it; conflicting ports are reported. This launcher has a Windows parser check in CI but still needs a real Windows runtime smoke test.\n\n## Start the backend manually
+## One-command Windows launch\nFrom the repository root in PowerShell:\n\n```powershell\npowershell -ExecutionPolicy Bypass -File .\scripts\start-finai.ps1\n```\nThe script installs core dependencies when needed, starts the backend and frontend on loopback, and opens the frontend. If a local API/frontend is already healthy it reuses it; conflicting ports are reported. This launcher has a Windows parser check in CI but still needs a real Windows runtime smoke test.\n\n## Start the backend manually
 From the repository root:
 
 ```powershell
