@@ -63,3 +63,36 @@ def test_validation_and_decimal_precision(tmp_path):
         ledger.place_order("ABC", "BUY", 0, 100)
     with pytest.raises(LedgerError):
         ledger.place_order("ABC", "BUY", 1, 100, fee_rate=Decimal("0.05"))
+
+
+def test_statistics_summarize_full_history_and_sell_win_rate(tmp_path):
+    ledger = PaperTradingLedger(tmp_path / "statistics.sqlite3", starting_cash=1000)
+    ledger.place_order("ABC", "BUY", 10, 10, fee_rate=Decimal("0.001"))
+    ledger.place_order("ABC", "BUY", 5, 12, fee_rate=Decimal("0.002"))
+    ledger.place_order("ABC", "SELL", 4, 15, fee_rate=Decimal("0.001"))
+    ledger.place_order("ABC", "SELL", 2, 9, fee_rate=Decimal("0.001"))
+
+    stats = ledger.statistics()
+    assert stats["order_count"] == 4
+    assert stats["buy_count"] == 2
+    assert stats["sell_count"] == 2
+    assert stats["winning_sells"] == 1
+    assert stats["losing_sells"] == 1
+    assert stats["breakeven_sells"] == 0
+    assert stats["win_rate_percent"] == "50.00"
+    assert stats["total_fees"] == "0.30"
+    assert stats["gross_buy_value"] == "160.00"
+    assert stats["gross_sell_value"] == "78.00"
+    assert stats["gross_turnover"] == "238.00"
+    assert stats["total_realized_pl"] == "13.83"
+    assert stats["gross_profit"] == "17.21"
+    assert stats["gross_loss"] == "-3.38"
+    assert stats["profit_factor"] == "5.09"
+    assert stats["cash_balance"] == "917.70"
+    assert stats["equity"] == "998.70"
+    assert stats["total_return"] == "-1.30"
+    assert stats["total_return_percent"] == "-0.13"
+    assert stats["per_symbol"][0]["symbol"] == "ABC"
+    assert stats["per_symbol"][0]["quantity_bought"] == "15.00000000"
+    assert stats["per_symbol"][0]["quantity_sold"] == "6.00000000"
+    assert stats["per_symbol"][0]["open_quantity"] == "9.00000000"
