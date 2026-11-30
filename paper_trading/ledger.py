@@ -164,11 +164,9 @@ class PaperTradingLedger:
         finally:
             con.close()
 
-    def portfolio(self) -> dict[str, Any]:
-        with self._connect() as con:
-            account = con.execute("SELECT cash_balance FROM paper_account WHERE account_id=1").fetchone()
-            cash = _money(Decimal(account["cash_balance"]))
-            rows = con.execute("SELECT symbol,quantity,average_cost,last_simulated_price FROM paper_positions WHERE CAST(quantity AS REAL)>0 ORDER BY symbol").fetchall()
+    @staticmethod
+    def _portfolio_snapshot(cash: Decimal, rows: list[sqlite3.Row]) -> dict[str, Any]:
+        cash = _money(cash)
         positions = []
         total_market_value = Decimal("0")
         total_cost_basis = Decimal("0")
@@ -204,6 +202,18 @@ class PaperTradingLedger:
             "disclaimer": "Prices are simulated order inputs, not live quotes. This ledger is not connected to a broker.",
         }
 
+    def portfolio(self) -> dict[str, Any]:
+        with self._connect() as con:
+            account = con.execute("SELECT cash_balance FROM paper_account WHERE account_id=1").fetchone()
+            if account is None:
+                raise LedgerError("Paper account is not initialized.")
+            cash = _money(Decimal(account["cash_balance"]))
+            rows = con.execute(
+                "SELECT symbol,quantity,average_cost,last_simulated_price FROM paper_positions "
+                "WHERE CAST(quantity AS REAL)>0 ORDER BY symbol"
+            ).fetchall()
+        return self._portfolio_snapshot(cash, rows)
+
     def orders(self, limit: int = 50) -> list[dict[str, Any]]:
         limit = max(1, min(int(limit), 200))
         with self._connect() as con:
@@ -211,18 +221,35 @@ class PaperTradingLedger:
         return [dict(row) for row in rows]
 
     def export_snapshot(self) -> dict[str, Any]:
-        """Export a versioned JSON-friendly backup of the local simulation.
+        """Export a consistent, versioned JSON backup of the local simulation.
 
-        This includes every order, not only the UI's paginated recent-order view.
-        It contains no broker credentials or database filesystem path.
+        The account and complete order history are read inside one SQLite
+        transaction so a concurrent order cannot produce a mismatched snapshot.
+        No credentials or database filesystem path are included.
         """
-        account_snapshot = self.portfolio()
-        with self._connect() as con:
-            rows = con.execute(
+        con = self._connect()
+        try:
+            con.execute("BEGIN")
+            account = con.execute("SELECT cash_balance FROM paper_account WHERE account_id=1").fetchone()
+            if account is None:
+                raise LedgerError("Paper account is not initialized.")
+            cash = _money(Decimal(account["cash_balance"]))
+            position_rows = con.execute(
+                "SELECT symbol,quantity,average_cost,last_simulated_price FROM paper_positions "
+                "WHERE CAST(quantity AS REAL)>0 ORDER BY symbol"
+            ).fetchall()
+            order_rows = con.execute(
                 "SELECT order_id, created_at, symbol, side, quantity, price, gross_value, fees, realized_pl "
                 "FROM paper_orders ORDER BY order_id ASC"
             ).fetchall()
-        order_history = [dict(row) for row in rows]
+            account_snapshot = self._portfolio_snapshot(cash, position_rows)
+            order_history = [dict(row) for row in order_rows]
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
         return {
             "format": "finai.paper-trading-backup",
             "schema_version": 1,
