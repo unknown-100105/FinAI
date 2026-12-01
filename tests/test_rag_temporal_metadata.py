@@ -29,7 +29,7 @@ def test_aging_date_is_warned_but_not_stale():
 def test_stale_date_is_explicitly_warned():
     result = assess_document_temporal("2026-06-04", as_of=NOW, freshness_window_days=180)
     assert result["freshness_state"] == "STALE"
-    assert result["freshness_score"] == pytest.approx(0.491667, abs=1e-6)
+    assert result["freshness_score"] == 0
     assert "older than" in result["warnings"][0]
 
 
@@ -71,4 +71,4 @@ def test_invalid_freshness_window_rejected(window):
 def test_custom_window_changes_assessment():
     result = assess_document_temporal("2026-11-02", as_of=NOW, freshness_window_days=60)
     assert result["freshness_state"] == "AGING"
-    assert result["freshness_score"] == 0
+    assert result["freshness_score"] == pytest.approx(0.491667, abs=1e-6)
