@@ -1,10 +1,15 @@
 """Tests for the conservative keyless provenance claim checker API."""
 from datetime import datetime, timezone
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app import main
+from app.research_provenance_api import router as provenance_router
 
-client = TestClient(main.app)
+test_app = FastAPI()
+test_app.include_router(provenance_router)
+client = TestClient(test_app)
+capability_client = TestClient(main.app)
 PATH = "/api/v1/research/provenance/check-claims"
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
 
