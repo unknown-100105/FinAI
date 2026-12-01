@@ -258,6 +258,15 @@ export const api = {
 
 };
 
+export type KnowledgeDocumentProvenance = {
+  evidence_id: string;
+  content_sha256: string;
+  retrieved_at: string;
+  source_uri: string;
+  identity_method: "sha256_source_uri_and_content";
+  external_source_verified: false;
+  disclaimer: string;
+};
 export type KnowledgeDocument = {
   document_id: number;
   title: string;
@@ -270,6 +279,7 @@ export type KnowledgeDocument = {
   fused_score: number;
   retrieval_method: string;
   retrieval_warning?: string | null;
+  provenance?: KnowledgeDocumentProvenance | null;
 };
 export type KnowledgeSearchResponse = {
   status: "RETRIEVED" | "NO_EVIDENCE";
