@@ -20,3 +20,11 @@
 .knowledge-provenance-meta strong{color:#b7c6d8;font-weight:600}
 .knowledge-provenance-meta code{font-size:10px;overflow-wrap:anywhere;color:var(--accent)}
 .knowledge-provenance-meta small{flex-basis:100%;color:#7f91a7}
+
+.knowledge-temporal-meta{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:9px 0 12px;padding:9px 10px;border:1px solid var(--border);border-radius:8px;color:var(--muted);font-size:10px;line-height:1.45}
+.knowledge-temporal-meta small{flex-basis:100%;color:var(--muted)}
+.knowledge-freshness-pill{font-weight:700;letter-spacing:.04em;padding:3px 7px;border-radius:999px;border:1px solid var(--border);background:var(--panel)}
+.knowledge-temporal-meta.state-stale .knowledge-freshness-pill,.knowledge-temporal-meta.state-future .knowledge-freshness-pill{color:var(--warning);border-color:color-mix(in srgb,var(--warning) 35%,var(--border))}
+.knowledge-temporal-meta.state-fresh .knowledge-freshness-pill{color:var(--success);border-color:color-mix(in srgb,var(--success) 35%,var(--border))}
+.knowledge-temporal-meta.state-aging .knowledge-freshness-pill{color:var(--warning)}
+.knowledge-temporal-meta.state-unknown .knowledge-freshness-pill{color:var(--muted)}
