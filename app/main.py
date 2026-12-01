@@ -593,6 +593,47 @@ def concept_research(payload: ConceptAnalysisRequest) -> dict[str, Any]:
     }
 
 
+def _knowledge_evidence_provenance(doc: Any, retrieved_at: datetime) -> dict[str, Any] | None:
+    """Attach an ephemeral content identity to safe HTTPS-backed RAG results.
+
+    This hashes the local retrieved excerpt and canonical source URI. It does not
+    fetch or authenticate the external source and does not persist the excerpt.
+    """
+    source_uri = getattr(doc, "url", None)
+    content = getattr(doc, "text", None)
+    if not isinstance(source_uri, str) or not source_uri.startswith("https://"):
+        return None
+    if not isinstance(content, str) or not content.strip():
+        return None
+    source_title = getattr(doc, "title", None) or getattr(doc, "source", None) or "Retrieved excerpt"
+    if not isinstance(source_title, str):
+        source_title = "Retrieved excerpt"
+    source_title = source_title.strip()[:200] or "Retrieved excerpt"
+    try:
+        from research.knowledge_substrate.provenance import EvidenceRecord
+
+        record = EvidenceRecord.create(
+            content=content,
+            source_uri=source_uri,
+            source_title=source_title,
+            retrieved_at=retrieved_at,
+            reliability=0.5,
+            evidence_kind="document",
+            now=retrieved_at,
+        )
+    except (ValueError, TypeError, UnicodeError):
+        return None
+    return {
+        "evidence_id": record.evidence_id,
+        "content_sha256": record.content_sha256,
+        "retrieved_at": record.retrieved_at,
+        "source_uri": record.source_uri,
+        "identity_method": "sha256_source_uri_and_content",
+        "external_source_verified": False,
+        "disclaimer": "Content identity only; the external source and factual accuracy are not independently verified.",
+    }
+
+
 @app.post("/api/v1/knowledge/search")
 def knowledge_search(payload: KnowledgeSearchRequest) -> dict[str, Any]:
     query = payload.query.strip()
@@ -616,6 +657,7 @@ def knowledge_search(payload: KnowledgeSearchRequest) -> dict[str, Any]:
 
     method = documents[0].retrieval_method if documents else "no_results"
     warning = documents[0].retrieval_warning if documents else None
+    provenance_timestamp = datetime.now(timezone.utc)
     return {
         "status": "RETRIEVED" if documents else "NO_EVIDENCE",
         "query": query,
@@ -635,6 +677,7 @@ def knowledge_search(payload: KnowledgeSearchRequest) -> dict[str, Any]:
                 "fused_score": doc.fused_score,
                 "retrieval_method": doc.retrieval_method,
                 "retrieval_warning": doc.retrieval_warning,
+                "provenance": _knowledge_evidence_provenance(doc, provenance_timestamp),
             }
             for doc in documents
         ],
