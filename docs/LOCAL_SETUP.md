@@ -46,6 +46,7 @@ Open http://localhost:5173. If the backend is hosted elsewhere, create
 ## Keyless functionality
 - Chat provides small offline knowledge cards and routes EMI/SIP/compound-interest
   requests to deterministic calculators.
+- General chat questions not covered by offline cards attempt a keyless lexical retrieval from the built local corpus. It returns verbatim excerpts, HTTPS source links when available, and content evidence IDs/digests rather than inventing a synthesis. If retrieval is missing or fails, chat keeps the offline fallback. Chat does not auto-load embedding models.
 - EMI, SIP, compound-interest, monthly budget analysis and portfolio endpoints are deterministic.
 - Paper trading uses a persistent SQLite ledger with simulated cash, fills, fees, holdings, and order history. It does not connect to a broker. The `GET /api/v1/paper-trading/summary` endpoint reports all-history realized performance, fees, sell-order win rate, profit factor, turnover, equity return and per-symbol aggregates.
 - Market and crypto endpoints return `PROVIDER_UNCONFIGURED` and empty data until
