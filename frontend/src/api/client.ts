@@ -161,6 +161,31 @@ export type CyclicStressResponse = {
   };
   disclaimer: string;
 };
+export type ProvenanceEvidenceRecord = {
+  evidence_id: string;
+  source_uri: string;
+  source_title: string;
+  retrieved_at: string;
+  content_sha256: string;
+  excerpt: string;
+  reliability: number;
+  evidence_kind: "document"|"dataset"|"quote"|"rule"|"calculation";
+};
+export type ProvenanceRankResponse = {
+  status: "RANKED";
+  input_count: number;
+  unique_count: number;
+  duplicates_removed: number;
+  freshness_window_days: number;
+  ranking: Array<{rank:number;score:number;record:ProvenanceEvidenceRecord}>;
+  method: string;
+  disclaimer: string;
+};
+export type ProvenanceRankPayload = {
+  records: Array<{content:string;source_uri:string;source_title:string;retrieved_at:string;reliability?:number;excerpt?:string|null;evidence_kind?:"document"|"dataset"|"quote"|"rule"|"calculation"}>;
+  now?: string;
+  freshness_window_days?: number;
+};
 export type SystemCapabilities = {
   offline: boolean;
   api_keys_required_for_core: boolean;
@@ -184,6 +209,7 @@ export const api = {
   health: () => request<{status: string; mode: string; version: string}>("/health"),
   knowledgeSearch: (payload: {query: string; top_k?: number}) => request<KnowledgeSearchResponse>("/api/v1/knowledge/search", payload),
   conceptResearch: (payload: {text: string; mode?: "english"|"multilingual"; top_k?: number}) => request<ConceptResearchResponse>("/api/v1/research/concepts", payload),
+  provenanceRank: (payload: ProvenanceRankPayload) => request<ProvenanceRankResponse>("/api/v1/research/provenance/rank", payload),
   chat: (text: string, language = "English") => request<APIResponse>("/api/v1/chat", {text, language}),
   emi: (payload: {principal: number; annual_rate: number; tenure_months: number}) => request<APIResponse>("/api/v1/finance/emi", payload),
   sip: (payload: {monthly_investment: number; annual_return: number; years: number}) => request<APIResponse>("/api/v1/finance/sip", payload),
