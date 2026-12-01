@@ -6,15 +6,17 @@ or policy routing.
 
 ## Capability
 
-- Canonical HTTPS source URI validation; rejects credentials, non-public IPs,
-  local hosts, and non-standard ports.
+- Canonical HTTPS source URI validation; rejects credentials, credential-like
+  query keys, non-public IPs, local hosts, invalid labels, and non-standard
+  ports. Public IPv6 literals are normalized with brackets.
 - Content SHA-256 integrity checks.
 - Deterministic evidence IDs derived from canonical URI and content hash.
 - Explicit retrieval timestamp and timezone validation.
 - Future timestamp rejection (5-minute tolerance).
 - Evidence kinds: document, dataset, quote, rule, calculation.
 - Reliability input is bounded to [0, 1] and remains an assumption.
-- Stable in-memory ledger and JSON-compatible snapshots.
+- Stable in-memory ledger and JSON-compatible snapshots; accepts an explicit
+  frozen clock for deterministic fixtures.
 - Transparent freshness scoring and stable ranking.
 
 ## Example
@@ -32,7 +34,7 @@ record = EvidenceRecord.create(
     reliability=0.8,
 )
 assert record.verify_content("Fixture excerpt used in a financial education test.")
-ledger = EvidenceLedger([record])
+ledger = EvidenceLedger([record], now=now)
 print(ledger.snapshot())
 ```
 
@@ -46,6 +48,8 @@ Defaults: 180 days. Scores are a deterministic prioritization heuristic only, no
 a probability of truth, trustworthiness score, or calibration. Ranking tie-breaks
 by evidence ID for reproducibility. No source is fetched or checked for actual
 accuracy; metadata and digest validation are separate from external fact-checking.
+Excerpts must be exact substrings of the content supplied at creation time, though
+metadata-only imports cannot independently verify source excerpts.
 
 ## Run tests and benchmark
 
