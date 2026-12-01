@@ -12,6 +12,7 @@ QUANTITY_STEP = Decimal("0.00000001")
 DEFAULT_STARTING_CASH = Decimal("1000000.00")
 
 from paper_trading.backup import validate_backup, order_request_fingerprint, valid_client_order_id
+from paper_trading.risk_limits import DEFAULT_MAX_ORDER_NOTIONAL
 
 
 class LedgerError(ValueError):
