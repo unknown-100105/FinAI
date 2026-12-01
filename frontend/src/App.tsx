@@ -9,7 +9,7 @@ import BudgetPlanner from "./components/BudgetPlanner";
 import KnowledgeSearch from "./components/KnowledgeSearch";
 import StressTestPanel from "./components/StressTestPanel";
 import CyclicStressResearchPanel from "./components/CyclicStressResearchPanel";
-import { api, type PaperOrder, type PaperPortfolio, type PaperStatistics } from "./api/client";
+import { api, type PaperOrder, type PaperPortfolio, type PaperStatistics, type PaperTradingControl } from "./api/client";
 
 type Tab = "overview" | "chat" | "knowledge" | "calculators" | "budget" | "portfolio" | "paper" | "study";
 type Calc = "emi" | "sip" | "compound";
@@ -49,6 +49,7 @@ export default function App() {
   const [paperForm, setPaperForm] = useState<PaperOrderForm>({symbol:"NIFTY",side:"BUY",quantity:"1",price:"100"});
   const [paperError, setPaperError] = useState("");
   const [paperBusy, setPaperBusy] = useState(false);
+  const [paperControl, setPaperControl] = useState<PaperTradingControl | null>(null);
   const [paperNotice, setPaperNotice] = useState("");
 
   useEffect(() => {
@@ -60,10 +61,27 @@ export default function App() {
   }, [tab]);
 
   async function refreshPaper() {
-    const [account, orderList, stats] = await Promise.all([api.paperPortfolio(), api.paperOrders(), api.paperStatistics()]);
+    const [account, orderList, stats, control] = await Promise.all([api.paperPortfolio(), api.paperOrders(), api.paperStatistics(), api.paperControl()]);
     setPaperPortfolio(account);
     setPaperOrders(orderList.orders);
     setPaperStatistics(stats);
+    setPaperControl(control);
+  }
+
+  async function togglePaperControl(enabled: boolean) {
+    if (enabled && !window.confirm("Resume simulated order entry? This only enables local paper orders and never connects to a broker.")) return;
+    setPaperError("");
+    setPaperNotice("");
+    setPaperBusy(true);
+    try {
+      await api.paperSetControl({enabled, confirm: enabled, reason: enabled ? "" : "Paused from FinAI UI"});
+      await refreshPaper();
+      setPaperNotice(enabled ? "Paper order entry resumed." : "Paper order entry paused. Existing positions and history are retained.");
+    } catch (error) {
+      setPaperError(error instanceof Error ? error.message : "Could not update order-entry control.");
+    } finally {
+      setPaperBusy(false);
+    }
   }
 
   async function placePaperOrder(event: FormEvent) {
@@ -251,7 +269,7 @@ export default function App() {
         {tab==="calculators"&&<section><div className="page-heading"><div><p className="eyebrow">DETERMINISTIC TOOLS</p><h1>Finance calculators</h1><p className="muted">Transparent math with assumptions you control.</p></div><span className="mode-tag"><Calculator size={14}/> Offline</span></div><div className="calculator-card"><div className="calc-tabs">{(["emi","sip","compound"] as Calc[]).map(id=><button key={id} className={calc===id?"selected":""} onClick={()=>{setCalc(id);setCalcResult(null);setCalcError("");}}>{id==="emi"?"Loan EMI":id==="sip"?"SIP projection":"Compound interest"}</button>)}</div><form onSubmit={calculate} className="calc-form">{calc==="emi"&&<><Field label="Loan principal (₹)" value={emiForm.principal} onChange={v=>setEmiForm(f=>({...f,principal:v}))}/><Field label="Annual interest rate (%)" value={emiForm.annual_rate} onChange={v=>setEmiForm(f=>({...f,annual_rate:v}))}/><Field label="Tenure (months)" value={emiForm.tenure_months} onChange={v=>setEmiForm(f=>({...f,tenure_months:v}))}/></>}{calc==="sip"&&<><Field label="Monthly investment (₹)" value={sipForm.monthly_investment} onChange={v=>setSipForm(f=>({...f,monthly_investment:v}))}/><Field label="Assumed annual return (%)" value={sipForm.annual_return} onChange={v=>setSipForm(f=>({...f,annual_return:v}))}/><Field label="Duration (years)" value={sipForm.years} onChange={v=>setSipForm(f=>({...f,years:v}))}/></>}{calc==="compound"&&<><Field label="Principal (₹)" value={compoundForm.principal} onChange={v=>setCompoundForm(f=>({...f,principal:v}))}/><Field label="Annual rate (%)" value={compoundForm.annual_rate} onChange={v=>setCompoundForm(f=>({...f,annual_rate:v}))}/><Field label="Duration (years)" value={compoundForm.years} onChange={v=>setCompoundForm(f=>({...f,years:v}))}/><label className="field"><span>Compounding frequency</span><select value={compoundForm.compounding_frequency} onChange={e=>setCompoundForm(f=>({...f,compounding_frequency:e.target.value}))}><option value="1">Annual</option><option value="2">Half-yearly</option><option value="4">Quarterly</option><option value="12">Monthly</option><option value="365">Daily</option></select></label></>}<button className="primary-button calculate-button" type="submit"><Calculator size={16}/> Calculate projection</button></form>{calcError&&<div className="error-banner">{calcError}</div>}{calcResult&&<CalculatorResults calc={calc} result={calcResult}/>}<p className="disclaimer-text">Projections assume constant inputs. Actual returns, rates, fees, taxes and lender terms can differ.</p></div></section>}
         {tab==="budget"&&<BudgetPlanner/>}
         {tab==="portfolio"&&<section><div className="page-heading"><div><p className="eyebrow">HOLDINGS ANALYSIS</p><h1>Portfolio workspace</h1><p className="muted">Add your holdings manually. FinAI uses only the values you enter.</p></div><span className="mode-tag"><Wallet size={14}/> No live prices</span></div><div className="portfolio-layout"><div className="panel"><h2>Add holding</h2><form className="position-form" onSubmit={addPosition}><Field label="Asset / ticker" value={positionForm.name} onChange={v=>setPositionForm(f=>({...f,name:v}))} placeholder="e.g. NIFTY ETF" inputType="text"/><Field label="Quantity" value={positionForm.quantity} onChange={v=>setPositionForm(f=>({...f,quantity:v}))}/><Field label="Current price (₹)" value={positionForm.current_price} onChange={v=>setPositionForm(f=>({...f,current_price:v}))}/><Field label="Total cost basis (₹, optional)" value={positionForm.cost_basis} onChange={v=>setPositionForm(f=>({...f,cost_basis:v}))}/><button className="secondary-button" type="submit"><Plus size={15}/> Add holding</button></form></div><div className="panel holdings-panel"><div className="panel-title-row"><h2>Your holdings</h2><button className="text-button" onClick={()=>{setPortfolioRows([]);setPortfolioResult(null);}} disabled={!portfolioRows.length}>Clear all</button></div>{portfolioRows.length===0?<div className="empty-state"><Wallet size={22}/><p>No holdings yet</p><span>Add assets to analyze allocation and concentration.</span></div>:<div className="holdings-list">{portfolioRows.map((row,index)=><div className="holding-row" key={index}><div><strong>{row.name}</strong><span>{row.quantity} units · {currency(row.current_price)} each</span></div><strong>{currency(row.quantity*row.current_price)}</strong><button className="icon-button" onClick={()=>{setPortfolioRows(rows=>rows.filter((_,i)=>i!==index));setPortfolioResult(null);}} aria-label="Remove holding"><X size={15}/></button></div>)}</div>}<div className="position-form"><h3>Optional historical returns</h3><Field label="Periodic returns (%) — comma or space separated" value={historicalReturnsInput} onChange={setHistoricalReturnsInput} inputType="text" placeholder="e.g. 1.2, -0.5, 0.8, -1.1"/><Field label="Annual risk-free rate (%)" value={historicalRiskFreeRate} onChange={setHistoricalRiskFreeRate}/><Field label="Periods per year (daily 252, monthly 12)" value={historicalPeriodsPerYear} onChange={setHistoricalPeriodsPerYear}/><p className="disclaimer-text">Leave returns blank to skip historical risk. Returns are percentages per period; use consistent daily, weekly or monthly data.</p></div><button className="primary-button analyze-button" onClick={analyzePortfolio} disabled={!portfolioRows.length}><BarChart3 size={16}/> Analyze portfolio</button>{portfolioError&&<div className="error-banner">{portfolioError}</div>}</div></div>{portfolioResult&&<PortfolioSummary data={portfolioResult}/>}<StressTestPanel assets={portfolioRows}/><CyclicStressResearchPanel/><p className="disclaimer-text">This is a calculation based on your inputs only. No live quotes, personalized advice, or trade execution.</p></section>}
-        {tab==="paper"&&<PaperTrading portfolio={paperPortfolio} statistics={paperStatistics} orders={paperOrders} form={paperForm} onFormChange={changePaperField} onSubmit={placePaperOrder} onReset={resetPaper} onImportBackup={importPaperBackup} notice={paperNotice} error={paperError} busy={paperBusy}/>}
+        {tab==="paper"&&<PaperTrading portfolio={paperPortfolio} statistics={paperStatistics} control={paperControl} onToggleControl={togglePaperControl} orders={paperOrders} form={paperForm} onFormChange={changePaperField} onSubmit={placePaperOrder} onReset={resetPaper} onImportBackup={importPaperBackup} notice={paperNotice} error={paperError} busy={paperBusy}/>}
         {tab==="study"&&<StudyHub/>}
       </div>
     </main>
@@ -285,6 +303,8 @@ function PortfolioSummary({data}:{data:Record<string,unknown>}) {
 type PaperTradingProps = {
   portfolio: PaperPortfolio | null;
   statistics: PaperStatistics | null;
+  control: PaperTradingControl | null;
+  onToggleControl: (enabled: boolean) => void;
   orders: PaperOrder[];
   form: PaperOrderForm;
   onFormChange: (key:keyof PaperOrderForm,value:string) => void;
@@ -295,7 +315,7 @@ type PaperTradingProps = {
   error: string;
   busy: boolean;
 };
-function PaperTrading({portfolio,statistics,orders,form,onFormChange,onSubmit,onReset,onImportBackup,notice,error,busy}:PaperTradingProps) {
+function PaperTrading({portfolio,statistics,control,onToggleControl,orders,form,onFormChange,onSubmit,onReset,onImportBackup,notice,error,busy}:PaperTradingProps) {
   return <section className="paper-page">
     <div className="page-heading"><div><p className="eyebrow">SIMULATED ORDERS ONLY</p><h1>Paper trading</h1><p className="muted">Practice order flows with a local cash ledger. Entered prices are simulation inputs, never live quotes.</p></div><span className="mode-tag"><Coins size={14}/> Simulation</span></div>
     {notice&&<p className="muted" role="status">{notice}</p>}
@@ -305,13 +325,14 @@ function PaperTrading({portfolio,statistics,orders,form,onFormChange,onSubmit,on
       <div className="paper-account-card"><span>Open position value</span><strong>{portfolio?currency(Number(portfolio.total_market_value)):"Loading…"}</strong></div>
       <div className="paper-account-card"><span>Unrealized P/L</span><strong>{portfolio?currency(Number(portfolio.total_unrealized_pl)):"Loading…"}</strong></div>
     </div>
+    {control&&<div className={control.enabled?"paper-control-banner enabled":"paper-control-banner paused"} role="status"><div className="paper-control-copy"><strong>{control.enabled?"Simulated order entry is enabled":"Simulated order entry is paused"}</strong><p>{control.enabled?"New orders can be submitted to the local simulator.":"New simulated orders are blocked. Existing positions and history remain unchanged."}</p>{!control.enabled&&control.reason&&<small>Pause reason: {control.reason}</small>}</div><button type="button" className={control.enabled?"secondary-button":"primary-button"} onClick={()=>onToggleControl(!control.enabled)} disabled={busy}>{control.enabled?"Pause new orders":"Resume orders"}</button></div>}
     <div className="paper-layout">
       <div className="panel"><h2>Place simulated order</h2><form className="position-form" onSubmit={onSubmit}>
         <Field label="Symbol" value={form.symbol} onChange={v=>onFormChange("symbol",v)} inputType="text" placeholder="e.g. NIFTY"/>
         <label className="field"><span>Side</span><select value={form.side} onChange={e=>onFormChange("side",e.target.value as PaperSide)}><option value="BUY">Buy</option><option value="SELL">Sell</option></select></label>
         <Field label="Quantity" value={form.quantity} onChange={v=>onFormChange("quantity",v)}/>
         <Field label="Order price (₹)" value={form.price} onChange={v=>onFormChange("price",v)}/>
-        <button className="primary-button" type="submit" disabled={busy}>{busy?"Processing…":form.side==="BUY"?"Simulate buy":"Simulate sell"}</button>
+        <button className="primary-button" type="submit" disabled={busy || !control?.enabled}>{busy?"Processing…":form.side==="BUY"?"Simulate buy":"Simulate sell"}</button>
       </form>{error&&<div className="error-banner">{error}</div>}<button className="text-button paper-reset" onClick={onReset} disabled={busy}>Reset simulation account</button></div>
       <div className="panel"><div className="panel-title-row"><h2>Positions</h2><span className="muted">{portfolio?.positions.length??0} symbols</span></div>{portfolio?.positions.length? <div className="table-wrap"><table><thead><tr><th>Symbol</th><th>Qty</th><th>Avg. cost</th><th>Last fill</th><th>Unrealized</th></tr></thead><tbody>{portfolio.positions.map(p=><tr key={p.symbol}><td>{p.symbol}</td><td>{p.quantity}</td><td>{currency(Number(p.average_cost))}</td><td>{currency(Number(p.last_simulated_price))}</td><td>{currency(Number(p.unrealized_pl))}</td></tr>)}</tbody></table></div>:<div className="empty-state"><Wallet size={22}/><p>No paper positions yet</p><span>Simulate a buy order to populate the ledger.</span></div>}</div>
     </div>

@@ -195,6 +195,19 @@ credential/network/GPU-dependent validation gates.
 The full regression workflow uploads a JUnit report artifact even on failure.
 
 
+## Paper-trading order-entry pause control
+
+The paper-trading simulator includes a persistent order-entry safety switch.
+Status is available at `GET /api/v1/paper-trading/control`; set it using
+`POST /api/v1/paper-trading/control` with JSON such as
+`{"enabled":false,"reason":"Pause for review"}`. Pausing new simulated orders
+does not delete positions, cash or history. Pausing requires no confirmation;
+resuming requires `{"enabled":true,"confirm":true}` and the UI asks for
+confirmation first. The control persists across restarts, account resets and
+backup restores. Existing data remains readable and exportable while paused.
+This is a local simulator safety control, not a broker-side cancel-all or real
+market kill switch.
+
 ## Paper-trading backup restore
 
 Export your simulator account before importing. Restore validates the backup schema, timezone-aware order timestamps, order arithmetic, cash and position reconciliation, and replays fills before replacing the ledger in a SQLite transaction. The import route is protected by a streamed 10 MB request-body limit (including requests without a `Content-Length` header) and the validator caps order history at 50,000 entries. Restoring is destructive to the current simulated account, so keep a backup of any data you want to retain. No broker connection or real-money activity is involved.

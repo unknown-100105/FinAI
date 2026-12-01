@@ -22,7 +22,7 @@ from app.request_body_limit import ImportBodyLimitMiddleware
 from app.cyclic_research_body_limit import CyclicResearchBodyLimitMiddleware
 from app.research_provenance_body_limit import ProvenanceResearchBodyLimitMiddleware
 from pydantic import BaseModel, Field, FiniteFloat
-from paper_trading.ledger import PaperTradingLedger, LedgerError
+from paper_trading.ledger import PaperTradingLedger, LedgerError, PaperTradingPausedError
 
 from finance_engine.engine import FinanceEngine
 from finance_engine.budget import BudgetAnalyzer
@@ -172,6 +172,13 @@ class PaperOrderRequest(BaseModel):
 
 class PaperResetRequest(BaseModel):
     confirm: bool = False
+
+
+class PaperControlRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    enabled: bool
+    confirm: bool = False
+    reason: str = Field(default="", max_length=160)
 
 
 class PaperImportRequest(BaseModel):
@@ -608,6 +615,21 @@ def paper_statistics() -> dict[str, Any]:
     return get_paper_ledger().statistics()
 
 
+@app.get("/api/v1/paper-trading/control")
+def paper_control_status() -> dict[str, Any]:
+    return get_paper_ledger().control_status()
+
+
+@app.post("/api/v1/paper-trading/control")
+def paper_control_update(payload: PaperControlRequest) -> dict[str, Any]:
+    if payload.enabled and not payload.confirm:
+        raise HTTPException(status_code=400, detail="Explicit confirmation is required to resume simulated order entry.")
+    try:
+        return get_paper_ledger().set_trading_enabled(payload.enabled, reason=payload.reason)
+    except LedgerError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.get("/api/v1/paper-trading/export")
 def paper_export() -> JSONResponse:
     snapshot = get_paper_ledger().export_snapshot()
@@ -641,6 +663,8 @@ def paper_place_order(payload: PaperOrderRequest) -> dict[str, Any]:
             price=payload.price,
             fee_rate=payload.fee_rate,
         )
+    except PaperTradingPausedError as exc:
+        raise HTTPException(status_code=423, detail=str(exc)) from exc
     except LedgerError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"status": "FILLED_SIMULATED", "order": order, "portfolio": get_paper_ledger().portfolio()}

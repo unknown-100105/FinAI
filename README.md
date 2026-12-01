@@ -8,7 +8,7 @@ runs without provider API keys and does not fabricate live market or account dat
 - Compact educational seed corpus for lexical RAG; optional semantic retrieval
 - EMI, SIP, compound-interest and monthly budget planner (deterministic)
 - Manual portfolio valuation, P/L, allocation, concentration and additive stress sensitivity analysis
-- Persistent local paper-trading simulator with simulated fills, fees, cash limits, average-cost basis, realized/unrealized P/L, full-history export and validated restore
+- Persistent local paper-trading simulator with simulated fills, fees, cash limits, average-cost basis, realized/unrealized P/L, full-history export and validated restore; persistent pause/resume control blocks new simulated orders until explicitly resumed
 - Study Hub and links to official Indian finance sources
 - API documentation, health status and model registry
 - Market/crypto endpoint contracts that clearly report providers as unconfigured

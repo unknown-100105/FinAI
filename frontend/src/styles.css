@@ -40,3 +40,14 @@
 .chat-source a{display:inline-flex;align-items:center;gap:5px;color:var(--accent);text-decoration:none;overflow-wrap:anywhere}
 .chat-source a:hover{text-decoration:underline}
 .chat-source small{font-size:9px;color:#7f91a7;overflow-wrap:anywhere}
+
+/* Paper-trading safety control */
+.paper-control-banner{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:16px 18px;margin:0 0 18px;border:1px solid var(--border);border-radius:14px;background:var(--panel);color:var(--text)}
+.paper-control-banner.enabled{border-color:rgba(98,212,178,.3);background:rgba(63,185,150,.06)}
+.paper-control-banner.paused{border-color:rgba(255,133,133,.45);background:rgba(255,133,133,.07)}
+.paper-control-copy{min-width:0}
+.paper-control-copy strong{display:block;font-size:13px}
+.paper-control-copy p{margin:5px 0 0;color:var(--muted);font-size:12px;line-height:1.5}
+.paper-control-copy small{display:block;margin-top:5px;color:var(--muted);font-size:11px}
+.paper-control-banner button{flex-shrink:0}
+@media(max-width:620px){.paper-control-banner{align-items:flex-start;flex-direction:column}.paper-control-banner button{width:100%}}

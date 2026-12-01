@@ -3,6 +3,7 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000").
 export type PaperPosition = {symbol:string;quantity:string;average_cost:string;last_simulated_price:string;market_value:string;cost_basis:string;unrealized_pl:string};
 export type PaperOrder = {order_id:number;created_at:string;symbol:string;side:"BUY"|"SELL";quantity:string;price:string;gross_value:string;fees:string;realized_pl:string};
 export type PaperPortfolio = {mode:string;cash_balance:string;total_market_value:string;equity:string;total_cost_basis:string;total_unrealized_pl:string;positions:PaperPosition[];price_source:string;disclaimer:string};
+export type PaperTradingControl = {mode:"PAPER_TRADING";enabled:boolean;status:"ACTIVE"|"PAUSED";reason:string|null;updated_at:string|null};
 export type PaperSymbolStatistics = {
   symbol: string;
   order_count: number;
@@ -258,6 +259,8 @@ export const api = {
   stressPortfolio: (payload: {scenario_name:string;assets:Array<{name:string;quantity:number;current_price:number;sector?:string;asset_class?:string}>;market_shock_percent?:number;sector_shocks?:Record<string,number>;asset_class_shocks?:Record<string,number>;holding_shocks?:Record<string,number>}) => request<StressTestResult>("/api/v1/portfolio/stress-test", payload),
   reverseStressPortfolio: (payload: {scenario_name:string;target_loss_percent:number;assets:Array<{name:string;quantity:number;current_price:number;sector?:string;asset_class?:string}>;market_shock_bounds?:[number,number];sector_shocks?:Record<string,number>;asset_class_shocks?:Record<string,number>;holding_shocks?:Record<string,number>}) => request<ReverseStressResult>("/api/v1/portfolio/reverse-stress-test", payload),
   paperPortfolio: () => request<PaperPortfolio>("/api/v1/paper-trading/portfolio"),
+  paperControl: () => request<PaperTradingControl>("/api/v1/paper-trading/control"),
+  paperSetControl: (payload: {enabled:boolean;confirm?:boolean;reason?:string}) => request<PaperTradingControl>("/api/v1/paper-trading/control", payload),
   paperOrders: () => request<{orders: PaperOrder[]}>("/api/v1/paper-trading/orders"),
   paperStatistics: () => request<PaperStatistics>("/api/v1/paper-trading/summary"),
   paperOrder: (payload: {symbol: string; side: "BUY"|"SELL"; quantity: number; price: number}) => request<{status: string; order: PaperOrder; portfolio: PaperPortfolio}>("/api/v1/paper-trading/orders", payload),
