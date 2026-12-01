@@ -328,3 +328,16 @@ body reading; chunked requests are checked against the actual streamed bytes. Th
 guard runs after the mutating-API rate limiter, so rejected oversized payloads
 do not bypass request throttling. This limit is separate from the 10 MiB
 paper-trading restore limit.
+
+
+## Optional provenance ranking research API
+
+The provenance metadata experiment is available only when explicitly enabled. In PowerShell before starting the backend:
+
+```powershell
+$env:FINAI_ENABLE_PROVENANCE_RESEARCH = "1"
+```
+
+Restart the backend. Check `GET /api/v1/system/capabilities` for `provenance_ranking`. Submit `POST /api/v1/research/provenance/rank` with records containing source content, HTTPS URL, title, timezone-aware retrieval timestamp, optional assumed reliability (0–1), optional exact excerpt, and evidence kind. The request is capped at 128 KiB; up to 20 records and 5,000 content characters per record are allowed. See `research/knowledge_substrate/README.md` for a sample payload and tests.
+
+
