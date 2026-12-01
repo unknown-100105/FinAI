@@ -56,6 +56,13 @@ Open http://localhost:5173. If the backend is hosted elsewhere, create
 - No real bank accounts, card operations, payments or trade execution are exposed
   by this demo API.
 
+## Paper-trading order idempotency
+
+The simulator order API accepts an optional `client_order_id` (1–64 ASCII letters, digits, dots, hyphens, underscores or colons). When supplied, a repeated request with the same identifier and normalized order parameters returns the original simulated order without changing cash or positions. Reusing an identifier for different parameters returns HTTP 409. The browser generates one identifier per order form attempt and retains it after an error, rotating it after a successful order or form edit. This protects against duplicate requests caused by a retry; it is not a broker-side idempotency guarantee.
+
+Paper-trading backups now use schema v2 and include idempotency metadata for keyed orders. Schema v1 backups remain accepted.
+
+
 ## Paper-trading backup export
 
 From the Paper Trading workspace, use **Export backup** to download a versioned
