@@ -3,8 +3,6 @@ from __future__ import annotations
 
 import json
 import time
-from collections import Counter
-from statistics import mean
 
 from .model import analyze
 
