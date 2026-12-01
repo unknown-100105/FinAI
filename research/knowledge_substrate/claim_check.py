@@ -20,7 +20,8 @@ _NEGATION = frozenset({"no", "not", "never", "without", "cannot", "non"})
 _NUMBER = re.compile(
     r"(?<![\w])(?:(?P<currency>₹|rs\.?|inr|usd|\$|eur|€|gbp|£)\s*)?"
     r"(?P<number>\d+(?:,\d{2,3})*(?:\.\d+)?)\s*"
-    r"(?P<unit>%|percent(?:age)?|bps?|basis[ \t]+points)?(?![\w])",
+    r"(?P<unit>%|percent(?:age)?|bps?|basis[ \t]+points)?"
+    r"(?:[ \t]*(?P<currency_suffix>inr|usd|eur|gbp|₹|\$|€|£))?(?![\w])",
     flags=re.IGNORECASE,
 )
 
@@ -59,7 +60,7 @@ def _number_values(text: str) -> list[tuple[Decimal, str | None, str | None]]:
             value = Decimal(match.group("number").replace(",", ""))
         except InvalidOperation:
             continue
-        currency = match.group("currency")
+        currency = match.group("currency") or match.group("currency_suffix")
         unit = match.group("unit")
         values.append((
             value,
