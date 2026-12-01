@@ -8,6 +8,9 @@ from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 from heapq import heappop, heappush
+import argparse
+import json
+from pathlib import Path
 from typing import Any
 
 MAX_NODES = 100
@@ -215,3 +218,36 @@ def run_propagation(
             ],
         },
     }
+
+def _cli() -> int:
+    parser = argparse.ArgumentParser(description="Run the isolated FinAI DAG stress-propagation research model.")
+    parser.add_argument("--input", required=True, help="JSON scenario file (maximum 1 MiB)")
+    args = parser.parse_args()
+    try:
+        path = Path(args.input)
+        if path.stat().st_size > 1024 * 1024:
+            raise ValueError("scenario file exceeds 1 MiB.")
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("scenario JSON must be an object.")
+        allowed = {"scenario_name", "nodes", "edges", "direct_shocks"}
+        extra = set(payload) - allowed
+        missing = {"nodes", "edges", "direct_shocks"} - set(payload)
+        if extra:
+            raise ValueError("unknown scenario fields: " + ", ".join(sorted(extra)))
+        if missing:
+            raise ValueError("missing scenario fields: " + ", ".join(sorted(missing)))
+        result = run_propagation(
+            payload["nodes"],
+            payload["edges"],
+            payload["direct_shocks"],
+            payload.get("scenario_name", "Graph propagation"),
+        )
+        print(json.dumps(result, indent=2))
+        return 0
+    except (OSError, json.JSONDecodeError, ValueError) as exc:
+        parser.exit(2, f"error: {exc}\\n")
+
+
+if __name__ == "__main__":
+    raise SystemExit(_cli())
