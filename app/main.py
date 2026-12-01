@@ -431,7 +431,7 @@ def _chat_with_local_rag_fallback(text: str, language: str, persona: str) -> dic
     from rag.temporal_metadata import assess_document_temporal
     formatted: list[dict[str, Any]] = []
     response_lines = [
-        "I found these excerpts in FinAI's local knowledge corpus. They are retrieved text, not a synthesized answer; please verify the sources."
+        "I found these excerpts in FinAI's local knowledge corpus. They are retrieved text, not a synthesized answer; please verify the sources. Freshness labels use unverified corpus dates."
     ]
     for index, doc in enumerate(documents, start=1):
         excerpt = getattr(doc, "text", "")
@@ -459,7 +459,9 @@ def _chat_with_local_rag_fallback(text: str, language: str, persona: str) -> dic
             "temporal": temporal,
         }
         formatted.append(item)
-        response_lines.append(f"\n\n[{index}] {item['title']}\n{excerpt[:1_200].strip()}")
+        age = temporal.get("age_days")
+        age_label = f"{age:.0f} days old" if isinstance(age, (int, float)) else "age unknown"
+        response_lines.append(f"\n\n[{index}] {item['title']} · {temporal['freshness_state']} · {age_label}\n{excerpt[:1_200].strip()}")
         if source_url:
             response_lines.append(f"Source: {source_url}")
         if provenance:
