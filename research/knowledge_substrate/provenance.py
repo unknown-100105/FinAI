@@ -229,13 +229,16 @@ def rank_evidence(
 class EvidenceLedger:
     """Small deterministic in-memory evidence registry for research evaluation."""
 
-    def __init__(self, records: Iterable[EvidenceRecord] = ()) -> None:
+    def __init__(self, records: Iterable[EvidenceRecord] = (), *, now: datetime | str | None = None) -> None:
         self._records: dict[str, EvidenceRecord] = {}
+        self._validation_now = now
+        if now is not None:
+            _utc_datetime(now, field="now")
         for record in records:
-            self.add(record)
+            self.add(record, now=now)
 
-    def add(self, record: EvidenceRecord) -> None:
-        record.validate_metadata()
+    def add(self, record: EvidenceRecord, *, now: datetime | str | None = None) -> None:
+        record.validate_metadata(now=now if now is not None else self._validation_now)
         existing = self._records.get(record.evidence_id)
         if existing is not None and existing != record:
             raise ValueError("conflicting record for an existing evidence_id.")
