@@ -50,10 +50,10 @@ export default function ReverseStressPanel({ assets }: { assets: Asset[] }) {
     <p className="muted">Solve for the market-wide shock that would reach a target portfolio loss, using your entered holdings and fixed shock bounds. This is a sensitivity solver—not a probability, prediction, or causal-risk model.</p>
     <form onSubmit={solve} className="reverse-stress-form">
       <label>Scenario name<input value={scenario} maxLength={80} onChange={e=>setScenario(e.target.value)}/></label>
-      <label>Target loss (%)<input type="number" min="0" max="100" step="0.1" value={target} onChange={e=>setTarget(e.target.value}/></label>
+      <label>Target loss (%)<input type="number" min="0" max="100" step="0.1" value={target} onChange={e=>setTarget(e.target.value)}/></label>
       <div className="reverse-stress-bounds">
-        <label>Lower shock bound (%)<input type="number" min="-100" max="100" step="0.1" value={lower} onChange={e=>setLower(e.target.value}/></label>
-        <label>Upper shock bound (%)<input type="number" min="-100" max="100" step="0.1" value={upper} onChange={e=>setUpper(e.target.value}/></label>
+        <label>Lower shock bound (%)<input type="number" min="-100" max="100" step="0.1" value={lower} onChange={e=>setLower(e.target.value)}/></label>
+        <label>Upper shock bound (%)<input type="number" min="-100" max="100" step="0.1" value={upper} onChange={e=>setUpper(e.target.value)}/></label>
       </div>
       <button type="submit" className="primary-button" disabled={!assets.length||busy}>{busy?<Loader2 size={16}/>:<Activity size={16}/>} {busy?"Solving…":"Solve reverse stress"}</button>
     </form>
