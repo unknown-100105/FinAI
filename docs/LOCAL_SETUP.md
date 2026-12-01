@@ -195,3 +195,47 @@ The full regression workflow uploads a JUnit report artifact even on failure.
 ## Paper-trading backup restore
 
 Export your simulator account before importing. Restore validates the backup schema, timezone-aware order timestamps, order arithmetic, cash and position reconciliation, and replays fills before replacing the ledger in a SQLite transaction. The import route is protected by a streamed 10 MB request-body limit (including requests without a `Content-Length` header) and the validator caps order history at 50,000 entries. Restoring is destructive to the current simulated account, so keep a backup of any data you want to retain. No broker connection or real-money activity is involved.
+
+## Optional directed stress-propagation research API
+
+The directed-DAG propagation prototype is exposed through a separate API and is
+**disabled by default**. It uses only the dependency-free research engine; no
+market feed, API key, model download, or broker connection is needed.
+
+Enable it in PowerShell for the backend process:
+
+```powershell
+$env:FINAI_ENABLE_DAG_STRESS_PROPAGATION = "1"
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Endpoint: `POST /api/v1/research/portfolio-risk/propagate`
+
+Example request:
+
+```json
+{
+  "scenario_name": "Banking cascade example",
+  "nodes": [
+    {"id": "Bank", "value": 100},
+    {"id": "Payments", "value": 100},
+    {"id": "Retail", "value": 100}
+  ],
+  "edges": [
+    {"source": "Bank", "target": "Payments", "transmission_percent": 50, "relation": "credit"},
+    {"source": "Payments", "target": "Retail", "transmission_percent": 50, "relation": "operations"}
+  ],
+  "direct_shocks": {"Bank": -40}
+}
+```
+
+The example propagates the supplied `-40%` direct shock to `Payments` (`-20%`)
+and then to `Retail` (`-10%`). Values and edge coefficients are hypothetical.
+The endpoint returns per-node traces, loss attribution, model description, and
+limitations. Invalid graphs (including cycles and unknown node IDs) return HTTP
+422. When disabled, it returns HTTP 404 with `FEATURE_DISABLED`.
+
+This is a user-defined, bounded, linear DAG sensitivity prototype. It does not
+discover causal relationships, calibrate transmission coefficients, estimate
+probabilities, or predict financial contagion. It is not connected to production
+chat or investment decisions.
