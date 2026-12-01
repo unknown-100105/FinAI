@@ -1,5 +1,9 @@
 """Dependency-free tests for the isolated reverse-stress solver."""
+import json
+import subprocess
+import sys
 import unittest
+from pathlib import Path
 
 from research.portfolio_risk import reverse_stress_test
 from portfolio.stress_test import run_stress_test
@@ -63,6 +67,19 @@ class ReverseStressTests(unittest.TestCase):
         for bounds in ((10, -10), (-101, 50), (-50, 101), (0,), (0, float("nan"))):
             with self.assertRaises(ValueError):
                 reverse_stress_test(assets(), 10, market_shock_bounds=bounds)
+
+    def test_json_cli_example_runs_from_repository_root(self):
+        root = Path(__file__).resolve().parents[3]
+        scenario = root / "research" / "portfolio_risk" / "examples" / "target_loss_25.json"
+        script = root / "scripts" / "run_reverse_stress.py"
+        completed = subprocess.run(
+            [sys.executable, str(script), "--input", str(scenario)],
+            cwd=root, capture_output=True, text=True, timeout=20,
+        )
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        payload = json.loads(completed.stdout)
+        self.assertEqual(payload["status"], "SOLVED")
+        self.assertAlmostEqual(payload["required_market_shock_percent"], -21.5, places=5)
 
     def test_invalid_shock_taxonomy_reuses_forward_validator(self):
         with self.assertRaisesRegex(ValueError, "unknown sector"):
