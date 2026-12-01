@@ -19,6 +19,7 @@ from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.rate_limit import LocalRateLimitMiddleware, configured_requests_per_minute
 from app.request_body_limit import ImportBodyLimitMiddleware
+from app.cyclic_research_body_limit import CyclicResearchBodyLimitMiddleware
 from pydantic import BaseModel, Field, FiniteFloat
 from paper_trading.ledger import PaperTradingLedger, LedgerError
 
@@ -45,6 +46,7 @@ extra_origins = [
     for origin in __import__("os").environ.get("FINAI_ALLOWED_ORIGINS", "").split(",")
     if origin.strip()
 ]
+app.add_middleware(CyclicResearchBodyLimitMiddleware, limit=1024 * 1024)
 app.add_middleware(ImportBodyLimitMiddleware, limit=10 * 1024 * 1024)
 app.add_middleware(
     LocalRateLimitMiddleware,
