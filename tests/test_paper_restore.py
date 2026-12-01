@@ -70,3 +70,18 @@ def test_migrates_legacy_account_schema(tmp_path):
     ledger = PaperTradingLedger(path, starting_cash=5000)
     assert ledger.statistics()["starting_cash"] == "5000.00"
     assert ledger.reset()["cash_balance"] == "5000.00"
+
+
+def test_restore_rejects_positions_not_derived_from_order_history(tmp_path):
+    snapshot = _backup(tmp_path / "mismatch-source.db")
+    position = snapshot["account"]["positions"][0]
+    position["quantity"] = "3.00000000"
+    position["market_value"] = "375.00"
+    position["cost_basis"] = "300.30"
+    position["unrealized_pl"] = "74.70"
+    snapshot["account"]["total_market_value"] = "375.00"
+    snapshot["account"]["equity"] = "4999.25"
+    snapshot["account"]["total_cost_basis"] = "300.30"
+    snapshot["account"]["total_unrealized_pl"] = "74.70"
+    with pytest.raises(BackupValidationError, match="Position"):
+        validate_backup(snapshot)
