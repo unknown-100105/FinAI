@@ -155,3 +155,19 @@ def test_missing_unit_is_ambiguous_not_supported_or_contradicted(monkeypatch):
     response = client.post(PATH, json=payload(["The annual interest rate is 8.5%."], source))
     assert response.status_code == 200
     assert response.json()["claims"][0]["verdict"] == "INSUFFICIENT"
+
+def test_contradiction_in_another_sentence_is_not_missed(monkeypatch):
+    enable(monkeypatch)
+    source = record(
+        "The interest rate is 9.5 percent. Another product has an interest rate of 8.5 percent.",
+        "https://example.org/mixed-rates",
+    )
+    response = client.post(PATH, json=payload(["The interest rate is 8.5%."], source))
+    assert response.status_code == 200
+    item = response.json()["claims"][0]
+    assert item["verdict"] == "CONFLICTING"
+    assert len(item["supporting_evidence"]) == 1
+    assert len(item["contradicting_evidence"]) == 1
+    check = item["evidence_checks"][0]
+    assert len(check["supporting_excerpts"]) == 1
+    assert len(check["contradicting_excerpts"]) == 1
