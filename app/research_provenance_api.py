@@ -80,7 +80,7 @@ def store_provenance(payload: ProvenanceStoreRequest) -> dict[str, Any]:
         ) from None
     except sqlite3.Error:
         raise HTTPException(status_code=503, detail={"code": "PROVENANCE_STORAGE_UNAVAILABLE"}) from None
-    unique_count = len({record.evidence_id for record in records})
+    unique_count = len(ledger)
     return {
         "status": "STORED" if inserted else "EXISTS",
         "input_count": len(payload.records), "unique_count": unique_count,
@@ -198,11 +198,14 @@ def check_provenance_claims(payload: ClaimCheckRequest) -> dict[str, Any]:
 
     reference = payload.now or datetime.now(timezone.utc)
     try:
+        if any(not claim.strip() for claim in payload.claims):
+            raise ValueError("claims must not be blank.")
         records = _evidence_records(
             ProvenanceRankRequest(records=payload.records, now=reference),
             reference,
         )
-        checked = check_claims(payload.claims, [record.to_dict() for record in records])
+        ledger = EvidenceLedger(records, now=reference)
+        checked = check_claims(payload.claims, ledger.snapshot())
     except (ValueError, TypeError) as exc:
         raise HTTPException(
             status_code=422,
