@@ -1,8 +1,6 @@
 # Knowledge Substrate — Provenance Candidate
 
-This isolated package provides shared evidence metadata for research retrieval and
-knowledge components. It is not connected to production RAG, finance decisions,
-or policy routing.
+This package provides shared evidence metadata for research retrieval and knowledge components. Query-time content identities are now attached to the local Knowledge Search API, keyless chat RAG fallback, and orchestrator RAG results. It does not make finance decisions or change policy routing.
 
 ## Capability
 
@@ -63,12 +61,11 @@ not retrieval-quality claims.
 
 ## Limitations and next integration gate
 
-- Opt-in local SQLite persistence is available through the research API; it is not connected to production RAG.
-- Does not resolve conflicts across sources or detect duplicate claims.
+- Query-time identities are attached to retrieval results; they are not persisted automatically. Saving retrieved excerpts to the local SQLite ledger remains an explicit user action in the research panel.
+- No source is fetched, authenticated, or fact-checked. HTTPS URL validation does not prove ownership or accuracy.
+- Claim-level citation enforcement and conflict resolution across sources are not implemented.
 - Reliability values are user-supplied; no domain-based trust calibration.
-- No retrieval adapters or production citations are modified.
-- Evidence records should be created at ingestion, stored with the retriever result,
-  and propagated into generated answer claims before this is considered integration.
+- Future integration gate: ingestion-time identity persistence, claim-to-source alignment, citation validation, conflict handling, and source-quality calibration.
 
 ## Optional API experiment
 
@@ -79,7 +76,7 @@ The in-memory ranking candidate is exposed through a research-only API, disabled
 - Capability is advertised as `provenance_ranking` only when enabled.
 - Input accepts up to 20 records; content is capped at 5,000 characters per record and the request body is capped at 128 KiB before buffering.
 - Records are created from submitted content and source metadata. Duplicate content/source pairs deduplicate; conflicting metadata for the same content-derived ID is rejected.
-- The rank endpoint does not fetch URLs, verify external claims, or persist records. Separate store/search/detail endpoints provide local SQLite persistence but remain disconnected from the production RAG pipeline.
+- The rank endpoint does not fetch URLs, verify external claims, or persist records. Separate store/search/detail endpoints provide local SQLite persistence; retrieved content can be saved manually from the Knowledge Search panel. Query-time RAG identities remain ephemeral and are not auto-saved.
 
 Example request:
 
