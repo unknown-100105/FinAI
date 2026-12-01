@@ -5,7 +5,6 @@ entailment model or a fact-checker: high lexical overlap can still be misleading
 """
 from __future__ import annotations
 
-from collections import Counter
 from decimal import Decimal, InvalidOperation
 import re
 from typing import Any
