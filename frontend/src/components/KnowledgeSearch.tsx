@@ -87,6 +87,6 @@ export default function KnowledgeSearch() {
       </div>}
       <p className="disclaimer-text">{result.disclaimer}</p>
     </div>}
-    <ProvenanceResearchPanel />
+    <ProvenanceResearchPanel documents={result?.documents} />
   </section>;
 }

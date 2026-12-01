@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ExternalLink, ShieldCheck, Sparkles } from "lucide-react";
-import { api, type ProvenanceRankPayload, type ProvenanceRankResponse } from "../api/client";
+import { ExternalLink, ShieldCheck, Sparkles, Database, Search } from "lucide-react";
+import { api, type KnowledgeDocument, type ProvenanceRankPayload, type ProvenanceRankResponse, type ProvenanceStoredListResponse, type ProvenanceStoredDetailResponse } from "../api/client";
 import "./ProvenanceResearchPanel.css";
 
 function examplePayload(): string {
@@ -39,8 +39,15 @@ function safeSource(value?: string): string | null {
   }
 }
 
-export default function ProvenanceResearchPanel() {
+export default function ProvenanceResearchPanel({documents}: {documents?: KnowledgeDocument[]}) {
   const [enabled, setEnabled] = useState(false);
+  const [storeEnabled, setStoreEnabled] = useState(false);
+  const [storeBusy, setStoreBusy] = useState(false);
+  const [storeMessage, setStoreMessage] = useState("");
+  const [storeError, setStoreError] = useState("");
+  const [savedQuery, setSavedQuery] = useState("");
+  const [savedRecords, setSavedRecords] = useState<ProvenanceStoredListResponse | null>(null);
+  const [savedDetail, setSavedDetail] = useState<ProvenanceStoredDetailResponse | null>(null);
   const [checked, setChecked] = useState(false);
   const [payloadText, setPayloadText] = useState(examplePayload);
   const [result, setResult] = useState<ProvenanceRankResponse | null>(null);
@@ -50,7 +57,7 @@ export default function ProvenanceResearchPanel() {
   useEffect(() => {
     let active = true;
     api.systemCapabilities().then(capabilities => {
-      if (active) setEnabled(capabilities.research_features.includes("provenance_ranking"));
+      if (active) { setEnabled(capabilities.research_features.includes("provenance_ranking")); setStoreEnabled(capabilities.research_features.includes("provenance_store")); }
     }).catch(() => {
       if (active) setEnabled(false);
     }).finally(() => {
@@ -58,6 +65,73 @@ export default function ProvenanceResearchPanel() {
     });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!documents?.length) return;
+    const retrievedAt = new Date().toISOString();
+    const records = documents.flatMap(document => {
+      const source = safeSource(document.url);
+      const content = (document.text || "").trim().slice(0, 5_000);
+      if (!source || !content) return [];
+      const title = (document.title || document.source || "Retrieved excerpt").trim().slice(0, 200);
+      return [{
+        content, source_uri: source, source_title: title || "Retrieved excerpt",
+        retrieved_at: retrievedAt, reliability: 0.5,
+        excerpt: content.slice(0, 2_000), evidence_kind: "document" as const,
+      }];
+    });
+    if (records.length) {
+      setPayloadText(JSON.stringify({freshness_window_days: 180, records}, null, 2));
+      setStoreMessage(`Prepared ${records.length} retrieved source(s) for local provenance storage. Reliability 0.5 is an uncalibrated assumption.`);
+    }
+  }, [documents]);
+
+  async function storeEvidence() {
+    if (storeBusy) return;
+    setStoreError("");
+    setStoreMessage("");
+    setSavedDetail(null);
+    let payload: ProvenanceRankPayload;
+    try {
+      const parsed: unknown = JSON.parse(payloadText);
+      if (!parsed || typeof parsed !== "object" || !Array.isArray((parsed as {records?: unknown}).records)) throw new Error("Invalid payload");
+      payload = parsed as ProvenanceRankPayload;
+    } catch {
+      setStoreError("Enter valid JSON with a records array before storing.");
+      return;
+    }
+    setStoreBusy(true);
+    try {
+      const result = await api.provenanceStore(payload);
+      setStoreMessage(`${result.stored_count} new record(s) saved; ${result.input_count - result.stored_count} duplicate or already saved.`);
+      setSavedRecords(await api.provenanceRecords("", 50));
+    } catch (err) {
+      setStoreError(err instanceof Error ? err.message : "Evidence storage is unavailable.");
+    } finally {
+      setStoreBusy(false);
+    }
+  }
+
+  async function browseSaved(event: FormEvent) {
+    event.preventDefault();
+    setStoreError("");
+    setSavedDetail(null);
+    try {
+      setSavedRecords(await api.provenanceRecords(savedQuery.trim(), 50));
+    } catch (err) {
+      setStoreError(err instanceof Error ? err.message : "Saved evidence search failed.");
+    }
+  }
+
+  async function openSavedRecord(evidenceId: string) {
+    setStoreError("");
+    setSavedDetail(null);
+    try {
+      setSavedDetail(await api.provenanceRecord(evidenceId));
+    } catch (err) {
+      setStoreError(err instanceof Error ? err.message : "Could not load evidence record.");
+    }
+  }
 
   async function run(event: FormEvent) {
     event.preventDefault();
@@ -85,7 +159,7 @@ export default function ProvenanceResearchPanel() {
     }
   }
 
-  if (!checked || !enabled) return null;
+  if (!checked || (!enabled && !storeEnabled)) return null;
 
   return <section className="panel provenance-panel">
     <div className="provenance-heading">
@@ -104,9 +178,10 @@ export default function ProvenanceResearchPanel() {
       <div className="provenance-actions">
         <span className="muted">Maximum 128 KiB · Up to 20 evidence records</span>
         {enabled&&<button className="primary-button" type="submit" disabled={busy||!payloadText.trim()}>{busy?"Ranking…":"Rank evidence"}</button>}
+        {storeEnabled&&<button className="secondary-button" type="button" onClick={storeEvidence} disabled={storeBusy||!payloadText.trim()}><Database size={14}/>{storeBusy?"Saving…":"Save to local ledger"}</button>
       </div>
     </form>
-    {error&&<div className="error-banner">{error}</div>}
+    {error&&<div className="error-banner">{error}</div>}{storeMessage&&<div className="notice-panel provenance-notice">{storeMessage}</div>}{storeError&&<div className="error-banner">{storeError}</div>}
     {result&&<div className="provenance-result">
       <div className="provenance-summary">
         <strong>{result.unique_count} unique records</strong>
@@ -132,5 +207,28 @@ export default function ProvenanceResearchPanel() {
       })}
       <p className="disclaimer-text">{result.disclaimer}</p>
     </div>}
+{storeEnabled&&<section className="saved-provenance">
+      <div className="saved-provenance-heading">
+        <div><h3><Database size={16}/> Local evidence ledger</h3><p className="muted">Saved records persist across restarts in a local SQLite file. Search stored content and inspect the original submitted text.</p></div>
+        <span className="mode-tag">Plaintext · Local disk</span>
+      </div>
+      <form className="saved-provenance-search" onSubmit={browseSaved}>
+        <input value={savedQuery} onChange={event=>setSavedQuery(event.target.value)} placeholder="Search saved evidence" maxLength={200} aria-label="Search saved evidence"/>
+        <button className="secondary-button" type="submit"><Search size={14}/>Search saved</button>
+        <button className="secondary-button" type="button" onClick={()=>{setSavedQuery("");setStoreError("");api.provenanceRecords("",50).then(setSavedRecords).catch(err=>setStoreError(err instanceof Error?err.message:"Saved evidence search failed."));}}>Show latest</button>
+      </form>
+      {savedRecords&&<div className="saved-provenance-list">
+        <div className="provenance-summary"><strong>{savedRecords.count} record(s)</strong><span>Query: {savedRecords.query||"latest"}</span><span>Top 50 maximum</span></div>
+        {savedRecords.records.length===0?<p className="muted">No saved evidence matched.</p>:savedRecords.records.map(item=><button className="saved-provenance-item" type="button" key={item.record.evidence_id} onClick={()=>openSavedRecord(item.record.evidence_id)}>
+          <span><strong>{item.record.source_title}</strong><small>{item.record.evidence_kind} · {item.record.retrieved_at}</small></span><span className="saved-provenance-score">{item.score.toFixed(5)}<small>score</small></span>
+        </button>)}
+      </div>}
+      {savedDetail&&<article className="saved-provenance-detail">
+        <h4>{savedDetail.record.source_title}</h4>
+        <div className="provenance-record-meta"><span>{savedDetail.record.evidence_kind}</span><span>Freshness score {savedDetail.freshness_score.toFixed(6)}</span><span>SHA-256 {savedDetail.record.content_sha256}</span>{safeSource(savedDetail.record.source_uri)&&<a href={safeSource(savedDetail.record.source_uri) as string} target="_blank" rel="noopener noreferrer">Source <ExternalLink size={12}/></a>}</div>
+        <pre>{savedDetail.content}</pre>
+        <p className="disclaimer-text">{savedDetail.disclaimer}</p>
+      </article>}
+    </section>}
   </section>;
 }
