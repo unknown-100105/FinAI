@@ -111,7 +111,7 @@ def run_cyclic_propagation(
             raise ValueError("self-edges are not allowed.")
         pair = (source_key, target_key)
         if pair in edge_pairs:
-            raise ValueError(f"duplicate edge: {source} -> {target")
+            raise ValueError(f"duplicate edge: {source} -> {target}")
         edge_pairs.add(pair)
         coefficient = _decimal(edge.get("transmission_percent"), f"edges[{index}].transmission_percent")
         if coefficient < 0 or coefficient > MAX_SHOCK:
