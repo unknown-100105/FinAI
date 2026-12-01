@@ -1,4 +1,4 @@
-﻿from datetime import datetime
+﻿from datetime import datetime, timezone
 
 from orchestrator.engine import FinAIOrchestrator
 from orchestrator.finance_dispatcher import FinanceDispatcher
@@ -45,22 +45,36 @@ class FinAIHybridEngine:
 
     @staticmethod
     def _format_rag_documents(documents):
-        return [
-            {
-                "document_id": int(doc.document_id),
-                "title": doc.title,
-                "source": doc.source,
-                "date": doc.date,
-                "url": getattr(doc, "url", None),
-                "text": doc.text,
-                "lexical_score": doc.lexical_score,
-                "semantic_score": doc.semantic_score,
-                "fused_score": doc.fused_score,
-                "retrieval_method": doc.retrieval_method,
-                "retrieval_warning": doc.retrieval_warning,
-            }
-            for doc in documents
-        ]
+        from research.knowledge_substrate.provenance import create_evidence_identity
+
+        retrieved_at = datetime.now(timezone.utc)
+        formatted = []
+        for doc in documents:
+            title = getattr(doc, "title", None) or getattr(doc, "source", None) or "Retrieved excerpt"
+            provenance = create_evidence_identity(
+                content=getattr(doc, "text", None),
+                source_uri=getattr(doc, "url", None),
+                source_title=title,
+                retrieved_at=retrieved_at,
+                now=retrieved_at,
+            )
+            formatted.append(
+                {
+                    "document_id": int(doc.document_id),
+                    "title": doc.title,
+                    "source": doc.source,
+                    "date": doc.date,
+                    "url": getattr(doc, "url", None),
+                    "text": doc.text,
+                    "lexical_score": doc.lexical_score,
+                    "semantic_score": doc.semantic_score,
+                    "fused_score": doc.fused_score,
+                    "retrieval_method": doc.retrieval_method,
+                    "retrieval_warning": doc.retrieval_warning,
+                    "provenance": provenance,
+                }
+            )
+        return formatted
 
     def _plan_to_dict(self, plan):
         return {
