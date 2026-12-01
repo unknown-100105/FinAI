@@ -75,9 +75,10 @@ def test_migrates_legacy_paper_orders_table_without_losing_history(tmp_path):
         con.execute("INSERT INTO paper_trading_control VALUES(1,1,NULL,'2026-01-01T00:00:00+00:00')")
 
     ledger = PaperTradingLedger(path, starting_cash=1000)
-    with sqlite3.connect(path) as con:
-        con.row_factory = sqlite3.Row
-        columns = {row["name"] for row in con.execute("PRAGMA table_info(paper_orders)}
+    con = sqlite3.connect(path)
+    con.row_factory = sqlite3.Row
+    columns = {row["name"] for row in con.execute("PRAGMA table_info(paper_orders)")}
+    con.close()
     assert {"client_order_id", "request_hash", "fee_rate", "cash_balance_after"} <= columns
     assert ledger.orders()[0]["symbol"] == "OLD"
     first = ledger.place_order("NEW", "BUY", 1, 5, client_order_id="migration-key-1")
