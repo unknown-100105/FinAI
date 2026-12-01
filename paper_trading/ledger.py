@@ -18,6 +18,10 @@ class LedgerError(ValueError):
     """Invalid or unaffordable simulation order."""
 
 
+class PaperTradingPausedError(LedgerError):
+    """New simulated orders are blocked by the persistent safety control."""
+
+
 def _money(value: Decimal) -> Decimal:
     return value.quantize(CENT, rounding=ROUND_HALF_UP)
 
@@ -78,6 +82,12 @@ class PaperTradingLedger:
                     fees TEXT NOT NULL,
                     realized_pl TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS paper_trading_control (
+                    control_id INTEGER PRIMARY KEY CHECK (control_id = 1),
+                    enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
+                    reason TEXT,
+                    updated_at TEXT NOT NULL
+                );
             """)
             columns = {row["name"] for row in con.execute("PRAGMA table_info(paper_account)")}
             if "starting_cash" not in columns:
@@ -87,6 +97,55 @@ class PaperTradingLedger:
                 "INSERT OR IGNORE INTO paper_account (account_id, cash_balance, starting_cash) VALUES (1, ?, ?)",
                 (str(self.starting_cash), str(self.starting_cash)),
             )
+            con.execute(
+                "INSERT OR IGNORE INTO paper_trading_control (control_id, enabled, reason, updated_at) VALUES (1, 1, NULL, ?)",
+                (datetime.now(timezone.utc).isoformat(),),
+            )
+
+    def control_status(self) -> dict[str, Any]:
+        """Return the persisted order-entry control state for the simulator."""
+        con = self._connect()
+        try:
+            row = con.execute(
+                "SELECT enabled, reason, updated_at FROM paper_trading_control WHERE control_id=1"
+            ).fetchone()
+        finally:
+            con.close()
+        if row is None:
+            return {
+                "mode": "PAPER_TRADING", "enabled": True, "status": "ACTIVE",
+                "reason": None, "updated_at": None,
+            }
+        enabled = bool(row["enabled"])
+        return {
+            "mode": "PAPER_TRADING", "enabled": enabled,
+            "status": "ACTIVE" if enabled else "PAUSED",
+            "reason": row["reason"], "updated_at": row["updated_at"],
+        }
+
+    def set_trading_enabled(self, enabled: bool, *, reason: str = "") -> dict[str, Any]:
+        """Persist the local order-entry safety switch; pausing never needs confirmation."""
+        if not isinstance(enabled, bool):
+            raise LedgerError("enabled must be a boolean.")
+        if not isinstance(reason, str) or len(reason) > 160 or any(ch in reason for ch in "\r\n"):
+            raise LedgerError("reason must be text up to 160 characters without line breaks.")
+        cleaned_reason = reason.strip()
+        stored_reason = None if enabled else (cleaned_reason or "Paused by user")
+        updated_at = datetime.now(timezone.utc).isoformat()
+        con = self._connect()
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            con.execute(
+                "UPDATE paper_trading_control SET enabled=?, reason=?, updated_at=? WHERE control_id=1",
+                (1 if enabled else 0, stored_reason, updated_at),
+            )
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
+        return self.control_status()
 
     def place_order(self, symbol: str, side: str, quantity: Any, price: Any, fee_rate: Any = Decimal("0.001")) -> dict[str, Any]:
         symbol = str(symbol).strip().upper()
@@ -112,6 +171,12 @@ class PaperTradingLedger:
         con = self._connect()
         try:
             con.execute("BEGIN IMMEDIATE")
+            control = con.execute(
+                "SELECT enabled, reason FROM paper_trading_control WHERE control_id=1"
+            ).fetchone()
+            if control is None or not bool(control["enabled"]):
+                pause_reason = (control["reason"] if control is not None else None) or "Resume order entry to place new orders."
+                raise PaperTradingPausedError(f"Paper trading is paused. {pause_reason}")
             account = con.execute("SELECT cash_balance FROM paper_account WHERE account_id=1").fetchone()
             if account is None:
                 raise LedgerError("Paper account is not initialized.")
