@@ -54,21 +54,29 @@ def _number_values(text: str) -> list[tuple[Decimal, str | None, str | None]]:
     return values
 
 
-def _numeric_coverage(claim_numbers, evidence_numbers) -> tuple[bool, bool]:
-    """Return (all_values_match, any_numeric_in_evidence), allowing unspecified currency."""
+def _numeric_coverage(claim_numbers, evidence_numbers) -> tuple[str, bool]:
+    """Return MATCH, AMBIGUOUS or MISMATCH plus whether source has numeric values."""
     if not claim_numbers:
-        return True, bool(evidence_numbers)
+        return "MATCH", bool(evidence_numbers)
     remaining = list(evidence_numbers)
+    ambiguous = False
     for expected in claim_numbers:
         value, currency, unit = expected
-        match_index = next((index for index, actual in enumerate(remaining)
-            if actual[0] == value
-            and actual[2] == unit
-            and (currency is None or actual[1] is None or currency == actual[1])), None)
-        if match_index is None:
-            return False, bool(evidence_numbers)
-        remaining.pop(match_index)
-    return True, bool(evidence_numbers)
+        same_value = [index for index, actual in enumerate(remaining) if actual[0] == value]
+        exact_index = next((index for index in same_value
+            if remaining[index][1] == currency and remaining[index][2] == unit), None)
+        if exact_index is not None:
+            remaining.pop(exact_index)
+            continue
+        uncertain_index = next((index for index in same_value
+            if (remaining[index][1] == currency or currency is None or remaining[index][1] is None)
+            and (remaining[index][2] == unit or unit is None or remaining[index][2] is None)), None)
+        if uncertain_index is not None:
+            ambiguous = True
+            remaining.pop(uncertain_index)
+            continue
+        return "MISMATCH", bool(evidence_numbers)
+    return ("AMBIGUOUS" if ambiguous else "MATCH"), bool(evidence_numbers)
 
 
 def check_claims(claims: list[str], evidence: list[dict[str, Any]]) -> dict[str, Any]:
@@ -83,13 +91,13 @@ def check_claims(claims: list[str], evidence: list[dict[str, Any]]) -> dict[str,
             source = str(record.get("excerpt") or record.get("content") or "")
             source_tokens = _tokens(source)
             lexical = (len(claim_tokens & source_tokens) / len(claim_tokens)) if claim_tokens else 0.0
-            numeric_match, source_has_numbers = _numeric_coverage(claim_numbers, _number_values(source))
+            numeric_status, source_has_numbers = _numeric_coverage(claim_numbers, _number_values(source))
             source_negations = source_tokens & _NEGATION
             negation_conflict = bool(claim_negations) != bool(source_negations)
             if claim_numbers:
-                if numeric_match and (not claim_tokens or lexical >= 0.6) and not negation_conflict:
+                if numeric_status == "MATCH" and (not claim_tokens or lexical >= 0.6) and not negation_conflict:
                     verdict = "SUPPORTED"
-                elif source_has_numbers and not numeric_match and lexical >= 0.6:
+                elif numeric_status == "MISMATCH" and source_has_numbers and lexical >= 0.6:
                     verdict = "CONTRADICTED"
                 elif negation_conflict and lexical >= 0.6:
                     verdict = "CONTRADICTED"
