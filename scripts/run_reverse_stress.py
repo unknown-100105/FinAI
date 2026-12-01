@@ -4,6 +4,9 @@ import argparse
 import json
 from pathlib import Path
 import sys
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 from research.portfolio_risk import reverse_stress_test
 
 
@@ -22,7 +25,7 @@ def main() -> int:
             holding_shocks=payload.get("holding_shocks"),
             market_shock_bounds=payload.get("market_shock_bounds", [-100, 100]),
         )
-    except (OSError, json.JSONDecodeError, KeyError, ValueError) as exc:
+    except (OSError, json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
         print(f"Reverse-stress input/error: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(result, indent=2, ensure_ascii=False))
