@@ -46,11 +46,13 @@ class FinAIHybridEngine:
     @staticmethod
     def _format_rag_documents(documents):
         from research.knowledge_substrate.provenance import create_evidence_identity
+        from rag.temporal_metadata import assess_document_temporal
 
         retrieved_at = datetime.now(timezone.utc)
         formatted = []
         for doc in documents:
             title = getattr(doc, "title", None) or getattr(doc, "source", None) or "Retrieved excerpt"
+            temporal = getattr(doc, "temporal", None) or assess_document_temporal(getattr(doc, "date", None), as_of=retrieved_at)
             provenance = create_evidence_identity(
                 content=getattr(doc, "text", None),
                 source_uri=getattr(doc, "url", None),
@@ -71,6 +73,7 @@ class FinAIHybridEngine:
                     "fused_score": doc.fused_score,
                     "retrieval_method": doc.retrieval_method,
                     "retrieval_warning": doc.retrieval_warning,
+                    "temporal": temporal,
                     "provenance": provenance,
                 }
             )
