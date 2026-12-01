@@ -3,7 +3,7 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000").
 export type PaperPosition = {symbol:string;quantity:string;average_cost:string;last_simulated_price:string;market_value:string;cost_basis:string;unrealized_pl:string};
 export type PaperOrder = {order_id:number;created_at:string;symbol:string;side:"BUY"|"SELL";quantity:string;price:string;gross_value:string;fees:string;realized_pl:string;client_order_id?:string|null};
 export type PaperPortfolio = {mode:string;cash_balance:string;total_market_value:string;equity:string;total_cost_basis:string;total_unrealized_pl:string;positions:PaperPosition[];price_source:string;disclaimer:string};
-export type PaperTradingControl = {mode:"PAPER_TRADING";enabled:boolean;status:"ACTIVE"|"PAUSED";reason:string|null;updated_at:string|null;max_order_notional:string|null;max_order_notional_currency:"INR";limit_enabled:boolean};
+export type PaperTradingControl = {mode:"PAPER_TRADING";enabled:boolean;status:"ACTIVE"|"PAUSED";reason:string|null;updated_at:string|null;max_order_notional:string|null;max_order_notional_currency:"INR";limit_enabled:boolean;max_position_notional:string|null;max_position_notional_currency:"INR";position_limit_enabled:boolean};
 export type PaperSymbolStatistics = {
   symbol: string;
   order_count: number;
