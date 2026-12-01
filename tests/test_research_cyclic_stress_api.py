@@ -21,6 +21,14 @@ def graph():
     }
 
 
+def test_cyclic_api_stream_size_guard_rejects_large_json_before_validation():
+    body = b'{"scenario_name":"' + (b"x" * (1024 * 1024)) + b'"}'
+    response = client.post(PATH, content=body, headers={"Content-Type": "application/json"})
+    assert response.status_code == 413
+    assert response.json()["code"] == "RESEARCH_BODY_TOO_LARGE"
+    assert response.json()["limit_bytes"] == 1024 * 1024
+
+
 def test_cyclic_research_api_is_disabled_by_default(monkeypatch):
     monkeypatch.delenv("FINAI_ENABLE_CYCLIC_STRESS_PROPAGATION", raising=False)
     response = client.post(PATH, json=graph())
