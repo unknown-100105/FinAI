@@ -25,7 +25,10 @@ def resolve_max_order_notional(raw: str | None) -> Decimal | None:
         )
     if value == 0:
         return None
-    return value.quantize(CENT, rounding=ROUND_HALF_UP)
+    rounded = value.quantize(CENT, rounding=ROUND_HALF_UP)
+    if rounded == 0:
+        raise ValueError("FINAI_PAPER_MAX_ORDER_NOTIONAL must be at least 0.01 INR or 0 to disable.")
+    return rounded
 
 
 def format_limit(limit: Decimal | None) -> str | None:
