@@ -5,6 +5,7 @@ from fastapi import APIRouter,HTTPException
 from pydantic import BaseModel,Field,FiniteFloat
 from trading_intelligence.engine import STRATEGIES,analyze_market
 from trading_intelligence.backtest import run_backtest
+from trading_intelligence.walk_forward import run_walk_forward
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
 class Candle(BaseModel):
  model_config={"extra":"forbid"}
@@ -41,6 +42,10 @@ class BacktestRequest(BaseModel):
  slippage_bps:FiniteFloat=Field(ge=0,le=5000)
  bars:list[Candle]=Field(min_length=50,max_length=2000)
 
+class WalkForwardRequest(BacktestRequest):
+ folds:int=Field(default=3,ge=2,le=5)
+ warmup_bars:int=Field(default=50,ge=50,le=500)
+
 @router.get("/status")
 def status():
  return {"status":"KEYLESS_ANALYSIS_READY","live_market_data":False,"broker_execution":False,"provider_configured":False,"data_required":"User-supplied or clearly labeled synthetic OHLCV candles","supported_asset_classes":["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"],"options_analysis":"NO_TRADE until contract metadata and analytics are implemented"}
@@ -54,4 +59,8 @@ def analyze(payload:AnalysisRequest):
 @router.post("/backtest")
 def backtest(payload:BacktestRequest):
  try:return run_backtest(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+@router.post("/walk-forward")
+def walk_forward(payload:WalkForwardRequest):
+ try:return run_walk_forward(payload.model_dump())
  except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
