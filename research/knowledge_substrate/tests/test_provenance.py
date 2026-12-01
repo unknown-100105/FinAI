@@ -7,13 +7,14 @@ from research.knowledge_substrate.provenance import EvidenceLedger, EvidenceReco
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=timezone.utc)
 
 
-def record(content="Verified fixture", days=0, reliability=0.9, url="https://example.org/source"):
+def record(content="Verified fixture", days=0, reliability=0.9, url="https://example.org/source", excerpt=None, title="Example reference"):
     return EvidenceRecord.create(
         content=content,
         source_uri=url,
-        source_title="Example reference",
+        source_title=title,
         retrieved_at=NOW - timedelta(days=days),
         reliability=reliability,
+        excerpt=excerpt,
         now=NOW,
     )
 
@@ -58,8 +59,9 @@ class ProvenanceTests(unittest.TestCase):
         for reliability in (-0.1, 1.1, float("nan"), True):
             with self.subTest(reliability=reliability), self.assertRaises(ValueError):
                 record(reliability=reliability)
-        with self.assertRaises(ValueError):
-            EvidenceRecord.create(content="x", source_uri="https://example.org", source_title="Test", retrieved_at=NOW, evidence_kind="unknown", now=NOW)
+        for kind in ("unknown", [], None):
+            with self.subTest(kind=kind), self.assertRaises(ValueError):
+                EvidenceRecord.create(content="x", source_uri="https://example.org", source_title="Test", retrieved_at=NOW, evidence_kind=kind, now=NOW)
 
     def test_rejects_large_content_and_excerpt(self):
         with self.assertRaises(ValueError):
@@ -92,14 +94,13 @@ class ProvenanceTests(unittest.TestCase):
         self.assertEqual(ledger.snapshot(), [first.to_dict()])
         self.assertEqual(ledger.ranked(now=NOW)[0][0], first)
 
-    def test_ledger_rejects_conflicting_duplicate_id(self):
-        first = record(content="Same URL")
-        conflicting = record(content="Different content")
-        # Different content hashes create distinct IDs; identical IDs cannot silently conflict.
-        self.assertNotEqual(first.evidence_id, conflicting.evidence_id)
+    def test_ledger_rejects_conflicting_metadata_for_same_content_id(self):
+        first = record(content="Same URL and content", title="Original title")
+        conflicting = record(content="Same URL and content", title="Changed title")
+        self.assertEqual(first.evidence_id, conflicting.evidence_id)
         ledger = EvidenceLedger([first])
-        ledger.add(conflicting)
-        self.assertEqual(len(ledger), 2)
+        with self.assertRaises(ValueError):
+            ledger.add(conflicting)
 
     def test_invalid_metadata_round_trip_rejected(self):
         item = record().to_dict()
