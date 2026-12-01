@@ -88,7 +88,7 @@ def analyze_allocations(assets: list[dict[str, Any]]) -> dict[str, Any]:
         value = quantity * price
         if key in holdings:
             prior = holdings[key]
-            if prior["sector"] != sector or prior["asset_class"] != asset_class:
+            if (prior["sector"] or "").casefold() != (sector or "").casefold() or (prior["asset_class"] or "").casefold() != (asset_class or "").casefold():
                 raise ValueError(f"Duplicate holding '{name}' has conflicting sector or asset-class labels.")
             prior["quantity"] += quantity
             prior["market_value"] += value
