@@ -98,3 +98,15 @@ NCM is now documented as a separate architecture candidate at `research/ncm/READ
 - Coverage: 13 unit/CLI/benchmark tests, input order determinism, closed-form 2-node feedback check, clipping, schema/bounds, duplicate IDs/edges, invalid graphs, and mutation safety.
 - Benchmark: `python -m research.portfolio_risk.cyclic_propagation_benchmark --cases 200 --seed 20261201`. The local 200-case synthetic run reported mean direct-only loss 3.28997630%, cyclic sensitivity loss 4.02849737%, difference +0.73852106 percentage points. This is a synthetic assumption-driven result, not empirical causal evidence.
 - Decision: **DEFER production**. It is algebraic sensitivity feedback, not a temporal contagion or calibrated causal/systemic-risk engine.
+
+
+## Knowledge substrate provenance candidate
+
+- Package: `research/knowledge_substrate` (dependency-free, isolated).
+- Evidence record: canonical HTTPS URI, title, timezone-aware retrieval timestamp, SHA-256 content digest, excerpt, evidence-kind tag, and an assumed reliability value.
+- The in-memory ledger is deterministic and rejects conflicting metadata for an identical content-derived evidence ID. The digest can be verified against the source text later.
+- Freshness ranking uses a transparent linear age window multiplied by the user-supplied reliability. It is **not** a probability of truth, source trust, or calibrated ranking.
+- URL metadata rejects credentials, local/non-public addresses, non-standard ports and credential-like query strings. It does not fetch or prove that a source is legitimate.
+- Test command: `python -m unittest discover -s research/knowledge_substrate/tests -v`; benchmark: `python -m research.knowledge_substrate.benchmark --cases 200 --seed 20261201`.
+- CI: `.github/workflows/research-knowledge-substrate.yml`.
+- Decision: **DEFER production integration** until durable storage, ingestion hooks, conflict resolution, provenance propagation through retrieved chunks and answer claims, source reliability calibration, and end-to-end evaluation are implemented.
