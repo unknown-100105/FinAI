@@ -1,0 +1,16 @@
+{
+  "scenario_name": "Bank-payments-retail feedback example",
+  "nodes": [
+    {"id": "Bank", "value": 100000},
+    {"id": "Payments", "value": 80000},
+    {"id": "Retail", "value": 120000}
+  ],
+  "edges": [
+    {"source": "Bank", "target": "Payments", "transmission_percent": 50, "relation": "credit"},
+    {"source": "Payments", "target": "Retail", "transmission_percent": 50, "relation": "services"},
+    {"source": "Retail", "target": "Bank", "transmission_percent": 20, "relation": "settlement feedback"}
+  ],
+  "direct_shocks": {"Bank": -40},
+  "max_iterations": 500,
+  "tolerance_percent": 0.000001
+}

@@ -89,3 +89,12 @@ NCM is now documented as a separate architecture candidate at `research/ncm/READ
 - Includes compositional co-occurrence signals (debt+interest, risk+horizon+investment, fraud+payment security) with explanation and explicit educational—not advice—scope.
 - Benchmark: 40 hand-authored prompts comparing English-only vs multilingual alias coverage, top-1 accuracy and micro P/R/F1 by language. CI checks candidate fixture coverage and uploads the JSON result.
 - Decision: **DEFER production integration**. This is a lexical baseline, not a semantic model, parser, calibrated classifier, or Next-Concept Modeling implementation. See `research/concepts/README.md`.
+
+
+## Cyclic stress feedback research candidate
+
+- Module: `research/portfolio_risk/cyclic_propagation.py`; allows cyclic exposure networks and solves a bounded fixed point synchronously.
+- Convergence safeguard: per-node incoming coefficients must be <=90% to guarantee contraction; the solver reports iterations and final max-delta and fails on non-convergence.
+- Coverage: 13 unit/CLI/benchmark tests, input order determinism, closed-form 2-node feedback check, clipping, schema/bounds, duplicate IDs/edges, invalid graphs, and mutation safety.
+- Benchmark: `python -m research.portfolio_risk.cyclic_propagation_benchmark --cases 200 --seed 20261201`. The local 200-case synthetic run reported mean direct-only loss 3.28997630%, cyclic sensitivity loss 4.02849737%, difference +0.73852106 percentage points. This is a synthetic assumption-driven result, not empirical causal evidence.
+- Decision: **DEFER production**. It is algebraic sensitivity feedback, not a temporal contagion or calibrated causal/systemic-risk engine.

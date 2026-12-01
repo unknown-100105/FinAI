@@ -93,3 +93,29 @@ python -m research.portfolio_risk.propagation_benchmark --cases 200 --seed 20261
 ```
 
 The benchmark generates seeded synthetic DAGs and compares direct shocks with propagated shocks, reporting average direct and propagated loss, incremental loss, mean graph size, and observed runtime. These synthetic outcomes validate code behavior and illustrate the configured model only; they are not empirical risk performance.
+
+
+## Cyclic network feedback candidate (research-only)
+
+Unlike the DAG propagation module above, this candidate permits directed cycles and solves an algebraic fixed point using synchronous iteration:
+
+
+`shock(node) = clip(direct(node) + sum(previous-iteration upstream shock × edge weight), -100%, +100%)`
+
+
+Module: `research/portfolio_risk/cyclic_propagation.py`. It requires every node's sum of incoming transmission coefficients to be at most 90%, a conservative contraction condition that guarantees convergence in the infinity norm under the bounded clipping rule. The solver stops when the maximum per-node change is at most the specified tolerance (default 1e-6 percentage points) or raises an explicit non-convergence error. The default limit is 500 iterations; maximum accepted iteration count is 1,000. It supports up to 100 nodes and 500 edges, validates IDs/coefficients/shocks, and returns per-node contributions and XAI assumptions.
+
+
+Example: `research/portfolio_risk/examples/cyclic_propagation.json`. Run:
+
+
+```bash
+python -m research.portfolio_risk.cyclic_propagation --input research/portfolio_risk/examples/cyclic_propagation.json
+python -m research.portfolio_risk.cyclic_propagation_benchmark --cases 200 --seed 20261201
+```
+
+
+A 200-case fixed-seed synthetic ablation (seed 20261201) ran with mean 10.98 nodes, 19.735 edges, and 9.365 iterations; mean direct-only loss 3.28997630%, mean cyclic-model loss 4.02849737%, mean difference +0.73852106 percentage points, and mean final delta 4.63864e-7. Observed mean runtime was 0.431654 ms in the local isolated test environment; runtime is machine-dependent. These figures are synthetic, model-conditional demonstrations—not empirical risk validation or evidence that feedback causes higher losses in real portfolios.
+
+
+Decision: **DEFER production integration**. The cycle is instantaneous algebraic feedback, not temporal contagion. No graph discovery, calibration, uncertainty, covariance, liquidity, default, behavior, or real-data validation is included. Coefficients are assumed. The model is an experiment to test bounded cyclic propagation behavior only.
