@@ -7,6 +7,8 @@ from research.portfolio_risk import reverse_stress_test
 
 
 def run(cases: int = 100, seed: int = 20261201) -> dict[str, float | int]:
+    if cases <= 0:
+        raise ValueError("cases must be positive")
     rng = random.Random(seed)
     max_abs_error = 0.0
     sum_abs_error = 0.0
