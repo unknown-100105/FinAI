@@ -4,7 +4,7 @@ Offline-first financial learning and calculation workspace. The default experien
 runs without provider API keys and does not fabricate live market or account data.
 
 ## Features currently exposed in the local demo
-- Offline finance chat with small knowledge cards and calculator routing
+- Offline finance chat with deterministic calculator routing, knowledge cards, and lexical RAG fallback with source citations
 - Compact educational seed corpus for lexical RAG; optional semantic retrieval
 - EMI, SIP, compound-interest and monthly budget planner (deterministic)
 - Manual portfolio valuation, P/L, allocation, concentration and additive stress sensitivity analysis
