@@ -56,9 +56,12 @@ class PaperTradingLedger:
         if max_order_notional is None:
             self.max_order_notional = None
         else:
-            limit = _money(_decimal(max_order_notional, "Maximum order notional"))
-            if limit < 0:
+            raw_limit = _decimal(max_order_notional, "Maximum order notional")
+            limit = _money(raw_limit)
+            if raw_limit < 0:
                 raise LedgerError("Maximum order notional cannot be negative.")
+            if raw_limit > 0 and limit == 0:
+                raise LedgerError("Maximum order notional must be at least 0.01.")
             self.max_order_notional = limit if limit > 0 else None
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
