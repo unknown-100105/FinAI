@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { ExternalLink, Search } from "lucide-react";
 import { api, type KnowledgeSearchResponse } from "../api/client";
 import "./KnowledgeSearch.css";
+import ProvenanceResearchPanel from "./ProvenanceResearchPanel";
 
 function safeHttpUrl(value?: string | null): string | null {
   if (!value) return null;
@@ -86,5 +87,6 @@ export default function KnowledgeSearch() {
       </div>}
       <p className="disclaimer-text">{result.disclaimer}</p>
     </div>}
+    <ProvenanceResearchPanel />
   </section>;
 }
