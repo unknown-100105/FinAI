@@ -29,6 +29,8 @@ The knowledge-search endpoint is `POST /api/v1/knowledge/search`; it returns loc
 evidence, retrieval mode, warnings and source links. Build the corpus first using
 the instructions below.
 
+Knowledge search also attaches an ephemeral evidence identity to retrieved excerpts when the source URL is valid public HTTPS and the excerpt passes provenance validation. The identity contains an evidence ID, SHA-256 digest of the excerpt, canonical source URI and retrieval timestamp. This is generated at query time; it is **not automatically persisted**. Saving a retrieved excerpt to the local ledger remains an explicit action in the optional provenance research panel. A digest identifies the exact local content; it does not authenticate the external source or verify factual accuracy. Results without a safe HTTPS source omit the identity.
+
 ## Start the frontend
 In a second terminal:
 
