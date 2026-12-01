@@ -273,6 +273,32 @@ credential/network/GPU-dependent validation gates.
 The full regression workflow uploads a JUnit report artifact even on failure.
 
 
+## Paper-trading per-order notional guard
+
+The local simulator enforces a gross-notional cap on each new simulated order.
+The default is **₹100,000 per order**, applying to BUY and SELL gross notional
+before fees. The cap is enforced inside the SQLite ledger, so it cannot be
+bypassed by calling the API directly. Existing idempotent retries replay the
+original order even if the limit is subsequently tightened.
+
+Override the limit in the same PowerShell session used to start the backend:
+
+```powershell
+$env:FINAI_PAPER_MAX_ORDER_NOTIONAL = "250000"
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Set the value to `0` to disable the limit. Unset or blank uses the default.
+Values must be finite, non-negative and no greater than ₹1,000,000,000,000;
+positive values must round to at least ₹0.01. Invalid configuration raises a
+clear error instead of silently removing the limit. Restart the backend after
+changing the environment variable because the ledger is cached for the process.
+
+The current limit is returned by the paper-trading control endpoint and shown in
+the Paper Trading workspace. This is an accidental-order guard for a simulator,
+not brokerage/exchange risk controls; it does not limit aggregate exposure,
+real-world trades, or market risk.
+
 ## Paper-trading order-entry pause control
 
 The paper-trading simulator includes a persistent order-entry safety switch.
