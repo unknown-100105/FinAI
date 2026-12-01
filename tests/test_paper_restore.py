@@ -39,6 +39,50 @@ def test_v2_restore_preserves_idempotency_and_legacy_v1_remains_supported(tmp_pa
     legacy_target = PaperTradingLedger(tmp_path / "legacy-v1-target.db", starting_cash=500)
     assert legacy_target.restore_snapshot(legacy)["status"] == "RESTORED"
     assert legacy_target.orders()[0]["client_order_id"] is None
+
+
+def test_v2_backup_rejects_idempotency_metadata_tampering(tmp_path):
+    source = PaperTradingLedger(tmp_path / "tamper-source.db", starting_cash=1000)
+    source.place_order("ABC", "BUY", 2, 10, client_order_id="tamper-key-1")
+    source.place_order("ABC", "BUY", 1, 10, client_order_id="tamper-key-2")
+    snapshot = source.export_snapshot()
+
+    bad_hash = copy.deepcopy(snapshot)
+    bad_hash["order_history"][0]["request_hash"] = "0" * 64
+    with pytest.raises(BackupValidationError, match="request hash"):
+        validate_backup(bad_hash)
+
+    bad_cash = copy.deepcopy(snapshot)
+    bad_cash["order_history"][0]["cash_balance_after"] = "999.00"
+    with pytest.raises(BackupValidationError, match="cash after order does not reconcile"):
+        validate_backup(bad_cash)
+
+    duplicate_key = copy.deepcopy(snapshot)
+    duplicate_key["order_history"][1]["client_order_id"] = duplicate_key["order_history"][0]["client_order_id"]
+    with pytest.raises(BackupValidationError, match="invalid or duplicated"):
+        validate_backup(duplicate_key)
+
+
+def test_migrates_legacy_paper_orders_table_without_losing_history(tmp_path):
+    path = tmp_path / "legacy-orders.db"
+    with sqlite3.connect(path) as con:
+        con.execute("CREATE TABLE paper_account(account_id INTEGER PRIMARY KEY CHECK(account_id=1), cash_balance TEXT NOT NULL, starting_cash TEXT NOT NULL)")
+        con.execute("INSERT INTO paper_account VALUES(1,'989.99','1000.00')")
+        con.execute("CREATE TABLE paper_positions(symbol TEXT PRIMARY KEY,quantity TEXT NOT NULL,average_cost TEXT NOT NULL,last_simulated_price TEXT NOT NULL)")
+        con.execute("CREATE TABLE paper_orders(order_id INTEGER PRIMARY KEY AUTOINCREMENT,created_at TEXT NOT NULL,symbol TEXT NOT NULL,side TEXT NOT NULL CHECK(side IN ('BUY','SELL')),quantity TEXT NOT NULL,price TEXT NOT NULL,gross_value TEXT NOT NULL,fees TEXT NOT NULL,realized_pl TEXT NOT NULL)")
+        con.execute("INSERT INTO paper_orders(created_at,symbol,side,quantity,price,gross_value,fees,realized_pl) VALUES(?,?,?,?,?,?,?,?)", ("2026-01-01T00:00:00+00:00","OLD","BUY","1.00000000","10.00","10.00","0.01","0.00"))
+        con.execute("CREATE TABLE paper_trading_control(control_id INTEGER PRIMARY KEY CHECK(control_id=1),enabled INTEGER NOT NULL CHECK(enabled IN (0,1)),reason TEXT,updated_at TEXT NOT NULL)")
+        con.execute("INSERT INTO paper_trading_control VALUES(1,1,NULL,'2026-01-01T00:00:00+00:00')")
+
+    ledger = PaperTradingLedger(path, starting_cash=1000)
+    columns = {row["name"] for row in sqlite3.connect(path).execute("PRAGMA table_info(paper_orders)")}
+    assert {"client_order_id", "request_hash", "fee_rate", "cash_balance_after"} <= columns
+    assert ledger.orders()[0]["symbol"] == "OLD"
+    first = ledger.place_order("NEW", "BUY", 1, 5, client_order_id="migration-key-1")
+    duplicate = ledger.place_order("NEW", "BUY", 1, 5, client_order_id="migration-key-1")
+    assert duplicate["idempotency_replayed"] is True
+    assert duplicate["order_id"] == first["order_id"]
+    assert len(ledger.orders()) == 2
 def test_restore_replaces_ledger_and_persists_starting_cash(tmp_path):
     snapshot = _backup(tmp_path / "source.db")
     target_path = tmp_path / "target.db"
