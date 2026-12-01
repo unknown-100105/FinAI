@@ -96,7 +96,11 @@ def test_idempotent_replay_survives_limit_tightening(tmp_path):
 
 
 def test_api_enforces_configured_cap_and_reports_control_status(tmp_path, monkeypatch):
-    ledger = PaperTradingLedger(tmp_path / "api-limit.sqlite3", 1000, Decimal("500"))
+    ledger = PaperTradingLedger(
+        tmp_path / "api-limit.sqlite3", 1000,
+        max_order_notional=Decimal("500"),
+        max_position_notional=Decimal("500"),
+    )
     monkeypatch.setattr(main, "_paper_ledger", ledger)
     rejected = client.post("/api/v1/paper-trading/orders", json={
         "symbol": "ABC", "side": "BUY", "quantity": 6, "price": 100,
