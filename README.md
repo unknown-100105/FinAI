@@ -8,7 +8,7 @@ runs without provider API keys and does not fabricate live market or account dat
 - Compact educational seed corpus for lexical RAG; optional semantic retrieval
 - EMI, SIP, compound-interest and monthly budget planner (deterministic)
 - Manual portfolio valuation, P/L, position weights, sector/asset-class allocation diagnostics, concentration, coverage warnings, stress sensitivity and target-weight rebalancing planner with optional transaction-cost estimates (indicative only)
-- Persistent local paper-trading simulator with simulated fills, fees, cash limits, average-cost basis, realized/unrealized P/L, full-history export and validated restore; persistent pause/resume control blocks new simulated orders until explicitly resumed; configurable per-order gross-notional guard (₹100,000 default)
+- Persistent local paper-trading simulator with simulated fills, fees, cash limits, average-cost basis, realized/unrealized P/L, full-history export and validated restore; persistent pause/resume control blocks new simulated orders until explicitly resumed; configurable per-order gross-notional guard (₹100,000 default) and per-symbol exposure cap (₹250,000 default)
 - Study Hub and links to official Indian finance sources
 - API documentation, health status and model registry
 - Market/crypto endpoint contracts that clearly report providers as unconfigured
@@ -36,7 +36,7 @@ scores are heuristics, not truth probabilities. See [Local setup](docs/LOCAL_SET
 
 ## Safety and limitations
 This is a demo and educational application. Calculator results depend on the supplied
-assumptions. No bank account connection, real payment, card operation or broker trade execution is enabled. Paper trading is a local simulator only, uses entered prices, and has no live quote feed. Simulated orders are capped at ₹100,000 gross notional each by default; the cap is configurable and never connects to a broker. Live market and crypto data require providers that are not
+assumptions. No bank account connection, real payment, card operation or broker trade execution is enabled. Paper trading is a local simulator only, uses entered prices, and has no live quote feed. Simulated orders are capped at ₹100,000 gross notional each and ₹250,000 projected value per symbol by default; both limits are configurable and never connect to a broker. Live market and crypto data require providers that are not
 configured in this repository's keyless default. Model candidates are not proof of
 runtime availability. Do not use this build as a production financial system.
 
