@@ -42,6 +42,10 @@ class ReverseStressTests(unittest.TestCase):
         self.assertAlmostEqual(inverse["required_market_shock_percent"], market_shock, delta=0.001)
         self.assertAlmostEqual(inverse["achieved_portfolio_value"], forward["stressed_total_value"], delta=0.02)
 
+    def test_decimal_baseline_is_not_display_rounded_before_solver(self):
+        result = reverse_stress_test([{"name": "Fractional", "quantity": "1", "current_price": "100.005"}], 10)
+        self.assertAlmostEqual(result["required_market_shock_percent"], -10, places=5)
+
     def test_full_loss_boundary(self):
         result = reverse_stress_test([{"name": "A", "quantity": 1, "current_price": 50}], 100)
         self.assertEqual(result["required_market_shock_percent"], -100)
