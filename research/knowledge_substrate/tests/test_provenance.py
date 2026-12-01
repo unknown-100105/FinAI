@@ -23,6 +23,9 @@ class ProvenanceTests(unittest.TestCase):
     def test_url_canonicalization_and_fragment_removed(self):
         self.assertEqual(normalize_source_uri("HTTPS://Example.ORG:443/a#section"), "https://example.org/a")
 
+    def test_accepts_public_ipv6_with_brackets(self):
+        self.assertEqual(normalize_source_uri("https://[2606:4700:4700::1111]/path"), "https://[2606:4700:4700::1111]/path")
+
     def test_rejects_non_https(self):
         with self.assertRaises(ValueError):
             normalize_source_uri("http://example.org")
@@ -31,10 +34,19 @@ class ProvenanceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             normalize_source_uri("https://user:pass@example.org")
 
+    def test_rejects_credential_like_query_keys(self):
+        for key in ("api_key", "token", "signature", "password"):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                normalize_source_uri(f"https://example.org/?{key}=secret")
+
     def test_rejects_local_hosts_and_nonpublic_ip(self):
         for url in ("https://localhost", "https://service.local", "https://127.0.0.1", "https://192.168.1.5"):
             with self.subTest(url=url), self.assertRaises(ValueError):
                 normalize_source_uri(url)
+
+    def test_rejects_invalid_domain_labels(self):
+        with self.assertRaises(ValueError):
+            normalize_source_uri("https://bad host.example")
 
     def test_rejects_nonstandard_ports(self):
         with self.assertRaises(ValueError):
@@ -68,6 +80,8 @@ class ProvenanceTests(unittest.TestCase):
             record(content="x" * (2_000_001))
         with self.assertRaises(ValueError):
             record(excerpt="x" * 2_001)
+        with self.assertRaises(ValueError):
+            record(excerpt="not in source content")
 
     def test_freshness_scoring(self):
         fresh = record(days=0, reliability=0.8)
