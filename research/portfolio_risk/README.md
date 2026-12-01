@@ -119,3 +119,19 @@ A 200-case fixed-seed synthetic ablation (seed 20261201) ran with mean 10.98 nod
 
 
 Decision: **DEFER production integration**. The cycle is instantaneous algebraic feedback, not temporal contagion. No graph discovery, calibration, uncertainty, covariance, liquidity, default, behavior, or real-data validation is included. Coefficients are assumed. The model is an experiment to test bounded cyclic propagation behavior only.
+
+
+## Cyclic transmission-coefficient sensitivity sweep (research-only)
+
+This experiment varies **all edge transmission coefficients together** while keeping node values and direct shocks fixed. It uses the cyclic solver at each scale and reports feasible scenario results, portfolio change ranges, and node shock envelopes. These ranges are scenario envelopes—not confidence intervals, probabilities, forecasts, or causal uncertainty estimates.
+
+Run the example from the repository root:
+
+```bash
+python -m research.portfolio_risk.cyclic_sensitivity --input research/portfolio_risk/examples/cyclic_sensitivity.json --scales 0.5,0.75,1,1.25
+python -m research.portfolio_risk.cyclic_sensitivity_benchmark --cases 200 --seed 20261201
+```
+
+The scale list must contain 2–9 unique positive values, include 1.0 as the reference, and not exceed 2.0. If a scaled graph violates the cyclic solver's 90% incoming-weight contraction condition, exceeds its coefficient bounds, or fails to converge, that scenario is returned as `INFEASIBLE` with a reason. The reference scale must be feasible; invalid baseline graphs raise an error. No coefficients are silently normalized.
+
+The benchmark uses seeded synthetic graphs and reports feasibility rate and envelope widths to demonstrate solver sensitivity, not predictive accuracy. Keep this candidate isolated from production routing and portfolio decisions.

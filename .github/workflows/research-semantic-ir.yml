@@ -24,3 +24,5 @@ jobs:
           python -m research.portfolio_risk.benchmark --cases 200 --seed 20261201
                     python -m research.portfolio_risk.propagation_benchmark --cases 200 --seed 20261201
           python -m research.portfolio_risk.cyclic_propagation_benchmark --cases 200 --seed 20261201
+          python -m unittest discover -s research/portfolio_risk/tests -p test_cyclic_sensitivity.py -v
+          python -m research.portfolio_risk.cyclic_sensitivity_benchmark --cases 200 --seed 20261201
