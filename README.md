@@ -58,3 +58,4 @@ numeric values/units and simple negation against submitted excerpts, and reports
 source disagreement instead of hiding it. This is not semantic entailment or
 fact-checking, and it does not gate production chat. See
 [Local setup](docs/LOCAL_SETUP.md) for the endpoint and example payload.
+The research checker compares claims sentence-by-sentence and returns the specific matched and contradicting sentences. Mixed statements inside one source are reported as conflicting; the heuristic remains fallible.
