@@ -25,7 +25,7 @@ def _timestamp(raw:Any)->datetime:
  if not isinstance(raw,str) or not raw.strip(): raise ValueError("Every candle needs a timezone-aware ISO-8601 timestamp.")
  try: value=datetime.fromisoformat(raw.strip().replace("Z","+00:00"))
  except ValueError: raise ValueError("Candle timestamp must be valid ISO-8601.") from None
- if value.tzinfo is None or value.utcoffset() is None: raise ValueError("Candle timestamps must include a timezone offset.")
+ if value.tzinfo is None or value.utcoffset() is None: raise ValueError("Candle timestamps must be timezone-aware and include a UTC offset.")
  return value.astimezone(timezone.utc)
 def _ema(v:Sequence[float],p:int)->float|None:
  if len(v)<p:return None
