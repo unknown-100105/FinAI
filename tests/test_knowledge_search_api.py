@@ -125,7 +125,7 @@ def test_knowledge_search_omits_provenance_for_non_https_source(monkeypatch):
     assert response.json()["documents"][0]["provenance"] is None
 
 def test_knowledge_search_exposes_stale_and_fresh_date_metadata_without_reordering(monkeypatch):
-    recent_date = (datetime.now(timezone.utc) - timedelta(days=1)).date().isoformat()
+    recent_date = (datetime.now(timezone.utc) - timedelta(days=2)).date().isoformat()
 
     class TemporalRetriever:
         def retrieve(self, query, top_k=5):
@@ -171,5 +171,5 @@ def test_knowledge_search_exposes_stale_and_fresh_date_metadata_without_reorderi
     assert documents[0]["temporal"]["freshness_state"] == "STALE"
     assert documents[0]["temporal"]["warnings"]
     assert documents[1]["temporal"]["freshness_state"] == "FRESH"
-    assert 0 <= documents[1]["temporal"]["age_days"] < 2
+    assert 2 <= documents[1]["temporal"]["age_days"] < 3
     assert all(document["temporal"]["date_verified"] is False for document in documents)
