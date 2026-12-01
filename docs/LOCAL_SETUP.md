@@ -167,3 +167,8 @@ CUDA. Those model-load and multilingual generation checks remain manual,
 credential/network/GPU-dependent validation gates.
 
 The full regression workflow uploads a JUnit report artifact even on failure.
+
+
+## Paper-trading backup restore
+
+Export your simulator account before importing. Restore validates backup schema, timestamps, order arithmetic, cash reconciliation, and position valuations before replacing the ledger in a SQLite transaction. Restoring is destructive to the current simulated account, so keep a backup of any data you want to retain. Imports are capped at 50,000 orders. No broker connection or real-money activity is involved.

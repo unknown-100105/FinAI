@@ -42,4 +42,5 @@ def test_export_api_sets_download_header_and_returns_backup(tmp_path, monkeypatc
     assert data["order_count"] == 1
     assert data["account"]["cash_balance"] == "24799.80"
     assert data["order_history"][0]["symbol"] == "NIFTY"
-    assert data["notes"] and "Restore/import is not supported" in data["notes"][-1]
+    assert data["notes"] and "Restore/import is supported" in data["notes"][-1]
+    assert data["account"]["starting_cash"] == "25000.00"

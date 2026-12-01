@@ -11,6 +11,8 @@ CENT = Decimal("0.01")
 QUANTITY_STEP = Decimal("0.00000001")
 DEFAULT_STARTING_CASH = Decimal("1000000.00")
 
+from paper_trading.backup import validate_backup
+
 
 class LedgerError(ValueError):
     """Invalid or unaffordable simulation order."""
@@ -56,7 +58,8 @@ class PaperTradingLedger:
             con.executescript("""
                 CREATE TABLE IF NOT EXISTS paper_account (
                     account_id INTEGER PRIMARY KEY CHECK (account_id = 1),
-                    cash_balance TEXT NOT NULL
+                    cash_balance TEXT NOT NULL,
+                    starting_cash TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS paper_positions (
                     symbol TEXT PRIMARY KEY,
@@ -76,9 +79,13 @@ class PaperTradingLedger:
                     realized_pl TEXT NOT NULL
                 );
             """)
+            columns = {row["name"] for row in con.execute("PRAGMA table_info(paper_account)")}
+            if "starting_cash" not in columns:
+                con.execute("ALTER TABLE paper_account ADD COLUMN starting_cash TEXT NOT NULL DEFAULT '1000000.00'")
+                con.execute("UPDATE paper_account SET starting_cash=? WHERE account_id=1", (str(self.starting_cash),))
             con.execute(
-                "INSERT OR IGNORE INTO paper_account (account_id, cash_balance) VALUES (1, ?)",
-                (str(self.starting_cash),),
+                "INSERT OR IGNORE INTO paper_account (account_id, cash_balance, starting_cash) VALUES (1, ?, ?)",
+                (str(self.starting_cash), str(self.starting_cash)),
             )
 
     def place_order(self, symbol: str, side: str, quantity: Any, price: Any, fee_rate: Any = Decimal("0.001")) -> dict[str, Any]:
@@ -231,10 +238,11 @@ class PaperTradingLedger:
         con = self._connect()
         try:
             con.execute("BEGIN")
-            account = con.execute("SELECT cash_balance FROM paper_account WHERE account_id=1").fetchone()
+            account = con.execute("SELECT cash_balance, starting_cash FROM paper_account WHERE account_id=1").fetchone()
             if account is None:
                 raise LedgerError("Paper account is not initialized.")
             cash = _money(Decimal(account["cash_balance"]))
+            starting_cash = _money(Decimal(account["starting_cash"]))
             position_rows = con.execute(
                 "SELECT symbol,quantity,average_cost,last_simulated_price FROM paper_positions "
                 "WHERE CAST(quantity AS REAL)>0 ORDER BY symbol"
@@ -303,8 +311,8 @@ class PaperTradingLedger:
         closed_count = sell_count
         win_rate = (Decimal(wins) / Decimal(closed_count) * Decimal("100")) if closed_count else Decimal("0")
         equity = Decimal(portfolio["equity"])
-        total_return = _money(equity - self.starting_cash)
-        return_percent = (total_return / self.starting_cash * Decimal("100")) if self.starting_cash else Decimal("0")
+        total_return = _money(equity - starting_cash)
+        return_percent = (total_return / starting_cash * Decimal("100")) if starting_cash else Decimal("0")
         profit_factor = (_money(gross_profit / abs(gross_loss))) if gross_loss < 0 else None
         open_quantities = {p["symbol"]: Decimal(p["quantity"]) for p in portfolio["positions"]}
 
@@ -329,7 +337,7 @@ class PaperTradingLedger:
 
         return {
             "mode": "PAPER_TRADING",
-            "starting_cash": str(_money(self.starting_cash)),
+            "starting_cash": str(_money(starting_cash)),
             "cash_balance": portfolio["cash_balance"],
             "equity": portfolio["equity"],
             "total_unrealized_pl": portfolio["total_unrealized_pl"],
@@ -363,10 +371,11 @@ class PaperTradingLedger:
         con = self._connect()
         try:
             con.execute("BEGIN")
-            account = con.execute("SELECT cash_balance FROM paper_account WHERE account_id=1").fetchone()
+            account = con.execute("SELECT cash_balance, starting_cash FROM paper_account WHERE account_id=1").fetchone()
             if account is None:
                 raise LedgerError("Paper account is not initialized.")
             cash = _money(Decimal(account["cash_balance"]))
+            starting_cash = _money(Decimal(account["starting_cash"]))
             position_rows = con.execute(
                 "SELECT symbol,quantity,average_cost,last_simulated_price FROM paper_positions "
                 "WHERE CAST(quantity AS REAL)>0 ORDER BY symbol"
@@ -387,21 +396,59 @@ class PaperTradingLedger:
             "format": "finai.paper-trading-backup",
             "schema_version": 1,
             "exported_at_utc": datetime.now(timezone.utc).isoformat(),
-            "account": account_snapshot,
+            "account": {**account_snapshot, "starting_cash": str(starting_cash)},
             "order_history": order_history,
             "order_count": len(order_history),
             "notes": [
                 "Paper-trading simulation only; no real funds or broker activity.",
                 "Prices are simulated order inputs, not live market quotes.",
-                "Restore/import is not supported by this backup format yet.",
+                "Restore/import is supported with explicit confirmation.",
             ],
         }
+
+    def restore_snapshot(self, snapshot: Any) -> dict[str, Any]:
+        """Atomically replace the local simulation after validating a backup."""
+        validated = validate_backup(snapshot)
+        con = self._connect()
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            con.execute("DELETE FROM paper_orders")
+            con.execute("DELETE FROM paper_positions")
+            con.execute("UPDATE paper_account SET cash_balance=?, starting_cash=? WHERE account_id=1",
+                        (str(validated["cash_balance"]), str(validated["starting_cash"])))
+            for position in validated["positions"]:
+                con.execute(
+                    "INSERT INTO paper_positions(symbol, quantity, average_cost, last_simulated_price) VALUES(?,?,?,?)",
+                    (position["symbol"], position["quantity"], position["average_cost"], position["last_simulated_price"]),
+                )
+            con.execute("DELETE FROM sqlite_sequence WHERE name='paper_orders'")
+            for order in validated["orders"]:
+                con.execute(
+                    "INSERT INTO paper_orders(order_id,created_at,symbol,side,quantity,price,gross_value,fees,realized_pl) VALUES(?,?,?,?,?,?,?,?,?)",
+                    (order["order_id"], order["created_at"], order["symbol"], order["side"], order["quantity"],
+                     order["price"], order["gross_value"], order["fees"], order["realized_pl"]),
+                )
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
+        self.starting_cash = validated["starting_cash"]
+        return {"status": "RESTORED", "order_count": len(validated["orders"]),
+                "starting_cash": str(validated["starting_cash"]), "cash_balance": str(validated["cash_balance"]),
+                "message": "Paper-trading backup restored. No real funds or broker activity were involved."}
 
     def reset(self) -> dict[str, Any]:
         with self._connect() as con:
             con.execute("BEGIN IMMEDIATE")
             con.execute("DELETE FROM paper_orders")
             con.execute("DELETE FROM paper_positions")
-            con.execute("UPDATE paper_account SET cash_balance=? WHERE account_id=1", (str(self.starting_cash),))
+            account = con.execute("SELECT starting_cash FROM paper_account WHERE account_id=1").fetchone()
+            if account is None:
+                raise LedgerError("Paper account is not initialized.")
+            starting_cash = _money(Decimal(account["starting_cash"]))
+            con.execute("UPDATE paper_account SET cash_balance=? WHERE account_id=1", (str(starting_cash),))
             con.commit()
-        return {"status": "RESET", "cash_balance": str(self.starting_cash), "message": "Paper-trading simulation reset. No real funds were involved."}
+        self.starting_cash = starting_cash
+        return {"status": "RESET", "cash_balance": str(starting_cash), "message": "Paper-trading simulation reset. No real funds were involved."}
