@@ -141,6 +141,17 @@ class PortfolioStressRequest(BaseModel):
     holding_shocks: dict[str, FiniteFloat] = Field(default_factory=dict)
 
 
+class ReversePortfolioStressRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    scenario_name: str = Field(default="Reverse stress", min_length=1, max_length=80)
+    target_loss_percent: FiniteFloat = Field(ge=0, le=100)
+    assets: list[StressTestAsset] = Field(min_length=1, max_length=100)
+    market_shock_bounds: list[FiniteFloat] = Field(default_factory=lambda: [-100.0, 100.0], min_length=2, max_length=2)
+    sector_shocks: dict[str, FiniteFloat] = Field(default_factory=dict)
+    asset_class_shocks: dict[str, FiniteFloat] = Field(default_factory=dict)
+    holding_shocks: dict[str, FiniteFloat] = Field(default_factory=dict)
+
+
 class PaperOrderRequest(BaseModel):
     symbol: str = Field(min_length=1, max_length=16)
     side: Literal["BUY", "SELL"]
@@ -438,6 +449,27 @@ def stress_test_portfolio(payload: PortfolioStressRequest) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     return {"status": "ANALYZED", **result, "disclaimer": DISCLAIMER}
+
+
+@app.post("/api/v1/portfolio/reverse-stress-test")
+def reverse_stress_portfolio(payload: ReversePortfolioStressRequest) -> dict[str, Any]:
+    """Feature-flagged inverse stress solver; disabled by default."""
+    if os.environ.get("FINAI_ENABLE_REVERSE_STRESS", "").strip().lower() not in {"1", "true", "yes"}:
+        raise HTTPException(status_code=404, detail={"code": "FEATURE_DISABLED", "feature": "reverse_stress"})
+    from research.portfolio_risk import reverse_stress_test
+    try:
+        result = reverse_stress_test(
+            assets=[asset.model_dump() for asset in payload.assets],
+            target_loss_percent=payload.target_loss_percent,
+            scenario_name=payload.scenario_name,
+            sector_shocks=payload.sector_shocks,
+            asset_class_shocks=payload.asset_class_shocks,
+            holding_shocks=payload.holding_shocks,
+            market_shock_bounds=tuple(payload.market_shock_bounds),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return {"status": "SOLVED", **result, "disclaimer": DISCLAIMER}
 
 
 @app.get("/api/v1/paper-trading/portfolio")
