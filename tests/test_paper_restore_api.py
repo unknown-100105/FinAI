@@ -40,4 +40,4 @@ def test_import_invalid_backup_is_rejected_without_changes(tmp_path, monkeypatch
     assert response.status_code == 422
     after = ledger.export_snapshot()
     assert after["account"] == before["account"]
-    assert after["order_history"] == before["order_history"
+    assert after["order_history"] == before["order_history"]
