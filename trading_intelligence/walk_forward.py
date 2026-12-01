@@ -1,4 +1,4 @@
-"""Expanding-origin walk-forward evaluation for fixed, rule-based strategies.
+"""Rolling-origin out-of-sample evaluation for fixed, rule-based strategies.
 
 Each fold resets capital, uses the immediately preceding 50 bars as indicator warmup,
 and trades only from the next out-of-sample bar. This evaluates fixed strategy
@@ -143,6 +143,6 @@ def run_walk_forward(payload: Mapping[str, Any]) -> dict[str, Any]:
         "warmup_bars": warmup,
         "folds": summaries,
         "summary": summary,
-        "methodology": "Fixed strategy rules; expanding-origin evaluation windows with 50-bar indicator warmup, independent capital per fold, and out-of-sample trades only. No parameter fitting or tuning is performed.",
+        "methodology": "Fixed strategy rules; rolling-origin, consecutive out-of-sample folds. Initial warmup sets the first test date, and each fold has a 50-bar indicator warmup. Capital resets per fold; no parameter fitting or tuning is performed.",
         "disclaimer": "Walk-forward results are research diagnostics on supplied candles, not validated performance or forecasts. Costs, data quality, survivorship, corporate actions, liquidity and execution assumptions remain material.",
     }
