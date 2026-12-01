@@ -63,7 +63,7 @@ not retrieval-quality claims.
 
 - Query-time identities are attached to retrieval results; they are not persisted automatically. Saving retrieved excerpts to the local SQLite ledger remains an explicit user action in the research panel.
 - No source is fetched, authenticated, or fact-checked. HTTPS URL validation does not prove ownership or accuracy.
-- Claim-level citation enforcement and conflict resolution across sources are not implemented.
+- The new claim-check API is a conservative lexical/numeric heuristic only; it does not provide semantic entailment or independently resolve factual conflicts. It reports source-level disagreement as CONFLICTING.
 - Reliability values are user-supplied; no domain-based trust calibration.
 - Future integration gate: ingestion-time identity persistence, claim-to-source alignment, citation validation, conflict handling, and source-quality calibration.
 
@@ -97,3 +97,25 @@ Example request:
 ```
 
 
+
+
+## Claim-to-evidence checking candidate (Dec 1, 2026)
+
+An opt-in endpoint now compares submitted natural-language claims against a small
+set of submitted source excerpts. It checks token coverage, explicit numbers and
+units, simple negation, and duplicate/conflicting evidence metadata. Verdicts are
+**SUPPORTED**, **CONTRADICTED**, **CONFLICTING**, or **INSUFFICIENT**. Identical
+source/content records are deduplicated; conflicting metadata for the same
+identity is rejected.
+
+- API: `POST /api/v1/research/provenance/check-claims`
+- Feature flag: `FINAI_ENABLE_PROVENANCE_RESEARCH=1` (disabled by default)
+- Input caps: 20 claims and 20 evidence records; each evidence record uses the
+  existing bounded `EvidenceInput` schema; route body cap is 128 KiB.
+- The endpoint performs no network fetches, LLM calls, or persistence.
+- It does not support paraphrase entailment, temporal logic, table reasoning,
+  or complete unit/currency conversion. Lexical matching may be misleading and
+  a CONTRADICTED verdict is only a mismatch signal, not a proof of falsity.
+
+A reviewer must open the linked sources and inspect the full context. This is a
+research baseline; it is not integrated as a production RAG answer gate.
