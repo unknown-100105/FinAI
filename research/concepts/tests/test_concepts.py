@@ -104,6 +104,22 @@ class ConceptBottleneckTests(unittest.TestCase):
         report = run_fixture_benchmark()
         self.assertGreaterEqual(report["overall"]["multilingual"]["accuracy"], 0.95)
 
+    def test_overlapping_aliases_count_as_one_evidence_span(self):
+        short = analyze("budget")["concepts"][0]
+        long = analyze("monthly budget")["concepts"][0]
+        self.assertEqual(short["concept_id"], "budgeting")
+        self.assertEqual(long["concept_id"], "budgeting")
+        self.assertEqual(len(long["matched_terms"]), 1)
+        self.assertEqual(long["matched_terms"][0]["phrase"], "monthly budget")
+        self.assertEqual(long["confidence_score"], short["confidence_score"])
+
+    def test_repeated_non_overlapping_mentions_remain_distinct(self):
+        single = analyze("monthly budget")["concepts"][0]
+        repeated = analyze("monthly budget, monthly budget")["concepts"][0]
+        self.assertEqual(len(single["matched_terms"]), 1)
+        self.assertEqual(len(repeated["matched_terms"]), 2)
+        self.assertGreater(repeated["confidence_score"], single["confidence_score"])
+
     def test_rule_inference_is_not_personalized_advice(self):
         result = analyze("I have a budget and savings")
         rules = {item["rule_id"] for item in result["rule_inferences"]}
