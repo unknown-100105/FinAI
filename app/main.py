@@ -22,7 +22,7 @@ from app.request_body_limit import ImportBodyLimitMiddleware
 from app.cyclic_research_body_limit import CyclicResearchBodyLimitMiddleware
 from app.research_provenance_body_limit import ProvenanceResearchBodyLimitMiddleware
 from pydantic import BaseModel, Field, FiniteFloat
-from paper_trading.ledger import PaperTradingLedger, LedgerError, PaperTradingPausedError
+from paper_trading.ledger import PaperTradingLedger, LedgerError, PaperTradingPausedError, IdempotencyConflictError
 
 from finance_engine.engine import FinanceEngine
 from finance_engine.budget import BudgetAnalyzer
@@ -168,6 +168,7 @@ class PaperOrderRequest(BaseModel):
     quantity: Decimal = Field(gt=0, le=Decimal("1000000000"))
     price: Decimal = Field(gt=0, le=Decimal("1000000000"))
     fee_rate: Decimal = Field(default=Decimal("0.001"), ge=0, le=Decimal("0.02"))
+    client_order_id: Optional[str] = Field(default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
 
 
 class PaperResetRequest(BaseModel):
@@ -662,7 +663,10 @@ def paper_place_order(payload: PaperOrderRequest) -> dict[str, Any]:
             quantity=payload.quantity,
             price=payload.price,
             fee_rate=payload.fee_rate,
+            client_order_id=payload.client_order_id,
         )
+    except IdempotencyConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except PaperTradingPausedError as exc:
         raise HTTPException(status_code=423, detail=str(exc)) from exc
     except LedgerError as exc:
