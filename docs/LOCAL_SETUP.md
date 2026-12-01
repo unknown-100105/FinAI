@@ -84,6 +84,40 @@ The local API applies a process-local sliding-window limit to mutating `/api/` r
 ## Monthly budget analysis
 `POST /api/v1/finance/budget` accepts `monthly_income`, an optional `monthly_savings_goal`, and a `monthly_expenses` object with categories (`housing`, `utilities`, `groceries`, `transport`, `healthcare`, `insurance`, `debt_payments`, `education`, `entertainment`, `subscriptions`, `other`). It returns cash-flow surplus/deficit, expense and savings ratios, essential/discretionary totals, debt-to-income, a category breakdown and transparent heuristic insights. All inputs are user-supplied; no data is saved. The budgeting thresholds are guidelines, not personalized advice.
 
+## Portfolio allocation and diversification report
+
+The existing `POST /api/v1/portfolio/analyze` endpoint now also returns an
+`allocation` report. Each holding may include optional `sector` and
+`asset_class` labels (each up to 80 characters). The Portfolio workspace exposes
+these optional fields. Blank labels are grouped as **Unclassified** and remain in
+the denominator so missing classification does not hide exposure.
+
+The report aggregates duplicate holding names case-insensitively when labels agree;
+duplicates with conflicting labels are rejected. It includes:
+- Market-value weights per holding, sector and asset class
+- Sector/classification coverage (classified market value divided by total value)
+- HHI concentration on a 0–10,000 scale, including the Unclassified bucket
+- Effective exposure counts (inverse sum of squared weights)
+- Transparent heuristic warnings (single holding ≥40%, classified sector ≥60%,
+  classified asset class ≥80%, fewer than five unique holdings, or classification
+  coverage below 80%)
+
+Labels are user-entered and not verified against a security master. These
+thresholds are educational diagnostics, not investment recommendations. Zero-value
+portfolios return zero weights and an explicit warning.
+
+Example request:
+
+```json
+{
+  "assets": [
+    {"name": "NIFTY ETF", "quantity": 6, "current_price": 100, "sector": "Technology", "asset_class": "Equity"},
+    {"name": "Bank", "quantity": 3, "current_price": 100, "sector": "Financials", "asset_class": "Equity"},
+    {"name": "Cash", "quantity": 1, "current_price": 100, "asset_class": "Cash"}
+  ]
+}
+```
+
 ## Optional dependency groups
 `requirements-rag.txt` installs the CPU FAISS retrieval stack used by lexical/hybrid retrieval tests.
 `requirements-embeddings.txt` adds the Sentence Transformers runtime for Qwen semantic embeddings.
