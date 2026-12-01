@@ -77,3 +77,9 @@ items FRESH (at most half the window), AGING (within the full window), STALE
 heuristic—not trust, truth, or calibration. Missing seed dates remain UNKNOWN.
 The assessment is visible in Knowledge Search and chat source cards and **does
 not reorder or filter retrieval**. It does not infer legal validity periods.
+
+### Exact-head regression
+
+Draft PR #27 has an owner-only regression workflow. Comment `/finai-ci` on the PR
+as `unknown-100105` to test its current head (offline Python and research tests
+plus frontend build) and upload a JUnit report. It is read-only and uses no keys.
