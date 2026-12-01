@@ -1,5 +1,7 @@
 """Keyless API smoke and contract tests for the local FinAI demo."""
+from types import SimpleNamespace
 from fastapi.testclient import TestClient
+import app.main as main
 from app.main import app
 
 client = TestClient(app)
@@ -93,7 +95,7 @@ def test_portfolio_analysis_returns_provenance_and_metrics():
     assert body["xai"]["valuation_source"] == "user_supplied_holdings"
 
 
-def test_offline_chat_calculators_and_safe_fallback():
+def test_offline_chat_calculators_and_safe_fallback(monkeypatch):
     emi = client.post("/api/v1/chat", json={"text": "EMI for ₹10 lakh at 8.5% for 20 years"}).json()
     assert emi["intent"] == "EMI_QUERY"
     assert emi["result"]["monthly_emi"] == 8678.23
@@ -106,6 +108,11 @@ def test_offline_chat_calculators_and_safe_fallback():
     assert education["status"] == "OFFLINE_ANSWER"
     assert "Diversification" in education["response"]
 
+    class EmptyRetriever:
+        def retrieve(self, query, top_k=5):
+            return []
+
+    monkeypatch.setattr(main, "_get_chat_knowledge_retriever", lambda: EmptyRetriever())
     fallback = client.post("/api/v1/chat", json={"text": "Hello FinAI"}).json()
     assert fallback["status"] == "OFFLINE_FALLBACK"
 
@@ -120,3 +127,41 @@ def test_market_and_crypto_endpoints_never_fabricate_live_data():
     ]:
         body = client.get(path).json()
         assert body["status"] == "PROVIDER_UNCONFIGURED"
+
+
+def test_general_chat_uses_keyless_rag_and_returns_citations(monkeypatch):
+    class FixtureRetriever:
+        def retrieve(self, query, top_k=5):
+            assert query == "What is a yield curve?"
+            assert top_k == 3
+            return [
+                SimpleNamespace(
+                    document_id=77,
+                    title="Yield curve basics",
+                    source="Local fixture",
+                    date="2026-01-01",
+                    url="https://example.org/yield-curve",
+                    text="A yield curve plots yields against maturities for comparable debt.",
+                    lexical_score=0.9,
+                    semantic_score=None,
+                    fused_score=1 / 61,
+                    retrieval_method="lexical_rrf",
+                    retrieval_warning="Semantic retrieval unavailable; lexical-only fallback used.",
+                )
+            ]
+
+    monkeypatch.setattr(main, "_get_chat_knowledge_retriever", lambda: FixtureRetriever())
+    response = client.post("/api/v1/chat", json={"text": "What is a yield curve?"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "RAG_RETRIEVED"
+    assert body["source"] == "local_rag_excerpt"
+    assert body["rag"]["retrieval_method"] == "lexical_rrf"
+    assert body["rag"]["evidence_count"] == 1
+    assert "Yield curve basics" in body["response"]
+    assert "A yield curve plots yields" in body["response"]
+    assert "https://example.org/yield-curve" in body["response"]
+    provenance = body["rag"]["documents"][0]["provenance"]
+    assert provenance["evidence_id"] in body["response"]
+    assert provenance["external_source_verified"] is False
+    assert body["disclaimer"].startswith("Retrieved local corpus excerpts only")
