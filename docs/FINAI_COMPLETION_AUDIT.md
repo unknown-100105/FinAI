@@ -56,3 +56,21 @@ FinAI must not be labeled production-ready until each applicable row has evidenc
 5. Fix failures in small commits; do not rewrite unrelated code.
 6. Re-run the complete suite on the exact release candidate.
 7. Refresh this matrix with report paths, workflow links, commit SHA, and actual status.
+
+
+## Dec 2 addendum — Keyless Trading Intelligence screen
+
+Implemented on the completion branch (see draft PR #27):
+- Keyless API under /api/v1/trading-intelligence: status, strategy catalog and candle analysis.
+- Technical screens for EMA trend, 20-bar momentum, mean-reversion z-score and breakout; EMA20/50, RSI14, ATR14, realized-volatility and regime diagnostics.
+- OHLC, timestamp timezone/order/freshness and history-length checks; signal-conflict and round-trip-cost screens that can abstain with NO_TRADE.
+- Illustrative ATR-based stop/target and risk-budget sizing, constrained by position notional. Zero-sized positions are blocked.
+- Options and futures are blocked from position-sizing recommendations without contract metadata; provider/research-dependent strategy families are explicitly catalogued.
+- React workspace for supplied candle JSON and clearly labeled synthetic demo; no real feed or order execution.
+
+Exact-head CI:
+- Core backend/keyless **324 passed**, hybrid RAG, frontend build and Windows launcher parse passed on code head 9260c54d.
+- Research Schema, Concept Bottleneck and Knowledge Substrate workflows passed on 9260c54d.
+- Full Python regression was still running on 9260c54d; follow-up commits have triggered fresh CI. Do not treat newer heads as verified until their own checks complete.
+
+Boundaries: strategy scores are heuristics, not calibrated probabilities; the movement proxy is not expected return. Options Greeks/payoffs, futures contract sizing, paired/live arbitrage, event/news feeds, scalping execution, live data providers and brokerage are not implemented. The user has not performed Windows runtime testing.
