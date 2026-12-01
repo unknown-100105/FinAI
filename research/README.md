@@ -68,3 +68,10 @@ Research modules must not write user accounts, place trades, move money, or chan
 - CLI example: `python -m research.portfolio_risk.propagation --input research/portfolio_risk/examples/dag_propagation.json`
 - Benchmark: `python -m research.portfolio_risk.propagation_benchmark --cases 200 --seed 20261201`; seeded synthetic DAGs compare direct-only and propagated loss, graph size and runtime.
 - Status: **research-only, not integrated into production**. The graph and coefficients are assumed inputs; this is not causal discovery, causal inference, or a calibrated systemic-risk estimate. See `research/portfolio_risk/README.md`.
+
+
+## STAIR research status update
+
+- Implemented a CPU/keyless ToC-aware lexical baseline at `research/stair/retriever.py` with title-only and title+ancestor+excerpt scoring modes.
+- Added a tiny hand-authored six-query benchmark comparing Recall@1, Recall@3 and MRR; CI executes it.
+- This is a retrieval baseline, not paper-faithful STAIR. The actual paper's synthetic-query training and ToC-conditioned generative leaf selection with valid-target constraints are deferred pending an appropriate corpus, split, model/training budget and external benchmark. The six-query fixture is not evidence of generalized improvement.
