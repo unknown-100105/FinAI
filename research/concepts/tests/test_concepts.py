@@ -78,6 +78,10 @@ class ConceptBottleneckTests(unittest.TestCase):
                 with self.assertRaises(ConceptAnalysisError):
                     analyze("budget", top_k=value)
 
+    def test_multilingual_fixture_benchmark_meets_coverage_guard(self):
+        report = run_fixture_benchmark()
+        self.assertGreaterEqual(report["overall"]["multilingual"]["accuracy"], 0.95)
+
     def test_rule_inference_is_not_personalized_advice(self):
         result = analyze("I have a budget and savings")
         rules = {item["rule_id"] for item in result["rule_inferences"]}
