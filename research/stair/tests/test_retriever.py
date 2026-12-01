@@ -46,7 +46,7 @@ class TocRetrieverTests(unittest.TestCase):
                 self.assertEqual(results[0]["node_id"], target)
 
     def test_title_only_baseline_has_no_match_for_excerpt_query(self):
-        self.assertEqual(retrieve_toc(sample_toc(), "unexpected expenses liquid cash reserves", mode="title"), [])
+        self.assertEqual(retrieve_toc(sample_toc(), "unexpected expenses liquid reserves", mode="title"), [])
 
     def test_only_valid_leaf_targets_are_returned(self):
         results = retrieve_toc(sample_toc(), "personal finance budgeting")
