@@ -19,3 +19,5 @@ jobs:
           python -m unittest discover -s research/semantic_ir/tests -v
           python -m unittest discover -s research/stair/tests -v
           python -m unittest discover -s research/msi/tests -v
+          python -m unittest discover -s research/portfolio_risk/tests -v
+          python -m research.portfolio_risk.benchmark --cases 200 --seed 20261201
