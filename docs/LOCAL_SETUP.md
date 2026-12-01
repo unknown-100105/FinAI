@@ -276,3 +276,46 @@ Example request:
 
 
 The API returns the required market shock, target/achieved values, fixed shocks, solver method, assumptions and limitations. Invalid or unreachable targets return 422. The solver is a scenario sensitivity tool—not a forecast, VaR, calibrated causal model, or systemic-risk prediction. All inputs are hypothetical and user-supplied.
+
+## Optional cyclic-feedback stress research API
+
+The cyclic feedback solver is available through a separate research endpoint and
+remains disabled by default. Enable it in the PowerShell session that starts the
+backend, then restart the backend:
+
+```powershell
+$env:FINAI_ENABLE_CYCLIC_STRESS_PROPAGATION = "1"
+```
+
+Endpoint: `POST /api/v1/research/portfolio-risk/cyclic/propagate`
+
+Example request:
+
+```json
+{
+  "scenario_name": "Bank-payments feedback",
+  "nodes": [
+    {"id": "Bank", "value": 100},
+    {"id": "Payments", "value": 100}
+  ],
+  "edges": [
+    {"source": "Bank", "target": "Payments", "transmission_percent": 50, "relation": "credit"},
+    {"source": "Payments", "target": "Bank", "transmission_percent": 40, "relation": "settlement"}
+  ],
+  "direct_shocks": {"Bank": -40},
+  "max_iterations": 500,
+  "tolerance_percent": 0.000001
+}
+```
+
+Node values are currency-agnostic baseline amounts. Direct and transmission shocks
+are percentages. The solver supports up to 100 nodes and 500 edges, requires
+each node's total incoming coefficient to be no greater than 90%, clips final
+shocks to -100%/+100%, and returns a convergence trace. It returns HTTP 422
+when the graph is invalid or the solver fails to converge.
+
+This is a bounded algebraic sensitivity calculation on user-supplied topology and
+coefficients. Cycles represent instantaneous feedback, not time-ordered contagion.
+The model does not discover edges, calibrate coefficients, estimate uncertainty,
+or predict systemic risk. Keep it research-only. The feature appears in
+`GET /api/v1/system/capabilities` only when enabled.
