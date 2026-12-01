@@ -493,3 +493,4 @@ Example request:
   ]
 }
 ```
+- The matcher scores individual sentences instead of whole excerpts and returns the matched/contradicting sentence snippets. If the same source contains both, its verdict is `CONFLICTING`. This reduces (but does not eliminate) cross-sentence false matches.
