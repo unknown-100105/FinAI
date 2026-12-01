@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 import os
+import json
 from decimal import Decimal
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -128,6 +129,12 @@ class PaperOrderRequest(BaseModel):
 
 
 class PaperResetRequest(BaseModel):
+    confirm: bool = False
+
+
+class PaperImportRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    snapshot: dict[str, Any]
     confirm: bool = False
 
 
@@ -420,6 +427,18 @@ def paper_export() -> JSONResponse:
             "Content-Disposition": 'attachment; filename="finai-paper-trading-backup.json"'
         },
     )
+
+
+@app.post("/api/v1/paper-trading/import")
+def paper_import(payload: PaperImportRequest) -> dict[str, Any]:
+    if not payload.confirm:
+        raise HTTPException(status_code=400, detail="Explicit confirmation is required to replace the paper-trading account.")
+    if len(json.dumps(payload.snapshot, separators=(",", ":"))) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Paper-trading backups must be 10 MB or smaller.")
+    try:
+        return get_paper_ledger().restore_snapshot(payload.snapshot)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
 @app.post("/api/v1/paper-trading/orders")
