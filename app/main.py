@@ -428,6 +428,7 @@ def _chat_with_local_rag_fallback(text: str, language: str, persona: str) -> dic
         return fallback
 
     retrieved_at = datetime.now(timezone.utc)
+    from rag.temporal_metadata import assess_document_temporal
     formatted: list[dict[str, Any]] = []
     response_lines = [
         "I found these excerpts in FinAI's local knowledge corpus. They are retrieved text, not a synthesized answer; please verify the sources."
@@ -441,6 +442,7 @@ def _chat_with_local_rag_fallback(text: str, language: str, persona: str) -> dic
         raw_url = getattr(doc, "url", None)
         source_url = raw_url if isinstance(raw_url, str) and raw_url.lower().startswith("https://") else None
         provenance = _knowledge_evidence_provenance(doc, retrieved_at)
+        temporal = getattr(doc, "temporal", None) or assess_document_temporal(getattr(doc, "date", None), as_of=retrieved_at)
         item = {
             "document_id": getattr(doc, "document_id", None),
             "title": title or "Retrieved excerpt",
@@ -454,6 +456,7 @@ def _chat_with_local_rag_fallback(text: str, language: str, persona: str) -> dic
             "retrieval_method": getattr(doc, "retrieval_method", "lexical_rrf"),
             "retrieval_warning": getattr(doc, "retrieval_warning", None),
             "provenance": provenance,
+            "temporal": temporal,
         }
         formatted.append(item)
         response_lines.append(f"\n\n[{index}] {item['title']}\n{excerpt[:1_200].strip()}")
@@ -480,7 +483,7 @@ def _chat_with_local_rag_fallback(text: str, language: str, persona: str) -> dic
             "evidence_count": len(formatted),
             "documents": formatted,
         },
-        "disclaimer": "Retrieved local corpus excerpts only. This is not a generated or personalized financial answer; verify sources and current rules.",
+        "disclaimer": "Retrieved local corpus excerpts only. Corpus dates are unverified metadata and freshness is a heuristic; this is not a generated or personalized financial answer. Verify sources and current rules.",
     }
 
 
@@ -766,6 +769,7 @@ def knowledge_search(payload: KnowledgeSearchRequest) -> dict[str, Any]:
     method = documents[0].retrieval_method if documents else "no_results"
     warning = documents[0].retrieval_warning if documents else None
     provenance_timestamp = datetime.now(timezone.utc)
+    from rag.temporal_metadata import assess_document_temporal
     return {
         "status": "RETRIEVED" if documents else "NO_EVIDENCE",
         "query": query,
@@ -785,6 +789,7 @@ def knowledge_search(payload: KnowledgeSearchRequest) -> dict[str, Any]:
                 "fused_score": doc.fused_score,
                 "retrieval_method": doc.retrieval_method,
                 "retrieval_warning": doc.retrieval_warning,
+                "temporal": getattr(doc, "temporal", None) or assess_document_temporal(getattr(doc, "date", None), as_of=provenance_timestamp),
                 "provenance": _knowledge_evidence_provenance(doc, provenance_timestamp),
             }
             for doc in documents
