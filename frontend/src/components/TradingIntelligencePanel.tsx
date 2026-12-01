@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Activity, AlertTriangle, Database, Play, ShieldCheck } from "lucide-react";
+import { AlertTriangle, Database, Play, ShieldCheck } from "lucide-react";
 import { api, type TradingCandle, type TradingAssetClass, type TradingIntelligenceResponse, type TradingStrategyInfo } from "../api/client";
 import "./TradingIntelligencePanel.css";
 function demoCandles(timeframe="1d"):TradingCandle[]{
