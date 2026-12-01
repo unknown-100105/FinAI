@@ -1,0 +1,33 @@
+"""Configuration and enforcement helpers for paper-trading order notional limits.
+
+Limits are local simulation guardrails only; they are never brokerage risk controls.
+"""
+from __future__ import annotations
+
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
+DEFAULT_MAX_ORDER_NOTIONAL = Decimal("100000.00")
+MAX_CONFIGURED_NOTIONAL = Decimal("1000000000000.00")
+CENT = Decimal("0.01")
+
+
+def resolve_max_order_notional(raw: str | None) -> Decimal | None:
+    """Parse the environment setting. Unset means the safe default; zero disables."""
+    if raw is None or not raw.strip():
+        return DEFAULT_MAX_ORDER_NOTIONAL
+    try:
+        value = Decimal(raw.strip())
+    except (InvalidOperation, ValueError, TypeError):
+        raise ValueError("FINAI_PAPER_MAX_ORDER_NOTIONAL must be a finite decimal.") from None
+    if not value.is_finite() or value < 0 or value > MAX_CONFIGURED_NOTIONAL:
+        raise ValueError(
+            "FINAI_PAPER_MAX_ORDER_NOTIONAL must be between 0 and 1000000000000 INR."
+        )
+    if value == 0:
+        return None
+    return value.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def format_limit(limit: Decimal | None) -> str | None:
+    """Format a configured limit as a fixed two-decimal INR string."""
+    return None if limit is None else format(limit.quantize(CENT), "f")
