@@ -29,7 +29,7 @@ function examplePayload(): string {
   }, null, 2);
 }
 
-function safeSource(value?: string): string | null {
+function safeSource(value?: string | null): string | null {
   if (!value) return null;
   try {
     const parsed = new URL(value);
