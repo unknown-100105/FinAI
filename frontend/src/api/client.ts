@@ -229,6 +229,15 @@ export type ReverseStressResult = {
   xai: {method:string;target_definition:string;shock_combination:string;loss_floor:string;precision:string;assumptions:string[];limitations:string[]};
   disclaimer: string;
 };
+export type ChatResponse = APIResponse & {
+  rag?: {
+    query: string;
+    retrieval_method: string;
+    retrieval_warning?: string | null;
+    evidence_count: number;
+    documents: KnowledgeDocument[];
+  };
+};
 export const api = {
   systemCapabilities: () => request<SystemCapabilities>("/api/v1/system/capabilities"),
   cyclicStress: (payload: CyclicStressPayload) => request<CyclicStressResponse>("/api/v1/research/portfolio-risk/cyclic/propagate", payload),
@@ -240,7 +249,7 @@ export const api = {
   provenanceRecords: (query = "", limit = 20) => request<ProvenanceStoredListResponse>(`/api/v1/research/provenance/records?q=${encodeURIComponent(query)}&limit=${limit}`),
   provenanceRecord: (evidenceId: string) => request<ProvenanceStoredDetailResponse>(`/api/v1/research/provenance/records/${encodeURIComponent(evidenceId)}`),
 
-  chat: (text: string, language = "English") => request<APIResponse>("/api/v1/chat", {text, language}),
+  chat: (text: string, language = "English") => request<ChatResponse>("/api/v1/chat", {text, language}),
   emi: (payload: {principal: number; annual_rate: number; tenure_months: number}) => request<APIResponse>("/api/v1/finance/emi", payload),
   sip: (payload: {monthly_investment: number; annual_return: number; years: number}) => request<APIResponse>("/api/v1/finance/sip", payload),
   compound: (payload: {principal: number; annual_rate: number; years: number; compounding_frequency: number}) => request<APIResponse>("/api/v1/finance/compound-interest", payload),
