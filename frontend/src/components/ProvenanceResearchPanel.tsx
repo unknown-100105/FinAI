@@ -178,7 +178,7 @@ export default function ProvenanceResearchPanel({documents}: {documents?: Knowle
       <div className="provenance-actions">
         <span className="muted">Maximum 128 KiB · Up to 20 evidence records</span>
         {enabled&&<button className="primary-button" type="submit" disabled={busy||!payloadText.trim()}>{busy?"Ranking…":"Rank evidence"}</button>}
-        {storeEnabled&&<button className="secondary-button" type="button" onClick={storeEvidence} disabled={storeBusy||!payloadText.trim()}><Database size={14}/>{storeBusy?"Saving…":"Save to local ledger"}</button>
+        {storeEnabled&&<button className="secondary-button" type="button" onClick={storeEvidence} disabled={storeBusy||!payloadText.trim()}><Database size={14}/>{storeBusy?"Saving…":"Save to local ledger"}</button>}
       </div>
     </form>
     {error&&<div className="error-banner">{error}</div>}{storeMessage&&<div className="notice-panel provenance-notice">{storeMessage}</div>}{storeError&&<div className="error-banner">{storeError}</div>}
