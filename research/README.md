@@ -59,3 +59,12 @@ Research modules must not write user accounts, place trades, move money, or chan
 - CLI: `python scripts/run_reverse_stress.py --input research/portfolio_risk/examples/target_loss_25.json`
 - Validation: forward/inverse round-trip tests plus fixed-seed ablation across market-only, market+sector, market+asset-class and all-shock-layer scenarios. CI enforces a maximum reconstruction error of 0.001 percentage points.
 - Status: **isolated research candidate; not a production API or forecast**. See `research/portfolio_risk/README.md` for method and limits.
+
+
+## Additional candidate — directed stress propagation
+
+- Module: `research/portfolio_risk/propagation.py`
+- Purpose: propagate user-entered shocks across a directed acyclic exposure graph using explicit edge transmission percentages, deterministic topological ordering, and bounded shock clipping.
+- CLI example: `python -m research.portfolio_risk.propagation --input research/portfolio_risk/examples/dag_propagation.json`
+- Benchmark: `python -m research.portfolio_risk.propagation_benchmark --cases 200 --seed 20261201`; seeded synthetic DAGs compare direct-only and propagated loss, graph size and runtime.
+- Status: **research-only, not integrated into production**. The graph and coefficients are assumed inputs; this is not causal discovery, causal inference, or a calibrated systemic-risk estimate. See `research/portfolio_risk/README.md`.
