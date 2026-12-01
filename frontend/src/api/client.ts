@@ -118,6 +118,58 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
 
 export type StressTestPosition = {name:string;sector:string|null;asset_class:string|null;baseline_value:number;applied_shock_percent:number;stressed_value:number;change:number;gross_loss_contribution_percent:number};
 export type StressTestResult = {status:"ANALYZED";scenario_name:string;market_shock_percent:number;baseline_total_value:number;stressed_total_value:number;net_change:number;net_change_percent:number;gross_losses:number;gross_gains:number;positions:StressTestPosition[];xai:Record<string,unknown>;disclaimer:string};
+export type CyclicStressPayload = {
+  scenario_name?: string;
+  nodes: Array<{id: string; value: number}>;
+  edges?: Array<{source: string; target: string; transmission_percent: number; relation?: string}>;
+  direct_shocks?: Record<string, number>;
+  max_iterations?: number;
+  tolerance_percent?: number;
+};
+export type CyclicStressResponse = {
+  status: "SIMULATED";
+  analysis: {
+    scenario_name: string;
+    status: "CONVERGED";
+    iterations: number;
+    tolerance_percent: number;
+    final_max_delta_percent: number;
+    inbound_weight_limit_percent: number;
+    baseline_total_value: number;
+    stressed_total_value: number;
+    net_change: number;
+    net_change_percent: number;
+    gross_losses: number;
+    gross_gains: number;
+    positions: Array<{
+      id: string;
+      baseline_value: number;
+      final_shock_percent: number;
+      stressed_value: number;
+      change: number;
+      gross_loss_contribution_percent: number;
+      propagation_trace: {
+        direct_shock_percent: number;
+        propagated_shock_percent: number;
+        pre_cap_shock_percent: number;
+        final_shock_percent: number;
+        incoming_contributions: Array<{source: string; source_final_shock_percent: number; transmission_percent: number; contribution_percent: number; relation: string}>;
+        cap_applied: boolean;
+      };
+    }>;
+    xai: {method: string; convergence_condition: string; calculation: string; source: string; limitations: string[]};
+  };
+  disclaimer: string;
+};
+export type SystemCapabilities = {
+  offline: boolean;
+  api_keys_required_for_core: boolean;
+  live_market_data: boolean;
+  banking_connectors: boolean;
+  features: string[];
+  research_features: string[];
+};
+
 export type ReverseStressResult = {
   status: "SOLVED"; scenario_name: string; target_loss_percent: number; target_portfolio_value: number;
   required_market_shock_percent: number; achieved_portfolio_value: number; achieved_loss_percent: number;
@@ -127,6 +179,8 @@ export type ReverseStressResult = {
   disclaimer: string;
 };
 export const api = {
+  systemCapabilities: () => request<SystemCapabilities>("/api/v1/system/capabilities"),
+  cyclicStress: (payload: CyclicStressPayload) => request<CyclicStressResponse>("/api/v1/research/portfolio-risk/cyclic/propagate", payload),
   health: () => request<{status: string; mode: string; version: string}>("/health"),
   knowledgeSearch: (payload: {query: string; top_k?: number}) => request<KnowledgeSearchResponse>("/api/v1/knowledge/search", payload),
   conceptResearch: (payload: {text: string; mode?: "english"|"multilingual"; top_k?: number}) => request<ConceptResearchResponse>("/api/v1/research/concepts", payload),
