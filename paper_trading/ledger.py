@@ -133,16 +133,21 @@ class PaperTradingLedger:
             ).fetchone()
         finally:
             con.close()
+        limit_info = {
+            "max_order_notional": str(self.max_order_notional) if self.max_order_notional is not None else None,
+            "max_order_notional_currency": "INR",
+            "limit_enabled": self.max_order_notional is not None,
+        }
         if row is None:
             return {
                 "mode": "PAPER_TRADING", "enabled": True, "status": "ACTIVE",
-                "reason": None, "updated_at": None,
+                "reason": None, "updated_at": None, **limit_info,
             }
         enabled = bool(row["enabled"])
         return {
             "mode": "PAPER_TRADING", "enabled": enabled,
             "status": "ACTIVE" if enabled else "PAUSED",
-            "reason": row["reason"], "updated_at": row["updated_at"],
+            "reason": row["reason"], "updated_at": row["updated_at"], **limit_info,
         }
 
     def set_trading_enabled(self, enabled: bool, *, reason: str = "") -> dict[str, Any]:
