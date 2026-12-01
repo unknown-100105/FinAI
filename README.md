@@ -40,3 +40,12 @@ it does not merge into `main`.
 
 ## Optional research API
 The multilingual concept bottleneck candidate is isolated and disabled by default. To enable its local API, set `FINAI_ENABLE_CONCEPT_BOTTLENECK=1` before launching the backend. It exposes `POST /api/v1/research/concepts` with English-only or selected Tamil/Hindi lexicon modes. This is a heuristic concept extractor—not NCM, a trained semantic model, or personalized financial advice. See [research/concepts](research/concepts/README.md) and [local setup](docs/LOCAL_SETUP.md).
+
+## Optional research API: cyclic feedback stress
+
+A bounded fixed-point sensitivity candidate is available, disabled by default.
+Set `FINAI_ENABLE_CYCLIC_STRESS_PROPAGATION=1` before starting the backend to
+enable `POST /api/v1/research/portfolio-risk/cyclic/propagate`. It supports
+assumed cyclic exposure graphs and returns a convergence trace. It is not causal
+discovery, calibrated systemic risk, or a forecast. Full request examples and
+constraints are documented in [Local setup](docs/LOCAL_SETUP.md).
