@@ -11,7 +11,7 @@ CENT = Decimal("0.01")
 QUANTITY_STEP = Decimal("0.00000001")
 DEFAULT_STARTING_CASH = Decimal("1000000.00")
 
-from paper_trading.backup import validate_backup
+from paper_trading.backup import validate_backup, order_request_fingerprint, valid_client_order_id
 
 
 class LedgerError(ValueError):
@@ -20,6 +20,10 @@ class LedgerError(ValueError):
 
 class PaperTradingPausedError(LedgerError):
     """New simulated orders are blocked by the persistent safety control."""
+
+
+class IdempotencyConflictError(LedgerError):
+    """A client order id was reused with different normalized order inputs."""
 
 
 def _money(value: Decimal) -> Decimal:
@@ -80,7 +84,11 @@ class PaperTradingLedger:
                     price TEXT NOT NULL,
                     gross_value TEXT NOT NULL,
                     fees TEXT NOT NULL,
-                    realized_pl TEXT NOT NULL
+                    realized_pl TEXT NOT NULL,
+                    client_order_id TEXT,
+                    request_hash TEXT,
+                    fee_rate TEXT,
+                    cash_balance_after TEXT
                 );
                 CREATE TABLE IF NOT EXISTS paper_trading_control (
                     control_id INTEGER PRIMARY KEY CHECK (control_id = 1),
@@ -89,6 +97,12 @@ class PaperTradingLedger:
                     updated_at TEXT NOT NULL
                 );
             """)
+            order_columns = {row["name"] for row in con.execute("PRAGMA table_info(paper_orders)")}
+            for column, definition in (("client_order_id", "TEXT"), ("request_hash", "TEXT"), ("fee_rate", "TEXT"), ("cash_balance_after", "TEXT")):
+                if column not in order_columns:
+                    con.execute(f"ALTER TABLE paper_orders ADD COLUMN {column} {definition}")
+            con.execute("CREATE UNIQUE INDEX IF NOT EXISTS paper_orders_client_order_id_unique ON paper_orders(client_order_id) WHERE client_order_id IS NOT NULL")
+
             columns = {row["name"] for row in con.execute("PRAGMA table_info(paper_account)")}
             if "starting_cash" not in columns:
                 con.execute("ALTER TABLE paper_account ADD COLUMN starting_cash TEXT NOT NULL DEFAULT '1000000.00'")
@@ -147,7 +161,7 @@ class PaperTradingLedger:
             con.close()
         return self.control_status()
 
-    def place_order(self, symbol: str, side: str, quantity: Any, price: Any, fee_rate: Any = Decimal("0.001")) -> dict[str, Any]:
+    def place_order(self, symbol: str, side: str, quantity: Any, price: Any, fee_rate: Any = Decimal("0.001"), *, client_order_id: str | None = None) -> dict[str, Any]:
         symbol = str(symbol).strip().upper()
         if not symbol or len(symbol) > 16 or any(not (ch.isalnum() or ch in ".-_") for ch in symbol):
             raise LedgerError("Symbol must be 1–16 letters, digits, dots, hyphens or underscores.")
@@ -163,6 +177,13 @@ class PaperTradingLedger:
             raise LedgerError("Price must be greater than zero.")
         if rate < 0 or rate > Decimal("0.02"):
             raise LedgerError("Fee rate must be between 0 and 2 percent.")
+        if client_order_id is not None and not valid_client_order_id(client_order_id):
+            raise LedgerError("Client order id must be 1–64 ASCII letters, digits, dots, hyphens, underscores or colons.")
+        try:
+            request_hash = order_request_fingerprint(symbol, side, qty, unit_price, rate) if client_order_id is not None else None
+        except ValueError as exc:
+            raise LedgerError(str(exc)) from None
+        stored_fee_rate = format(rate.normalize(), "f") if client_order_id is not None and rate else ("0" if client_order_id is not None else None)
         gross = _money(qty * unit_price)
         fees = _money(gross * rate)
         realized_pl = Decimal("0.00")
@@ -171,6 +192,23 @@ class PaperTradingLedger:
         con = self._connect()
         try:
             con.execute("BEGIN IMMEDIATE")
+            if client_order_id is not None:
+                existing = con.execute("SELECT * FROM paper_orders WHERE client_order_id=?", (client_order_id,)).fetchone()
+                if existing is not None:
+                    if existing["request_hash"] != request_hash:
+                        raise IdempotencyConflictError("Client order id was already used for different order parameters.")
+                    if existing["cash_balance_after"] is None:
+                        raise LedgerError("Stored idempotent order is missing replay metadata; restore a verified backup or reset the simulator.")
+                    con.commit()
+                    return {
+                        "order_id": existing["order_id"], "created_at": existing["created_at"],
+                        "symbol": existing["symbol"], "side": existing["side"],
+                        "quantity": existing["quantity"], "price": existing["price"],
+                        "gross_value": existing["gross_value"], "fees": existing["fees"],
+                        "realized_pl": existing["realized_pl"], "cash_balance": existing["cash_balance_after"],
+                        "client_order_id": client_order_id, "status": "FILLED_SIMULATED",
+                        "idempotency_replayed": True,
+                    }
             control = con.execute(
                 "SELECT enabled, reason FROM paper_trading_control WHERE control_id=1"
             ).fetchone()
@@ -211,9 +249,11 @@ class PaperTradingLedger:
                 (symbol, str(new_qty), str(new_avg_cost), str(unit_price)),
             )
             cursor = con.execute(
-                """INSERT INTO paper_orders(created_at,symbol,side,quantity,price,gross_value,fees,realized_pl)
-                   VALUES(?,?,?,?,?,?,?,?)""",
-                (now, symbol, side, str(qty), str(unit_price), str(gross), str(fees), str(realized_pl)),
+                """INSERT INTO paper_orders(created_at,symbol,side,quantity,price,gross_value,fees,realized_pl,
+                   client_order_id,request_hash,fee_rate,cash_balance_after)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (now, symbol, side, str(qty), str(unit_price), str(gross), str(fees), str(realized_pl),
+                 client_order_id, request_hash, stored_fee_rate, str(cash) if client_order_id is not None else None),
             )
             order_id = cursor.lastrowid
             con.commit()
@@ -228,7 +268,9 @@ class PaperTradingLedger:
                 "fees": str(fees),
                 "realized_pl": str(realized_pl),
                 "cash_balance": str(cash),
+                "client_order_id": client_order_id,
                 "status": "FILLED_SIMULATED",
+                "idempotency_replayed": False,
             }
         except Exception:
             con.rollback()
@@ -289,7 +331,7 @@ class PaperTradingLedger:
     def orders(self, limit: int = 50) -> list[dict[str, Any]]:
         limit = max(1, min(int(limit), 200))
         with self._connect() as con:
-            rows = con.execute("SELECT * FROM paper_orders ORDER BY order_id DESC LIMIT ?", (limit,)).fetchall()
+            rows = con.execute("SELECT order_id,created_at,symbol,side,quantity,price,gross_value,fees,realized_pl,client_order_id FROM paper_orders ORDER BY order_id DESC LIMIT ?", (limit,)).fetchall()
         return [dict(row) for row in rows]
 
     def statistics(self) -> dict[str, Any]:
@@ -446,7 +488,8 @@ class PaperTradingLedger:
                 "WHERE CAST(quantity AS REAL)>0 ORDER BY symbol"
             ).fetchall()
             order_rows = con.execute(
-                "SELECT order_id, created_at, symbol, side, quantity, price, gross_value, fees, realized_pl "
+                "SELECT order_id, created_at, symbol, side, quantity, price, gross_value, fees, realized_pl,
+                 client_order_id, request_hash, fee_rate, cash_balance_after "
                 "FROM paper_orders ORDER BY order_id ASC"
             ).fetchall()
             account_snapshot = self._portfolio_snapshot(cash, position_rows)
@@ -459,7 +502,7 @@ class PaperTradingLedger:
             con.close()
         return {
             "format": "finai.paper-trading-backup",
-            "schema_version": 1,
+            "schema_version": 2,
             "exported_at_utc": datetime.now(timezone.utc).isoformat(),
             "account": {**account_snapshot, "starting_cash": str(starting_cash)},
             "order_history": order_history,
@@ -489,9 +532,10 @@ class PaperTradingLedger:
             con.execute("DELETE FROM sqlite_sequence WHERE name='paper_orders'")
             for order in validated["orders"]:
                 con.execute(
-                    "INSERT INTO paper_orders(order_id,created_at,symbol,side,quantity,price,gross_value,fees,realized_pl) VALUES(?,?,?,?,?,?,?,?,?)",
+                    "INSERT INTO paper_orders(order_id,created_at,symbol,side,quantity,price,gross_value,fees,realized_pl,client_order_id,request_hash,fee_rate,cash_balance_after) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (order["order_id"], order["created_at"], order["symbol"], order["side"], order["quantity"],
-                     order["price"], order["gross_value"], order["fees"], order["realized_pl"]),
+                     order["price"], order["gross_value"], order["fees"], order["realized_pl"],
+                     order.get("client_order_id"), order.get("request_hash"), order.get("fee_rate"), order.get("cash_balance_after")),
                 )
             con.commit()
         except Exception:
