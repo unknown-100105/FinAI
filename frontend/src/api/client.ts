@@ -81,6 +81,27 @@ export type APIResponse<T = unknown> = {
   [key: string]: unknown;
 };
 
+export type ConceptResearchResponse = {
+  status: "ANALYZED";
+  analysis: {
+    model: string;
+    mode: "english" | "multilingual";
+    concepts: Array<{
+      concept_id: string;
+      label: string;
+      category: string;
+      confidence_score: number;
+      polarity: "affirmed" | "negated" | "mixed";
+      matched_terms: Array<{language: string; phrase: string; polarity: "affirmed" | "negated"}>;
+    }>;
+    rule_inferences: Array<{rule_id: string; supporting_concepts: string[]; explanation: string}>;
+    confidence_semantics: string;
+    polarity_semantics?: string;
+    limitations: string[];
+  };
+  disclaimer: string;
+};
+
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(API_BASE + path, {
     method: body === undefined ? "GET" : "POST",
@@ -108,6 +129,7 @@ export type ReverseStressResult = {
 export const api = {
   health: () => request<{status: string; mode: string; version: string}>("/health"),
   knowledgeSearch: (payload: {query: string; top_k?: number}) => request<KnowledgeSearchResponse>("/api/v1/knowledge/search", payload),
+  conceptResearch: (payload: {text: string; mode?: "english"|"multilingual"; top_k?: number}) => request<ConceptResearchResponse>("/api/v1/research/concepts", payload),
   chat: (text: string, language = "English") => request<APIResponse>("/api/v1/chat", {text, language}),
   emi: (payload: {principal: number; annual_rate: number; tenure_months: number}) => request<APIResponse>("/api/v1/finance/emi", payload),
   sip: (payload: {monthly_investment: number; annual_return: number; years: number}) => request<APIResponse>("/api/v1/finance/sip", payload),
