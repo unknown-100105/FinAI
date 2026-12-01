@@ -460,7 +460,7 @@ def _chat_with_local_rag_fallback(text: str, language: str, persona: str) -> dic
         }
         formatted.append(item)
         age = temporal.get("age_days")
-        age_label = f"{age:.0f} days old" if isinstance(age, (int, float)) else "age unknown"
+        age_label = "age unknown" if not isinstance(age, (int, float)) else (f"{abs(age):.0f} days in future" if age < 0 else f"{age:.0f} days old")
         response_lines.append(f"\n\n[{index}] {item['title']} · {temporal['freshness_state']} · {age_label}\n{excerpt[:1_200].strip()}")
         if source_url:
             response_lines.append(f"Source: {source_url}")
