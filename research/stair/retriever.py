@@ -1,5 +1,5 @@
 """ToC-aware lexical retrieval baseline for STAIR experiments (not the STAIR model)."""
-from __future__ import annotations__
+from __future__ import annotations
 
 from collections import Counter
 from math import log
