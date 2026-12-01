@@ -18,6 +18,28 @@ def test_paper_trading_order_api_uses_local_ledger(tmp_path, monkeypatch):
     assert orders[0]["side"] == "BUY"
 
 
+def test_api_order_idempotency_and_conflict(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "api-idempotency.sqlite3", 50000)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+    payload = {"symbol": "NIFTYETF", "side": "BUY", "quantity": 2, "price": 100, "client_order_id": "api-retry-01"}
+    first = client.post("/api/v1/paper-trading/orders", json=payload)
+    duplicate = client.post("/api/v1/paper-trading/orders", json=payload)
+    assert first.status_code == 200
+    assert duplicate.status_code == 200
+    assert duplicate.json()["order"]["idempotency_replayed"] is True
+    assert duplicate.json()["order"]["order_id"] == first.json()["order"]["order_id"]
+    assert duplicate.json()["portfolio"] == first.json()["portfolio"]
+    assert len(ledger.orders(200)) == 1
+    conflict = client.post("/api/v1/paper-trading/orders", json={**payload, "quantity": 3})
+    assert conflict.status_code == 409
+
+
+def test_api_rejects_invalid_client_order_id(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "_paper_ledger", PaperTradingLedger(tmp_path / "invalid-id-api.sqlite3", 1000))
+    response = client.post("/api/v1/paper-trading/orders", json={"symbol": "ABC", "side": "BUY", "quantity": 1, "price": 10, "client_order_id": "bad id"})
+    assert response.status_code == 422
+
+
 def test_api_rejects_unconfirmed_reset_and_invalid_orders(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "_paper_ledger", PaperTradingLedger(tmp_path / "api-reset.sqlite3", 25000))
     assert client.post("/api/v1/paper-trading/reset", json={"confirm": False}).status_code == 400
