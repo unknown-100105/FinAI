@@ -89,6 +89,26 @@ FTS5 lexical retrieval when the database and FTS index are present. Responses
 label that mode as `lexical_rrf` and include a warning; it is not reported as
 hybrid semantic retrieval.
 
+## Optional multilingual concept research endpoint
+
+The concept bottleneck candidate is disabled by default. To expose the local API for experimentation, set the flag in the same PowerShell session used to start the backend, then restart the backend:
+
+```powershell
+$env:FINAI_ENABLE_CONCEPT_BOTTLENECK = "1"
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+
+The endpoint is `POST /api/v1/research/concepts`. Example:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/research/concepts -ContentType "application/json" -Body '{"text":"I do not have debt but interest cost","mode":"multilingual","top_k":8}'
+```
+
+
+It returns explicit concept matches, heuristic scores, polarity tags, and simple rule co-occurrence signals. It does not call an LLM or use model weights. The feature is a research lexicon baseline (English plus selected Tamil/Hindi aliases); it can misinterpret negation, scope, code-switching, and unseen phrasing. It is not personalized advice and remains disabled unless you opt in.
+
+
 ## Verification
 ```powershell
 python -m pytest -q tests/test_api_bootstrap.py tests/test_new_api_routes.py tests/test_route_registration.py tests/test_router_offline.py tests/test_paper_ledger.py tests/test_paper_restore.py tests/test_paper_restore_api.py tests/test_paper_export.py tests/test_request_body_limit.py tests/test_paper_trading.py tests/test_finance_engine.py tests/test_portfolio_engine.py tests/test_portfolio_service.py tests/test_authority_contract.py tests/test_model_gateway.py tests/test_budget_analyzer.py tests/test_budget_api.py tests/test_finance_api_validation.py tests/test_claim_verifier.py tests/test_response_verifier.py
