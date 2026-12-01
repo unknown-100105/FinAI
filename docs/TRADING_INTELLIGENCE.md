@@ -17,3 +17,15 @@ Python aligns with existing FastAPI and deterministic calculations; no dependenc
 
 ## Tests
 Catalog status, fresh trend screen, risk/notional caps, missing/stale/future timestamps, insufficient history, cost abstention, options abstention, OHLC validation, timestamp ordering/timezone, API routes and strict request schema.
+
+
+## Historical backtesting tranche
+
+- Added POST /api/v1/trading-intelligence/backtest for four technical strategies (trend following, momentum, mean reversion, breakout) on user-supplied chronological OHLCV candles.
+- Signals are formed at bar close and entered at the next bar open; position sizing uses ATR risk and a notional cap. Stops/targets are checked against OHLC with stop-first handling when both trigger. Strategy exits are filled at the following open; end-of-sample positions are liquidated at the final close.
+- Reports trade-by-trade gross/net P&L, fees, estimated slippage, win rate, gross profit factor, expectancy, max drawdown, exposure, average holding period, buy-and-hold comparison and an equity curve.
+- The frontend can run a selected strategy backtest from the same candle input and displays metrics, curve and recent trades. Synthetic intraday demo timestamps now follow the selected timeframe interval.
+- Futures and options are rejected by this OHLC-only backtest because contract multipliers, margin, expiry, settlement and derivatives execution are not modeled.
+- Tests cover deterministic results, delayed fills, long/short, no-signal series, caps, costs, stop-first intrabar ambiguity, forced liquidation, malformed/nonfinite candles and API validation.
+
+Limitations: no walk-forward/holdout, portfolio-level exposure, borrow/funding, taxes, dividends, corporate actions, liquidity/market-impact or contract-specific modelling yet. This is a research simulation, not a validated strategy or execution simulator.

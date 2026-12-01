@@ -287,10 +287,17 @@ export type TradingIntelligenceResponse = {
  risk_sizing:{entry_reference_price:number;atr14:number;stop_distance:number;stop_reference_price:number;target_reference_price:number;risk_budget:number;estimated_risk:number;risk_percent_of_equity:number;max_position_notional:number;quantity:number;position_notional:number;position_cap_applied:boolean;assumptions:string[]}|null;
  no_trade_reasons:string[];cost_assumptions:{transaction_cost_bps_round_trip:number;slippage_bps_round_trip:number;total_round_trip_bps:number;signal_edge_proxy_percent:number;edge_proxy_is_forward_forecast:false};disclaimer:string;
 };
+
+export type TradingBacktestStrategy = "trend_following"|"momentum"|"mean_reversion"|"breakout";
+export type TradingBacktestTrade = {side:"LONG"|"SHORT";entry_timestamp:string;exit_timestamp:string;entry_price:number;exit_price:number;quantity:number;entry_equity:number;entry_notional:number;position_cap_notional:number;risk_budget:number;risk_distance:number;entry_slippage:number;exit_slippage:number;trade_costs:number;gross_pnl:number;entry_fee:number;exit_fee:number;net_pnl:number;return_percent_on_entry_notional:number;holding_bars:number;exit_reason:"STOP"|"TARGET"|"STRATEGY_EXIT"|"END_OF_DATA"};
+export type TradingBacktestMetrics = {total_trades:number;winning_trades:number;losing_trades:number;win_rate_percent:number;net_pnl:number;total_return_percent:number;gross_profit:number;gross_loss:number;profit_factor:number|null;expectancy_per_trade:number;max_drawdown_percent:number;total_costs:number;exposure_percent:number;average_holding_bars:number;buy_hold_return_percent:number};
+export type TradingBacktestResponse = {status:"BACKTESTED";symbol:string;strategy:TradingBacktestStrategy;asset_class:string;timeframe:string;data_source:"USER_PROVIDED"|"SYNTHETIC_DEMO";bar_count:number;first_timestamp:string;last_timestamp:string;initial_capital:number;ending_equity:number;metrics:TradingBacktestMetrics;trades:TradingBacktestTrade[];equity_curve:Array<{timestamp:string;equity:number}>;assumptions:string[];disclaimer:string};
+
 export const api = {
   systemCapabilities: () => request<SystemCapabilities>("/api/v1/system/capabilities"),
   tradingStrategies: () => request<{strategies:TradingStrategyInfo[]}>("/api/v1/trading-intelligence/strategies"),
   tradingAnalyze: (payload: {symbol:string;asset_class:TradingAssetClass;timeframe:string;source:"user_provided"|"synthetic_demo";account_equity:number;risk_percent:number;max_position_percent:number;transaction_cost_bps:number;slippage_bps:number;bars:TradingCandle[]}) => request<TradingIntelligenceResponse>("/api/v1/trading-intelligence/analyze", payload),
+  tradingBacktest: (payload: {symbol:string;asset_class:TradingAssetClass;timeframe:string;source:"user_provided"|"synthetic_demo";strategy:TradingBacktestStrategy;initial_capital:number;risk_percent:number;max_position_percent:number;transaction_cost_bps:number;slippage_bps:number;bars:TradingCandle[]}) => request<TradingBacktestResponse>("/api/v1/trading-intelligence/backtest", payload),
   cyclicStress: (payload: CyclicStressPayload) => request<CyclicStressResponse>("/api/v1/research/portfolio-risk/cyclic/propagate", payload),
   health: () => request<{status: string; mode: string; version: string}>("/health"),
   knowledgeSearch: (payload: {query: string; top_k?: number}) => request<KnowledgeSearchResponse>("/api/v1/knowledge/search", payload),
