@@ -89,31 +89,60 @@ def validate_backup(data: Any) -> dict[str, Any]:
         raise BackupValidationError("Inferred starting cash must be positive.")
     if account.get("starting_cash") is not None and _decimal(account["starting_cash"], "Starting cash") != starting_cash:
         raise BackupValidationError("Starting cash does not reconcile with order history.")
-    positions = account.get("positions")
-    if not isinstance(positions, list) or len(positions) > 1000:
-        raise BackupValidationError("Position list invalid.")
+    # Reconstruct the ledger from fills instead of trusting the exported holdings.
+    replay_cash, replay = starting_cash, {}
+    for order in clean_orders:
+        oid, symbol, side = order["order_id"], order["symbol"], order["side"]
+        qty, price = Decimal(order["quantity"]), Decimal(order["price"])
+        gross, fee, realized = Decimal(order["gross_value"]), Decimal(order["fees"]), Decimal(order["realized_pl"])
+        held = replay.get(symbol, {"qty": Decimal("0"), "avg": Decimal("0"), "last": Decimal("0")})
+        hq, avg = held["qty"], held["avg"]
+        if side == "BUY":
+            if realized != Decimal("0.00"):
+                raise BackupValidationError(f"BUY order {oid} realized P/L must be zero.")
+            debit = _money(gross + fee)
+            if debit > replay_cash:
+                raise BackupValidationError(f"Order {oid} exceeds available cash.")
+            nq = hq + qty
+            total_cost = _money(hq * avg + gross + fee)
+            na = (total_cost / nq).quantize(STEP, rounding=ROUND_HALF_UP)
+            replay_cash = _money(replay_cash - debit)
+        else:
+            if qty > hq:
+                raise BackupValidationError(f"Order {oid} sells more than available holdings.")
+            credit = _money(gross - fee)
+            if realized != _money(credit - qty * avg):
+                raise BackupValidationError(f"Order {oid} realized P/L does not reconcile.")
+            nq, na = hq - qty, avg if hq - qty > 0 else Decimal("0")
+            replay_cash = _money(replay_cash + credit)
+        if nq > 0:
+            replay[symbol] = {"qty": nq, "avg": na, "last": price}
+        else:
+            replay.pop(symbol, None)
+    if replay_cash != cash:
+        raise BackupValidationError("Replayed cash does not match the exported account.")
+
     clean_positions, market, basis, unreal = [], Decimal("0.00"), Decimal("0.00"), Decimal("0.00")
-    seen = set()
-    for position in positions:
-        if not isinstance(position, dict):
-            raise BackupValidationError("Position entry must be an object.")
-        symbol = position.get("symbol")
-        if not isinstance(symbol, str) or not SYMBOL_RE.fullmatch(symbol) or symbol != symbol.upper() or symbol in seen:
-            raise BackupValidationError("Position symbol invalid or duplicated.")
-        seen.add(symbol)
-        qty, avg, last = (_decimal(position.get(k), k) for k in ("quantity", "average_cost", "last_simulated_price"))
-        if qty <= 0 or qty != qty.quantize(STEP) or avg <= 0 or last <= 0:
-            raise BackupValidationError(f"Position {symbol} has invalid values.")
+    for symbol, p in sorted(replay.items()):
+        qty, avg, last = p["qty"], p["avg"], p["last"]
         mv, cb = _money(qty * last), _money(qty * avg)
         upl = _money(mv - cb)
-        if any(_decimal(position.get(k), k) != v for k, v in (("market_value", mv), ("cost_basis", cb), ("unrealized_pl", upl))):
-            raise BackupValidationError(f"Position {symbol} valuation mismatch.")
         market, basis, unreal = market + mv, basis + cb, unreal + upl
         clean_positions.append({"symbol": symbol, "quantity": str(qty), "average_cost": str(avg),
             "last_simulated_price": str(last), "market_value": str(mv), "cost_basis": str(cb), "unrealized_pl": str(upl)})
+    supplied = account.get("positions")
+    if not isinstance(supplied, list) or len(supplied) != len(clean_positions):
+        raise BackupValidationError("Position count does not reconcile with order history.")
+    fields = ("quantity", "average_cost", "last_simulated_price", "market_value", "cost_basis", "unrealized_pl")
+    for actual, derived in zip(supplied, clean_positions):
+        if not isinstance(actual, dict) or actual.get("symbol") != derived["symbol"]:
+            raise BackupValidationError("Position symbols do not reconcile with order history.")
+        for field in fields:
+            if _decimal(actual.get(field), f"{derived['symbol']} {field}") != Decimal(derived[field]):
+                raise BackupValidationError(f"Position {derived['symbol']} {field} does not reconcile.")
     expected = {"total_market_value": _money(market), "equity": _money(cash + market),
         "total_cost_basis": _money(basis), "total_unrealized_pl": _money(unreal)}
     for key, value in expected.items():
         if _decimal(account.get(key), key) != value:
-            raise BackupValidationError(f"Account {key} does not reconcile.")
+            raise BackupValidationError(f"Account {key} does not reconcile with replayed trades.")
     return {"starting_cash": starting_cash, "cash_balance": cash, "positions": clean_positions, "orders": clean_orders}
