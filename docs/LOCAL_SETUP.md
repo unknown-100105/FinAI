@@ -548,3 +548,13 @@ order remains unchanged:
 ```powershell
 python -m pytest -q tests/test_hybrid_retriever.py tests/test_hybrid_engine_rag.py tests/test_knowledge_search_api.py
 ```
+
+## Trigger an exact-head regression from PR #27
+
+The owner-only regression workflow can be triggered by adding the exact comment
+`/finai-ci` to draft PR #27 as repository owner (`unknown-100105`). It checks
+out the PR's current head, installs CPU-only test dependencies, runs the offline
+Python/unit/research suites, uploads a JUnit report, and builds the frontend.
+The workflow is restricted to PR #27 and the owner's exact command. It uses
+read-only repository permissions and no API keys. If the trigger is unavailable
+or suppressed, the standard push/PR workflows remain the primary CI path.
