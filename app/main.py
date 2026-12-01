@@ -181,6 +181,12 @@ class KnowledgeSearchRequest(BaseModel):
     query: str = Field(min_length=3, max_length=1000)
     top_k: int = Field(default=5, ge=1, le=10)
 
+class ConceptAnalysisRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    text: str = Field(min_length=1, max_length=4000)
+    mode: Literal["english", "multilingual"] = "multilingual"
+    top_k: int = Field(default=8, ge=1, le=20)
+
 
 def _get_knowledge_retriever():
     cached = getattr(app.state, "knowledge_retriever", None)
@@ -558,6 +564,25 @@ def investment_routes() -> dict[str, Any]:
     return {"count": len(INVESTMENT_ROUTES), "items": INVESTMENT_ROUTES}
 
 
+@app.post("/api/v1/research/concepts")
+def concept_research(payload: ConceptAnalysisRequest) -> dict[str, Any]:
+    if os.environ.get("FINAI_ENABLE_CONCEPT_BOTTLENECK", "").strip().lower() not in {"1", "true", "yes"}:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "FEATURE_DISABLED", "feature": "concept_bottleneck"},
+        )
+    from research.concepts.model import analyze, ConceptAnalysisError
+    try:
+        analysis = analyze(payload.text, mode=payload.mode, top_k=payload.top_k)
+    except ConceptAnalysisError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return {
+        "status": "ANALYZED",
+        "analysis": analysis,
+        "disclaimer": "Research-only lexical concept signals. Scores are not probabilities; rule signals are not personalized financial advice.",
+    }
+
+
 @app.post("/api/v1/knowledge/search")
 def knowledge_search(payload: KnowledgeSearchRequest) -> dict[str, Any]:
     query = payload.query.strip()
@@ -637,4 +662,14 @@ def bitcoin_mining() -> dict[str, Any]:
 
 @app.get("/api/v1/system/capabilities")
 def capabilities() -> dict[str, Any]:
-    return {"offline": True, "api_keys_required_for_core": False, "live_market_data": False, "banking_connectors": False, "features": ["chat_offline", "emi_calculator", "sip_projection", "compound_interest", "portfolio_analysis", "paper_trading_simulation", "finance_study_hub", "budget_planner"]}
+    research_features = []
+    if os.environ.get("FINAI_ENABLE_CONCEPT_BOTTLENECK", "").strip().lower() in {"1", "true", "yes"}:
+        research_features.append("concept_bottleneck")
+    return {
+        "offline": True,
+        "api_keys_required_for_core": False,
+        "live_market_data": False,
+        "banking_connectors": False,
+        "features": ["chat_offline", "emi_calculator", "sip_projection", "compound_interest", "portfolio_analysis", "paper_trading_simulation", "finance_study_hub", "budget_planner"],
+        "research_features": research_features,
+    }
