@@ -27,6 +27,7 @@ from paper_trading.ledger import PaperTradingLedger, LedgerError, PaperTradingPa
 from finance_engine.engine import FinanceEngine
 from finance_engine.budget import BudgetAnalyzer
 from portfolio.engine import PortfolioEngine
+from portfolio.allocation import analyze_allocations
 
 from app.constants import APP_VERSION, DISCLAIMER
 
@@ -123,6 +124,8 @@ class PortfolioPosition(BaseModel):
     current_price: FiniteFloat = Field(ge=0, le=1_000_000_000)
     # Total cost basis for the position, not cost per unit.
     cost_basis: Optional[FiniteFloat] = Field(default=None, ge=0, le=1_000_000_000_000)
+    sector: Optional[str] = Field(default=None, max_length=80)
+    asset_class: Optional[str] = Field(default=None, max_length=80)
 
 
 class PortfolioRequest(BaseModel):
@@ -547,16 +550,22 @@ def analyze_portfolio(payload: PortfolioRequest) -> dict[str, Any]:
             "risk_free_rate_annual": payload.risk_free_rate_annual,
             "source": "user_supplied_return_series",
         }
+    try:
+        allocation = analyze_allocations(assets)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
     return {
         "status": "ANALYZED",
         "valuation": valuation,
         "concentration": concentration,
+        "allocation": allocation,
         "historical_risk": historical_risk,
         "xai": {
             "valuation_source": "user_supplied_holdings",
             "concentration_source": "derived_from_current_holdings",
+            "allocation_source": "user_supplied_sector_and_asset_class_labels",
             "historical_risk_source": "user_supplied_return_series" if historical_risk else None,
-            "limitations": ["No live prices are fetched.", "Returns are not forecast.", "Metrics describe only the supplied inputs."],
+            "limitations": ["No live prices are fetched.", "Returns are not forecast.", "Metrics describe only the supplied inputs.", "Sector and asset-class labels are user supplied and not externally verified."],
         },
         "disclaimer": DISCLAIMER,
     }
