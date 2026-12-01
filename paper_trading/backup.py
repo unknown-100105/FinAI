@@ -74,7 +74,7 @@ def validate_backup(data: Any) -> dict[str, Any]:
         raise BackupValidationError("Order count mismatch.")
     last_id, last_dt, flow = 0, None, Decimal("0.00")
     clean_orders = []
-    seen_client_ids: set[str] = set
+    seen_client_ids: set[str] = set()
     for raw in orders:
         if not isinstance(raw, dict):
             raise BackupValidationError("Order entry must be an object.")
