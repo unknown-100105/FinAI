@@ -3,7 +3,7 @@ import sqlite3
 
 import pytest
 from paper_trading.backup import BackupValidationError, validate_backup
-from paper_trading.ledger import PaperTradingLedger
+from paper_trading.ledger import PaperTradingLedger, IdempotencyConflictError
 
 
 def _backup(path):
@@ -13,6 +13,32 @@ def _backup(path):
     return source.export_snapshot()
 
 
+
+
+def test_v2_restore_preserves_idempotency_and_legacy_v1_remains_supported(tmp_path):
+    source = PaperTradingLedger(tmp_path / "idempotent-source.db", starting_cash=1000)
+    first = source.place_order("ABC", "BUY", 2, 10, client_order_id="restore-key-01")
+    snapshot = source.export_snapshot()
+    assert snapshot["schema_version"] == 2
+    target = PaperTradingLedger(tmp_path / "idempotent-target.db", starting_cash=2000)
+    target.restore_snapshot(snapshot)
+    before = target.portfolio()
+    replay = target.place_order("ABC", "BUY", 2, 10, client_order_id="restore-key-01")
+    assert replay["idempotency_replayed"] is True
+    assert replay["order_id"] == first["order_id"]
+    assert replay["cash_balance"] == first["cash_balance"]
+    assert target.portfolio() == before
+    with pytest.raises(IdempotencyConflictError):
+        target.place_order("ABC", "BUY", 3, 10, client_order_id="restore-key-01")
+
+    legacy = copy.deepcopy(snapshot)
+    legacy["schema_version"] = 1
+    for item in legacy["order_history"]:
+        for field in ("client_order_id", "request_hash", "fee_rate", "cash_balance_after"):
+            item.pop(field, None)
+    legacy_target = PaperTradingLedger(tmp_path / "legacy-v1-target.db", starting_cash=500)
+    assert legacy_target.restore_snapshot(legacy)["status"] == "RESTORED"
+    assert legacy_target.orders()[0]["client_order_id"] is None
 def test_restore_replaces_ledger_and_persists_starting_cash(tmp_path):
     snapshot = _backup(tmp_path / "source.db")
     target_path = tmp_path / "target.db"
