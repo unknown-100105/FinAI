@@ -76,7 +76,7 @@ def retrieve_toc(
     scored = []
     for doc in docs:
         score = 0.0
-        for token in set(query_tokens):
+        for token in sorted(set(query_tokens)):
             frequency = doc["tf"].get(token, 0.0)
             if frequency <= 0:
                 continue
