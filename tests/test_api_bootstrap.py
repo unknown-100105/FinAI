@@ -165,3 +165,17 @@ def test_general_chat_uses_keyless_rag_and_returns_citations(monkeypatch):
     assert provenance["evidence_id"] in body["response"]
     assert provenance["external_source_verified"] is False
     assert body["disclaimer"].startswith("Retrieved local corpus excerpts only")
+
+
+def test_chat_rag_error_preserves_offline_fallback(monkeypatch):
+    class BrokenRetriever:
+        def retrieve(self, query, top_k=5):
+            raise RuntimeError("retrieval backend unavailable")
+
+    monkeypatch.setattr(main, "_get_chat_knowledge_retriever", lambda: BrokenRetriever())
+    response = client.post("/api/v1/chat", json={"text": "What is a yield curve?"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "OFFLINE_FALLBACK"
+    assert body["source"] == "offline_fallback"
+    assert "Live market feeds" in body["response"]
