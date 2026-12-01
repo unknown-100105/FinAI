@@ -62,10 +62,12 @@ app.add_middleware(
 from app.models_api import router as models_router
 from app.system_api import router as system_router
 from app.research_portfolio_risk_api import router as research_portfolio_risk_router
+from app.research_cyclic_stress_api import router as research_cyclic_stress_router
 
 app.include_router(system_router)
 app.include_router(models_router)
 app.include_router(research_portfolio_risk_router)
+app.include_router(research_cyclic_stress_router)
 
 
 class EMIRequest(BaseModel):
@@ -671,6 +673,8 @@ def capabilities() -> dict[str, Any]:
         research_features.append("dag_stress_propagation")
     if os.environ.get("FINAI_ENABLE_REVERSE_STRESS", "").strip().lower() in {"1", "true", "yes"}:
         research_features.append("reverse_stress")
+    if os.environ.get("FINAI_ENABLE_CYCLIC_STRESS_PROPAGATION", "").strip().lower() in {"1", "true", "yes"}:
+        research_features.append("cyclic_stress_propagation")
     return {
         "offline": True,
         "api_keys_required_for_core": False,
