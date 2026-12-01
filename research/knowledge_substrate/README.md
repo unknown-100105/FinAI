@@ -119,3 +119,5 @@ identity is rejected.
 
 A reviewer must open the linked sources and inspect the full context. This is a
 research baseline; it is not integrated as a production RAG answer gate.
+
+Implementation note: the checker evaluates source sentences individually, then reports when one record (or multiple records) contains both supporting and contradicting matches. The sentence snippets are returned for review. It is still heuristic and can produce false matches or misses.
