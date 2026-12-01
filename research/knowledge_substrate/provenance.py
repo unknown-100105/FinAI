@@ -11,14 +11,17 @@ from datetime import datetime, timezone
 from hashlib import sha256
 import ipaddress
 import math
+import re
 from typing import Iterable
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
 MAX_CONTENT_BYTES = 2_000_000
 MAX_TITLE_LENGTH = 200
 MAX_EXCERPT_LENGTH = 2_000
 MAX_FUTURE_SKEW_SECONDS = 300
 KINDS = frozenset({"document", "dataset", "quote", "rule", "calculation"})
+SENSITIVE_QUERY_KEYS = frozenset({"key", "api_key", "token", "access_token", "auth", "password", "secret", "signature", "session"})
+DOMAIN_LABEL = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 
 
 def _utc_datetime(value: datetime | str, *, field: str) -> datetime:
@@ -37,7 +40,7 @@ def _stamp(value: datetime) -> str:
 
 
 def normalize_source_uri(value: str) -> str:
-    """Canonicalize an HTTPS source URL and reject unsafe local destinations."""
+    """Canonicalize HTTPS source URLs and reject unsafe/local or credential URLs."""
     if not isinstance(value, str) or not value.strip() or len(value) > 2_048:
         raise ValueError("source_uri must be a non-empty URL up to 2048 characters.")
     try:
@@ -52,19 +55,32 @@ def normalize_source_uri(value: str) -> str:
         raise ValueError("source_uri must not contain embedded credentials.")
     if port not in (None, 443):
         raise ValueError("source_uri must use the default HTTPS port.")
-    host = hostname.rstrip(".").encode("idna").decode("ascii").lower()
-    if host in {"localhost", "localhost.localdomain"} or host.endswith((".local", ".localhost", ".test", ".invalid")):
-        raise ValueError("source_uri must point to a public source host.")
+    query_keys = {key.lower() for key, _ in parse_qsl(parsed.query, keep_blank_values=True)}
+    if query_keys & SENSITIVE_QUERY_KEYS:
+        raise ValueError("source_uri must not contain credential-like query parameters.")
+
+    raw_host = hostname.rstrip(".").lower()
     try:
-        address = ipaddress.ip_address(host)
+        address = ipaddress.ip_address(raw_host)
     except ValueError:
-        address = None
-    if address is not None and not address.is_global:
-        raise ValueError("source_uri must not point to a non-public IP address.")
-    if not host or any(not label or len(label) > 63 for label in host.split(".")):
-        raise ValueError("source_uri host is invalid.")
+        try:
+            host = raw_host.encode("idna").decode("ascii").lower()
+        except UnicodeError:
+            raise ValueError("source_uri host is invalid.") from None
+        if host in {"localhost", "localhost.localdomain"} or host.endswith((".local", ".localhost", ".test", ".invalid")):
+            raise ValueError("source_uri must point to a public source host.")
+        labels = host.split(".")
+        if len(labels) < 2 or any(not DOMAIN_LABEL.fullmatch(label) for label in labels):
+            raise ValueError("source_uri host is invalid.")
+        netloc = host
+    else:
+        if not address.is_global:
+            raise ValueError("source_uri must not point to a non-public IP address.")
+        host = address.compressed.lower()
+        netloc = f"[{host}]" if address.version == 6 else host
+
     path = parsed.path or "/"
-    return urlunsplit(("https", host, path, parsed.query, ""))
+    return urlunsplit(("https", netloc, path, parsed.query, ""))
 
 
 def _content_digest(content: str) -> str:
@@ -111,7 +127,7 @@ class EvidenceRecord:
             raise ValueError(f"source_title must be 1 to {MAX_TITLE_LENGTH} characters.")
         if isinstance(reliability, bool) or not isinstance(reliability, (int, float)) or not math.isfinite(reliability) or not 0 <= reliability <= 1:
             raise ValueError("reliability must be a finite number in [0, 1].")
-        if evidence_kind not in KINDS:
+        if not isinstance(evidence_kind, str) or evidence_kind not in KINDS:
             raise ValueError(f"evidence_kind must be one of: {', '.join(sorted(KINDS))}.")
         stamp = _utc_datetime(retrieved_at, field="retrieved_at")
         reference = _utc_datetime(now, field="now") if now is not None else datetime.now(timezone.utc)
@@ -121,6 +137,8 @@ class EvidenceRecord:
         snippet = content[:MAX_EXCERPT_LENGTH] if excerpt is None else excerpt
         if not isinstance(snippet, str) or len(snippet) > MAX_EXCERPT_LENGTH:
             raise ValueError(f"excerpt must be text up to {MAX_EXCERPT_LENGTH} characters.")
+        if snippet and snippet not in content:
+            raise ValueError("excerpt must be an exact substring of the supplied content.")
         return cls(
             evidence_id=_evidence_id(uri, digest),
             source_uri=uri,
@@ -136,7 +154,7 @@ class EvidenceRecord:
         """Return whether supplied text matches this record's SHA-256 digest."""
         try:
             return _content_digest(content) == self.content_sha256
-        except ValueError:
+        except (ValueError, UnicodeError):
             return False
 
     def validate_metadata(self, *, now: datetime | str | None = None) -> None:
@@ -144,13 +162,13 @@ class EvidenceRecord:
         if uri != self.source_uri:
             raise ValueError("source_uri is not canonical.")
         title = self.source_title
-        if not isinstance(title, str) or not title.strip() or len(title) > MAX_TITLE_LENGTH:
+        if not isinstance(title, str) or not title.strip() or title != title.strip() or len(title) > MAX_TITLE_LENGTH:
             raise ValueError("source_title is invalid.")
         if not isinstance(self.excerpt, str) or len(self.excerpt) > MAX_EXCERPT_LENGTH:
             raise ValueError("excerpt is invalid.")
         if isinstance(self.reliability, bool) or not isinstance(self.reliability, (int, float)) or not math.isfinite(self.reliability) or not 0 <= self.reliability <= 1:
             raise ValueError("reliability is invalid.")
-        if self.evidence_kind not in KINDS:
+        if not isinstance(self.evidence_kind, str) or self.evidence_kind not in KINDS:
             raise ValueError("evidence_kind is invalid.")
         stamp = _utc_datetime(self.retrieved_at, field="retrieved_at")
         reference = _utc_datetime(now, field="now") if now is not None else datetime.now(timezone.utc)
@@ -204,7 +222,7 @@ def rank_evidence(
     freshness_window_days: float = 180.0,
 ) -> list[tuple[EvidenceRecord, float]]:
     """Sort evidence by heuristic score descending with stable tie-breakers."""
-    scored = [(record, score_freshness(record, now=now, freshness_window_days=freshness_window_days) for record in records]
+    scored = [(record, score_freshness(record, now=now, freshness_window_days=freshness_window_days)) for record in records]
     return sorted(scored, key=lambda item: (-item[1], item[0].evidence_id))
 
 
