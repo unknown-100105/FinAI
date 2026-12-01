@@ -91,7 +91,7 @@ hybrid semantic retrieval.
 
 ## Verification
 ```powershell
-python -m pytest -q tests/test_api_bootstrap.py tests/test_new_api_routes.py tests/test_route_registration.py tests/test_router_offline.py tests/test_paper_ledger.py tests/test_paper_trading.py tests/test_finance_engine.py tests/test_portfolio_engine.py tests/test_portfolio_service.py tests/test_authority_contract.py tests/test_model_gateway.py tests/test_budget_analyzer.py tests/test_budget_api.py tests/test_finance_api_validation.py tests/test_claim_verifier.py tests/test_response_verifier.py
+python -m pytest -q tests/test_api_bootstrap.py tests/test_new_api_routes.py tests/test_route_registration.py tests/test_router_offline.py tests/test_paper_ledger.py tests/test_paper_restore.py tests/test_paper_restore_api.py tests/test_paper_export.py tests/test_request_body_limit.py tests/test_paper_trading.py tests/test_finance_engine.py tests/test_portfolio_engine.py tests/test_portfolio_service.py tests/test_authority_contract.py tests/test_model_gateway.py tests/test_budget_analyzer.py tests/test_budget_api.py tests/test_finance_api_validation.py tests/test_claim_verifier.py tests/test_response_verifier.py
 cd frontend
 npm run build
 ```
