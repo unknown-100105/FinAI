@@ -45,3 +45,10 @@ No production claim without successful CI or local evidence on the exact commit.
 - Added URL safeguards for local/non-public hosts, embedded credentials, non-standard ports and credential-like query parameters.
 - Added dedicated CI workflow for unit tests and benchmark.
 - Production integration remains deferred: no durable store, ingestion adapter, claim-level citation propagation, source reliability calibration or conflict-resolution policy yet.
+
+
+## Dec 1 — Provenance ranking API candidate
+- Added an opt-in API `POST /api/v1/research/provenance/rank`, capability-discovery entry and 128 KiB request body guard.
+- API accepts content/source metadata, computes deterministic content-derived IDs/digests, deduplicates exact records and rejects conflicting metadata, then ranks by assumed reliability × linear freshness.
+- New API and middleware tests are included in Core CI; dependency-free package tests and a seeded benchmark run in dedicated research CI.
+- Production RAG integration remains deferred: durable knowledge store, ingestion adapters, source calibration, claim-level citation propagation, conflicts and end-to-end relevance/citation tests remain necessary.
