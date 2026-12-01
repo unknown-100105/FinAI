@@ -20,6 +20,38 @@ def test_balanced_targets_hold_without_trade():
     result=plan_rebalance(sample(),{"Alpha":50,"Beta":50})
     assert all(r["action"]=="HOLD" for r in result["positions"])
     assert result["gross_trade_notional"]==0
+    assert result["estimated_cost_total"]==0
+    assert result["estimated_net_cash_outflow"]==0
+
+
+def test_optional_cost_model_estimates_costs_and_cash_needed():
+    result=plan_rebalance(sample(),{"Alpha":75,"Beta":25}, {
+        "commission_bps":10,"slippage_bps":25,"sell_tax_bps":50
+    })
+    rows={r["name"]:r for r in result["positions"]}
+    assert rows["Alpha"]["estimated_commission"]==0.25
+    assert rows["Alpha"]["estimated_slippage"]==0.63
+    assert rows["Alpha"]["estimated_sell_tax"]==0
+    assert rows["Alpha"]["estimated_total_cost"]==0.88
+    assert rows["Beta"]["estimated_total_cost"]==2.13
+    assert result["estimated_buy_cost_total"]==0.88
+    assert result["estimated_sell_cost_total"]==2.13
+    assert result["estimated_cost_total"]==3.01
+    assert result["estimated_net_cash_outflow"]==3.01
+    assert result["estimated_cash_required"]==3.01
+    assert result["estimated_cash_released"]==0
+
+
+def test_cost_assumptions_are_validated_and_default_to_zero():
+    assert plan_rebalance(sample(),{"Alpha":50,"Beta":50})["cost_assumptions_bps"]=={
+        "commission_bps":0.0,"slippage_bps":0.0,"sell_tax_bps":0.0
+    }
+    for invalid in [
+        {"commission_bps":-1}, {"slippage_bps":1001}, {"sell_tax_bps":float("nan")},
+        {"unknown_bps":1}, "not-an-object"
+    ]:
+        with pytest.raises(ValueError):
+            plan_rebalance(sample(),{"Alpha":50,"Beta":50},invalid)
 
 def test_duplicate_names_aggregate_case_insensitively():
     result=plan_rebalance([

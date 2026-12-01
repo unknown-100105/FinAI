@@ -102,39 +102,24 @@ Example request:
     {"name": "Alpha", "quantity": 5, "current_price": 100},
     {"name": "Beta", "quantity": 5, "current_price": 100}
   ],
-  "target_weights": {"Alpha": 75, "Beta": 25}
+  "target_weights": {"Alpha": 75, "Beta": 25},
+  "cost_assumptions": {"commission_bps": 10, "slippage_bps": 25, "sell_tax_bps": 50}
 }
 ```
 
-This is informational only and never executes orders. Fees, taxes, slippage,
-liquidity, lot sizes and cash reserve constraints are excluded. Cash is a holding
-only when entered. Rounding can leave minor buy/sell differences.
+Cost assumptions are optional and default to zero. Rates are entered in basis
+points (1 bp = 0.01%) and limited to 0–1000 bp each. The planner estimates
+commission and slippage on both buy and sell notionals and sell-tax only on
+sell notionals; each component is rounded to cents per holding. It reports
+estimated costs, buy/sell cost totals, net cash outflow and cash required.
+The cash flow convention is positive for cash needed and negative for cash
+released. This is a simplified sensitivity estimate—not an exchange/broker charge
+schedule or tax calculator. It excludes minimum charges, GST, stamp duty,
+regulatory/exchange charges, actual tax rules, liquidity, lot sizes, and execution.
 
-## Target-weight rebalancing planner
-
-The Portfolio workspace includes a keyless rebalancing planner. Enter target weights
-for each unique holding (case-insensitive) and calculate target market values,
-weight drift, indicative BUY/SELL/HOLD directions, trade notionals and fractional
-units rounded to 8 decimals. Targets must cover all unique holdings and sum to
-100% (tolerance 0.0001 percentage points).
-
-API: `POST /api/v1/portfolio/rebalance-plan`
-
-Example request:
-
-```json
-{
-  "assets": [
-    {"name": "Alpha", "quantity": 5, "current_price": 100},
-    {"name": "Beta", "quantity": 5, "current_price": 100}
-  ],
-  "target_weights": {"Alpha": 75, "Beta": 25}
-}
-```
-
-This is informational only and never executes orders. Fees, taxes, slippage,
-liquidity, lot sizes and cash reserve constraints are excluded. Cash is a holding
-only when entered. Rounding can leave minor buy/sell differences.
+This planner is informational only and never executes orders. Cash is included
+only when entered as a holding. Rounding and price movement can make buy/sell
+totals differ slightly.
 
 ## Portfolio allocation and diversification report
 

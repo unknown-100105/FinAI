@@ -7,7 +7,7 @@ runs without provider API keys and does not fabricate live market or account dat
 - Offline finance chat with deterministic calculator routing, knowledge cards, and lexical RAG fallback with source citations
 - Compact educational seed corpus for lexical RAG; optional semantic retrieval
 - EMI, SIP, compound-interest and monthly budget planner (deterministic)
-- Manual portfolio valuation, P/L, position weights, sector/asset-class allocation diagnostics, concentration, coverage warnings, stress sensitivity and target-weight rebalancing planner (indicative only)
+- Manual portfolio valuation, P/L, position weights, sector/asset-class allocation diagnostics, concentration, coverage warnings, stress sensitivity and target-weight rebalancing planner with optional transaction-cost estimates (indicative only)
 - Persistent local paper-trading simulator with simulated fills, fees, cash limits, average-cost basis, realized/unrealized P/L, full-history export and validated restore; persistent pause/resume control blocks new simulated orders until explicitly resumed
 - Study Hub and links to official Indian finance sources
 - API documentation, health status and model registry
@@ -21,7 +21,7 @@ Quick launch on Windows 11: run `powershell -ExecutionPolicy Bypass -File .\scri
 - Health: `/health`
 - Chat: `POST /api/v1/chat`
 - Calculators: `POST /api/v1/finance/emi`, `/sip`, `/compound-interest`, `/budget`
-- Portfolio: `POST /api/v1/portfolio/analyze`, `POST /api/v1/portfolio/rebalance-plan` (target-weight planner; suggestions only)
+- Portfolio: `POST /api/v1/portfolio/analyze`, `POST /api/v1/portfolio/rebalance-plan` (target-weight planner with optional basis-point cost estimates; suggestions only)
 - Paper trading: `GET /api/v1/paper-trading/portfolio`, `GET/POST /api/v1/paper-trading/orders`, `POST /api/v1/paper-trading/reset`; statistics: `GET /api/v1/paper-trading/summary`; export: `GET /api/v1/paper-trading/export`; confirmed restore: `POST /api/v1/paper-trading/import`
 - Catalogs: `GET /api/v1/resources`, `/api/v1/compliance/catalog`
 - Knowledge search: `POST /api/v1/knowledge/search` (local RAG, lexical fallback)
