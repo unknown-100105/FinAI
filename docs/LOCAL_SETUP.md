@@ -60,9 +60,12 @@ JSON snapshot. The same download is available at
 `GET /api/v1/paper-trading/export`. It contains the simulator account summary
 and complete order history (not only the most recent 200 orders), with a UTC
 export timestamp. It does not include the database path, provider secrets, or
-real account information. Import/restore is not implemented yet; keep a copy of
-the original SQLite database before resetting the simulator if you need a full
-local recovery path.
+real account information. Restore is also available at
+`POST /api/v1/paper-trading/import` or through **Restore backup** in the Paper
+Trading workspace. It requires explicit confirmation, validates the imported
+ledger against replayed fills, and replaces the account atomically. A streamed
+request-body guard rejects imports larger than 10 MB before FastAPI parses the
+JSON; the validator separately limits order history to 50,000 entries.
 
 ## Local API rate limit
 
@@ -171,4 +174,4 @@ The full regression workflow uploads a JUnit report artifact even on failure.
 
 ## Paper-trading backup restore
 
-Export your simulator account before importing. Restore validates backup schema, timestamps, order arithmetic, cash reconciliation, and position valuations before replacing the ledger in a SQLite transaction. Restoring is destructive to the current simulated account, so keep a backup of any data you want to retain. Imports are capped at 50,000 orders. No broker connection or real-money activity is involved.
+Export your simulator account before importing. Restore validates the backup schema, timezone-aware order timestamps, order arithmetic, cash and position reconciliation, and replays fills before replacing the ledger in a SQLite transaction. The import route is protected by a streamed 10 MB request-body limit (including requests without a `Content-Length` header) and the validator caps order history at 50,000 entries. Restoring is destructive to the current simulated account, so keep a backup of any data you want to retain. No broker connection or real-money activity is involved.
