@@ -275,8 +275,22 @@ export type ChatResponse = APIResponse & {
     documents: KnowledgeDocument[];
   };
 };
+export type TradingAssetClass = "EQUITY"|"ETF"|"INDEX"|"COMMODITY"|"FX"|"CRYPTO"|"FUTURES"|"OPTIONS";
+export type TradingCandle = {open:number;high:number;low:number;close:number;volume:number;timestamp?:string|null};
+export type TradingStrategyInfo = {id:string;name:string;status:string;description:string;requirements:string[]};
+export type TradingIntelligenceResponse = {
+ status:"ANALYZED"|"NO_TRADE";symbol:string;asset_class:string;timeframe:string;data_source:"USER_PROVIDED"|"SYNTHETIC_DEMO";live_data:false;
+ recommendation:"LONG"|"SHORT"|"NO_TRADE";selected_strategy:string|null;selected_strategy_id:string|null;confidence_score:number|null;confidence_semantics:string;
+ data_quality:{status:"FRESH"|"STALE"|"FUTURE"|"UNKNOWN";bar_count:number;last_bar_timestamp:string|null;age_seconds:number|null;freshness_threshold_seconds:number;issues:string[];warnings:string[]};
+ indicators:{last_close:number|null;ema20:number|null;ema50:number|null;rsi14:number|null;atr14:number|null;atr_percent:number|null;momentum20_percent:number|null;zscore20:number|null;realized_volatility_percent_per_bar:number|null;ema_spread_percent:number|null;market_regime:string};
+ strategy_candidates:Array<{strategy_id:string;strategy:string;side:"LONG"|"SHORT";score:number;score_semantics:string;rationale:string}>;
+ risk_sizing:{entry_reference_price:number;atr14:number;stop_distance:number;stop_reference_price:number;target_reference_price:number;risk_budget:number;estimated_risk:number;risk_percent_of_equity:number;max_position_notional:number;quantity:number;position_notional:number;position_cap_applied:boolean;assumptions:string[]}|null;
+ no_trade_reasons:string[];cost_assumptions:{transaction_cost_bps_round_trip:number;slippage_bps_round_trip:number;total_round_trip_bps:number;signal_edge_proxy_percent:number;edge_proxy_is_forward_forecast:false};disclaimer:string;
+};
 export const api = {
   systemCapabilities: () => request<SystemCapabilities>("/api/v1/system/capabilities"),
+  tradingStrategies: () => request<{strategies:TradingStrategyInfo[]}>("/api/v1/trading-intelligence/strategies"),
+  tradingAnalyze: (payload: {symbol:string;asset_class:TradingAssetClass;timeframe:string;source:"user_provided"|"synthetic_demo";account_equity:number;risk_percent:number;max_position_percent:number;transaction_cost_bps:number;slippage_bps:number;bars:TradingCandle[]}) => request<TradingIntelligenceResponse>("/api/v1/trading-intelligence/analyze", payload),
   cyclicStress: (payload: CyclicStressPayload) => request<CyclicStressResponse>("/api/v1/research/portfolio-risk/cyclic/propagate", payload),
   health: () => request<{status: string; mode: string; version: string}>("/health"),
   knowledgeSearch: (payload: {query: string; top_k?: number}) => request<KnowledgeSearchResponse>("/api/v1/knowledge/search", payload),

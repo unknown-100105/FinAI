@@ -578,3 +578,19 @@ order remains unchanged:
 python -m pytest -q tests/test_hybrid_retriever.py tests/test_hybrid_engine_rag.py tests/test_knowledge_search_api.py
 ```
 
+
+
+## Trading Intelligence — keyless technical screen
+
+Open **Trading Intelligence** from the workspace. It accepts user OHLCV candle
+JSON or loads an explicitly synthetic 80-candle demo. It compares trend-following,
+momentum, mean-reversion and breakout heuristics; reports EMA20/50, RSI14, ATR14,
+20-bar momentum and regime diagnostics; and calculates illustrative ATR risk sizing
+with an equity-based position cap. Timestamp quality, history length, signal
+conflict and user-entered round-trip costs can block with NO_TRADE.
+
+This is not a quote feed or broker. Scores are not calibrated probabilities, the
+movement proxy is not a forward expected return, and no orders are created.
+Options payoffs/Greeks, pairs and live arbitrage, event-driven feeds, and
+scalping execution remain unavailable or research-only. See
+[Trading Intelligence notes](TRADING_INTELLIGENCE.md).

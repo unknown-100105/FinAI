@@ -1,0 +1,19 @@
+# Trading Intelligence — initial technical-screening tranche
+
+## Implemented
+- Keyless API under /api/v1/trading-intelligence using caller-supplied OHLCV.
+- GET /status, GET /strategies, POST /analyze.
+- Screens: EMA20/50 trend, 20-bar momentum, 20-close mean-reversion z-score, preceding-20-bar breakout.
+- Indicators: EMA20/50, RSI14, ATR14, momentum, z-score, per-bar realized volatility and trend/range regime.
+- Quality gates: 50-bar minimum, timezone-aware chronological timestamps, timeframe freshness, OHLC validation and opposing-signal detection.
+- ATR stop/target references and risk-budget quantity bounded by maximum position notional.
+- React screen accepts candle JSON or explicitly synthetic 80-bar demo; shows source, indicators, candidates, risk sizing and NO_TRADE reasons.
+
+## Limitations
+No live market/news/exchange feeds, broker integration, order creation or persistence. Scores are uncalibrated heuristics; movement proxy is not expected return. Zero costs are allowed but warned. Missing timestamps, stale/future data, insufficient history, opposing screens or costs overwhelming the proxy may trigger NO_TRADE. Options always abstains because contract, expiry, strike, IV, Greeks, margin and settlement inputs are absent. Pairs/statistical arbitrage, cross-exchange, basis/calendar/funding, market-neutral, event-driven and scalping remain research/provider-dependent.
+
+## Technology rationale
+Python aligns with existing FastAPI and deterministic calculations; no dependency added. Rust is deferred until measured performance/safety needs justify interoperability cost. React/TypeScript supplies UI. No inference model download.
+
+## Tests
+Catalog status, fresh trend screen, risk/notional caps, missing/stale/future timestamps, insufficient history, cost abstention, options abstention, OHLC validation, timestamp ordering/timezone, API routes and strict request schema.
