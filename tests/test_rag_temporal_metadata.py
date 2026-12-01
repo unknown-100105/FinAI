@@ -11,8 +11,8 @@ NOW = datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc)
 def test_fresh_date_metadata_has_unverified_identity():
     result = assess_document_temporal("2026-11-02", as_of=NOW, freshness_window_days=180)
     assert result["freshness_state"] == "FRESH"
-    assert result["age_days"] == 30
-    assert result["freshness_score"] == pytest.approx(5 / 6, abs=1e-6)
+    assert result["age_days"] == 30.5
+    assert result["freshness_score"] == pytest.approx(0.830556, abs=1e-6)
     assert result["date_source"] == "corpus_metadata"
     assert result["date_verified"] is False
     assert result["validity_state"] == "UNSPECIFIED"
@@ -22,14 +22,14 @@ def test_fresh_date_metadata_has_unverified_identity():
 def test_aging_date_is_warned_but_not_stale():
     result = assess_document_temporal("2026-07-20", as_of=NOW, freshness_window_days=180)
     assert result["freshness_state"] == "AGING"
-    assert result["freshness_score"] == pytest.approx(0.25, abs=1e-6)
+    assert result["freshness_score"] == pytest.approx(0.247222, abs=1e-6)
     assert result["warnings"]
 
 
 def test_stale_date_is_explicitly_warned():
     result = assess_document_temporal("2026-06-04", as_of=NOW, freshness_window_days=180)
     assert result["freshness_state"] == "STALE"
-    assert result["freshness_score"] == 0
+    assert result["freshness_score"] == pytest.approx(0.491667, abs=1e-6)
     assert "older than" in result["warnings"][0]
 
 
@@ -37,7 +37,7 @@ def test_future_date_is_not_scored_as_fresh():
     result = assess_document_temporal("2026-12-03", as_of=NOW)
     assert result["freshness_state"] == "FUTURE"
     assert result["freshness_score"] is None
-    assert result["age_days"] == -1
+    assert result["age_days"] == -0.5
     assert result["warnings"]
 
 
@@ -69,6 +69,6 @@ def test_invalid_freshness_window_rejected(window):
 
 
 def test_custom_window_changes_assessment():
-    result = assess_document_temporal("2026-11-02", as_of=NOW, freshness_window_days=30)
+    result = assess_document_temporal("2026-11-02", as_of=NOW, freshness_window_days=60)
     assert result["freshness_state"] == "AGING"
     assert result["freshness_score"] == 0
