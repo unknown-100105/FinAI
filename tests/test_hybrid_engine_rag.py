@@ -1,3 +1,4 @@
+import hashlib
 from orchestrator.hybrid_engine import FinAIHybridEngine
 from rag.hybrid_retriever import RetrievedDocument
 
@@ -34,7 +35,15 @@ def test_rag_capability_execution():
     assert result["rag"]["retrieval_method"] == "hybrid_rrf"
     assert result["rag"]["evidence_count"] == 1
     assert result["rag"]["documents"][0]["document_id"] == 210522
-    assert result["rag"]["documents"][0]["url"] == "https://example.org/payment-data-guide"
+    document = result["rag"]["documents"][0]
+    assert document["url"] == "https://example.org/payment-data-guide"
+    provenance = document["provenance"]
+    assert provenance["evidence_id"].startswith("ev_")
+    assert provenance["content_sha256"] == hashlib.sha256(document["text"].encode()).hexdigest()
+    assert provenance["external_source_verified"] is False
+    repeat = engine.process(user_text="What documents are required for KYC?")["rag"]["documents"][0]["provenance"]
+    assert repeat["evidence_id"] == provenance["evidence_id"]
+    assert repeat["content_sha256"] == provenance["content_sha256"]
 
 
 def test_finance_path_is_unchanged():
@@ -75,3 +84,21 @@ def test_rag_reports_lexical_only_fallback_without_claiming_hybrid():
     assert result["rag"]["retrieval_method"] == "lexical_rrf"
     assert "lexical-only fallback" in result["rag"]["retrieval_warning"]
     assert result["rag"]["documents"][0]["retrieval_method"] == "lexical_rrf"
+
+
+def test_orchestrator_rag_omits_identity_for_http_sources():
+    doc = RetrievedDocument(
+        document_id=210524,
+        title="HTTP-only fixture",
+        source="fixture",
+        date="2025-01-01",
+        text="Local content from an insecure-link fixture.",
+        url="http://example.org/fixture",
+        lexical_score=1.0,
+        semantic_score=None,
+        fused_score=1 / 61,
+        retrieval_method="lexical_rrf",
+    )
+    formatted = FinAIHybridEngine._format_rag_documents([doc])
+    assert len(formatted) == 1
+    assert formatted[0]["provenance"] is None
