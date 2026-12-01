@@ -55,7 +55,7 @@ def test_knowledge_search_returns_evidence_and_fallback_metadata(monkeypatch):
         json={"query": "SIP returns", "top_k": 3},
     ).json()["documents"][0]["provenance"]
     assert repeat["evidence_id"] == provenance["evidence_id"]
-    assert repeat["content_sha256"] == provenance["content_sha256"
+    assert repeat["content_sha256"] == provenance["content_sha256"]"
 
 
 def test_knowledge_search_returns_no_evidence_when_empty(monkeypatch):
