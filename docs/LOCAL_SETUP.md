@@ -525,3 +525,26 @@ STALE (older than the window), FUTURE, and UNKNOWN. Validity states are CURRENT,
 NOT_YET_VALID, EXPIRED, and UNSPECIFIED. The freshness score is a linear decay
 from 1 to 0 and is not a source-trust or truth probability. Dates are user
 supplied; no URL is fetched or authenticated.
+
+## RAG document freshness labels
+
+Hybrid RAG results and chat source cards expose an advisory `temporal` object.
+It is computed from the document's `date` field using a default 180-day window:
+FRESH (up to 90 days), AGING (90–180 days), STALE (over 180 days), FUTURE,
+or UNKNOWN. A linear score decreases from 1 to 0 over that window. All date
+metadata is unverified; the system never treats retrieval time as publication
+time, and blank/malformed dates are UNKNOWN. The status is displayed alongside
+retrieved excerpts and does **not** change RRF ranking or suppress documents.
+
+For a deterministic check of the helper, run:
+
+```powershell
+python -m pytest -q tests/test_rag_temporal_metadata.py
+```
+
+The retrieval tests also cover temporal fields while confirming that ranking
+order remains unchanged:
+
+```powershell
+python -m pytest -q tests/test_hybrid_retriever.py tests/test_hybrid_engine_rag.py tests/test_knowledge_search_api.py
+```
