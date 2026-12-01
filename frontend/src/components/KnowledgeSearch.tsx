@@ -69,6 +69,8 @@ export default function KnowledgeSearch() {
       <div className="knowledge-results-summary">
         <span className="mode-tag">{result.retrieval_method}</span>
         <span className="muted">{result.evidence_count} excerpts returned</span>
+        <span className="muted">{result.documents.filter(doc=>doc.temporal?.freshness_state==="STALE").length} stale</span>
+        <span className="muted">{result.documents.filter(doc=>!doc.temporal||doc.temporal.freshness_state==="UNKNOWN").length} undated</span>
       </div>
       {result.retrieval_warning&&<div className="notice-panel knowledge-warning"><div><strong>Retrieval mode notice</strong><p>{result.retrieval_warning}</p></div></div>}
       {result.documents.length===0?<div className="panel empty-state"><Search size={22}/><p>No evidence found</p><span>Try a different keyword or build/import a larger corpus.</span></div>:<div className="knowledge-result-list">
@@ -76,6 +78,13 @@ export default function KnowledgeSearch() {
           const link=safeHttpUrl(doc.url);
           return <article className="panel knowledge-result" key={doc.document_id}>
             <div className="knowledge-meta">{doc.source||"Local corpus"}{doc.date? " · "+doc.date : ""}</div>
+            {(()=>{const temporal=doc.temporal;const state=temporal?.freshness_state||"UNKNOWN";const age=temporal?.age_days;return <div className={`knowledge-temporal-meta state-${state.toLowerCase()}`}>
+              <span className="knowledge-freshness-pill">{state}</span>
+              <span>{age===null||age===undefined?"Age unknown":age<0?`${Math.abs(age).toFixed(0)} days in future`:`${age.toFixed(0)} days old`}</span>
+              <span>{temporal?.date_verified?"Date verified":"Corpus date unverified"}</span>
+              {temporal?.freshness_score!==null&&temporal?.freshness_score!==undefined&&<span>Heuristic score {temporal.freshness_score.toFixed(3)}</span>}
+              {temporal?.warnings?.map((warning,index)=><small key={index}>{warning}</small>)}
+            </div>})()}
             <h2>{doc.title||"Retrieved excerpt"}</h2>
             <p>{doc.text}</p>
             <div className="knowledge-result-foot">
