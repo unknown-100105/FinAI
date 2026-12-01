@@ -1,0 +1,21 @@
+.provenance-panel{padding:18px 20px;margin-top:18px}
+.provenance-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:16px}
+.provenance-heading h2{display:flex;align-items:center;gap:8px;font-family:Manrope;font-size:15px;margin:4px 0 8px}
+.provenance-heading .muted{font-size:12px;line-height:1.6;max-width:640px}
+.provenance-form .field{display:grid;gap:8px}
+.provenance-json{width:100%;min-height:280px;resize:vertical;border:1px solid var(--border);border-radius:10px;background:#101c2b;color:#c7d4e4;padding:12px;font:11px/1.55 ui-monospace,Consolas,monospace;outline:none}
+.provenance-json:focus{border-color:var(--accent)}
+.provenance-actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px}
+.provenance-actions .muted{font-size:11px}
+.provenance-result{margin-top:16px;display:grid;gap:10px}
+.provenance-summary{display:flex;flex-wrap:wrap;gap:12px;font-size:11px;color:var(--muted)}
+.provenance-record{display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;padding:14px;border:1px solid var(--border);border-radius:10px;background:var(--panel)}
+.provenance-rank-score{display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--accent);font-size:11px}
+.provenance-rank-score strong{font-size:12px}
+.provenance-record-body h3{font-size:13px;margin:0 0 8px}
+.provenance-record-body p{font-size:12px;line-height:1.6;color:var(--muted);margin:0 0 10px;white-space:pre-wrap}
+.provenance-record-meta{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:10px;color:var(--muted);margin-bottom:8px}
+.provenance-record-meta a{color:var(--accent);display:inline-flex;align-items:center;gap:4px;text-decoration:none}
+.provenance-record-meta a:hover{text-decoration:underline}
+.provenance-record-body code{display:block;overflow-wrap:anywhere;color:var(--muted);font-size:9px;line-height:1.5}
+@media(max-width:760px){.provenance-heading{flex-direction:column}.provenance-actions{align-items:flex-start;flex-direction:column}.provenance-record{grid-template-columns:38px minmax(0,1fr)}.provenance-record-meta{align-items:flex-start;flex-direction:column;gap:5px}}
