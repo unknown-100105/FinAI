@@ -8,7 +8,7 @@ def bars(n=80,slope=.4):
  now=datetime.now(timezone.utc);out=[];prev=100.
  for i in range(n):
   close=100+slope*i+.2*((i%5)-2);opening=prev
-  out.append({"open":opening,"high":max(opening,close)+.5,"low":min(open,close)-.5,"close":close,"volume":1000+i,"timestamp":(now-timedelta(days=n-i)).isoformat()})
+  out.append({"open":opening,"high":max(opening,close)+.5,"low":min(opening,close)-.5,"close":close,"volume":1000+i,"timestamp":(now-timedelta(days=n-i)).isoformat()})
   prev=close
  return out
 def payload(strategy="momentum",bars0=None,**changes):
