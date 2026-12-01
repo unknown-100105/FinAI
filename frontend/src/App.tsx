@@ -14,7 +14,7 @@ import { api, type PaperOrder, type PaperPortfolio, type PaperStatistics, type P
 
 type Tab = "overview" | "chat" | "knowledge" | "calculators" | "budget" | "portfolio" | "paper" | "study";
 type Calc = "emi" | "sip" | "compound";
-type ChatSource = { title: string; url: string; evidenceId?: string; contentSha256?: string; temporal?: KnowledgeDocumentTemporal };
+type ChatSource = { title: string; url: string; evidenceId?: string; contentSha256?: string; temporal?: KnowledgeDocumentTemporal | null };
 type Message = { role: "user" | "assistant"; text: string; details?: string; sources?: ChatSource[] };
 type PaperSide = "BUY" | "SELL";
 type PaperOrderForm = {symbol:string;side:PaperSide;quantity:string;price:string};
