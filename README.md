@@ -7,7 +7,7 @@ runs without provider API keys and does not fabricate live market or account dat
 - Offline finance chat with deterministic calculator routing, knowledge cards, and lexical RAG fallback with source citations
 - Compact educational seed corpus for lexical RAG; optional semantic retrieval
 - EMI, SIP, compound-interest and monthly budget planner (deterministic)
-- Manual portfolio valuation, P/L, allocation, concentration and additive stress sensitivity analysis
+- Manual portfolio valuation, P/L, position weights, optional sector/asset-class allocation diagnostics, concentration, coverage warnings and additive stress sensitivity analysis
 - Persistent local paper-trading simulator with simulated fills, fees, cash limits, average-cost basis, realized/unrealized P/L, full-history export and validated restore; persistent pause/resume control blocks new simulated orders until explicitly resumed
 - Study Hub and links to official Indian finance sources
 - API documentation, health status and model registry
