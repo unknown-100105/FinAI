@@ -96,7 +96,7 @@ def _numeric_coverage(claim_numbers, evidence_numbers) -> tuple[str, bool]:
 
 
 def _sentences(text: str) -> list[str]:
-    pieces = re.split(r"(?<=[.!?])\\s+|[\\r\\n]+", text)
+    pieces = re.split(r"(?<=[.!?])\s+|[\r\n]+", text)
     return [piece.strip() for piece in pieces if piece.strip()] or [text]
 
 
