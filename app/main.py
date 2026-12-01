@@ -601,7 +601,7 @@ def _knowledge_evidence_provenance(doc: Any, retrieved_at: datetime) -> dict[str
     """
     source_uri = getattr(doc, "url", None)
     content = getattr(doc, "text", None)
-    if not isinstance(source_uri, str) or not source_uri.startswith("https://"):
+    if not isinstance(source_uri, str) or not source_uri.lower().startswith("https://"):
         return None
     if not isinstance(content, str) or not content.strip():
         return None
