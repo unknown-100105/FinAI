@@ -1,3 +1,4 @@
+import hashlib
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
@@ -41,7 +42,7 @@ def test_knowledge_search_returns_evidence_and_fallback_metadata(monkeypatch):
     provenance = body["documents"][0]["provenance"]
     assert provenance["evidence_id"].startswith("ev_")
     assert len(provenance["content_sha256"]) == 64
-    assert provenance["content_sha256"] == __import__("hashlib").sha256(
+    assert provenance["content_sha256"] == hashlib.sha256(
         body["documents"][0]["text"].encode("utf-8")
     ).hexdigest()
     assert provenance["source_uri"] == "https://example.org/finance/sip"
@@ -49,6 +50,12 @@ def test_knowledge_search_returns_evidence_and_fallback_metadata(monkeypatch):
     assert provenance["identity_method"] == "sha256_source_uri_and_content"
     assert "not independently verified" in provenance["disclaimer"]
     assert "lexical-only fallback" in body["retrieval_warning"]
+    repeat = TestClient(main.app).post(
+        "/api/v1/knowledge/search",
+        json={"query": "SIP returns", "top_k": 3},
+    ).json()["documents"][0]["provenance"]
+    assert repeat["evidence_id"] == provenance["evidence_id"]
+    assert repeat["content_sha256"] == provenance["content_sha256"
 
 
 def test_knowledge_search_returns_no_evidence_when_empty(monkeypatch):
