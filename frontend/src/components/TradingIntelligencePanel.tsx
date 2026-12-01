@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, Database, Play, ShieldCheck } from "lucide-react";
-import { api, type TradingCandle, type TradingAssetClass, type TradingIntelligenceResponse, type TradingStrategyInfo, type TradingBacktestResponse, type TradingBacktestStrategy } from "../api/client";
+import { api, type TradingCandle, type TradingAssetClass, type TradingIntelligenceResponse, type TradingStrategyInfo, type TradingBacktestResponse, type TradingBacktestStrategy, type TradingWalkForwardResponse } from "../api/client";
 import "./TradingIntelligencePanel.css";
 function demoCandles(timeframe="1d"):TradingCandle[]{
  const steps:Record<string,number>={"1m":60000,"5m":300000,"15m":900000,"1h":3600000,"4h":14400000,"1d":86400000,"1w":604800000,"1mo":2592000000};
@@ -20,8 +20,9 @@ export default function TradingIntelligencePanel(){
  const [json,setJson]=useState(""),[synthetic,setSynthetic]=useState(false),[result,setResult]=useState<TradingIntelligenceResponse|null>(null);
  const [catalog,setCatalog]=useState<TradingStrategyInfo[]>([]),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const [backtestStrategy,setBacktestStrategy]=useState<TradingBacktestStrategy>("momentum"),[backtest,setBacktest]=useState<TradingBacktestResponse|null>(null),[backtestError,setBacktestError]=useState(""),[backtestBusy,setBacktestBusy]=useState(false);
+ const [walkForward,setWalkForward]=useState<TradingWalkForwardResponse|null>(null),[walkForwardError,setWalkForwardError]=useState(""),[walkForwardBusy,setWalkForwardBusy]=useState(false),[walkFolds,setWalkFolds]=useState("3"),[warmupBars,setWarmupBars]=useState("50");
  useEffect(()=>{api.tradingStrategies().then(r=>setCatalog(r.strategies)).catch(()=>setCatalog([]));},[]);
- function loadDemo(){setJson(JSON.stringify(demoCandles(timeframe),null,2));setSynthetic(true);setResult(null);setBacktest(null);setBacktestError("");setError("");}
+ function loadDemo(){setJson(JSON.stringify(demoCandles(timeframe),null,2));setSynthetic(true);setResult(null);setBacktest(null);setBacktestError("");setWalkForward(null);setWalkForwardError("");setError("");}
  async function submit(e:FormEvent){e.preventDefault();setError("");setResult(null);let bars:TradingCandle[];
   try{const parsed:unknown=JSON.parse(json);if(!Array.isArray(parsed))throw new Error("Candle data must be a JSON array.");bars=parsed as TradingCandle[];}
   catch(err){setError(err instanceof Error?err.message:"Invalid JSON.");return;}
@@ -40,6 +41,17 @@ export default function TradingIntelligencePanel(){
   catch(err){setBacktestError(err instanceof Error?err.message:"Backtest failed.");}
   finally{setBacktestBusy(false);}
  }
+ async function runWalkForward(){
+  setWalkForwardError("");setWalkForward(null);
+  if(asset==="FUTURES"||asset==="OPTIONS"){setWalkForwardError("Futures and options walk-forward are disabled until contract multipliers, margin, expiry and settlement rules are modeled.");return;}
+  let parsed:unknown;
+  try{parsed=JSON.parse(json);if(!Array.isArray(parsed))throw new Error("Candle data must be a JSON array.");}
+  catch(err){setWalkForwardError(err instanceof Error?err.message:"Invalid JSON.");return;}
+  setWalkForwardBusy(true);
+  try{setWalkForward(await api.tradingWalkForward({symbol:symbol.trim().toUpperCase(),asset_class:asset,timeframe,source:synthetic?"synthetic_demo":"user_provided",strategy:backtestStrategy,initial_capital:Number(equity),risk_percent:Number(risk),max_position_percent:Number(cap),transaction_cost_bps:Number(fees),slippage_bps:Number(slippage),bars:parsed as TradingCandle[],folds:Number(walkFolds),warmup_bars:Number(warmupBars)}));}
+  catch(err){setWalkForwardError(err instanceof Error?err.message:"Walk-forward evaluation failed.");}
+  finally{setWalkForwardBusy(false);}
+ }
  const sizing=result?.risk_sizing;
  const curve=backtest?.equity_curve??[];const curveMin=curve.length?Math.min(...curve.map(p=>p.equity)):0;const curveMax=curve.length?Math.max(...curve.map(p=>p.equity)):1;const chartPoints=curve.map((p,i)=>((curve.length<=1?0:i/(curve.length-1)*620).toFixed(2))+","+(170-(p.equity-curveMin)/(curveMax-curveMin||1)*150).toFixed(2)).join(" ");
  const riskTiles=sizing?[["Quantity",fmt(sizing.quantity,6)],["Notional",money(sizing.position_notional)],["Estimated risk",money(sizing.estimated_risk)],["Stop reference",fmt(sizing.stop_reference_price,4)],["Target reference",fmt(sizing.target_reference_price,4)],["Risk / equity",fmt(sizing.risk_percent_of_equity)+"%"]]:[];
@@ -49,18 +61,20 @@ export default function TradingIntelligencePanel(){
   <form className="ti-form panel" onSubmit={submit}>
    <div className="ti-form-grid">
     <label className="field"><span>Symbol</span><input value={symbol} onChange={e=>setSymbol(e.target.value)} maxLength={24} required/></label>
-    <label className="field"><span>Asset class</span><select value={asset} onChange={e=>{setAsset(e.target.value as TradingAssetClass);setResult(null);setBacktest(null);setBacktestError("");}}>{["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"].map(v=><option key={v}>{v}</option>)}</select></label>
-    <label className="field"><span>Timeframe</span><select value={timeframe} onChange={e=>{const value=e.target.value;setTimeframe(value);setResult(null);setBacktest(null);setBacktestError("");if(synthetic)setJson(JSON.stringify(demoCandles(value),null,2));}}>{["1m","5m","15m","1h","4h","1d","1w","1mo"].map(v=><option key={v}>{v}</option>)}</select></label>
+    <label className="field"><span>Asset class</span><select value={asset} onChange={e=>{setAsset(e.target.value as TradingAssetClass);setResult(null);setBacktest(null);setBacktestError("");setWalkForward(null);setWalkForwardError("");}}>{["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"].map(v=><option key={v}>{v}</option>)}</select></label>
+    <label className="field"><span>Timeframe</span><select value={timeframe} onChange={e=>{const value=e.target.value;setTimeframe(value);setResult(null);setBacktest(null);setBacktestError("");setWalkForward(null);setWalkForwardError("");if(synthetic)setJson(JSON.stringify(demoCandles(value),null,2));}}>{["1m","5m","15m","1h","4h","1d","1w","1mo"].map(v=><option key={v}>{v}</option>)}</select></label>
     <label className="field"><span>Account equity (₹)</span><input type="number" min="1" value={equity} onChange={e=>setEquity(e.target.value)} required/></label>
     <label className="field"><span>Risk per trade (%)</span><input type="number" min=".01" max="2" step=".01" value={risk} onChange={e=>setRisk(e.target.value)} required/></label>
     <label className="field"><span>Max position (% equity)</span><input type="number" min=".01" max="100" step=".01" value={cap} onChange={e=>setCap(e.target.value)} required/></label>
     <label className="field"><span>Fees round trip (bps)</span><input type="number" min="0" max="5000" step=".1" value={fees} onChange={e=>setFees(e.target.value)} required/></label>
     <label className="field"><span>Slippage round trip (bps)</span><input type="number" min="0" max="5000" step=".1" value={slippage} onChange={e=>setSlippage(e.target.value)} required/></label>
-    <label className="field"><span>Backtest strategy</span><select value={backtestStrategy} onChange={e=>{setBacktestStrategy(e.target.value as TradingBacktestStrategy);setBacktest(null);}}>{[["trend_following","Trend following"],["momentum","Momentum"],["mean_reversion","Mean reversion"],["breakout","Breakout"]].map(([id,label])=><option value={id} key={id}>{label}</option>)}</select></label>
+    <label className="field"><span>Backtest strategy</span><select value={backtestStrategy} onChange={e=>{setBacktestStrategy(e.target.value as TradingBacktestStrategy);setBacktest(null);setWalkForward(null);setWalkForwardError("");}}>{[["trend_following","Trend following"],["momentum","Momentum"],["mean_reversion","Mean reversion"],["breakout","Breakout"]].map(([id,label])=><option value={id} key={id}>{label}</option>)}</select></label>
+    <label className="field"><span>Walk-forward folds (2–5)</span><input type="number" min="2" max="5" step="1" value={walkFolds} onChange={e=>{setWalkFolds(e.target.value);setWalkForward(null);}}/></label>
+    <label className="field"><span>Initial warmup bars (50–500)</span><input type="number" min="50" max="500" step="1" value={warmupBars} onChange={e=>{setWarmupBars(e.target.value);setWalkForward(null);}}/></label>
    </div>
    <div className="ti-candle-actions"><button type="button" className="secondary-button" onClick={loadDemo}><Database size={15}/> Load synthetic 80-bar demo</button><span>{json.trim()?json.trim().length.toLocaleString()+" JSON characters":"No candle data loaded"}</span></div>
-   <label className="field ti-bars"><span>OHLCV candle JSON (chronological, oldest first)</span><textarea value={json} onChange={e=>{setJson(e.target.value);setSynthetic(false);setResult(null);setBacktest(null);setBacktestError("");}} rows={9} placeholder={'Array of candles: open, high, low, close, volume, timestamp (ISO with timezone).'} /></label>
-   <div className="ti-candle-actions"><button className="primary-button ti-analyze" type="submit" disabled={busy||!json.trim()}><Play size={15}/>{busy?"Analyzing…":"Analyze supplied candles"}</button><button className="secondary-button" type="button" onClick={runBacktest} disabled={backtestBusy||!json.trim()}>{backtestBusy?"Backtesting…":"Run historical backtest"}</button></div>
+   <label className="field ti-bars"><span>OHLCV candle JSON (chronological, oldest first)</span><textarea value={json} onChange={e=>{setJson(e.target.value);setSynthetic(false);setResult(null);setBacktest(null);setBacktestError("");setWalkForward(null);setWalkForwardError("");}} rows={9} placeholder={'Array of candles: open, high, low, close, volume, timestamp (ISO with timezone).'} /></label>
+   <div className="ti-candle-actions"><button className="primary-button ti-analyze" type="submit" disabled={busy||!json.trim()}><Play size={15}/>{busy?"Analyzing…":"Analyze supplied candles"}</button><button className="secondary-button" type="button" onClick={runBacktest} disabled={backtestBusy||!json.trim()}>{backtestBusy?"Backtesting…":"Run historical backtest"}</button><button className="secondary-button" type="button" onClick={runWalkForward} disabled={walkForwardBusy||!json.trim()}>{walkForwardBusy?"Evaluating folds…":"Run walk-forward"}</button></div>
   </form>
   {error&&<div className="error-banner ti-error">{error}</div>}
   {result&&<div className="ti-results">
@@ -74,12 +88,20 @@ export default function TradingIntelligencePanel(){
   </div>}
 
   {backtestError&&<div className="error-banner ti-error" role="alert">{backtestError}</div>}
+  {walkForwardError&&<div className="error-banner ti-error" role="alert">{walkForwardError}</div>}
   {backtest&&<div className="panel ti-backtest-results">
    <div className="panel-title-row"><div><p className="eyebrow">HISTORICAL SIMULATION · {backtest.data_source}</p><h2>{backtest.strategy.replace(/_/g," ")} · {backtest.symbol}</h2></div><span className="mode-tag">No live orders</span></div>
    <div className="ti-backtest-metrics">{[["Trades",fmt(backtest.metrics.total_trades,0)],["Net P/L",money(backtest.metrics.net_pnl)],["Return",fmt(backtest.metrics.total_return_percent)+"%"],["Max drawdown",fmt(backtest.metrics.max_drawdown_percent)+"%"],["Win rate",fmt(backtest.metrics.win_rate_percent)+"%"],["Profit factor",fmt(backtest.metrics.profit_factor)],["Expectancy",money(backtest.metrics.expectancy_per_trade)],["Costs",money(backtest.metrics.total_costs)]].map(([label,value])=><div className="result-tile" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
    <div className="ti-backtest-chart"><div className="panel-title-row"><h3>Equity curve</h3><span className="muted">{backtest.bar_count} candles</span></div><svg viewBox="0 0 640 180" role="img" aria-label="Backtest equity curve"><polyline points={chartPoints} fill="none" stroke="currentColor" strokeWidth="2"/></svg><div className="ti-chart-labels"><span>{money(curveMin)}</span><span>{money(curveMax)}</span></div></div>
    <div className="table-wrap"><table><thead><tr><th>Side</th><th>Entry</th><th>Exit</th><th>Qty</th><th>Net P/L</th><th>Exit reason</th></tr></thead><tbody>{backtest.trades.slice(-10).reverse().map((t,i)=><tr key={t.entry_timestamp+t.exit_timestamp+i}><td>{t.side}</td><td>{t.entry_timestamp.slice(0,10)}</td><td>{t.exit_timestamp.slice(0,10)}</td><td>{fmt(t.quantity,6)}</td><td>{money(t.net_pnl)}</td><td>{t.exit_reason}</td></tr>)}</tbody></table>{backtest.trades.length===0&&<p className="muted">No trades were generated for these settings.</p>}</div>
    <div className="ti-backtest-assumptions"><strong>Simulation assumptions</strong><ul>{backtest.assumptions.map(a=><li key={a}>{a}</li>)}</ul><p className="disclaimer-text">{backtest.disclaimer}</p></div>
+  </div>}
+  {walkForward&&<div className="panel ti-backtest-results">
+   <div className="panel-title-row"><div><p className="eyebrow">WALK-FORWARD RESEARCH · {walkForward.data_source}</p><h2>{walkForward.strategy.replace(/_/g," ")} · {walkForward.symbol}</h2></div><span className="mode-tag">Independent fold capital</span></div>
+   <p className="disclaimer-text">{walkForward.methodology}</p>
+   <div className="ti-backtest-metrics">{[["Folds",fmt(walkForward.summary.fold_count,0)],["Total trades",fmt(walkForward.summary.total_trades,0)],["Mean fold return",fmt(walkForward.summary.mean_fold_return_percent)+"%"],["Median fold return",fmt(walkForward.summary.median_fold_return_percent)+"%"],["Positive folds",fmt(walkForward.summary.positive_fold_rate_percent)+"%"],["Worst fold",fmt(walkForward.summary.worst_fold_return_percent)+"%"],["Worst drawdown",fmt(walkForward.summary.worst_fold_max_drawdown_percent)+"%"],["Aggregate PF",fmt(walkForward.summary.aggregate_profit_factor)]].map(([label,value])=><div className="result-tile" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
+   <div className="table-wrap"><table><thead><tr><th>Fold</th><th>Test start</th><th>Test end</th><th>Bars</th><th>Trades</th><th>Net P/L</th><th>Return</th><th>Max DD</th><th>PF</th></tr></thead><tbody>{walkForward.folds.map(f=><tr key={f.fold}><td>{f.fold}</td><td>{f.test_start.slice(0,10)}</td><td>{f.test_end.slice(0,10)}</td><td>{f.out_of_sample_bars}</td><td>{f.trade_count}</td><td>{money(f.net_pnl)}</td><td>{fmt(f.return_percent)}%</td><td>{fmt(f.max_drawdown_percent)}%</td><td>{fmt(f.profit_factor)}</td></tr>)}</tbody></table></div>
+   <p className="disclaimer-text">Fold P/L and aggregate return use separate starting capital per fold and are not compounded. {walkForward.disclaimer}</p>
   </div>}
   <div className="panel ti-catalog"><h2>Strategy coverage</h2><div className="ti-strategy-grid">{catalog.map(s=><div className="ti-strategy-card" key={s.id}><strong>{s.name}</strong><span className={"ti-status "+s.status.replace(/_/g,"-")}>{s.status.replace(/_/g," ")}</span><p>{s.description}</p><small>Needs: {s.requirements.join(", ")}</small></div>)}</div></div>
   <div className="panel ti-roadmap"><h2>Not implemented in this screen</h2><p>Options payoff/Greeks, paired trading, live arbitrage, event/news analysis and scalping execution require contract metadata, synchronized feeds, calibrated models and validation. They are not represented as available here.</p></div>
