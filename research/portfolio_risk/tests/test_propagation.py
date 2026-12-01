@@ -14,8 +14,9 @@ class PropagationTests(unittest.TestCase):
         self.assertEqual(result["baseline_total_value"], 1500.0)
         self.assertEqual(result["stressed_total_value"], 1250.0)
         self.assertEqual(result["net_change"], -250.0)
-        self.assertEqual(result["positions"][0]["final_shock_percent"], -25.0)
-        self.assertEqual(result["positions"][1]["final_shock_percent"], 0.0)
+        by_id = {row["id"]: row for row in result["positions"]}
+        self.assertEqual(by_id["equity"]["final_shock_percent"], -25.0)
+        self.assertEqual(by_id["debt"]["final_shock_percent"], 0.0)
 
     def test_three_node_cascade_uses_final_upstream_shocks(self):
         result = run_propagation(
