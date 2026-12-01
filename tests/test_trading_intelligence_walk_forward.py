@@ -50,21 +50,30 @@ def payload(**changes):
 
 def test_walk_forward_is_deterministic_and_chronological():
     p = payload()
-    a = run_walk_forward(p)
-    assert a == run_walk_forward(p)
-    assert a["status"] == "WALK_FORWARD_RESEARCH"
-    assert len(a["folds"]) == 3
-    assert a["folds"][0]["test_start"] < a["folds"][1]["test_start"] < a["folds"][2]["test_start"]
-    assert a["summary"]["fold_count"] == 3
-    assert a["summary"]["aggregate_return_percent_independent_folds"] == a["summary"]["aggregate_return_percent_independent_folds"]
+    result = run_walk_forward(p)
+    assert result == run_walk_forward(p)
+    assert result["status"] == "WALK_FORWARD_RESEARCH"
+    assert len(result["folds"]) == 3
+    starts = [fold["test_start"] for fold in result["folds"]]
+    assert starts == sorted(starts)
+    assert len(set(starts)) == 3
+    assert result["summary"]["fold_count"] == 3
+    assert result["summary"]["net_pnl_sum_independent_folds"] == round(
+        sum(fold["net_pnl"] for fold in result["folds"]), 2
+    )
+    assert result["summary"]["mean_fold_return_percent"] == round(
+        sum(fold["return_percent"] for fold in result["folds"]) / 3, 4
+    )
 
 
-def test_each_fold_only_counts_out_of_sample_trades():
+def test_fold_trade_timestamps_never_escape_oos_window():
     result = run_walk_forward(payload())
     for fold in result["folds"]:
-        assert fold["trade_count"] >= 0
         assert fold["out_of_sample_bars"] >= 10
-        assert fold["exposure_percent"] <= 100
+        assert 0 <= fold["exposure_percent"] <= 100
+        if fold["first_trade_entry"]:
+            assert datetime.fromisoformat(fold["first_trade_entry"]) >= datetime.fromisoformat(fold["test_start"])
+            assert datetime.fromisoformat(fold["last_trade_exit"]) <= datetime.fromisoformat(fold["test_end"])
 
 
 def test_walk_forward_rejects_insufficient_oos_bars():
@@ -85,8 +94,7 @@ def test_walk_forward_rejects_invalid_warmup(warmup):
 
 
 def test_walk_forward_api_returns_fold_summary():
-    request = payload()
-    response = client.post("/api/v1/trading-intelligence/walk-forward", json=request)
+    response = client.post("/api/v1/trading-intelligence/walk-forward", json=payload())
     assert response.status_code == 200, response.text
     result = response.json()
     assert result["status"] == "WALK_FORWARD_RESEARCH"
