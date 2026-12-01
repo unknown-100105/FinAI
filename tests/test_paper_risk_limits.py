@@ -131,6 +131,7 @@ def test_singleton_reads_environment_limit_and_database_path(tmp_path, monkeypat
 
 def test_system_capabilities_report_limit_configuration(monkeypatch):
     monkeypatch.delenv("FINAI_PAPER_MAX_ORDER_NOTIONAL", raising=False)
+    monkeypatch.delenv("FINAI_PAPER_MAX_POSITION_NOTIONAL", raising=False)
     defaults = main.capabilities()["paper_trading_limits"]
     assert defaults["max_order_notional"] == "100000.00"
     assert defaults["enforced"] is True
