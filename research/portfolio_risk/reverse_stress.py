@@ -64,7 +64,12 @@ def reverse_stress_test(
         assets, scenario_name, Decimal("0"), sector_shocks,
         asset_class_shocks, holding_shocks,
     )
-    baseline = _decimal(validated["baseline_total_value"], "baseline_total_value")
+    # Use raw Decimal inputs for solving; the forward engine's returned totals
+    # are rounded for display and must not drive inverse math.
+    baseline = sum(
+        _decimal(asset["quantity"], "quantity") * _decimal(asset["current_price"], "current_price")
+        for asset in assets
+    )
     if baseline <= 0:
         raise ValueError("Reverse stress requires a portfolio with positive baseline value.")
 
@@ -148,7 +153,7 @@ def reverse_stress_test(
             "target_definition": "target portfolio loss is relative to unshocked baseline market value",
             "shock_combination": "market shock plus fixed sector, asset-class and holding shocks; additive, not compounded",
             "loss_floor": "-100% per position",
-            "precision": "96 iterations maximum; decimal bisection tolerance 1e-8 percentage points/value units",
+            "precision": "up to 96 iterations; stops at value error <= 1e-8 currency units or shock interval <= 1e-8 percentage points",
             "assumptions": ["Current holdings and prices are fixed inputs.", "The portfolio value is monotone in the common market shock.", "No gain cap is applied."],
             "limitations": ["Not a forecast, VaR, causal model, or systemic-risk estimate.", "No covariance, liquidity, volatility, taxes, slippage, defaults, changing weights, or dynamic feedback.", "A target may be unreachable within the configured market shock bounds."],
         },
