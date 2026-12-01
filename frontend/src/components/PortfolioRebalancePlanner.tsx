@@ -27,7 +27,7 @@ export default function PortfolioRebalancePlanner({assets}:Props){
     });
     return [...seen.entries()].map(([key,name])=>({key,name}));
   },[assets]);
-  const signature=JSON.stringify(unique.map(item=>item.key));
+  const signature=JSON.stringify(unique.map(item=>[item.key,item.name]));
   const [weights,setWeights]=useState<Record<string,string>>({});
   const [result,setResult]=useState<RebalancePlanResponse|null>(null);
   const [error,setError]=useState("");
