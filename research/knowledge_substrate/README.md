@@ -110,7 +110,7 @@ identity is rejected.
 
 - API: `POST /api/v1/research/provenance/check-claims`
 - Feature flag: `FINAI_ENABLE_PROVENANCE_RESEARCH=1` (disabled by default)
-- Input caps: 20 claims and 20 evidence records; each evidence record uses the
+- Input caps: 20 claims (each up to 500 characters) and 20 evidence records; each evidence record uses the
   existing bounded `EvidenceInput` schema; route body cap is 128 KiB.
 - The endpoint performs no network fetches, LLM calls, or persistence.
 - It does not support paraphrase entailment, temporal logic, table reasoning,
