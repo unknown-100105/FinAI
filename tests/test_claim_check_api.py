@@ -171,3 +171,10 @@ def test_contradiction_in_another_sentence_is_not_missed(monkeypatch):
     check = item["evidence_checks"][0]
     assert len(check["supporting_excerpts"]) == 1
     assert len(check["contradicting_excerpts"]) == 1
+
+def test_currency_codes_after_amount_are_compared(monkeypatch):
+    enable(monkeypatch)
+    source = record("The account value is 10000 USD.", "https://example.org/suffix-currency")
+    response = client.post(PATH, json=payload(["The account value is 10000 INR."], source))
+    assert response.status_code == 200
+    assert response.json()["claims"][0]["verdict"] == "CONTRADICTED"
