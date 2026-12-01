@@ -151,6 +151,7 @@ class KnowledgeSearchRequest(BaseModel):
     query: str = Field(min_length=3, max_length=1000)
     top_k: int = Field(default=5, ge=1, le=10)
 
+
 def _get_knowledge_retriever():
     cached = getattr(app.state, "knowledge_retriever", None)
     if cached is not None:
@@ -298,7 +299,8 @@ def _offline_chat(text: str, language: str, persona: str) -> dict[str, Any]:
         message = f"Projected value: {_money(result['estimated_value'])}; invested: {_money(result['total_invested'])}; projected profit: {_money(result['estimated_profit'])}."
         return {"status": "CALCULATED", "intent": "SIP_QUERY", "response": message, "result": result, "source": "deterministic_finance_engine", "disclaimer": DISCLAIMER}
 
-    if re.search(r"\b(compound interest|compounding)\b", lower):        from finance_engine.interest_service import InterestService
+    if re.search(r"\b(compound interest|compounding)\b", lower):
+        from finance_engine.interest_service import InterestService
         calculation = InterestService().process(query)
         result = calculation.get("result")
         if result:
@@ -447,7 +449,8 @@ def paper_place_order(payload: PaperOrderRequest) -> dict[str, Any]:
         order = get_paper_ledger().place_order(
             symbol=payload.symbol,
             side=payload.side,
-            quantity=payload.quantity,            price=payload.price,
+            quantity=payload.quantity,
+            price=payload.price,
             fee_rate=payload.fee_rate,
         )
     except LedgerError as exc:
