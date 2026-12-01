@@ -88,4 +88,4 @@ def test_control_api_rejects_unknown_fields_and_invalid_reason(tmp_path, monkeyp
     too_long = client.post("/api/v1/paper-trading/control", json={"enabled": False, "reason": "x" * 161})
     assert too_long.status_code == 422
     with pytest.raises(LedgerError, match="reason"):
-        ledger.set_trading_enabled(False, reason="line 1\\nline 2")
+        ledger.set_trading_enabled(False, reason="line 1\nline 2")
