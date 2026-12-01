@@ -317,6 +317,19 @@ export type KnowledgeDocumentProvenance = {
   external_source_verified: false;
   disclaimer: string;
 };
+export type KnowledgeDocumentTemporal = {
+  document_date: string | null;
+  date_source: "corpus_metadata" | "missing";
+  date_verified: false;
+  age_days: number | null;
+  freshness_score: number | null;
+  freshness_state: "FRESH" | "AGING" | "STALE" | "FUTURE" | "UNKNOWN";
+  freshness_window_days: number;
+  validity_state: "CURRENT" | "NOT_YET_VALID" | "EXPIRED" | "UNSPECIFIED";
+  valid_from: string | null;
+  valid_until: string | null;
+  warnings: string[];
+};
 export type KnowledgeDocument = {
   document_id: number;
   title: string;
@@ -330,6 +343,7 @@ export type KnowledgeDocument = {
   retrieval_method: string;
   retrieval_warning?: string | null;
   provenance?: KnowledgeDocumentProvenance | null;
+  temporal?: KnowledgeDocumentTemporal | null;
 };
 export type KnowledgeSearchResponse = {
   status: "RETRIEVED" | "NO_EVIDENCE";
