@@ -20,7 +20,8 @@ def test_export_snapshot_includes_full_history_beyond_recent_orders(tmp_path):
     assert [item["order_id"] for item in snapshot["order_history"]] == list(range(1, 206))
     assert snapshot["account"]["mode"] == "PAPER_TRADING"
     assert snapshot["account"]["cash_balance"] == "795.00"
-    assert snapshot["order_history"][0]["symbol"] == "ABC"    assert snapshot["order_history"][0]["client_order_id"] == "batch-0"
+    assert snapshot["order_history"][0]["symbol"] == "ABC"
+    assert snapshot["order_history"][0]["client_order_id"] == "batch-0"
     assert len(snapshot["order_history"][0]["request_hash"]) == 64
     assert snapshot["order_history"][0]["fee_rate"] == "0.001"
     assert snapshot["order_history"][0]["cash_balance_after"] == "999.00"
@@ -44,7 +45,8 @@ def test_export_api_sets_download_header_and_returns_backup(tmp_path, monkeypatc
     assert data["schema_version"] == 2
     assert data["order_count"] == 1
     assert data["account"]["cash_balance"] == "24799.80"
-    assert data["order_history"][0]["symbol"] == "NIFTY"    assert data["order_history"][0]["client_order_id"] is None
+    assert data["order_history"][0]["symbol"] == "NIFTY"
+    assert data["order_history"][0]["client_order_id"] is None
     assert data["order_history"][0]["request_hash"] is None
     assert data["notes"] and "Restore/import is supported" in data["notes"][-1]
     assert data["account"]["starting_cash"] == "25000.00"
