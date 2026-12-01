@@ -2,8 +2,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Activity, AlertTriangle, Database, Play, ShieldCheck } from "lucide-react";
 import { api, type TradingCandle, type TradingAssetClass, type TradingIntelligenceResponse, type TradingStrategyInfo } from "../api/client";
 import "./TradingIntelligencePanel.css";
-function demoCandles():TradingCandle[]{
- const bars:TradingCandle[]=[];let previous=100;const now=Date.now()-5*60*1000;
+function demoCandles(timeframe="1d"):TradingCandle[]{
+ const steps:Record<string,number>={"1m":60000,"5m":300000,"15m":900000,"1h":3600000,"4h":14400000,"1d":86400000,"1w":604800000,"1mo":2592000000};
+ const interval=steps[timeframe]||86400000;const bars:TradingCandle[]=[];let previous=100;const now=Date.now()-Math.min(interval/4,300000);
  for(let i=0;i<80;i++){
   const close=100+i*.18+Math.sin(i/4)*1.2,open=previous;
   bars.push({open:Number(open.toFixed(4)),high:Number((Math.max(open,close)+.55).toFixed(4)),low:Number((Math.min(open,close)-.55).toFixed(4)),close:Number(close.toFixed(4)),volume:1000+i*25,timestamp:new Date(now-(79-i)*86400000).toISOString()});
@@ -19,7 +20,7 @@ export default function TradingIntelligencePanel(){
  const [json,setJson]=useState(""),[synthetic,setSynthetic]=useState(false),[result,setResult]=useState<TradingIntelligenceResponse|null>(null);
  const [catalog,setCatalog]=useState<TradingStrategyInfo[]>([]),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  useEffect(()=>{api.tradingStrategies().then(r=>setCatalog(r.strategies)).catch(()=>setCatalog([]));},[]);
- function loadDemo(){setJson(JSON.stringify(demoCandles(),null,2));setSynthetic(true);setResult(null);setError("");}
+ function loadDemo(){setJson(JSON.stringify(demoCandles(timeframe),null,2));setSynthetic(true);setResult(null);setError("");}
  async function submit(e:FormEvent){e.preventDefault();setError("");setResult(null);let bars:TradingCandle[];
   try{const parsed:unknown=JSON.parse(json);if(!Array.isArray(parsed))throw new Error("Candle data must be a JSON array.");bars=parsed as TradingCandle[];}
   catch(err){setError(err instanceof Error?err.message:"Invalid JSON.");return;}
@@ -33,9 +34,9 @@ export default function TradingIntelligencePanel(){
   <div className="ti-safety"><AlertTriangle size={16}/><div><strong>Not live market analysis</strong><span>Paste candles or load a synthetic example. Demo candles are labeled and never shown as live prices.</span></div></div>
   <form className="ti-form panel" onSubmit={submit}>
    <div className="ti-form-grid">
-    <label className="field"><span>Symbol</span><input value={symbol} onChange={e=>{setSymbol(e.target.value);setSynthetic(false);}} maxLength={24} required/></label>
+    <label className="field"><span>Symbol</span><input value={symbol} onChange={e=>setSymbol(e.target.value)} maxLength={24} required/></label>
     <label className="field"><span>Asset class</span><select value={asset} onChange={e=>{setAsset(e.target.value as TradingAssetClass);setResult(null);}}>{["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"].map(v=><option key={v}>{v}</option>)}</select></label>
-    <label className="field"><span>Timeframe</span><select value={timeframe} onChange={e=>{setTimeframe(e.target.value);setResult(null);}}>{["1m","5m","15m","1h","4h","1d","1w","1mo"].map(v=><option key={v}>{v}</option>)}</select></label>
+    <label className="field"><span>Timeframe</span><select value={timeframe} onChange={e=>{const value=e.target.value;setTimeframe(value);setResult(null);if(synthetic)setJson(JSON.stringify(demoCandles(value),null,2));}}>{["1m","5m","15m","1h","4h","1d","1w","1mo"].map(v=><option key={v}>{v}</option>)}</select></label>
     <label className="field"><span>Account equity (₹)</span><input type="number" min="1" value={equity} onChange={e=>setEquity(e.target.value)} required/></label>
     <label className="field"><span>Risk per trade (%)</span><input type="number" min=".01" max="2" step=".01" value={risk} onChange={e=>setRisk(e.target.value)} required/></label>
     <label className="field"><span>Max position (% equity)</span><input type="number" min=".01" max="100" step=".01" value={cap} onChange={e=>setCap(e.target.value)} required/></label>
