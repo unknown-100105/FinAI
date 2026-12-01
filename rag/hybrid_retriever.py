@@ -1,5 +1,7 @@
 ﻿from __future__ import annotations
 
+from datetime import datetime, timezone
+
 import re
 import sqlite3
 from dataclasses import dataclass
@@ -9,6 +11,8 @@ from urllib.parse import urlsplit
 
 import faiss
 import numpy as np
+
+from rag.temporal_metadata import assess_document_temporal
 
 
 @dataclass(frozen=True)
@@ -24,6 +28,7 @@ class RetrievedDocument:
     retrieval_method: str = "hybrid_rrf"
     retrieval_warning: Optional[str] = None
     url: Optional[str] = None
+    temporal: Optional[dict] = None
 
 
 def _safe_source_url(value: Optional[str]) -> Optional[str]:
@@ -57,6 +62,7 @@ class HybridRetriever:
         document_ids_path: str | Path,
         embedding_adapter=None,
         rrf_k: int = 60,
+        freshness_window_days: float = 180.0,
     ):
         self.db_path = Path(db_path)
         self.faiss_index_path = Path(
@@ -74,6 +80,9 @@ class HybridRetriever:
             )
 
         self.rrf_k = rrf_k
+        # Temporal metadata is advisory and does not affect RRF ordering.
+        assess_document_temporal(None, freshness_window_days=freshness_window_days)
+        self.freshness_window_days = freshness_window_days
 
         self._index = None
         self._document_ids = None
@@ -311,6 +320,7 @@ class HybridRetriever:
         query: str,
         top_k: int = 5,
         candidate_k: Optional[int] = None,
+        as_of: Optional[datetime] = None,
     ) -> List[RetrievedDocument]:
 
         if top_k <= 0:
@@ -326,6 +336,10 @@ class HybridRetriever:
 
         if candidate_k < top_k:
             candidate_k = top_k
+
+        reference = as_of or datetime.now(timezone.utc)
+        if reference.tzinfo is None or reference.utcoffset() is None:
+            raise ValueError("as_of must be timezone-aware.")
 
         lexical = self._fts_search(
             query,
@@ -470,6 +484,11 @@ class HybridRetriever:
                 retrieval_method=retrieval_method,
                 retrieval_warning=retrieval_warning,
                 url=item.get("url"),
+                temporal=assess_document_temporal(
+                    item["date"],
+                    as_of=reference,
+                    freshness_window_days=self.freshness_window_days,
+                ),
             )
             for item in ranked[:top_k]
         ]
