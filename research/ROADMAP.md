@@ -37,3 +37,11 @@ One candidate at a time, feature-flagged, shadow-tested, regression-tested, secu
 
 ## Definition of done
 No production claim without successful CI or local evidence on the exact commit. Research candidates are either benchmarked with results and a decision, or explicitly marked unimplemented/deferred. API-key-dependent live provider checks remain blocked until credentials exist.
+
+
+## Dec 1 — Knowledge substrate provenance foundation
+- Added isolated dependency-free `research/knowledge_substrate` evidence records with canonical HTTPS URI metadata, timezone validation, deterministic content digests and IDs, exact excerpt checks, and an in-memory evidence ledger.
+- Added transparent reliability × linear freshness ranking and deterministic seeded synthetic benchmark. Reliability is an assumption; score is not calibrated truth or source credibility.
+- Added URL safeguards for local/non-public hosts, embedded credentials, non-standard ports and credential-like query parameters.
+- Added dedicated CI workflow for unit tests and benchmark.
+- Production integration remains deferred: no durable store, ingestion adapter, claim-level citation propagation, source reliability calibration or conflict-resolution policy yet.
