@@ -121,3 +121,20 @@ A reviewer must open the linked sources and inspect the full context. This is a
 research baseline; it is not integrated as a production RAG answer gate.
 
 Implementation note: the checker evaluates source sentences individually, then reports when one record (or multiple records) contains both supporting and contradicting matches. The sentence snippets are returned for review. It is still heuristic and can produce false matches or misses.
+
+## Temporal evidence assessment (keyless, opt-in)
+
+The API POST /api/v1/research/provenance/temporal-check evaluates publication
+freshness and explicit validity separately. Publication freshness is computed
+only from the supplied published_at date, never from retrieval time. Freshness
+states are FRESH (age <= half the window), AGING (age <= window), STALE
+(age > window), FUTURE and UNKNOWN. Validity states are CURRENT,
+NOT_YET_VALID, EXPIRED and UNSPECIFIED. Date-only values are UTC; date-only
+valid_until is inclusive through the end of that day. Timestamps must carry an
+explicit timezone.
+
+The route shares the FINAI_ENABLE_PROVENANCE_RESEARCH=1 feature flag and is
+available in the provenance research panel. It is keyless, does not fetch sources
+and does not alter claim-check verdicts or production retrieval. The score is a
+heuristic, not a truth or trust probability; submitted dates require independent
+review.

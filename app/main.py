@@ -836,6 +836,7 @@ def capabilities() -> dict[str, Any]:
         research_features.append("provenance_ranking")
         research_features.append("provenance_store")
         research_features.append("claim_check")
+        research_features.append("provenance_temporal_check")
     return {
         "offline": True,
         "api_keys_required_for_core": False,

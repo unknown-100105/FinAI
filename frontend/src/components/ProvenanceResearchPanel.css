@@ -43,3 +43,6 @@
 .saved-provenance-detail h4{font-size:13px;margin:0 0 10px}
 .saved-provenance-detail pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.6 ui-monospace,Consolas,monospace;background:#101c2b;color:#c7d4e4;padding:12px;border-radius:8px;max-height:340px;overflow:auto}
 @media(max-width:760px){.saved-provenance-heading{flex-direction:column}.saved-provenance-search{flex-direction:column}.saved-provenance-search input{min-width:0}.provenance-button-row{width:100%}.provenance-button-row button{flex:1}}
+
+.temporal-check .provenance-json{min-height:180px}
+.temporal-check .provenance-record-body ul{margin:0;padding-left:18px;color:var(--muted);font-size:11px;line-height:1.6}

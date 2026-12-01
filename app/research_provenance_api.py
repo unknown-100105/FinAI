@@ -11,7 +11,8 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, FiniteFloat
 
-from research.knowledge_substrate.provenance import EvidenceLedger, EvidenceRecord, rank_evidence, score_freshness
+from research.knowledge_substrate.provenance import EvidenceLedger, EvidenceRecord, rank_evidence, score_freshness, normalize_source_uri
+from research.knowledge_substrate.temporal_validity import assess_temporal_evidence
 from research.knowledge_substrate.sqlite_store import SQLiteEvidenceStore
 
 router = APIRouter(prefix="/api/v1/research/provenance", tags=["research"])
@@ -179,11 +180,67 @@ def rank_provenance(payload: ProvenanceRankRequest) -> dict[str, Any]:
         ),
     }
 
+class TemporalEvidenceInput(BaseModel):
+    model_config = {"extra": "forbid"}
+    label: str = Field(min_length=1, max_length=120)
+    source_uri: str | None = Field(default=None, max_length=2_048)
+    published_at: str | None = Field(default=None, max_length=64)
+    valid_from: str | None = Field(default=None, max_length=64)
+    valid_until: str | None = Field(default=None, max_length=64)
+    freshness_window_days: FiniteFloat = Field(default=180.0, gt=0, le=3_650)
+
+
+class TemporalCheckRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    records: list[TemporalEvidenceInput] = Field(min_length=1, max_length=20)
+    now: str | None = Field(default=None, max_length=64)
+
+
 class ClaimCheckRequest(BaseModel):
     model_config = {"extra": "forbid"}
     claims: list[str] = Field(min_length=1, max_length=20)
     records: list[EvidenceInput] = Field(min_length=1, max_length=20)
     now: datetime | None = None
+
+
+@router.post("/temporal-check")
+def check_temporal_evidence(payload: TemporalCheckRequest) -> dict[str, Any]:
+    """Assess publication age and explicit validity dates; never fetch source URLs."""
+    if not enabled():
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "FEATURE_DISABLED", "feature": "provenance_temporal_check"},
+        )
+    reference = payload.now or datetime.now(timezone.utc)
+    try:
+        results = []
+        for item in payload.records:
+            source_uri = normalize_source_uri(item.source_uri) if item.source_uri else None
+            assessment = assess_temporal_evidence(
+                published_at=item.published_at,
+                valid_from=item.valid_from,
+                valid_until=item.valid_until,
+                as_of=reference,
+                freshness_window_days=item.freshness_window_days,
+            )
+            results.append({"label": item.label, "source_uri": source_uri, **assessment})
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "INVALID_TEMPORAL_EVIDENCE", "message": str(exc)},
+        ) from None
+    return {
+        "status": "ASSESSED",
+        "as_of": results[0]["as_of"],
+        "count": len(results),
+        "results": results,
+        "method": "publication-age window heuristic plus explicit valid_from/valid_until comparison",
+        "disclaimer": (
+            "Temporal assessment only. Publication dates and validity windows are user supplied; "
+            "the endpoint does not fetch sources, authenticate dates, or establish factual accuracy. "
+            "Freshness scores are not trust or truth probabilities."
+        ),
+    }
 
 
 @router.post("/check-claims")

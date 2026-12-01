@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ExternalLink, ShieldCheck, Sparkles, Database, Search } from "lucide-react";
-import { api, type KnowledgeDocument, type ProvenanceRankPayload, type ProvenanceRankResponse, type ProvenanceStoredListResponse, type ProvenanceStoredDetailResponse } from "../api/client";
+import { api, type KnowledgeDocument, type ProvenanceRankPayload, type ProvenanceRankResponse, type ProvenanceStoredListResponse, type ProvenanceStoredDetailResponse, type TemporalCheckPayload, type TemporalCheckResponse } from "../api/client";
 import "./ProvenanceResearchPanel.css";
 
 function examplePayload(): string {
@@ -29,6 +29,19 @@ function examplePayload(): string {
   }, null, 2);
 }
 
+function temporalExamplePayload(): string {
+  const now = new Date();
+  const days = (offset: number) => new Date(now.getTime() - offset * 24 * 60 * 60 * 1000).toISOString();
+  return JSON.stringify({
+    now: now.toISOString(),
+    records: [
+      {label: "Recent circular", source_uri: "https://example.org/recent", published_at: days(15), valid_from: days(30), valid_until: days(-30), freshness_window_days: 90},
+      {label: "Older filing", source_uri: "https://example.org/filing", published_at: days(240), valid_until: days(100), freshness_window_days: 180},
+      {label: "Undated policy", source_uri: "https://example.org/policy", valid_from: days(20), valid_until: days(-60)}
+    ]
+  }, null, 2);
+}
+
 function safeSource(value?: string | null): string | null {
   if (!value) return null;
   try {
@@ -53,6 +66,10 @@ export default function ProvenanceResearchPanel({documents}: {documents?: Knowle
   const [result, setResult] = useState<ProvenanceRankResponse | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [temporalPayloadText, setTemporalPayloadText] = useState(temporalExamplePayload);
+  const [temporalResult, setTemporalResult] = useState<TemporalCheckResponse | null>(null);
+  const [temporalError, setTemporalError] = useState("");
+  const [temporalBusy, setTemporalBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -159,6 +176,30 @@ export default function ProvenanceResearchPanel({documents}: {documents?: Knowle
     }
   }
 
+  async function checkTemporal(event: FormEvent) {
+    event.preventDefault();
+    if (!enabled || temporalBusy) return;
+    setTemporalError("");
+    setTemporalResult(null);
+    let payload: TemporalCheckPayload;
+    try {
+      const parsed: unknown = JSON.parse(temporalPayloadText);
+      if (!parsed || typeof parsed !== "object" || !Array.isArray((parsed as {records?: unknown}).records)) throw new Error("Invalid payload");
+      payload = parsed as TemporalCheckPayload;
+    } catch {
+      setTemporalError("Enter valid JSON with a records array.");
+      return;
+    }
+    setTemporalBusy(true);
+    try {
+      setTemporalResult(await api.provenanceTemporalCheck(payload));
+    } catch (err) {
+      setTemporalError(err instanceof Error ? err.message : "Temporal evidence assessment failed.");
+    } finally {
+      setTemporalBusy(false);
+    }
+  }
+
   if (!checked || (!enabled && !storeEnabled)) return null;
 
   return <section className="panel provenance-panel">
@@ -181,6 +222,34 @@ export default function ProvenanceResearchPanel({documents}: {documents?: Knowle
         {storeEnabled&&<button className="secondary-button" type="button" onClick={storeEvidence} disabled={storeBusy||!payloadText.trim()}><Database size={14}/>{storeBusy?"Saving…":"Save to local ledger"}</button>}
       </div>
     </form>
+    {enabled&&<section className="saved-provenance temporal-check">
+      <div className="saved-provenance-heading">
+        <div><h3><ShieldCheck size={16}/> Temporal evidence assessment</h3><p className="muted">Publication age and explicit validity are evaluated separately. Retrieval time is not treated as publication time.</p></div>
+        <span className="mode-tag">Keyless · Local heuristic</span>
+      </div>
+      <form className="provenance-form" onSubmit={checkTemporal}>
+        <label className="field"><span>Temporal evidence JSON</span>
+          <textarea value={temporalPayloadText} onChange={event=>setTemporalPayloadText(event.target.value)} rows={8} maxLength={128*1024} spellCheck={false} className="provenance-json" required/>
+        </label>
+        <div className="provenance-actions"><span className="muted">Maximum 128 KiB · Up to 20 records</span><button className="primary-button" type="submit" disabled={temporalBusy||!temporalPayloadText.trim()}>{temporalBusy?"Assessing…":"Assess temporal evidence"}</button></div>
+      </form>
+      {temporalError&&<div className="error-banner">{temporalError}</div>}
+      {temporalResult&&<div className="provenance-result">
+        <div className="provenance-summary"><strong>{temporalResult.count} records assessed</strong><span>As of {temporalResult.as_of}</span><span>{temporalResult.method}</span></div>
+        {temporalResult.results.map(item=>{
+          const source=safeSource(item.source_uri);
+          return <article className="provenance-record" key={item.label+item.as_of}>
+            <div className="provenance-rank-score"><span>Freshness</span><strong>{item.freshness_score===null?"—":item.freshness_score.toFixed(3)}</strong></div>
+            <div className="provenance-record-body">
+              <h3>{item.label}</h3>
+              <div className="provenance-record-meta"><span className="mode-tag">{item.freshness_state}</span><span className="mode-tag">{item.validity_state}</span><span>{item.published_at?"Published "+item.published_at:"Publication date unknown"}</span><span>{item.age_days===null?"Age unknown":item.age_days.toFixed(2)+" days old"}</span>{source&&<a href={source} target="_blank" rel="noopener noreferrer">Source <ExternalLink size={12}/></a>}</div>
+              {item.warnings.length>0&&<ul>{item.warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul>}
+            </div>
+          </article>;
+        })}
+        <p className="disclaimer-text">{temporalResult.disclaimer}</p>
+      </div>}
+    </section>}
     {error&&<div className="error-banner">{error}</div>}{storeMessage&&<div className="notice-panel provenance-notice">{storeMessage}</div>}{storeError&&<div className="error-banner">{storeError}</div>}
     {result&&<div className="provenance-result">
       <div className="provenance-summary">

@@ -190,6 +190,39 @@ export type ProvenanceRankPayload = {
   now?: string;
   freshness_window_days?: number;
 };
+export type TemporalCheckPayload = {
+  now?: string;
+  records: Array<{
+    label: string;
+    source_uri?: string | null;
+    published_at?: string | null;
+    valid_from?: string | null;
+    valid_until?: string | null;
+    freshness_window_days?: number;
+  }>;
+};
+export type TemporalEvidenceAssessment = {
+  label: string;
+  source_uri: string | null;
+  as_of: string;
+  published_at: string | null;
+  age_days: number | null;
+  freshness_window_days: number;
+  freshness_score: number | null;
+  freshness_state: "FRESH"|"AGING"|"STALE"|"FUTURE"|"UNKNOWN";
+  valid_from: string | null;
+  valid_until: string | null;
+  validity_state: "CURRENT"|"NOT_YET_VALID"|"EXPIRED"|"UNSPECIFIED";
+  warnings: string[];
+};
+export type TemporalCheckResponse = {
+  status: "ASSESSED";
+  as_of: string;
+  count: number;
+  results: TemporalEvidenceAssessment[];
+  method: string;
+  disclaimer: string;
+};
 export type ProvenanceStoreResponse = {
   status: "STORED" | "EXISTS";
   input_count: number;
@@ -249,6 +282,7 @@ export const api = {
   knowledgeSearch: (payload: {query: string; top_k?: number}) => request<KnowledgeSearchResponse>("/api/v1/knowledge/search", payload),
   conceptResearch: (payload: {text: string; mode?: "english"|"multilingual"; top_k?: number}) => request<ConceptResearchResponse>("/api/v1/research/concepts", payload),
   provenanceRank: (payload: ProvenanceRankPayload) => request<ProvenanceRankResponse>("/api/v1/research/provenance/rank", payload),
+  provenanceTemporalCheck: (payload: TemporalCheckPayload) => request<TemporalCheckResponse>("/api/v1/research/provenance/temporal-check", payload),
   provenanceStore: (payload: ProvenanceRankPayload) => request<ProvenanceStoreResponse>("/api/v1/research/provenance/store", payload),
   provenanceRecords: (query = "", limit = 20) => request<ProvenanceStoredListResponse>(`/api/v1/research/provenance/records?q=${encodeURIComponent(query)}&limit=${limit}`),
   provenanceRecord: (evidenceId: string) => request<ProvenanceStoredDetailResponse>(`/api/v1/research/provenance/records/${encodeURIComponent(evidenceId)}`),

@@ -27,6 +27,13 @@ Quick launch on Windows 11: run `powershell -ExecutionPolicy Bypass -File .\scri
 - Knowledge search: `POST /api/v1/knowledge/search` (local RAG, lexical fallback)
 - Knowledge Search returns an ephemeral SHA-256 evidence identity for safe HTTPS-backed excerpts; source authenticity is not independently verified and ledger persistence is opt-in.
 
+## Optional research API: temporal evidence assessment
+
+With FINAI_ENABLE_PROVENANCE_RESEARCH=1, the provenance panel can assess
+publication age and explicit validity windows separately. It does not use
+retrieval time as publication time or fetch/authenticate sources. Freshness
+scores are heuristics, not truth probabilities. See [Local setup](docs/LOCAL_SETUP.md).
+
 ## Safety and limitations
 This is a demo and educational application. Calculator results depend on the supplied
 assumptions. No bank account connection, real payment, card operation or broker trade execution is enabled. Paper trading is a local simulator only, uses entered prices, and has no live quote feed. Live market and crypto data require providers that are not

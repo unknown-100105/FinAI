@@ -189,3 +189,81 @@ def test_claim_text_length_is_bounded(monkeypatch):
     source = record("Evidence text.", "https://example.org/length")
     response = client.post(PATH, json=payload(["x" * 501], source))
     assert response.status_code == 422
+
+
+
+TEMPORAL_PATH = "/api/v1/research/provenance/temporal-check"
+
+
+def temporal_record(label, published_at=None, valid_from=None, valid_until=None, freshness_window_days=180, source_uri="https://example.org/evidence"):
+    return {
+        "label": label,
+        "source_uri": source_uri,
+        "published_at": published_at,
+        "valid_from": valid_from,
+        "valid_until": valid_until,
+        "freshness_window_days": freshness_window_days,
+    }
+
+
+def temporal_payload(records, now=NOW):
+    return {"now": now.isoformat(), "records": records}
+
+
+def test_temporal_endpoint_is_disabled_by_default(monkeypatch):
+    monkeypatch.delenv("FINAI_ENABLE_PROVENANCE_RESEARCH", raising=False)
+    response = client.post(TEMPORAL_PATH, json=temporal_payload([temporal_record("Example", NOW.isoformat())]))
+    assert response.status_code == 404
+    assert response.json()["detail"]["feature"] == "provenance_temporal_check"
+
+
+def test_temporal_endpoint_assesses_fresh_aging_stale_future_and_unknown(monkeypatch):
+    enable(monkeypatch)
+    response = client.post(TEMPORAL_PATH, json=temporal_payload([
+        temporal_record("Fresh", "2026-11-21T12:00:00Z", freshness_window_days=100),
+        temporal_record("Aging", "2026-08-03T12:00:00Z", freshness_window_days=180),
+        temporal_record("Stale", "2026-04-05T12:00:00Z", freshness_window_days=180),
+        temporal_record("Future", "2026-12-03T12:00:00Z"),
+        temporal_record("Undated"),
+    ]))
+    assert response.status_code == 200
+    result = response.json()
+    assert result["status"] == "ASSESSED"
+    states = {item["label"]: item["freshness_state"] for item in result["results"]}
+    assert states == {"Fresh": "FRESH", "Aging": "AGING", "Stale": "STALE", "Future": "FUTURE", "Undated": "UNKNOWN"}
+    assert result["results"][0]["freshness_score"] == 0.9
+    assert result["results"][2]["freshness_score"] == 0.0
+    assert result["results"][3]["freshness_score"] is None
+
+
+def test_temporal_endpoint_separates_validity_from_freshness(monkeypatch):
+    enable(monkeypatch)
+    response = client.post(TEMPORAL_PATH, json=temporal_payload([
+        temporal_record("Current", valid_from="2026-11-01", valid_until="2026-12-01"),
+        temporal_record("Not yet", valid_from="2026-12-10T00:00:00Z", valid_until="2026-12-20T00:00:00Z"),
+        temporal_record("Expired", valid_until="2026-11-30T00:00:00Z"),
+        temporal_record("Unspecified"),
+    ], now=datetime(2026, 12, 1, 20, 0, tzinfo=timezone.utc)))
+    assert response.status_code == 200
+    result = {item["label"]: item["validity_state"] for item in response.json()["results"]}
+    assert result == {"Current": "CURRENT", "Not yet": "NOT_YET_VALID", "Expired": "EXPIRED", "Unspecified": "UNSPECIFIED"}
+
+
+def test_temporal_endpoint_rejects_naive_timestamps_and_reversed_dates(monkeypatch):
+    enable(monkeypatch)
+    naive = temporal_payload([temporal_record("Naive", "2026-12-01T12:00:00")])
+    assert client.post(TEMPORAL_PATH, json=naive).status_code == 422
+    reversed = temporal_payload([temporal_record("Reversed", valid_from="2026-12-02T00:00:00Z", valid_until="2026-12-01T00:00:00Z")])
+    response = client.post(TEMPORAL_PATH, json=reversed)
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "INVALID_TEMPORAL_EVIDENCE"
+
+
+def test_temporal_endpoint_rejects_unsafe_source_and_unknown_fields(monkeypatch):
+    enable(monkeypatch)
+    unsafe = temporal_payload([temporal_record("Unsafe", NOW.isoformat(), source_uri="https://localhost/private")])
+    assert client.post(TEMPORAL_PATH, json=unsafe).status_code == 422
+    extra = temporal_payload([dict(temporal_record("Extra"), surprise="reject")])
+    assert client.post(TEMPORAL_PATH, json=extra).status_code == 422
+    empty = temporal_payload([])
+    assert client.post(TEMPORAL_PATH, json=empty).status_code == 422

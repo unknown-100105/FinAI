@@ -494,3 +494,34 @@ Example request:
 }
 ```
 - The matcher scores individual sentences instead of whole excerpts and returns the matched/contradicting sentence snippets. If the same source contains both, its verdict is `CONFLICTING`. This reduces (but does not eliminate) cross-sentence false matches.
+
+## Temporal evidence assessment (optional research)
+
+When FINAI_ENABLE_PROVENANCE_RESEARCH=1, the provenance research panel also
+exposes a keyless temporal assessment. It separates **publication freshness**
+(from published_at) from **explicit validity** (the optional valid_from and
+valid_until boundaries). Retrieval time is never substituted for publication
+time. Date-only values are interpreted as UTC; date-only valid_until is
+inclusive through the end of that day. Timestamps must include a timezone.
+
+API: POST /api/v1/research/provenance/temporal-check
+
+Example payload (indentation form):
+
+    {
+      "now": "2026-12-01T12:00:00Z",
+      "records": [{
+        "label": "Example rule",
+        "source_uri": "https://example.org/rule",
+        "published_at": "2026-11-15T12:00:00Z",
+        "valid_from": "2026-11-01",
+        "valid_until": "2026-12-31",
+        "freshness_window_days": 90
+      }]
+    }
+
+Freshness states are FRESH (up to half the window), AGING (up to the window),
+STALE (older than the window), FUTURE, and UNKNOWN. Validity states are CURRENT,
+NOT_YET_VALID, EXPIRED, and UNSPECIFIED. The freshness score is a linear decay
+from 1 to 0 and is not a source-trust or truth probability. Dates are user
+supplied; no URL is fetched or authenticated.
