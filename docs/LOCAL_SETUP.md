@@ -464,7 +464,7 @@ The provenance research module has a conservative, keyless claim-check candidate
 
 - API: `POST /api/v1/research/provenance/check-claims`
 - Enable with `FINAI_ENABLE_PROVENANCE_RESEARCH=1`; disabled by default.
-- Submit up to 20 claims and 20 evidence records. Each record includes the source
+- Submit up to 20 claims (each up to 500 characters) and 20 evidence records. Each record includes the source
   text, HTTPS URI, title, retrieval timestamp, and optional exact excerpt. The
   existing provenance validator rejects unsafe metadata and non-matching excerpts.
 - Verdicts: `SUPPORTED`, `CONTRADICTED`, `CONFLICTING` (different sources disagree),
