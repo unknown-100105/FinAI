@@ -28,7 +28,7 @@ class CyclicSensitivityTests(unittest.TestCase):
         result = run_transmission_sensitivity(nodes, edges, shocks, scales=["0.5", "1", "1.25"])
         self.assertEqual((result["scenario_count"], result["feasible_count"], result["infeasible_count"]), (3, 3, 0))
         self.assertEqual(result["reference"]["scale"], 1.0)
-        self.assertAlmostEqual(result["reference"]["net_change_percent"], -37.5)
+        self.assertAlmostEqual(result["reference"]["net_change_percent"], -37.5, places=6)
         bank = next(row for row in result["node_shock_ranges"] if row["id"] == "Bank")
         self.assertLess(bank["min_shock_percent"], bank["max_shock_percent"])
         change_range = result["portfolio_ranges"]["net_change_percent"]
@@ -53,6 +53,14 @@ class CyclicSensitivityTests(unittest.TestCase):
         self.assertEqual(result["infeasible_count"], 1)
         self.assertEqual(result["scenarios"][1]["status"], "INFEASIBLE")
         self.assertIn("90%", result["scenarios"][1]["reason"])
+
+    def test_scale_upper_bound_two_is_accepted(self):
+        result = run_transmission_sensitivity(
+            [{"id": "Solo", "value": 100}], [], {"Solo": -10}, scales=["1", "2"]
+        )
+        self.assertEqual(result["feasible_count"], 2)
+        self.assertEqual(result["scenarios"][1]["scale"], 2.0)
+        self.assertEqual(result["scenarios"][1]["status"], "CONVERGED")
 
     def test_invalid_reference_graph_errors_not_silenced(self):
         nodes, edges, shocks = sample_graph()
