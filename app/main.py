@@ -688,44 +688,19 @@ def concept_research(payload: ConceptAnalysisRequest) -> dict[str, Any]:
 
 
 def _knowledge_evidence_provenance(doc: Any, retrieved_at: datetime) -> dict[str, Any] | None:
-    """Attach an ephemeral content identity to safe HTTPS-backed RAG results.
-
-    This hashes the local retrieved excerpt and canonical source URI. It does not
-    fetch or authenticate the external source and does not persist the excerpt.
-    """
+    """Create a non-persistent content identity for safe HTTPS-backed RAG results."""
     source_uri = getattr(doc, "url", None)
     content = getattr(doc, "text", None)
-    if not isinstance(source_uri, str) or not source_uri.lower().startswith("https://"):
-        return None
-    if not isinstance(content, str) or not content.strip():
-        return None
     source_title = getattr(doc, "title", None) or getattr(doc, "source", None) or "Retrieved excerpt"
-    if not isinstance(source_title, str):
-        source_title = "Retrieved excerpt"
-    source_title = source_title.strip()[:200] or "Retrieved excerpt"
-    try:
-        from research.knowledge_substrate.provenance import EvidenceRecord
+    from research.knowledge_substrate.provenance import create_evidence_identity
 
-        record = EvidenceRecord.create(
-            content=content,
-            source_uri=source_uri,
-            source_title=source_title,
-            retrieved_at=retrieved_at,
-            reliability=0.5,
-            evidence_kind="document",
-            now=retrieved_at,
-        )
-    except (ValueError, TypeError, UnicodeError):
-        return None
-    return {
-        "evidence_id": record.evidence_id,
-        "content_sha256": record.content_sha256,
-        "retrieved_at": record.retrieved_at,
-        "source_uri": record.source_uri,
-        "identity_method": "sha256_source_uri_and_content",
-        "external_source_verified": False,
-        "disclaimer": "Content identity only; the external source and factual accuracy are not independently verified.",
-    }
+    return create_evidence_identity(
+        content=content,
+        source_uri=source_uri,
+        source_title=source_title,
+        retrieved_at=retrieved_at,
+        now=retrieved_at,
+    )
 
 
 @app.post("/api/v1/knowledge/search")
