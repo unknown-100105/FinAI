@@ -1,0 +1,30 @@
+name: FinAI Concept Bottleneck Research
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "research/concepts/**"
+      - ".github/workflows/research-concepts.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  concept-tests-and-benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run dependency-free concept tests
+        run: python -m unittest discover -s research/concepts/tests -v
+      - name: Run English-only versus multilingual fixture benchmark
+        run: python -m research.concepts.benchmark | tee concept-benchmark.json
+      - name: Upload benchmark artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: finai-concept-bottleneck-benchmark
+          path: concept-benchmark.json
+          if-no-files-found: ignore
