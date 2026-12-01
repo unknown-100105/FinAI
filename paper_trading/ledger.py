@@ -12,7 +12,7 @@ QUANTITY_STEP = Decimal("0.00000001")
 DEFAULT_STARTING_CASH = Decimal("1000000.00")
 
 from paper_trading.backup import validate_backup, order_request_fingerprint, valid_client_order_id
-from paper_trading.risk_limits import DEFAULT_MAX_ORDER_NOTIONAL
+from paper_trading.risk_limits import DEFAULT_MAX_ORDER_NOTIONAL, DEFAULT_MAX_POSITION_NOTIONAL
 
 
 class LedgerError(ValueError):
@@ -48,23 +48,27 @@ def _decimal(value: Any, label: str) -> Decimal:
 class PaperTradingLedger:
     """SQLite-backed simulator with cash, position-cost and order history."""
 
-    def __init__(self, db_path: str | Path, starting_cash: Any = DEFAULT_STARTING_CASH, max_order_notional: Any = DEFAULT_MAX_ORDER_NOTIONAL):
+    def __init__(self, db_path: str | Path, starting_cash: Any = DEFAULT_STARTING_CASH, max_order_notional: Any = DEFAULT_MAX_ORDER_NOTIONAL, max_position_notional: Any = DEFAULT_MAX_POSITION_NOTIONAL):
         self.db_path = Path(db_path)
         self.starting_cash = _money(_decimal(starting_cash, "Starting cash"))
         if self.starting_cash <= 0:
             raise LedgerError("Starting cash must be greater than zero.")
-        if max_order_notional is None:
-            self.max_order_notional = None
-        else:
-            raw_limit = _decimal(max_order_notional, "Maximum order notional")
-            limit = _money(raw_limit)
-            if raw_limit < 0:
-                raise LedgerError("Maximum order notional cannot be negative.")
-            if raw_limit > 0 and limit == 0:
-                raise LedgerError("Maximum order notional must be at least 0.01.")
-            self.max_order_notional = limit if limit > 0 else None
+        self.max_order_notional = self._normalize_notional_limit(max_order_notional, "Maximum order notional")
+        self.max_position_notional = self._normalize_notional_limit(max_position_notional, "Maximum position notional")
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
+
+    @staticmethod
+    def _normalize_notional_limit(value: Any, label: str) -> Decimal | None:
+        if value is None:
+            return None
+        raw = _decimal(value, label)
+        if raw < 0 or raw > Decimal("1000000000000"):
+            raise LedgerError(f"{label} must be between 0 and 1000000000000.")
+        rounded = _money(raw)
+        if raw > 0 and rounded == 0:
+            raise LedgerError(f"{label} must be at least 0.01.")
+        return rounded if rounded > 0 else None
 
     def _connect(self) -> sqlite3.Connection:
         con = sqlite3.connect(str(self.db_path), timeout=10)
@@ -140,6 +144,9 @@ class PaperTradingLedger:
             "max_order_notional": str(self.max_order_notional) if self.max_order_notional is not None else None,
             "max_order_notional_currency": "INR",
             "limit_enabled": self.max_order_notional is not None,
+            "max_position_notional": str(self.max_position_notional) if self.max_position_notional is not None else None,
+            "max_position_notional_currency": "INR",
+            "position_limit_enabled": self.max_position_notional is not None,
         }
         if row is None:
             return {
@@ -243,6 +250,15 @@ class PaperTradingLedger:
             position = con.execute("SELECT quantity, average_cost FROM paper_positions WHERE symbol=?", (symbol,)).fetchone()
             held_qty = _qty(Decimal(position["quantity"])) if position else Decimal("0")
             avg_cost = Decimal(position["average_cost"]) if position else Decimal("0")
+
+            if side == "BUY" and self.max_position_notional is not None:
+                projected_position_value = _money((held_qty + qty) * unit_price)
+                if projected_position_value > self.max_position_notional:
+                    raise LedgerError(
+                        f"Projected {symbol} position value {projected_position_value:,.2f} INR exceeds "
+                        f"configured per-symbol limit {self.max_position_notional:,.2f} INR. "
+                        f"Change FINAI_PAPER_MAX_POSITION_NOTIONAL to adjust; set it to 0 to disable."
+                    )
 
             if side == "BUY":
                 total_debit = _money(gross + fees)
