@@ -29,3 +29,12 @@ Catalog status, fresh trend screen, risk/notional caps, missing/stale/future tim
 - Tests cover deterministic results, delayed fills, long/short, no-signal series, caps, costs, stop-first intrabar ambiguity, forced liquidation, malformed/nonfinite candles and API validation.
 
 Limitations: no walk-forward/holdout, portfolio-level exposure, borrow/funding, taxes, dividends, corporate actions, liquidity/market-impact or contract-specific modelling yet. This is a research simulation, not a validated strategy or execution simulator.
+
+## Expanding-origin walk-forward research tranche
+
+- Added `POST /api/v1/trading-intelligence/walk-forward` with the backtest request fields plus `folds` (2–5, default 3) and `warmup_bars` (50–500, default 50).
+- Splits the chronological candles into consecutive, non-overlapping out-of-sample windows. Each fold resets capital and uses the preceding 50 candles as indicator warmup; the first signal can only enter on the first OOS bar's open. Fold boundaries are returned with first-entry/last-exit timestamps for review.
+- Reports per-fold trades, return, win rate, profit factor, drawdown, exposure, costs and an OOS-window buy-and-hold benchmark; summary reports mean/median fold return, positive-fold rate, worst fold return/drawdown and aggregate trade/cost totals.
+- Aggregate P/L and return explicitly use independent fold capital (initial capital multiplied by fold count); they are **not compounded portfolio returns**.
+- This is expanding-origin evaluation of fixed rules, not model training or parameter tuning. It is a research diagnostic and does not replace holdout testing, walk-forward optimization, robustness/parameter sensitivity, multi-asset exposure modeling, borrow/funding, taxes, corporate actions, liquidity impact or realistic execution validation.
+- Core Validation now includes `tests/test_trading_intelligence_walk_forward.py` for deterministic output, chronological boundaries, insufficient samples, parameter validation and API behavior.
