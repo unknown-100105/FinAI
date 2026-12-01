@@ -21,6 +21,9 @@ type PaperOrderForm = {symbol:string;side:PaperSide;quantity:string;price:string
 const currency = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value);
 const safeHttps = (value?: string | null): string | null => { try { const url = new URL(value || ""); return url.protocol === "https:" ? url.href : null; } catch { return null; } };
 const numberValue = (value: string) => Number(value);
+const createClientOrderId = () => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
+  ? crypto.randomUUID()
+  : `order-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
 
 export default function App() {
   const [tab, setTab] = useState<Tab>("overview");
@@ -47,6 +50,7 @@ export default function App() {
   const [paperStatistics, setPaperStatistics] = useState<PaperStatistics | null>(null);
   const [paperOrders, setPaperOrders] = useState<PaperOrder[]>([]);
   const [paperForm, setPaperForm] = useState<PaperOrderForm>({symbol:"NIFTY",side:"BUY",quantity:"1",price:"100"});
+  const [paperClientOrderId, setPaperClientOrderId] = useState(() => createClientOrderId());
   const [paperError, setPaperError] = useState("");
   const [paperBusy, setPaperBusy] = useState(false);
   const [paperControl, setPaperControl] = useState<PaperTradingControl | null>(null);
@@ -89,8 +93,9 @@ export default function App() {
     setPaperError("");
     setPaperBusy(true);
     try {
-      await api.paperOrder({symbol:paperForm.symbol,side:paperForm.side,quantity:numberValue(paperForm.quantity),price:numberValue(paperForm.price)});
+      await api.paperOrder({symbol:paperForm.symbol,side:paperForm.side,quantity:numberValue(paperForm.quantity),price:numberValue(paperForm.price),client_order_id:paperClientOrderId});
       await refreshPaper();
+      setPaperClientOrderId(createClientOrderId());
     } catch (error) {
       setPaperError(error instanceof Error ? error.message : "Order rejected.");
     } finally {
@@ -143,9 +148,11 @@ export default function App() {
   function changePaperField(key: keyof PaperOrderForm, value: string) {
     if (key === "side") {
       setPaperForm(form => ({...form, side: value as PaperSide}));
+      setPaperClientOrderId(createClientOrderId());
       return;
     }
     setPaperForm(form => ({...form, [key]: value}) as PaperOrderForm);
+    setPaperClientOrderId(createClientOrderId());
   }
 
   async function sendMessage(event?: FormEvent) {
