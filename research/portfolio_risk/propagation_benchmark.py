@@ -19,6 +19,7 @@ def run(cases: int = 200, seed: int = 20261201) -> dict[str, object]:
     cascade_loss_percent: list[float] = []
     runtime_ms: list[float] = []
     edge_counts: list[int] = []
+    node_counts: list[int] = []
     for case in range(cases):
         count = rng.randint(5, 20)
         nodes = [{"id": f"n{index:02d}", "value": rng.randint(100, 100000)} for index in range(count)]
@@ -42,10 +43,11 @@ def run(cases: int = 200, seed: int = 20261201) -> dict[str, object]:
         cascade_loss_percent.append(cascade_loss)
         incremental_loss_percent.append(cascade_loss - direct_loss)
         edge_counts.append(len(edges))
+        node_counts.append(count)
     return {
         "cases": cases,
         "seed": seed,
-        "mean_node_count": round(mean([len(nodes) for _ in [nodes]]), 2) if cases else 0,
+        "mean_node_count": round(mean(node_counts), 2),
         "mean_edge_count": round(mean(edge_counts), 2),
         "mean_direct_loss_percent": round(mean(direct_loss_percent), 6),
         "mean_propagated_loss_percent": round(mean(cascade_loss_percent), 6),
