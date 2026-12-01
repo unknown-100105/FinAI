@@ -133,14 +133,28 @@ def analyze(text: str, *, mode: str = "multilingual", top_k: int = 8) -> dict[st
     normalized = _normalize(text)
     matches = []
     for concept in CONCEPTS:
-        matched = []
+        # Alias dictionaries often contain both a phrase and its shorter form
+        # (for example, "monthly budget" and "budget"). Treat overlapping spans
+        # as one evidence mention and keep the longest match so alias overlap
+        # cannot inflate the heuristic score. Separate repeated mentions remain.
+        candidates = []
         for lang, phrase in concept.aliases:
             if mode == "english" and lang != "en":
                 continue
             normalized_phrase = _normalize(phrase)
             for start, end in _alias_occurrences(normalized, normalized_phrase):
                 polarity = "negated" if _is_negated(normalized, start, end, lang) else "affirmed"
-                matched.append({"language": lang, "phrase": phrase, "polarity": polarity})
+                candidates.append((start, end, {"language": lang, "phrase": phrase, "polarity": polarity}))
+        selected_spans = []
+        matched = []
+        for start, end, term in sorted(
+            candidates,
+            key=lambda item: (-(item[1] - item[0]), item[0], item[2]["language"], item[2]["phrase"]),
+        ):
+            if any(start < prior_end and end > prior_start for prior_start, prior_end in selected_spans):
+                continue
+            selected_spans.append((start, end))
+            matched.append(term)
         if matched:
             matched = sorted(matched, key=lambda item: (-len(item["phrase"]), item["language"], item["phrase"]))
             score = min(0.99, 0.45 + 0.08 * (len(matched) - 1) + 0.01 * min(2, len(matched[0]["phrase"]) // 16))
