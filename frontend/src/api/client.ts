@@ -1,7 +1,7 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
 
 export type PaperPosition = {symbol:string;quantity:string;average_cost:string;last_simulated_price:string;market_value:string;cost_basis:string;unrealized_pl:string};
-export type PaperOrder = {order_id:number;created_at:string;symbol:string;side:"BUY"|"SELL";quantity:string;price:string;gross_value:string;fees:string;realized_pl:string};
+export type PaperOrder = {order_id:number;created_at:string;symbol:string;side:"BUY"|"SELL";quantity:string;price:string;gross_value:string;fees:string;realized_pl:string;client_order_id?:string|null};
 export type PaperPortfolio = {mode:string;cash_balance:string;total_market_value:string;equity:string;total_cost_basis:string;total_unrealized_pl:string;positions:PaperPosition[];price_source:string;disclaimer:string};
 export type PaperTradingControl = {mode:"PAPER_TRADING";enabled:boolean;status:"ACTIVE"|"PAUSED";reason:string|null;updated_at:string|null};
 export type PaperSymbolStatistics = {
@@ -263,7 +263,7 @@ export const api = {
   paperSetControl: (payload: {enabled:boolean;confirm?:boolean;reason?:string}) => request<PaperTradingControl>("/api/v1/paper-trading/control", payload),
   paperOrders: () => request<{orders: PaperOrder[]}>("/api/v1/paper-trading/orders"),
   paperStatistics: () => request<PaperStatistics>("/api/v1/paper-trading/summary"),
-  paperOrder: (payload: {symbol: string; side: "BUY"|"SELL"; quantity: number; price: number}) => request<{status: string; order: PaperOrder; portfolio: PaperPortfolio}>("/api/v1/paper-trading/orders", payload),
+  paperOrder: (payload: {symbol: string; side: "BUY"|"SELL"; quantity: number; price: number; client_order_id?: string}) => request<{status: string; order: PaperOrder & {idempotency_replayed?:boolean}; portfolio: PaperPortfolio}>("/api/v1/paper-trading/orders", payload),
   paperReset: (confirm: boolean) => request<{status: string; cash_balance: string; message: string}>("/api/v1/paper-trading/reset", {confirm}),
   paperExportUrl: () => `${API_BASE}/api/v1/paper-trading/export`,
   paperImport: (snapshot: unknown, confirm: boolean) => request<{status:string;order_count:number;starting_cash:string;cash_balance:string;message:string}>("/api/v1/paper-trading/import", {snapshot, confirm}),
