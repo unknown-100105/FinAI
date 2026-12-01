@@ -81,3 +81,14 @@ The 40-prompt benchmark was executed in a local mirror of the source fetched fro
 The extractor now marks matched terms as affirmed or negated using a conservative local-scope heuristic for English, Tamil, and Hindi. A concept is `mixed` when both affirmed and negated occurrences appear. Negated-only concepts are excluded from co-occurrence rule inference, preventing a simple denial from triggering a positive rule. This is a small-window heuristic, not full grammatical negation scope; ambiguous constructions can still be misclassified and require human-reviewed evaluation.
 
 Local negation extension validation: **21/21 tests passed** on the mirrored source copy. The updated 40-query fixture benchmark remained at multilingual top-1 **100% (40/40)** and English-only **52.5% (21/40)**. These fixture results do not evaluate negation accuracy—the four negation tests are targeted checks only.
+
+## Alias overlap hardening (Dec 1, 2026)
+
+The concept extractor now deduplicates overlapping matched spans within each
+concept and keeps the longest alias at an overlap. For example, `monthly budget`
+counts as one evidence mention rather than both `monthly budget` and `budget`.
+Distinct repeated mentions at separate positions remain separate evidence. This
+reduces a known score-inflation defect in the previous alias-count heuristic.
+Two regression tests cover overlapping and repeated non-overlapping aliases. The
+heuristic score remains uncalibrated and is not a confidence probability. CI is
+required to confirm this change; local execution was unavailable in this run.
