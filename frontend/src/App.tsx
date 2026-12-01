@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
-  Activity, ArrowRight, BarChart3, BookOpen, Calculator, CheckCircle2, CircleDollarSign,
+  Activity, ArrowRight, BarChart3, BookOpen, Calculator, CheckCircle2, CircleDollarSign, ExternalLink,
   Coins, GraduationCap, MessageCircle, PieChart, Plus, Search, Send, ShieldCheck, Sparkles, Wallet, Upload, X,
   type LucideIcon,
 } from "lucide-react";
@@ -13,11 +13,13 @@ import { api, type PaperOrder, type PaperPortfolio, type PaperStatistics } from 
 
 type Tab = "overview" | "chat" | "knowledge" | "calculators" | "budget" | "portfolio" | "paper" | "study";
 type Calc = "emi" | "sip" | "compound";
-type Message = { role: "user" | "assistant"; text: string; details?: string };
+type ChatSource = { title: string; url: string; evidenceId?: string; contentSha256?: string };
+type Message = { role: "user" | "assistant"; text: string; details?: string; sources?: ChatSource[] };
 type PaperSide = "BUY" | "SELL";
 type PaperOrderForm = {symbol:string;side:PaperSide;quantity:string;price:string};
 
 const currency = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value);
+const safeHttps = (value?: string | null): string | null => { try { const url = new URL(value || ""); return url.protocol === "https:" ? url.href : null; } catch { return null; } };
 const numberValue = (value: string) => Number(value);
 
 export default function App() {
@@ -137,7 +139,16 @@ export default function App() {
     setSending(true);
     try {
       const result = await api.chat(text);
-      setMessages(current => [...current, {role: "assistant", text: String(result.response || result.message || "No response returned."), details: result.status ? String(result.status) : undefined}]);
+      const sources = (result.rag?.documents || []).flatMap(doc => {
+        const url = safeHttps(doc.url);
+        return url ? [{
+          title: doc.title || doc.source || "Retrieved source",
+          url,
+          evidenceId: doc.provenance?.evidence_id,
+          contentSha256: doc.provenance?.content_sha256,
+        }] : [];
+      });
+      setMessages(current => [...current, {role: "assistant", text: String(result.response || result.message || "No response returned."), details: result.status ? String(result.status) : undefined, sources}]);
     } catch (error) {
       setMessages(current => [...current, {role: "assistant", text: `I could not reach the local API. Start the backend at localhost:8000 and retry. ${error instanceof Error ? error.message : ""}`}]);
     } finally {
@@ -235,7 +246,7 @@ export default function App() {
       <header className="topbar"><div className="breadcrumb">FinAI <span>/</span> {navigation.find(n=>n.id===tab)?.label}</div><div className="topbar-right"><span className={apiStatus==="online"?"api-pill online":"api-pill"}><span className="status-dot"/>{apiStatus==="checking"?"Checking API":apiStatus==="online"?"Local API connected":"API offline"}</span><div className="avatar">F</div></div></header>
       <div className="page-content">
         {tab==="overview"&&<Overview setTab={setTab} apiStatus={apiStatus}/>}
-        {tab==="chat"&&<section className="chat-page"><div className="page-heading"><div><p className="eyebrow">OFFLINE ASSISTANT</p><h1>Ask FinAI</h1><p className="muted">Finance explanations and deterministic calculations. Live data and model providers are disabled.</p></div><span className="mode-tag"><Sparkles size={14}/> Local demo</span></div><div className="chat-card"><div className="chat-messages">{messages.map((message,index)=><div key={index} className={message.role==="user"?"message user-message":"message assistant-message"}><div className="message-label">{message.role==="user"?"You":"FinAI"}{message.details&&<span>{message.details}</span>}</div><div className="message-bubble">{message.text}</div></div>)}{sending&&<div className="message assistant-message"><div className="message-label">FinAI</div><div className="message-bubble loading-dots">Thinking locally…</div></div>}</div><form className="chat-composer" onSubmit={sendMessage}><input value={chatInput} onChange={event=>setChatInput(event.target.value)} placeholder="Ask about EMI, SIP, inflation, diversification…" aria-label="Chat message"/><button type="submit" disabled={sending||!chatInput.trim()}><Send size={16}/> Send</button></form></div><div className="suggestion-row">{["What is diversification?","EMI for ₹10 lakh at 8.5% for 20 years","SIP 5000 at 12% for 10 years"].map(suggestion=><button key={suggestion} onClick={()=>setChatInput(suggestion)}>{suggestion}</button>)}</div></section>}
+        {tab==="chat"&&<section className="chat-page"><div className="page-heading"><div><p className="eyebrow">OFFLINE ASSISTANT</p><h1>Ask FinAI</h1><p className="muted">Finance explanations and deterministic calculations. Live data and model providers are disabled.</p></div><span className="mode-tag"><Sparkles size={14}/> Local demo</span></div><div className="chat-card"><div className="chat-messages">{messages.map((message,index)=><div key={index} className={message.role==="user"?"message user-message":"message assistant-message"}><div className="message-label">{message.role==="user"?"You":"FinAI"}{message.details&&<span>{message.details}</span>}</div><div className="message-bubble">{message.text}</div>{message.sources&&message.sources.length>0&&<div className="chat-message-sources"><strong>Retrieved sources</strong>{message.sources.map((source,sourceIndex)=><div className="chat-source" key={`${source.url}-${sourceIndex}`}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.title} <ExternalLink size={12}/></a>{source.evidenceId&&<small>Evidence ID {source.evidenceId}</small>}{source.contentSha256&&<small title={source.contentSha256}>SHA-256 {source.contentSha256.slice(0,16)}…</small>}</div>)}</div>}</div>)}{sending&&<div className="message assistant-message"><div className="message-label">FinAI</div><div className="message-bubble loading-dots">Thinking locally…</div></div>}</div><form className="chat-composer" onSubmit={sendMessage}><input value={chatInput} onChange={event=>setChatInput(event.target.value)} placeholder="Ask about EMI, SIP, inflation, diversification…" aria-label="Chat message"/><button type="submit" disabled={sending||!chatInput.trim()}><Send size={16}/> Send</button></form></div><div className="suggestion-row">{["What is diversification?","EMI for ₹10 lakh at 8.5% for 20 years","SIP 5000 at 12% for 10 years"].map(suggestion=><button key={suggestion} onClick={()=>setChatInput(suggestion)}>{suggestion}</button>)}</div></section>}
         {tab==="knowledge"&&<KnowledgeSearch/>}
         {tab==="calculators"&&<section><div className="page-heading"><div><p className="eyebrow">DETERMINISTIC TOOLS</p><h1>Finance calculators</h1><p className="muted">Transparent math with assumptions you control.</p></div><span className="mode-tag"><Calculator size={14}/> Offline</span></div><div className="calculator-card"><div className="calc-tabs">{(["emi","sip","compound"] as Calc[]).map(id=><button key={id} className={calc===id?"selected":""} onClick={()=>{setCalc(id);setCalcResult(null);setCalcError("");}}>{id==="emi"?"Loan EMI":id==="sip"?"SIP projection":"Compound interest"}</button>)}</div><form onSubmit={calculate} className="calc-form">{calc==="emi"&&<><Field label="Loan principal (₹)" value={emiForm.principal} onChange={v=>setEmiForm(f=>({...f,principal:v}))}/><Field label="Annual interest rate (%)" value={emiForm.annual_rate} onChange={v=>setEmiForm(f=>({...f,annual_rate:v}))}/><Field label="Tenure (months)" value={emiForm.tenure_months} onChange={v=>setEmiForm(f=>({...f,tenure_months:v}))}/></>}{calc==="sip"&&<><Field label="Monthly investment (₹)" value={sipForm.monthly_investment} onChange={v=>setSipForm(f=>({...f,monthly_investment:v}))}/><Field label="Assumed annual return (%)" value={sipForm.annual_return} onChange={v=>setSipForm(f=>({...f,annual_return:v}))}/><Field label="Duration (years)" value={sipForm.years} onChange={v=>setSipForm(f=>({...f,years:v}))}/></>}{calc==="compound"&&<><Field label="Principal (₹)" value={compoundForm.principal} onChange={v=>setCompoundForm(f=>({...f,principal:v}))}/><Field label="Annual rate (%)" value={compoundForm.annual_rate} onChange={v=>setCompoundForm(f=>({...f,annual_rate:v}))}/><Field label="Duration (years)" value={compoundForm.years} onChange={v=>setCompoundForm(f=>({...f,years:v}))}/><label className="field"><span>Compounding frequency</span><select value={compoundForm.compounding_frequency} onChange={e=>setCompoundForm(f=>({...f,compounding_frequency:e.target.value}))}><option value="1">Annual</option><option value="2">Half-yearly</option><option value="4">Quarterly</option><option value="12">Monthly</option><option value="365">Daily</option></select></label></>}<button className="primary-button calculate-button" type="submit"><Calculator size={16}/> Calculate projection</button></form>{calcError&&<div className="error-banner">{calcError}</div>}{calcResult&&<CalculatorResults calc={calc} result={calcResult}/>}<p className="disclaimer-text">Projections assume constant inputs. Actual returns, rates, fees, taxes and lender terms can differ.</p></div></section>}
         {tab==="budget"&&<BudgetPlanner/>}
