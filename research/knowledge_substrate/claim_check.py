@@ -33,8 +33,23 @@ _UNIT = {"%": "percent", "percent": "percent", "percentage": "percent",
           "bp": "bps", "bps": "bps", "basis points": "bps"}
 
 
+def _normalise_token(token: str) -> str:
+    token = token.casefold()
+    if len(token) > 4 and token.endswith("ies"):
+        return token[:-3] + "y"
+    if len(token) > 5 and token.endswith("sses"):
+        return token[:-2]
+    if len(token) > 4 and token.endswith("s") and not token.endswith("ss"):
+        return token[:-1]
+    return token
+
+
 def _tokens(text: str) -> set[str]:
-    return {token.casefold() for token in _WORD.findall(text) if token.casefold() not in _STOPWORDS}
+    return {
+        _normalise_token(token)
+        for token in _WORD.findall(text)
+        if token.casefold() not in _STOPWORDS
+    }
 
 
 def _number_values(text: str) -> list[tuple[Decimal, str | None, str | None]]:
