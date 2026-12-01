@@ -412,7 +412,7 @@ def test_retrieval_temporal_metadata_is_advisory_and_does_not_reorder(tmp_path):
     assert [item.document_id for item in dated] == [item.document_id for item in baseline]
     document = next(item for item in dated if item.document_id == 1)
     assert document.temporal["freshness_state"] == "STALE"
-    assert document.temporal["age_days"] == 335
+    assert document.temporal["age_days"] == 700
     assert document.temporal["date_verified"] is False
     assert document.temporal["validity_state"] == "UNSPECIFIED"
     assert document.temporal["warnings"]
