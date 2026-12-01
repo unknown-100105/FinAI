@@ -69,3 +69,34 @@ not retrieval-quality claims.
 - No retrieval adapters or production citations are modified.
 - Evidence records should be created at ingestion, stored with the retriever result,
   and propagated into generated answer claims before this is considered integration.
+
+## Optional API experiment
+
+The in-memory ranking candidate is exposed through a research-only API, disabled by default:
+
+- Enable with `FINAI_ENABLE_PROVENANCE_RESEARCH=1`.
+- Endpoint: `POST /api/v1/research/provenance/rank`.
+- Capability is advertised as `provenance_ranking` only when enabled.
+- Input accepts up to 20 records; content is capped at 5,000 characters per record and the request body is capped at 128 KiB before buffering.
+- Records are created from submitted content and source metadata. Duplicate content/source pairs deduplicate; conflicting metadata for the same content-derived ID is rejected.
+- The API ranks records but does not fetch URLs, verify external claims, persist records, or connect to the production RAG pipeline.
+
+Example request:
+
+```json
+{
+  "freshness_window_days": 180,
+  "records": [
+    {
+      "content": "Reference text from an official public source.",
+      "source_uri": "https://example.org/reference",
+      "source_title": "Example reference",
+      "retrieved_at": "2026-12-01T12:00:00Z",
+      "reliability": 0.8,
+      "evidence_kind": "document"
+    }
+  ]
+}
+```
+
+
