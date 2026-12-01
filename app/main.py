@@ -23,7 +23,7 @@ from app.cyclic_research_body_limit import CyclicResearchBodyLimitMiddleware
 from app.research_provenance_body_limit import ProvenanceResearchBodyLimitMiddleware
 from pydantic import BaseModel, Field, FiniteFloat
 from paper_trading.ledger import PaperTradingLedger, LedgerError, PaperTradingPausedError, IdempotencyConflictError
-from paper_trading.risk_limits import DEFAULT_MAX_ORDER_NOTIONAL, resolve_max_order_notional, format_limit
+from paper_trading.risk_limits import DEFAULT_MAX_ORDER_NOTIONAL, DEFAULT_MAX_POSITION_NOTIONAL, resolve_max_order_notional, resolve_max_position_notional, format_limit
 
 from finance_engine.engine import FinanceEngine
 from finance_engine.budget import BudgetAnalyzer
@@ -325,7 +325,8 @@ def get_paper_ledger() -> PaperTradingLedger:
     if _paper_ledger is None:
         db_path = os.environ.get("FINAI_PAPER_DB", "data/paper_trading.sqlite3")
         order_limit = resolve_max_order_notional(os.environ.get("FINAI_PAPER_MAX_ORDER_NOTIONAL"))
-        _paper_ledger = PaperTradingLedger(db_path, max_order_notional=order_limit)
+        position_limit = resolve_max_position_notional(os.environ.get("FINAI_PAPER_MAX_POSITION_NOTIONAL"))
+        _paper_ledger = PaperTradingLedger(db_path, max_order_notional=order_limit, max_position_notional=position_limit)
     return _paper_ledger
 
 
@@ -858,6 +859,9 @@ def capabilities() -> dict[str, Any]:
             "currency": "INR",
             "enforced": resolve_max_order_notional(os.environ.get("FINAI_PAPER_MAX_ORDER_NOTIONAL")) is not None,
             "default_max_order_notional": str(DEFAULT_MAX_ORDER_NOTIONAL),
-            "scope": "per-order gross notional, buys and sells; fees excluded",
+            "max_position_notional": format_limit(resolve_max_position_notional(os.environ.get("FINAI_PAPER_MAX_POSITION_NOTIONAL"))),
+            "position_limit_enforced": resolve_max_position_notional(os.environ.get("FINAI_PAPER_MAX_POSITION_NOTIONAL")) is not None,
+            "default_max_position_notional": str(DEFAULT_MAX_POSITION_NOTIONAL),
+            "scope": "per-order and per-symbol gross notional; position cap is checked on BUY at the entered fill price",
         },
     }
