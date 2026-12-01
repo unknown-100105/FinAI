@@ -94,33 +94,55 @@ def _numeric_coverage(claim_numbers, evidence_numbers) -> tuple[str, bool]:
     return ("AMBIGUOUS" if ambiguous else "MATCH"), bool(evidence_numbers)
 
 
+def _sentences(text: str) -> list[str]:
+    pieces = re.split(r"(?<=[.!?])\\s+|[\\r\\n]+", text)
+    return [piece.strip() for piece in pieces if piece.strip()] or [text]
+
+
+def _check_sentence(claim_tokens, claim_numbers, claim_negations, sentence):
+    source_tokens = _tokens(sentence)
+    lexical = (len(claim_tokens & source_tokens) / len(claim_tokens)) if claim_tokens else 0.0
+    numeric_status, source_has_numbers = _numeric_coverage(claim_numbers, _number_values(sentence))
+    negation_conflict = bool(claim_negations) != bool(source_tokens & _NEGATION)
+    if claim_numbers:
+        if numeric_status == "MATCH" and (not claim_tokens or lexical >= 0.6) and not negation_conflict:
+            verdict = "SUPPORTED"
+        elif numeric_status == "MISMATCH" and source_has_numbers and lexical >= 0.6:
+            verdict = "CONTRADICTED"
+        elif negation_conflict and lexical >= 0.6:
+            verdict = "CONTRADICTED"
+        else:
+            verdict = "INSUFFICIENT"
+    elif len(claim_tokens) >= 3 and lexical >= 0.8 and not negation_conflict:
+        verdict = "SUPPORTED"
+    elif negation_conflict and lexical >= 0.6:
+        verdict = "CONTRADICTED"
+    else:
+        verdict = "INSUFFICIENT"
+    return verdict, lexical
+
+
 def check_claims(claims: list[str], evidence: list[dict[str, Any]]) -> dict[str, Any]:
-    """Evaluate claims against each supplied evidence record without external I/O."""
+    """Evaluate claims against sentence-scoped evidence; no network or model calls."""
     output = []
     for claim in claims:
         claim_tokens = _tokens(claim)
         claim_numbers = _number_values(claim)
-        claim_negations = _tokens(claim) & _NEGATION
+        claim_negations = claim_tokens & _NEGATION
         per_record = []
         for record in evidence:
             source = str(record.get("excerpt") or record.get("content") or "")
-            source_tokens = _tokens(source)
-            lexical = (len(claim_tokens & source_tokens) / len(claim_tokens)) if claim_tokens else 0.0
-            numeric_status, source_has_numbers = _numeric_coverage(claim_numbers, _number_values(source))
-            source_negations = source_tokens & _NEGATION
-            negation_conflict = bool(claim_negations) != bool(source_negations)
-            if claim_numbers:
-                if numeric_status == "MATCH" and (not claim_tokens or lexical >= 0.6) and not negation_conflict:
-                    verdict = "SUPPORTED"
-                elif numeric_status == "MISMATCH" and source_has_numbers and lexical >= 0.6:
-                    verdict = "CONTRADICTED"
-                elif negation_conflict and lexical >= 0.6:
-                    verdict = "CONTRADICTED"
-                else:
-                    verdict = "INSUFFICIENT"
-            elif len(claim_tokens) >= 3 and lexical >= 0.8 and not negation_conflict:
+            checks = [
+                (sentence, *_check_sentence(claim_tokens, claim_numbers, claim_negations, sentence))
+                for sentence in _sentences(source)
+            ]
+            supported = [sentence for sentence, verdict, _ in checks if verdict == "SUPPORTED"]
+            contradicted = [sentence for sentence, verdict, _ in checks if verdict == "CONTRADICTED"]
+            if supported and contradicted:
+                verdict = "CONFLICTING"
+            elif supported:
                 verdict = "SUPPORTED"
-            elif negation_conflict and lexical >= 0.6:
+            elif contradicted:
                 verdict = "CONTRADICTED"
             else:
                 verdict = "INSUFFICIENT"
@@ -129,28 +151,32 @@ def check_claims(claims: list[str], evidence: list[dict[str, Any]]) -> dict[str,
                 "source_title": record["source_title"],
                 "source_uri": record["source_uri"],
                 "verdict": verdict,
-                "lexical_coverage": round(lexical, 4),
+                "lexical_coverage": round(max((score for _, _, score in checks), default=0.0), 4),
+                "supporting_excerpts": supported[:3],
+                "contradicting_excerpts": contradicted[:3],
             })
         statuses = {item["verdict"] for item in per_record}
-        if "SUPPORTED" in statuses and "CONTRADICTED" in statuses:
+        has_support = bool(statuses & {"SUPPORTED", "CONFLICTING"})
+        has_contradiction = bool(statuses & {"CONTRADICTED", "CONFLICTING"})
+        if has_support and has_contradiction:
             overall = "CONFLICTING"
-        elif "SUPPORTED" in statuses:
+        elif has_support:
             overall = "SUPPORTED"
-        elif "CONTRADICTED" in statuses:
+        elif has_contradiction:
             overall = "CONTRADICTED"
         else:
             overall = "INSUFFICIENT"
         output.append({
             "claim": claim,
             "verdict": overall,
-            "supporting_evidence": [item for item in per_record if item["verdict"] == "SUPPORTED"],
-            "contradicting_evidence": [item for item in per_record if item["verdict"] == "CONTRADICTED"],
+            "supporting_evidence": [item for item in per_record if item["verdict"] in {"SUPPORTED", "CONFLICTING"}],
+            "contradicting_evidence": [item for item in per_record if item["verdict"] in {"CONTRADICTED", "CONFLICTING"}],
             "evidence_checks": per_record,
         })
     return {
         "status": "CHECKED",
         "claims": output,
-        "method": "lexical coverage, numeric value and explicit-unit matching",
+        "method": "sentence-scoped lexical coverage, numeric value/unit matching and simple negation",
         "disclaimer": (
             "Research heuristic, not natural-language entailment or factual verification. "
             "Lexical overlap may mislead; absence of a match is not proof that a claim is false. "
