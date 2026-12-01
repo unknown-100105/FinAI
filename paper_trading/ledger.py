@@ -228,6 +228,11 @@ class PaperTradingLedger:
             if control is None or not bool(control["enabled"]):
                 pause_reason = (control["reason"] if control is not None else None) or "Resume order entry to place new orders."
                 raise PaperTradingPausedError(f"Paper trading is paused. {pause_reason}")
+            if self.max_order_notional is not None and gross > self.max_order_notional:
+                raise LedgerError(
+                    f"Order gross notional {gross:,.2f} INR exceeds configured per-order limit "
+                    f"{self.max_order_notional:,.2f} INR. Change FINAI_PAPER_MAX_ORDER_NOTIONAL to adjust; set it to 0 to disable."
+                )
             account = con.execute("SELECT cash_balance FROM paper_account WHERE account_id=1").fetchone()
             if account is None:
                 raise LedgerError("Paper account is not initialized.")
