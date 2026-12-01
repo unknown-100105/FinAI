@@ -66,3 +66,14 @@ source disagreement instead of hiding it. This is not semantic entailment or
 fact-checking, and it does not gate production chat. See
 [Local setup](docs/LOCAL_SETUP.md) for the endpoint and example payload.
 The research checker compares claims sentence-by-sentence and returns the specific matched and contradicting sentences. Mixed statements inside one source are reported as conflicting; the heuristic remains fallible.
+
+## RAG evidence freshness metadata
+
+Knowledge Search and local chat RAG now return a temporal assessment for each
+retrieved excerpt. The corpus `date` field is treated as **unverified metadata**:
+`date_verified` is always false. A default 180-day heuristic window labels
+items FRESH (at most half the window), AGING (within the full window), STALE
+(older than the window), FUTURE, or UNKNOWN. The linear freshness score is a
+heuristic—not trust, truth, or calibration. Missing seed dates remain UNKNOWN.
+The assessment is visible in Knowledge Search and chat source cards and **does
+not reorder or filter retrieval**. It does not infer legal validity periods.
