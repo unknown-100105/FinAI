@@ -78,6 +78,28 @@ class ConceptBottleneckTests(unittest.TestCase):
                 with self.assertRaises(ConceptAnalysisError):
                     analyze("budget", top_k=value)
 
+    def test_english_negation_marks_concept_and_suppresses_composition(self):
+        result = analyze("I do not have debt but interest cost")
+        debt = next(item for item in result["concepts"] if item["concept_id"] == "debt")
+        self.assertEqual(debt["polarity"], "negated")
+        rules = {item["rule_id"] for item in result["rule_inferences"]}
+        self.assertNotIn("borrowing_cost_review", rules)
+
+    def test_tamil_postposed_negation_is_detected(self):
+        result = analyze("எனக்கு கடன் இல்லை")
+        debt = next(item for item in result["concepts"] if item["concept_id"] == "debt")
+        self.assertEqual(debt["polarity"], "negated")
+
+    def test_hindi_postposed_negation_is_detected(self):
+        result = analyze("मुझे ऋण नहीं है")
+        debt = next(item for item in result["concepts"] if item["concept_id"] == "debt")
+        self.assertEqual(debt["polarity"], "negated")
+
+    def test_mixed_polarity_keeps_concept_active(self):
+        result = analyze("I have debt but no debt")
+        debt = next(item for item in result["concepts"] if item["concept_id"] == "debt")
+        self.assertEqual(debt["polarity"], "mixed")
+
     def test_multilingual_fixture_benchmark_meets_coverage_guard(self):
         report = run_fixture_benchmark()
         self.assertGreaterEqual(report["overall"]["multilingual"]["accuracy"], 0.95)
