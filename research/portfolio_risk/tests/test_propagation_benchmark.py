@@ -8,7 +8,9 @@ class PropagationBenchmarkTests(unittest.TestCase):
     def test_seeded_results_are_reproducible(self):
         first = run(cases=8, seed=7)
         second = run(cases=8, seed=7)
-        self.assertEqual(first, second)
+        # Runtime varies across calls; all seeded scenario metrics should match.
+        self.assertEqual({k: v for k, v in first.items() if k != "mean_runtime_ms"},
+                       {k: v for k, v in second.items() if k != "mean_runtime_ms"})
 
     def test_benchmark_reports_all_required_metrics(self):
         report = run(cases=12, seed=20261201)
