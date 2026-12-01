@@ -45,11 +45,11 @@ extra_origins = [
     for origin in __import__("os").environ.get("FINAI_ALLOWED_ORIGINS", "").split(",")
     if origin.strip()
 ]
+app.add_middleware(ImportBodyLimitMiddleware, limit=10 * 1024 * 1024)
 app.add_middleware(
     LocalRateLimitMiddleware,
     limit=configured_requests_per_minute(),
 )
-app.add_middleware(ImportBodyLimitMiddleware, limit=10 * 1024 * 1024)
 
 app.add_middleware(
     CORSMiddleware,
