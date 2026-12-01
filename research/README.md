@@ -51,3 +51,11 @@ The developer environment has previously been described as a Windows laptop with
 ## Production boundary
 
 Research modules must not write user accounts, place trades, move money, or change portfolio state. Experimental routing and model outputs are advisory/read-only until a separately reviewed production integration is approved.
+
+## Additional candidate — inverse portfolio stress sensitivity
+
+- Module: `research/portfolio_risk/reverse_stress.py`
+- Purpose: solve for a common market shock that reaches a user-defined portfolio loss target while holding sector, asset-class and holding shocks constant.
+- CLI: `python scripts/run_reverse_stress.py --input research/portfolio_risk/examples/target_loss_25.json`
+- Validation: forward/inverse round-trip tests plus fixed-seed ablation across market-only, market+sector, market+asset-class and all-shock-layer scenarios. CI enforces a maximum reconstruction error of 0.001 percentage points.
+- Status: **isolated research candidate; not a production API or forecast**. See `research/portfolio_risk/README.md` for method and limits.
