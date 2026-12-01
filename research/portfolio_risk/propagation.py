@@ -246,7 +246,7 @@ def _cli() -> int:
         print(json.dumps(result, indent=2))
         return 0
     except (OSError, json.JSONDecodeError, ValueError) as exc:
-        parser.exit(2, f"error: {exc}\\n")
+        parser.exit(2, f"error: {exc}\n")
 
 
 if __name__ == "__main__":
