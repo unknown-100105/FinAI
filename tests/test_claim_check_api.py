@@ -122,3 +122,29 @@ def test_response_discloses_method_and_limitations(monkeypatch):
     assert body["status"] == "CHECKED"
     assert "not natural-language entailment" in body["disclaimer"]
     assert body["unique_evidence_count"] == 1
+
+def test_duplicate_evidence_is_deduplicated(monkeypatch):
+    enable(monkeypatch)
+    source = record("Emergency funds protect against unexpected expenses.", "https://example.org/emergency")
+    response = client.post(PATH, json=payload(["Emergency funds protect against unexpected expenses."], source, dict(source)))
+    assert response.status_code == 200
+    body = response.json()
+    assert body["input_count"] == 2
+    assert body["unique_evidence_count"] == 1
+    assert len(body["claims"][0]["evidence_checks"]) == 1
+
+
+def test_conflicting_duplicate_metadata_is_rejected(monkeypatch):
+    enable(monkeypatch)
+    source = record("Emergency funds protect against unexpected expenses.", "https://example.org/emergency", "Original")
+    conflicting = dict(source, source_title="Different metadata")
+    response = client.post(PATH, json=payload(["Emergency funds protect against unexpected expenses."], source, conflicting))
+    assert response.status_code == 422
+    assert response.json()["detail"]["code"] == "INVALID_EVIDENCE"
+
+
+def test_blank_claim_is_rejected(monkeypatch):
+    enable(monkeypatch)
+    source = record("Evidence text.", "https://example.org/text")
+    response = client.post(PATH, json=payload(["  "], source))
+    assert response.status_code == 422
