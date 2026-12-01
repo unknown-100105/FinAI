@@ -835,6 +835,7 @@ def capabilities() -> dict[str, Any]:
     if os.environ.get("FINAI_ENABLE_PROVENANCE_RESEARCH", "").strip().lower() in {"1", "true", "yes"}:
         research_features.append("provenance_ranking")
         research_features.append("provenance_store")
+        research_features.append("claim_check")
     return {
         "offline": True,
         "api_keys_required_for_core": False,
