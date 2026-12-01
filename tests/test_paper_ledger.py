@@ -1,8 +1,32 @@
 from decimal import Decimal
 import pytest
-from paper_trading.ledger import LedgerError, PaperTradingLedger
+from paper_trading.ledger import LedgerError, PaperTradingLedger, IdempotencyConflictError
 
 
+
+
+def test_idempotency_replays_same_order_and_rejects_changed_payload(tmp_path):
+    path = tmp_path / "idempotency.sqlite3"
+    ledger = PaperTradingLedger(path, starting_cash=1000)
+    first = ledger.place_order("abc", "BUY", 2, 10, client_order_id="retry-001")
+    portfolio_after_first = ledger.portfolio()
+    duplicate = ledger.place_order("ABC", "BUY", 2, 10, client_order_id="retry-001")
+    assert duplicate["idempotency_replayed"] is True
+    assert duplicate["order_id"] == first["order_id"]
+    assert duplicate["cash_balance"] == first["cash_balance"]
+    assert ledger.portfolio() == portfolio_after_first
+    assert len(ledger.orders()) == 1
+    reopened = PaperTradingLedger(path)
+    assert reopened.place_order("ABC", "BUY", 2, 10, client_order_id="retry-001")["idempotency_replayed"] is True
+    with pytest.raises(IdempotencyConflictError, match="different order parameters"):
+        reopened.place_order("ABC", "BUY", 3, 10, client_order_id="retry-001")
+    assert len(reopened.orders()) == 1
+
+
+def test_client_order_id_validation(tmp_path):
+    ledger = PaperTradingLedger(tmp_path / "bad-id.sqlite3")
+    with pytest.raises(LedgerError, match="Client order id"):
+        ledger.place_order("ABC", "BUY", 1, 10, client_order_id="invalid id")
 def test_buy_updates_cash_average_cost_and_portfolio(tmp_path):
     ledger = PaperTradingLedger(tmp_path / "paper.sqlite3")
     order = ledger.place_order("abc", "BUY", 2, 100)
