@@ -66,3 +66,30 @@ is also executed through the CLI as an integration test.
   defaults, time dynamics, feedback, or changing weights are modeled.
 - Candidate is isolated under `research/portfolio_risk`; production behavior and
   existing portfolio APIs are unchanged pending review and broader benchmarks.
+
+
+## Directed stress-propagation research prototype
+
+A second isolated candidate propagates user-supplied direct shocks through a directed acyclic exposure graph. The graph is **assumed by the user**; this prototype does not discover causal edges or calibrate transmission values.
+
+
+Input example: `research/portfolio_risk/examples/dag_propagation.json`
+
+Run from the repository root:
+
+```bash
+python -m research.portfolio_risk.propagation --input research/portfolio_risk/examples/dag_propagation.json
+```
+
+Each node has an ID and baseline value. Each directed edge contains a transmission percentage (0–100). For each node in deterministic topological order, the final shock is the direct shock plus the sum of upstream final shocks multiplied by their edge transmission, clamped to -100%/+100%. Cycles, self-links, duplicate edges, unknown IDs, invalid percentages, and non-finite values are rejected. A trace lists every upstream contribution and clipping event. Nodes without incoming links receive only their direct shock.
+
+The model is currency-agnostic and deterministic. It is not a causal model, a probability forecast, a calibrated systemic-risk estimate, or an investment recommendation. Coefficients and graph structure are unvalidated user assumptions. It omits feedback loops, covariance, time, liquidity, defaults, behavioral responses, uncertainty, and calibration. Keep it research-only until validation against a meaningful real-world or expert-curated benchmark.
+
+
+### Reproducible direct-only vs propagation ablation
+
+```bash
+python -m research.portfolio_risk.propagation_benchmark --cases 200 --seed 20261201
+```
+
+The benchmark generates seeded synthetic DAGs and compares direct shocks with propagated shocks, reporting average direct and propagated loss, incremental loss, mean graph size, and observed runtime. These synthetic outcomes validate code behavior and illustrate the configured model only; they are not empirical risk performance.
