@@ -61,9 +61,11 @@ app.add_middleware(
 
 from app.models_api import router as models_router
 from app.system_api import router as system_router
+from app.research_portfolio_risk_api import router as research_portfolio_risk_router
 
 app.include_router(system_router)
 app.include_router(models_router)
+app.include_router(research_portfolio_risk_router)
 
 
 class EMIRequest(BaseModel):
@@ -665,6 +667,8 @@ def capabilities() -> dict[str, Any]:
     research_features = []
     if os.environ.get("FINAI_ENABLE_CONCEPT_BOTTLENECK", "").strip().lower() in {"1", "true", "yes"}:
         research_features.append("concept_bottleneck")
+    if os.environ.get("FINAI_ENABLE_DAG_STRESS_PROPAGATION", "").strip().lower() in {"1", "true", "yes"}:
+        research_features.append("dag_stress_propagation")
     return {
         "offline": True,
         "api_keys_required_for_core": False,
