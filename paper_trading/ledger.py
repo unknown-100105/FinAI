@@ -48,11 +48,18 @@ def _decimal(value: Any, label: str) -> Decimal:
 class PaperTradingLedger:
     """SQLite-backed simulator with cash, position-cost and order history."""
 
-    def __init__(self, db_path: str | Path, starting_cash: Any = DEFAULT_STARTING_CASH):
+    def __init__(self, db_path: str | Path, starting_cash: Any = DEFAULT_STARTING_CASH, max_order_notional: Any = DEFAULT_MAX_ORDER_NOTIONAL):
         self.db_path = Path(db_path)
         self.starting_cash = _money(_decimal(starting_cash, "Starting cash"))
         if self.starting_cash <= 0:
             raise LedgerError("Starting cash must be greater than zero.")
+        if max_order_notional is None:
+            self.max_order_notional = None
+        else:
+            limit = _money(_decimal(max_order_notional, "Maximum order notional"))
+            if limit < 0:
+                raise LedgerError("Maximum order notional cannot be negative.")
+            self.max_order_notional = limit if limit > 0 else None
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
