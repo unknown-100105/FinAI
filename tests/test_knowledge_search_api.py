@@ -38,6 +38,16 @@ def test_knowledge_search_returns_evidence_and_fallback_metadata(monkeypatch):
     assert body["retrieval_method"] == "lexical_rrf"
     assert body["evidence_count"] == 1
     assert body["documents"][0]["url"] == "https://example.org/finance/sip"
+    provenance = body["documents"][0]["provenance"]
+    assert provenance["evidence_id"].startswith("ev_")
+    assert len(provenance["content_sha256"]) == 64
+    assert provenance["content_sha256"] == __import__("hashlib").sha256(
+        body["documents"][0]["text"].encode("utf-8")
+    ).hexdigest()
+    assert provenance["source_uri"] == "https://example.org/finance/sip"
+    assert provenance["external_source_verified"] is False
+    assert provenance["identity_method"] == "sha256_source_uri_and_content"
+    assert "not independently verified" in provenance["disclaimer"]
     assert "lexical-only fallback" in body["retrieval_warning"]
 
 
@@ -73,3 +83,31 @@ def test_knowledge_search_reports_missing_optional_dependencies(monkeypatch):
     )
     assert response.status_code == 503
     assert response.json()["detail"]["code"] == "RAG_UNAVAILABLE"
+
+
+def test_knowledge_search_omits_provenance_for_non_https_source(monkeypatch):
+    class UnsafeSourceRetriever:
+        def retrieve(self, query, top_k=5):
+            return [
+                SimpleNamespace(
+                    document_id=43,
+                    title="Fixture",
+                    source="local seed",
+                    date="",
+                    url="http://example.org/finance/sip",
+                    text="An excerpt with an HTTP-only source.",
+                    lexical_score=0.4,
+                    semantic_score=None,
+                    fused_score=1 / 61,
+                    retrieval_method="lexical_rrf",
+                    retrieval_warning=None,
+                )
+            ]
+
+    monkeypatch.setattr(main, "_get_knowledge_retriever", lambda: UnsafeSourceRetriever())
+    response = TestClient(main.app).post(
+        "/api/v1/knowledge/search",
+        json={"query": "SIP returns", "top_k": 3},
+    )
+    assert response.status_code == 200
+    assert response.json()["documents"][0]["provenance"] is None
