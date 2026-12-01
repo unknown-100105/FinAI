@@ -47,3 +47,40 @@ python -m unittest discover -s research/stair/tests -v
 ```
 
 The schema is isolated from production FinAI routing and retrieval.
+
+
+## Added keyless ToC-aware lexical baseline
+
+To test whether ancestor context helps without downloading or training a model, this
+research package now includes a small lexical retriever in
+\`research/stair/retriever.py\`. It scores only validated leaf targets and
+supports two ablation modes:
+
+- \`title\`: scores the leaf title only.
+- \`context\`: weighted BM25-style scoring of the leaf title, ancestor titles,
+  and content excerpt. The weights are explicit, fixed constants—not learned.
+
+This is a **baseline for structure-aware retrieval**, not the STAIR paper's
+generative retriever. It does not train a DSI/NCM/LLM model, generate synthetic
+queries, or use constrained neural decoding. It is deliberately CPU/keyless and
+can serve as a retrieval adapter while a paper-faithful implementation is
+deferred.
+
+Run the six-query fixture benchmark:
+
+\`\`\`bash
+python -m research.stair.benchmark
+\`\`\`
+
+The benchmark reports Recall@1, Recall@3, MRR, and runtime for title-only versus
+context-aware retrieval. The fixture is hand-authored and tiny; it is a contract
+test and illustration, not an external benchmark or evidence of generalized
+retrieval improvement. CI runs it alongside unit tests.
+
+## Reproduction decision
+
+**DEFER** paper-faithful STAIR training/retrieval until an appropriate structured
+corpus, stable train/dev/test splits, query generation resources, model
+checkpoints/training budget, and SearchTome-compatible evaluation are available.
+Keep the lexical candidate isolated; do not route production RAG to it based on
+this tiny fixture.
