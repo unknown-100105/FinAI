@@ -62,11 +62,40 @@ def _normalize(text: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
 
 
-def _find_alias(text: str, alias: str) -> bool:
+def _alias_occurrences(text: str, alias: str) -> list[tuple[int, int]]:
+    """Find alias spans; native-script aliases use substring matching."""
     if any(ord(char) > 127 for char in alias):
-        return alias in text
+        spans = []
+        cursor = 0
+        while True:
+            start = text.find(alias, cursor)
+            if start < 0:
+                return spans
+            end = start + len(alias)
+            spans.append((start, end))
+            cursor = end
     pattern = rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])"
-    return re.search(pattern, text) is not None
+    return [match.span() for match in re.finditer(pattern, text)]
+
+
+def _is_negated(text: str, start: int, end: int, language: str) -> bool:
+    """Conservative local-scope negation heuristic for English/Tamil/Hindi."""
+    prefix = text[max(0, start - 80):start]
+    suffix = text[end:min(len(text), end + 80)]
+    if language == "en":
+        markers = r"(?:do not|does not|did not|is not|are not|was not|were not|don't|doesn't|didn't|isn't|aren't|wasn't|weren't|can't|cannot|won't|wouldn't|never|no|without)"
+        return re.search(rf"\\b{markers}\\b(?:\\s+[\\w']+){{0,3}}\\s*$", prefix) is not None
+    if language == "ta":
+        markers = r"(?:இல்லை|வேண்டாம்|முடியாது|அல்ல)"
+        before = re.search(rf"{markers}(?:\\s+[^\\s]+){{0,3}}\\s*$", prefix) is not None
+        after = re.search(rf"^\\s*(?:[^\\s]+\\s+){{0,3}}{markers}", suffix) is not None
+        return before or after
+    if language == "hi":
+        markers = r"(?:नहीं|मत|बिना)"
+        before = re.search(rf"{markers}(?:\\s+[^\\s]+){{0,3}}\\s*$", prefix) is not None
+        after = re.search(rf"^\\s*(?:[^\\s]+\\s+){{0,3}}{markers}", suffix) is not None
+        return before or after
+    return False
 
 
 def _rule_inferences(concept_ids: set[str]) -> list[dict[str, Any]]:
@@ -110,26 +139,34 @@ def analyze(text: str, *, mode: str = "multilingual", top_k: int = 8) -> dict[st
             if mode == "english" and lang != "en":
                 continue
             normalized_phrase = _normalize(phrase)
-            if _find_alias(normalized, normalized_phrase):
-                matched.append({"language": lang, "phrase": phrase})
+            for start, end in _alias_occurrences(normalized, normalized_phrase):
+                polarity = "negated" if _is_negated(normalized, start, end, lang) else "affirmed"
+                matched.append({"language": lang, "phrase": phrase, "polarity": polarity})
         if matched:
             matched = sorted(matched, key=lambda item: (-len(item["phrase"]), item["language"], item["phrase"]))
             score = min(0.99, 0.45 + 0.08 * (len(matched) - 1) + 0.01 * min(2, len(matched[0]["phrase"]) // 16))
+            polarities = {term["polarity"] for term in matched}
+            concept_polarity = "mixed" if len(polarities) > 1 else next(iter(polarities))
             matches.append({
                 "concept_id": concept.concept_id,
                 "label": concept.label,
                 "category": concept.category,
                 "confidence_score": round(score, 3),
+                "polarity": concept_polarity,
                 "matched_terms": matched,
             })
     matches.sort(key=lambda item: (-item["confidence_score"], -len(item["matched_terms"]), -len(item["matched_terms"][0]["phrase"]), item["concept_id"]))
     selected = matches[:top_k]
-    selected_ids = {item["concept_id"] for item in selected}
+    active_ids = {
+        item["concept_id"] for item in selected
+        if item["polarity"] != "negated"
+    }
     return {
         "model": "lexicon_concept_bottleneck_candidate",
         "mode": mode,
         "concepts": selected,
-        "rule_inferences": _rule_inferences(selected_ids),
+        "rule_inferences": _rule_inferences(active_ids),
+        "polarity_semantics": "local negation scope heuristic; mixed matches retain an active concept; not a general grammar",
         "confidence_semantics": "heuristic match score, not a probability or calibrated confidence",
         "limitations": [
             "Lexicon-based extraction cannot reliably interpret negation, sarcasm, implied concepts, or unseen vocabulary.",
