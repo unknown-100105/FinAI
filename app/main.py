@@ -854,7 +854,7 @@ def capabilities() -> dict[str, Any]:
         "api_keys_required_for_core": False,
         "live_market_data": False,
         "banking_connectors": False,
-        "features": ["chat_offline", "emi_calculator", "sip_projection", "compound_interest", "portfolio_analysis", "paper_trading_simulation", "finance_study_hub", "budget_planner"],
+        "features": ["chat_offline", "emi_calculator", "sip_projection", "compound_interest", "portfolio_analysis", "paper_trading_simulation", "finance_study_hub", "budget_planner", "trading_intelligence"],
         "research_features": research_features,
         "paper_trading_limits": {
             "max_order_notional": format_limit(resolve_max_order_notional(os.environ.get("FINAI_PAPER_MAX_ORDER_NOTIONAL"))),
