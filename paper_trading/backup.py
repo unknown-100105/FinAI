@@ -1,0 +1,119 @@
+"""Validation for versioned paper-trading backup JSON."""
+from __future__ import annotations
+from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+import re
+from typing import Any
+
+MAX_ORDERS = 50000
+CENT = Decimal("0.01")
+STEP = Decimal("0.00000001")
+SYMBOL_RE = re.compile(r"^[A-Z0-9._-]{1,16}$")
+
+
+class BackupValidationError(ValueError):
+    """Backup has unsupported, malformed, or inconsistent values."""
+
+
+def _decimal(value: Any, label: str) -> Decimal:
+    if isinstance(value, bool):
+        raise BackupValidationError(f"{label} must be numeric.")
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, ValueError, TypeError):
+        raise BackupValidationError(f"{label} must be numeric.") from None
+    if not result.is_finite() or abs(result) > Decimal("1000000000000000"):
+        raise BackupValidationError(f"{label} is out of bounds.")
+    return result
+
+
+def _money(value: Decimal) -> Decimal:
+    return value.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def validate_backup(data: Any) -> dict[str, Any]:
+    """Validate schema, fill arithmetic, dates and derived account fields."""
+    if not isinstance(data, dict) or data.get("format") != "finai.paper-trading-backup":
+        raise BackupValidationError("Unrecognized backup format.")
+    if type(data.get("schema_version")) is not int or data["schema_version"] != 1:
+        raise BackupValidationError("Unsupported backup schema version.")
+    account = data.get("account")
+    if not isinstance(account, dict) or account.get("mode") != "PAPER_TRADING":
+        raise BackupValidationError("Missing or unsupported paper account.")
+    cash = _decimal(account.get("cash_balance"), "Cash")
+    if cash < 0 or cash != _money(cash):
+        raise BackupValidationError("Cash must be non-negative and cent-rounded.")
+    orders = data.get("order_history")
+    if not isinstance(orders, list) or len(orders) > MAX_ORDERS:
+        raise BackupValidationError(f"Order history is limited to {MAX_ORDERS}.")
+    if type(data.get("order_count")) is not int or data["order_count"] != len(orders):
+        raise BackupValidationError("Order count mismatch.")
+    last_id, last_dt, flow = 0, None, Decimal("0.00")
+    clean_orders = []
+    for raw in orders:
+        if not isinstance(raw, dict):
+            raise BackupValidationError("Order entry must be an object.")
+        oid = raw.get("order_id")
+        if type(oid) is not int or oid <= last_id or oid > 2147483647:
+            raise BackupValidationError("Order IDs must be positive and increasing.")
+        last_id = oid
+        symbol, side, stamp = raw.get("symbol"), raw.get("side"), raw.get("created_at")
+        if not isinstance(symbol, str) or not SYMBOL_RE.fullmatch(symbol) or symbol != symbol.upper():
+            raise BackupValidationError(f"Order {oid} symbol invalid.")
+        if side not in ("BUY", "SELL") or not isinstance(stamp, str) or len(stamp) > 64:
+            raise BackupValidationError(f"Order {oid} side or timestamp invalid.")
+        try:
+            dt = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        except ValueError:
+            raise BackupValidationError(f"Order {oid} timestamp invalid.") from None
+        if dt.tzinfo is None or dt.utcoffset() is None:
+            raise BackupValidationError(f"Order {oid} timestamp requires timezone.")
+        dt = dt.astimezone(timezone.utc)
+        if last_dt and dt < last_dt:
+            raise BackupValidationError("Order timestamps must be chronological.")
+        last_dt = dt
+        qty, price = _decimal(raw.get("quantity"), "Quantity"), _decimal(raw.get("price"), "Price")
+        gross, fee, realized = (_decimal(raw.get(k), k) for k in ("gross_value", "fees", "realized_pl"))
+        if qty <= 0 or qty > Decimal("1000000000") or qty != qty.quantize(STEP):
+            raise BackupValidationError(f"Order {oid} quantity invalid.")
+        if price <= 0 or price != _money(price) or gross != _money(qty * price):
+            raise BackupValidationError(f"Order {oid} gross arithmetic invalid.")
+        if fee < 0 or fee != _money(fee) or fee > _money(gross * Decimal("0.02")) or realized != _money(realized):
+            raise BackupValidationError(f"Order {oid} fee or realized P/L invalid.")
+        clean_orders.append({"order_id": oid, "created_at": stamp, "symbol": symbol, "side": side,
+            "quantity": str(qty), "price": str(price), "gross_value": str(gross),
+            "fees": str(fee), "realized_pl": str(realized)})
+        flow += (gross - fee) if side == "SELL" else -(gross + fee)
+    starting_cash = _money(cash - flow)
+    if starting_cash <= 0:
+        raise BackupValidationError("Inferred starting cash must be positive.")
+    if account.get("starting_cash") is not None and _decimal(account["starting_cash"], "Starting cash") != starting_cash:
+        raise BackupValidationError("Starting cash does not reconcile with order history.")
+    positions = account.get("positions")
+    if not isinstance(positions, list) or len(positions) > 1000:
+        raise BackupValidationError("Position list invalid.")
+    clean_positions, market, basis, unreal = [], Decimal("0.00"), Decimal("0.00"), Decimal("0.00")
+    seen = set()
+    for position in positions:
+        if not isinstance(position, dict):
+            raise BackupValidationError("Position entry must be an object.")
+        symbol = position.get("symbol")
+        if not isinstance(symbol, str) or not SYMBOL_RE.fullmatch(symbol) or symbol != symbol.upper() or symbol in seen:
+            raise BackupValidationError("Position symbol invalid or duplicated.")
+        seen.add(symbol)
+        qty, avg, last = (_decimal(position.get(k), k) for k in ("quantity", "average_cost", "last_simulated_price"))
+        if qty <= 0 or qty != qty.quantize(STEP) or avg <= 0 or last <= 0:
+            raise BackupValidationError(f"Position {symbol} has invalid values.")
+        mv, cb = _money(qty * last), _money(qty * avg)
+        upl = _money(mv - cb)
+        if any(_decimal(position.get(k), k) != v for k, v in (("market_value", mv), ("cost_basis", cb), ("unrealized_pl", upl))):
+            raise BackupValidationError(f"Position {symbol} valuation mismatch.")
+        market, basis, unreal = market + mv, basis + cb, unreal + upl
+        clean_positions.append({"symbol": symbol, "quantity": str(qty), "average_cost": str(avg),
+            "last_simulated_price": str(last), "market_value": str(mv), "cost_basis": str(cb), "unrealized_pl": str(upl)})
+    expected = {"total_market_value": _money(market), "equity": _money(cash + market),
+        "total_cost_basis": _money(basis), "total_unrealized_pl": _money(unreal)}
+    for key, value in expected.items():
+        if _decimal(account.get(key), key) != value:
+            raise BackupValidationError(f"Account {key} does not reconcile.")
+    return {"starting_cash": starting_cash, "cash_balance": cash, "positions": clean_positions, "orders": clean_orders}
