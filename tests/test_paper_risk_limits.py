@@ -83,6 +83,15 @@ def test_api_enforces_configured_cap_and_reports_control_status(tmp_path, monkey
     assert len(ledger.orders(200)) == 1
 
 
+def test_singleton_reads_environment_limit_and_database_path(tmp_path, monkeypatch):
+    monkeypatch.setenv("FINAI_PAPER_DB", str(tmp_path / "env-paper.sqlite3"))
+    monkeypatch.setenv("FINAI_PAPER_MAX_ORDER_NOTIONAL", "2500.5")
+    monkeypatch.setattr(main, "_paper_ledger", None)
+    ledger = main.get_paper_ledger()
+    assert ledger.max_order_notional == Decimal("2500.50")
+    assert ledger.control_status()["limit_enabled"] is True
+
+
 def test_system_capabilities_report_limit_configuration(monkeypatch):
     monkeypatch.delenv("FINAI_PAPER_MAX_ORDER_NOTIONAL", raising=False)
     defaults = main.capabilities()["paper_trading_limits"]
