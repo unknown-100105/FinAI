@@ -95,6 +95,8 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+export type StressTestPosition = {name:string;sector:string|null;asset_class:string|null;baseline_value:number;applied_shock_percent:number;stressed_value:number;change:number;gross_loss_contribution_percent:number};
+export type StressTestResult = {status:"ANALYZED";scenario_name:string;market_shock_percent:number;baseline_total_value:number;stressed_total_value:number;net_change:number;net_change_percent:number;gross_losses:number;gross_gains:number;positions:StressTestPosition[];xai:Record<string,unknown>;disclaimer:string};
 export const api = {
   health: () => request<{status: string; mode: string; version: string}>("/health"),
   knowledgeSearch: (payload: {query: string; top_k?: number}) => request<KnowledgeSearchResponse>("/api/v1/knowledge/search", payload),
@@ -104,6 +106,7 @@ export const api = {
   compound: (payload: {principal: number; annual_rate: number; years: number; compounding_frequency: number}) => request<APIResponse>("/api/v1/finance/compound-interest", payload),
   budget: (payload: {monthly_income: number; monthly_savings_goal?: number; monthly_expenses: Record<string, number>}) => request<{status: string; result: BudgetResult; disclaimer: string}>("/api/v1/finance/budget", payload),
   portfolio: (payload: {assets: Array<{name: string; quantity: number; current_price: number; cost_basis?: number}>; periodic_returns?: number[]}) => request<APIResponse>("/api/v1/portfolio/analyze", payload),
+  stressPortfolio: (payload: {scenario_name:string;assets:Array<{name:string;quantity:number;current_price:number;sector?:string;asset_class?:string}>;market_shock_percent?:number;sector_shocks?:Record<string,number>;asset_class_shocks?:Record<string,number>;holding_shocks?:Record<string,number>}) => request<StressTestResult>("/api/v1/portfolio/stress-test", payload),
   paperPortfolio: () => request<PaperPortfolio>("/api/v1/paper-trading/portfolio"),
   paperOrders: () => request<{orders: PaperOrder[]}>("/api/v1/paper-trading/orders"),
   paperStatistics: () => request<PaperStatistics>("/api/v1/paper-trading/summary"),

@@ -122,6 +122,25 @@ class PortfolioRequest(BaseModel):
     periods_per_year: int = Field(default=252, gt=0, le=366)
 
 
+class StressTestAsset(BaseModel):
+    model_config = {"extra": "forbid"}
+    name: str = Field(min_length=1, max_length=80)
+    quantity: FiniteFloat = Field(ge=0, le=1_000_000_000)
+    current_price: FiniteFloat = Field(ge=0, le=1_000_000_000)
+    sector: Optional[str] = Field(default=None, max_length=80)
+    asset_class: Optional[str] = Field(default=None, max_length=80)
+
+
+class PortfolioStressRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    scenario_name: str = Field(min_length=1, max_length=80)
+    assets: list[StressTestAsset] = Field(min_length=1, max_length=100)
+    market_shock_percent: FiniteFloat = Field(default=0, ge=-100, le=100)
+    sector_shocks: dict[str, FiniteFloat] = Field(default_factory=dict)
+    asset_class_shocks: dict[str, FiniteFloat] = Field(default_factory=dict)
+    holding_shocks: dict[str, FiniteFloat] = Field(default_factory=dict)
+
+
 class PaperOrderRequest(BaseModel):
     symbol: str = Field(min_length=1, max_length=16)
     side: Literal["BUY", "SELL"]
@@ -402,6 +421,23 @@ def analyze_portfolio(payload: PortfolioRequest) -> dict[str, Any]:
         },
         "disclaimer": DISCLAIMER,
     }
+
+
+@app.post("/api/v1/portfolio/stress-test")
+def stress_test_portfolio(payload: PortfolioStressRequest) -> dict[str, Any]:
+    from portfolio.stress_test import run_stress_test
+    try:
+        result = run_stress_test(
+            assets=[asset.model_dump() for asset in payload.assets],
+            scenario_name=payload.scenario_name,
+            market_shock_percent=payload.market_shock_percent,
+            sector_shocks=payload.sector_shocks,
+            asset_class_shocks=payload.asset_class_shocks,
+            holding_shocks=payload.holding_shocks,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return {"status": "ANALYZED", **result, "disclaimer": DISCLAIMER}
 
 
 @app.get("/api/v1/paper-trading/portfolio")
