@@ -25,6 +25,7 @@ Quick launch on Windows 11: run `powershell -ExecutionPolicy Bypass -File .\scri
 - Paper trading: `GET /api/v1/paper-trading/portfolio`, `GET/POST /api/v1/paper-trading/orders`, `POST /api/v1/paper-trading/reset`; statistics: `GET /api/v1/paper-trading/summary`; export: `GET /api/v1/paper-trading/export`; confirmed restore: `POST /api/v1/paper-trading/import`
 - Catalogs: `GET /api/v1/resources`, `/api/v1/compliance/catalog`
 - Knowledge search: `POST /api/v1/knowledge/search` (local RAG, lexical fallback)
+- Knowledge Search returns an ephemeral SHA-256 evidence identity for safe HTTPS-backed excerpts; source authenticity is not independently verified and ledger persistence is opt-in.
 
 ## Safety and limitations
 This is a demo and educational application. Calculator results depend on the supplied
