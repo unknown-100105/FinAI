@@ -178,3 +178,9 @@ def test_currency_codes_after_amount_are_compared(monkeypatch):
     response = client.post(PATH, json=payload(["The account value is 10000 INR."], source))
     assert response.status_code == 200
     assert response.json()["claims"][0]["verdict"] == "CONTRADICTED"
+
+def test_claim_text_length_is_bounded(monkeypatch):
+    enable(monkeypatch)
+    source = record("Evidence text.", "https://example.org/length")
+    response = client.post(PATH, json=payload(["x" * 501], source))
+    assert response.status_code == 422
