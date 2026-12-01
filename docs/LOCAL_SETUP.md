@@ -110,6 +110,32 @@ This is informational only and never executes orders. Fees, taxes, slippage,
 liquidity, lot sizes and cash reserve constraints are excluded. Cash is a holding
 only when entered. Rounding can leave minor buy/sell differences.
 
+## Target-weight rebalancing planner
+
+The Portfolio workspace includes a keyless rebalancing planner. Enter target weights
+for each unique holding (case-insensitive) and calculate target market values,
+weight drift, indicative BUY/SELL/HOLD directions, trade notionals and fractional
+units rounded to 8 decimals. Targets must cover all unique holdings and sum to
+100% (tolerance 0.0001 percentage points).
+
+API: `POST /api/v1/portfolio/rebalance-plan`
+
+Example request:
+
+```json
+{
+  "assets": [
+    {"name": "Alpha", "quantity": 5, "current_price": 100},
+    {"name": "Beta", "quantity": 5, "current_price": 100}
+  ],
+  "target_weights": {"Alpha": 75, "Beta": 25}
+}
+```
+
+This is informational only and never executes orders. Fees, taxes, slippage,
+liquidity, lot sizes and cash reserve constraints are excluded. Cash is a holding
+only when entered. Rounding can leave minor buy/sell differences.
+
 ## Portfolio allocation and diversification report
 
 The existing `POST /api/v1/portfolio/analyze` endpoint now also returns an
