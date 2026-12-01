@@ -76,7 +76,7 @@ def _rule_inferences(concept_ids: set[str]) -> list[dict[str, Any]]:
         ("risk_horizon_alignment", {"investing", "risk_tolerance", "investment_horizon"}, "Investment, risk preference, and time horizon are all mentioned; assess them together rather than in isolation.", ("investing", "risk_tolerance", "investment_horizon")),
         ("digital_payment_safety", {"fraud_prevention", "payment_security"}, "Fraud and payment safety concepts co-occur; use verified payment channels and never disclose authentication codes.", ("fraud_prevention", "payment_security")),
         ("investment_tax_awareness", {"investing", "tax"}, "Investment and tax concepts co-occur; verify current instrument-specific rules from official sources.", ("investing", "tax")),
-        ("budget_savings_alignment", {"budgeting", "savings"}, "Budgeting and savings are both mentioned; compare the savings target with actual cash flow.", ("budgeting", "savings)),
+        ("budget_savings_alignment", {"budgeting", "savings"}, "Budgeting and savings are both mentioned; compare the savings target with actual cash flow.", ("budgeting", "savings")),
     )
     output = []
     for rule_id, required, explanation, supports in rules:
