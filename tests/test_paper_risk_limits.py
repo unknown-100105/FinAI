@@ -26,6 +26,8 @@ def test_limit_parser_default_zero_disable_and_rounding():
 def test_limit_parser_rejects_invalid_or_sub_paise_values(raw):
     with pytest.raises(ValueError):
         resolve_max_order_notional(raw)
+    with pytest.raises(ValueError):
+        resolve_max_position_notional(raw)
 
 
 def test_ledger_enforces_gross_limit_at_boundary_without_mutation(tmp_path):
