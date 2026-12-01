@@ -389,3 +389,47 @@ def test_retrieve_falls_back_to_lexical_when_semantic_model_fails(tmp_path):
     assert results
     assert results[0].retrieval_method == "lexical_rrf"
     assert all("RuntimeError" in result.retrieval_warning for result in results)
+
+from datetime import datetime, timezone
+
+
+def test_retrieval_temporal_metadata_is_advisory_and_does_not_reorder(tmp_path):
+    db_path = build_test_database(tmp_path)
+    index_path, ids_path = build_test_faiss(tmp_path)
+    retriever = HybridRetriever(
+        db_path=db_path,
+        faiss_index_path=index_path,
+        document_ids_path=ids_path,
+        embedding_adapter=FakeEmbeddingAdapter(),
+    )
+    baseline = retriever.retrieve("loan interest", top_k=3, candidate_k=3)
+    dated = retriever.retrieve(
+        "loan interest",
+        top_k=3,
+        candidate_k=3,
+        as_of=datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc),
+    )
+    assert [item.document_id for item in dated] == [item.document_id for item in baseline]
+    document = next(item for item in dated if item.document_id == 1)
+    assert document.temporal["freshness_state"] == "STALE"
+    assert document.temporal["age_days"] == 335
+    assert document.temporal["date_verified"] is False
+    assert document.temporal["validity_state"] == "UNSPECIFIED"
+    assert document.temporal["warnings"]
+    assert document.temporal["freshness_window_days"] == 180
+
+
+def test_retrieval_rejects_naive_as_of_datetime(tmp_path):
+    from datetime import datetime
+
+    db_path = build_test_database(tmp_path)
+    retriever = HybridRetriever(
+        db_path=db_path,
+        faiss_index_path=tmp_path / "missing.faiss",
+        document_ids_path=tmp_path / "missing.npy",
+        embedding_adapter=None,
+    )
+    import pytest
+
+    with pytest.raises(ValueError, match="timezone-aware"):
+        retriever.retrieve("loan", as_of=datetime(2026, 12, 2, 12))
