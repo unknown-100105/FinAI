@@ -138,3 +138,14 @@ available in the provenance research panel. It is keyless, does not fetch source
 and does not alter claim-check verdicts or production retrieval. The score is a
 heuristic, not a truth or trust probability; submitted dates require independent
 review.
+
+## Retrieval integration: corpus freshness
+
+Hybrid RAG and the Knowledge Search/chat paths now attach a `temporal` object
+derived from each document's `date` metadata. The default 180-day window is
+review-only: FRESH (<= half the window), AGING (<= full window), STALE,
+FUTURE, or UNKNOWN. It also includes a linear decay score, date-source label,
+unverified flag, and warnings. Seed documents with blank dates stay UNKNOWN.
+No retrieval ranking/filtering change is made; this status is not legal validity,
+source authenticity, or factual correctness. See the main README and
+`docs/LOCAL_SETUP.md` for UI and test instructions.
