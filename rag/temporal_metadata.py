@@ -46,7 +46,7 @@ def assess_document_temporal(
 
     state = result["freshness_state"]
     warnings: list[str] = []
-    if state == "UNKNOWN':
+    if state == "UNKNOWN":
         warnings.append("Document date is missing; freshness cannot be assessed.")
     elif state == "FUTURE":
         warnings.append("Document date is in the future; verify the corpus metadata.")
