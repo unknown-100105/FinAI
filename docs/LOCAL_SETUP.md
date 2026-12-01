@@ -341,3 +341,26 @@ $env:FINAI_ENABLE_PROVENANCE_RESEARCH = "1"
 Restart the backend. Check `GET /api/v1/system/capabilities` for `provenance_ranking`. Submit `POST /api/v1/research/provenance/rank` with records containing source content, HTTPS URL, title, timezone-aware retrieval timestamp, optional assumed reliability (0–1), optional exact excerpt, and evidence kind. The request is capped at 128 KiB; up to 20 records and 5,000 content characters per record are allowed. See `research/knowledge_substrate/README.md` for a sample payload and tests.
 
 
+
+## Experimental persistent evidence ledger
+
+The evidence-provenance research feature can store submitted source text in a
+local SQLite database. It is disabled by default; enable it before starting the
+backend:
+
+```powershell
+$env:FINAI_ENABLE_PROVENANCE_RESEARCH = "1"
+# Optional custom database path
+$env:FINAI_PROVENANCE_DB_PATH = ".\data\research_provenance.sqlite3"
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Endpoints:
+- `POST /api/v1/research/provenance/store` — store a batch (1–20 records); identical records are idempotent.
+- `GET /api/v1/research/provenance/records?q=keyword&limit=20` — search saved records.
+- `GET /api/v1/research/provenance/records/{evidence_id}` — view full stored text and metadata.
+
+Default storage is `data/research_provenance.sqlite3` (ignored by Git). Override
+with `FINAI_PROVENANCE_DB_PATH`. Content is plaintext; do not submit secrets,
+account details, or sensitive documents. A hash verifies integrity, not source
+accuracy. This experiment is not connected to production RAG or financial decisions.

@@ -186,6 +186,32 @@ export type ProvenanceRankPayload = {
   now?: string;
   freshness_window_days?: number;
 };
+export type ProvenanceStoreResponse = {
+  status: "STORED" | "EXISTS";
+  input_count: number;
+  unique_count: number;
+  stored_count: number;
+  duplicates_removed: number;
+  records: ProvenanceEvidenceRecord[];
+  storage: string;
+  disclaimer: string;
+};
+export type ProvenanceStoredListResponse = {
+  status: "LISTED";
+  query: string;
+  count: number;
+  limit: number;
+  freshness_window_days: number;
+  records: Array<{record: ProvenanceEvidenceRecord; score: number}>;
+  disclaimer: string;
+};
+export type ProvenanceStoredDetailResponse = {
+  status: "FOUND";
+  record: ProvenanceEvidenceRecord;
+  content: string;
+  freshness_score: number;
+  disclaimer: string;
+};
 export type SystemCapabilities = {
   offline: boolean;
   api_keys_required_for_core: boolean;
@@ -210,6 +236,10 @@ export const api = {
   knowledgeSearch: (payload: {query: string; top_k?: number}) => request<KnowledgeSearchResponse>("/api/v1/knowledge/search", payload),
   conceptResearch: (payload: {text: string; mode?: "english"|"multilingual"; top_k?: number}) => request<ConceptResearchResponse>("/api/v1/research/concepts", payload),
   provenanceRank: (payload: ProvenanceRankPayload) => request<ProvenanceRankResponse>("/api/v1/research/provenance/rank", payload),
+  provenanceStore: (payload: ProvenanceRankPayload) => request<ProvenanceStoreResponse>("/api/v1/research/provenance/store", payload),
+  provenanceRecords: (query = "", limit = 20) => request<ProvenanceStoredListResponse>(`/api/v1/research/provenance/records?q=${encodeURIComponent(query)}&limit=${limit}`),
+  provenanceRecord: (evidenceId: string) => request<ProvenanceStoredDetailResponse>(`/api/v1/research/provenance/records/${encodeURIComponent(evidenceId)}`),
+
   chat: (text: string, language = "English") => request<APIResponse>("/api/v1/chat", {text, language}),
   emi: (payload: {principal: number; annual_rate: number; tenure_months: number}) => request<APIResponse>("/api/v1/finance/emi", payload),
   sip: (payload: {monthly_investment: number; annual_return: number; years: number}) => request<APIResponse>("/api/v1/finance/sip", payload),

@@ -208,9 +208,7 @@ def score_freshness(record: EvidenceRecord, *, now: datetime | str, freshness_wi
     if isinstance(freshness_window_days, bool) or not isinstance(freshness_window_days, (int, float)) or not math.isfinite(freshness_window_days) or freshness_window_days <= 0:
         raise ValueError("freshness_window_days must be finite and positive.")
     record.validate_metadata(now=now)
-    age_days = (_utc_datetime(now, field="now") - _utc_datetime(record.retrieved_at, field="retrieved_at")).total_seconds() / 86_400
-    if age_days < 0:
-        raise ValueError("evidence cannot be future-dated relative to now.")
+    age_days = max(0.0, (_utc_datetime(now, field="now") - _utc_datetime(record.retrieved_at, field="retrieved_at")).total_seconds() / 86_400)
     freshness = max(0.0, 1.0 - age_days / freshness_window_days)
     return round(record.reliability * freshness, 12)
 

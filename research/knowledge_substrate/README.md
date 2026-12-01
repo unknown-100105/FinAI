@@ -63,7 +63,7 @@ not retrieval-quality claims.
 
 ## Limitations and next integration gate
 
-- In-memory only; no database migration or durable store.
+- Opt-in local SQLite persistence is available through the research API; it is not connected to production RAG.
 - Does not resolve conflicts across sources or detect duplicate claims.
 - Reliability values are user-supplied; no domain-based trust calibration.
 - No retrieval adapters or production citations are modified.
@@ -79,7 +79,7 @@ The in-memory ranking candidate is exposed through a research-only API, disabled
 - Capability is advertised as `provenance_ranking` only when enabled.
 - Input accepts up to 20 records; content is capped at 5,000 characters per record and the request body is capped at 128 KiB before buffering.
 - Records are created from submitted content and source metadata. Duplicate content/source pairs deduplicate; conflicting metadata for the same content-derived ID is rejected.
-- The API ranks records but does not fetch URLs, verify external claims, persist records, or connect to the production RAG pipeline.
+- The rank endpoint does not fetch URLs, verify external claims, or persist records. Separate store/search/detail endpoints provide local SQLite persistence but remain disconnected from the production RAG pipeline.
 
 Example request:
 

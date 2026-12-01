@@ -61,7 +61,7 @@ export default function ProvenanceResearchPanel() {
 
   async function run(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (!enabled || busy) return;
     setError("");
     setResult(null);
     let payload: ProvenanceRankPayload;
@@ -103,7 +103,7 @@ export default function ProvenanceResearchPanel() {
       </label>
       <div className="provenance-actions">
         <span className="muted">Maximum 128 KiB · Up to 20 evidence records</span>
-        <button className="primary-button" type="submit" disabled={busy||!payloadText.trim()}>{busy?"Ranking…":"Rank evidence"}</button>
+        {enabled&&<button className="primary-button" type="submit" disabled={busy||!payloadText.trim()}>{busy?"Ranking…":"Rank evidence"}</button>}
       </div>
     </form>
     {error&&<div className="error-banner">{error}</div>}

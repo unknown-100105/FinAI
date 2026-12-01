@@ -683,6 +683,7 @@ def capabilities() -> dict[str, Any]:
         research_features.append("cyclic_stress_propagation")
     if os.environ.get("FINAI_ENABLE_PROVENANCE_RESEARCH", "").strip().lower() in {"1", "true", "yes"}:
         research_features.append("provenance_ranking")
+        research_features.append("provenance_store")
     return {
         "offline": True,
         "api_keys_required_for_core": False,

@@ -5,6 +5,7 @@ import json
 from typing import Any, Callable
 
 PROVENANCE_RESEARCH_PATH = "/api/v1/research/provenance/rank"
+PROVENANCE_RESEARCH_PATHS = frozenset({PROVENANCE_RESEARCH_PATH, "/api/v1/research/provenance/store"})
 DEFAULT_PROVENANCE_BODY_LIMIT = 128 * 1024
 
 
@@ -21,7 +22,7 @@ class ProvenanceResearchBodyLimitMiddleware:
         if (
             scope.get("type") != "http"
             or scope.get("method", "").upper() != "POST"
-            or scope.get("path") != PROVENANCE_RESEARCH_PATH
+            or scope.get("path") not in PROVENANCE_RESEARCH_PATHS
         ):
             await self.app(scope, receive, send)
             return

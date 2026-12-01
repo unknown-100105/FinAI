@@ -56,6 +56,15 @@ def test_bounded_body_replayed_to_application():
     assert consumed == 1
 
 
+def test_store_route_enforces_declared_body_limit():
+    response, consumed = run_middleware(
+        scope(path="/api/v1/research/provenance/store", headers=[(b"content-length", b"9")]),
+        [],
+    )
+    assert response[0]["status"] == 413
+    assert consumed == 0
+
+
 def test_non_target_route_passes_through_unchanged():
     original = {"type": "http.request", "body": b"", "more_body": False}
     response, consumed = run_middleware(scope(path="/api/v1/chat"), [original])
