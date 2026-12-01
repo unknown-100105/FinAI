@@ -84,19 +84,18 @@ def _is_negated(text: str, start: int, end: int, language: str) -> bool:
     suffix = text[end:min(len(text), end + 80)]
     if language == "en":
         markers = r"(?:do not|does not|did not|is not|are not|was not|were not|don't|doesn't|didn't|isn't|aren't|wasn't|weren't|can't|cannot|won't|wouldn't|never|no|without)"
-        return re.search(rf"\\b{markers}\\b(?:\\s+[\\w']+){{0,3}}\\s*$", prefix) is not None
+        return re.search(rf"\b{markers}\b(?:\s+[\w']+){{0,3}}\s*$", prefix) is not None
     if language == "ta":
         markers = r"(?:இல்லை|வேண்டாம்|முடியாது|அல்ல)"
-        before = re.search(rf"{markers}(?:\\s+[^\\s]+){{0,3}}\\s*$", prefix) is not None
-        after = re.search(rf"^\\s*(?:[^\\s]+\\s+){{0,3}}{markers}", suffix) is not None
+        before = re.search(rf"{markers}(?:\s+[^\s]+){{0,3}}\s*$", prefix) is not None
+        after = re.search(rf"^\s*(?:[^\s]+\s+){{0,3}}{markers}", suffix) is not None
         return before or after
     if language == "hi":
         markers = r"(?:नहीं|मत|बिना)"
-        before = re.search(rf"{markers}(?:\\s+[^\\s]+){{0,3}}\\s*$", prefix) is not None
-        after = re.search(rf"^\\s*(?:[^\\s]+\\s+){{0,3}}{markers}", suffix) is not None
+        before = re.search(rf"{markers}(?:\s+[^\s]+){{0,3}}\s*$", prefix) is not None
+        after = re.search(rf"^\s*(?:[^\s]+\s+){{0,3}}{markers}", suffix) is not None
         return before or after
     return False
-
 
 def _rule_inferences(concept_ids: set[str]) -> list[dict[str, Any]]:
     rules = (
