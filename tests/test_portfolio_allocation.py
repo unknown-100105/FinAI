@@ -92,3 +92,27 @@ def test_allocation_grouping_is_deterministic():
     result = analyze_allocations(sample())
     assert result["sector_allocation"] == analyze_allocations(sample())["sector_allocation"]
     assert result["asset_class_allocation"] == analyze_allocations(sample())["asset_class_allocation"]
+
+from fastapi.testclient import TestClient
+from app.main import app
+
+client = TestClient(app)
+
+
+def test_portfolio_analysis_api_includes_allocation_report():
+    response = client.post("/api/v1/portfolio/analyze", json={"assets": sample()})
+    assert response.status_code == 200
+    report = response.json()["allocation"]
+    assert report["sector_hhi_10000"] == 4600
+    assert report["sector_classification_coverage_percent"] == 90
+    assert report["asset_class_classification_coverage_percent"] == 100
+    assert report["xai"]["method"]
+
+
+def test_portfolio_analysis_api_rejects_conflicting_duplicate_labels():
+    response = client.post("/api/v1/portfolio/analyze", json={"assets": [
+        {"name": "ABC", "quantity": 1, "current_price": 10, "sector": "Technology"},
+        {"name": "abc", "quantity": 1, "current_price": 10, "sector": "Bank"},
+    ]})
+    assert response.status_code == 422
+    assert "conflicting" in response.json()["detail"]
