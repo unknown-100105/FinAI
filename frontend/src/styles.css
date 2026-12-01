@@ -51,3 +51,9 @@
 .paper-control-copy small{display:block;margin-top:5px;color:var(--muted);font-size:11px}
 .paper-control-banner button{flex-shrink:0}
 @media(max-width:620px){.paper-control-banner{align-items:flex-start;flex-direction:column}.paper-control-banner button{width:100%}}
+
+.chat-source-freshness{font-size:9px;font-weight:700;letter-spacing:.04em;color:var(--muted)}
+.chat-source-freshness.state-fresh{color:var(--accent)}
+.chat-source-freshness.state-aging{color:var(--blue)}
+.chat-source-freshness.state-stale,.chat-source-freshness.state-future{color:var(--danger)}
+.chat-source-warning{color:var(--muted);line-height:1.4}
