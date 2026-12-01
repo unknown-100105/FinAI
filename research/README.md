@@ -75,3 +75,8 @@ Research modules must not write user accounts, place trades, move money, or chan
 - Implemented a CPU/keyless ToC-aware lexical baseline at `research/stair/retriever.py` with title-only and title+ancestor+excerpt scoring modes.
 - Added a tiny hand-authored six-query benchmark comparing Recall@1, Recall@3 and MRR; CI executes it.
 - This is a retrieval baseline, not paper-faithful STAIR. The actual paper's synthetic-query training and ToC-conditioned generative leaf selection with valid-target constraints are deferred pending an appropriate corpus, split, model/training budget and external benchmark. The six-query fixture is not evidence of generalized improvement.
+
+
+## Next-Concept Modeling (NCM) feasibility
+
+NCM is now documented as a separate architecture candidate at `research/ncm/README.md`. The term is explicitly resolved to **Next-Concept Modeling** (hierarchical residual VQ codes generated coarse-to-fine), not a human-readable concept bottleneck. Upstream task checkpoints are not financial models. Decision: defer provider integration until a finance-trained checkpoint, reproducible training/evaluation and target-device memory profiling exist. No NCM weights or GPU dependencies are added to the keyless default.
