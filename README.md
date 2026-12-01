@@ -37,3 +37,6 @@ Core backend code remains under `app/`, finance calculations under
 `finance_engine/`, portfolio logic under `portfolio/`, and the research lab under
 `research/`. This completion branch is intended for review and local testing;
 it does not merge into `main`.
+
+## Optional research API
+The multilingual concept bottleneck candidate is isolated and disabled by default. To enable its local API, set `FINAI_ENABLE_CONCEPT_BOTTLENECK=1` before launching the backend. It exposes `POST /api/v1/research/concepts` with English-only or selected Tamil/Hindi lexicon modes. This is a heuristic concept extractor—not NCM, a trained semantic model, or personalized financial advice. See [research/concepts](research/concepts/README.md) and [local setup](docs/LOCAL_SETUP.md).
