@@ -50,3 +50,11 @@ enable `POST /api/v1/research/portfolio-risk/cyclic/propagate`. It supports
 assumed cyclic exposure graphs and returns a convergence trace. It is not causal
 discovery, calibrated systemic risk, or a forecast. Full request examples and
 constraints are documented in [Local setup](docs/LOCAL_SETUP.md).
+## Optional research API: claim-to-evidence check
+
+The provenance research API includes a keyless claim-check baseline, disabled by
+`FINAI_ENABLE_PROVENANCE_RESEARCH=1`. It checks lexical coverage, explicit
+numeric values/units and simple negation against submitted excerpts, and reports
+source disagreement instead of hiding it. This is not semantic entailment or
+fact-checking, and it does not gate production chat. See
+[Local setup](docs/LOCAL_SETUP.md) for the endpoint and example payload.
