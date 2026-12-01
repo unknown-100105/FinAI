@@ -45,10 +45,13 @@ python -m research.portfolio_risk.benchmark --cases 200 --seed 20261201
 
 The deterministic synthetic benchmark constructs forward-stress scenarios, derives
 their portfolio-loss targets, and checks that reverse solving recovers the
-original market shock within 0.001 percentage points. This is an inverse-consistency
-test, not a predictive-accuracy or performance benchmark.
+original market shock within 0.001 percentage points. It reports an ablation across
+four fixed-shock configurations: market only, market+sector, market+asset-class,
+and all layers (sector+asset-class+holding). It also reports solver wall-time
+observations; these are CI environment timings, not portable latency guarantees.
 
-CI runs unit tests and the fixed-seed 200-case consistency benchmark.
+CI runs unit tests and the fixed-seed 200-case ablation benchmark. A JSON fixture
+is also executed through the CLI as an integration test.
 
 ## Method and limitations
 
