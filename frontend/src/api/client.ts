@@ -110,6 +110,7 @@ export const api = {
   paperOrder: (payload: {symbol: string; side: "BUY"|"SELL"; quantity: number; price: number}) => request<{status: string; order: PaperOrder; portfolio: PaperPortfolio}>("/api/v1/paper-trading/orders", payload),
   paperReset: (confirm: boolean) => request<{status: string; cash_balance: string; message: string}>("/api/v1/paper-trading/reset", {confirm}),
   paperExportUrl: () => `${API_BASE}/api/v1/paper-trading/export`,
+  paperImport: (snapshot: unknown, confirm: boolean) => request<{status:string;order_count:number;starting_cash:string;cash_balance:string;message:string}>("/api/v1/paper-trading/import", {snapshot, confirm}),
 
 };
 
