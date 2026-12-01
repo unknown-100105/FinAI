@@ -669,6 +669,8 @@ def capabilities() -> dict[str, Any]:
         research_features.append("concept_bottleneck")
     if os.environ.get("FINAI_ENABLE_DAG_STRESS_PROPAGATION", "").strip().lower() in {"1", "true", "yes"}:
         research_features.append("dag_stress_propagation")
+    if os.environ.get("FINAI_ENABLE_REVERSE_STRESS", "").strip().lower() in {"1", "true", "yes"}:
+        research_features.append("reverse_stress")
     return {
         "offline": True,
         "api_keys_required_for_core": False,

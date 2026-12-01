@@ -239,3 +239,40 @@ This is a user-defined, bounded, linear DAG sensitivity prototype. It does not
 discover causal relationships, calibrate transmission coefficients, estimate
 probabilities, or predict financial contagion. It is not connected to production
 chat or investment decisions.
+
+
+## Optional reverse portfolio stress API
+
+The inverse-stress solver estimates the **market-wide shock required to reach a target portfolio loss**, while holding sector, asset-class, and holding-specific shocks fixed. It uses bounded bisection over the deterministic forward sensitivity engine; the target may be infeasible within the chosen shock bounds.
+
+
+Enable it for a local research session in PowerShell:
+
+
+```powershell
+$env:FINAI_ENABLE_REVERSE_STRESS = "1"
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+
+Endpoint: `POST /api/v1/portfolio/reverse-stress-test`. The feature is disabled by default (404 with `FEATURE_DISABLED`); when enabled, `/api/v1/system/capabilities` lists `reverse_stress` in `research_features`.
+
+
+Example request:
+
+```json
+{
+  "scenario_name": "Target 30 percent portfolio loss",
+  "target_loss_percent": 30,
+  "assets": [
+    {"name": "Equity", "quantity": 10, "current_price": 100, "sector": "Technology", "asset_class": "Equity"},
+    {"name": "Debt", "quantity": 5, "current_price": 200, "sector": "Fixed income", "asset_class": "Debt"}
+  ],
+  "sector_shocks": {"Technology": -10},
+  "holding_shocks": {"Equity": -5},
+  "market_shock_bounds": [-100, 100]
+}
+```
+
+
+The API returns the required market shock, target/achieved values, fixed shocks, solver method, assumptions and limitations. Invalid or unreachable targets return 422. The solver is a scenario sensitivity tool—not a forecast, VaR, calibrated causal model, or systemic-risk prediction. All inputs are hypothetical and user-supplied.

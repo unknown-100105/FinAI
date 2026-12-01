@@ -62,3 +62,23 @@ def test_reverse_stress_api_rejects_invalid_bounds_and_extra_fields():
     with patch.dict(os.environ, {"FINAI_ENABLE_REVERSE_STRESS": "1"}):
         response = client.post("/api/v1/portfolio/reverse-stress-test", json=request)
     assert response.status_code == 422
+
+
+def test_reverse_stress_capability_is_advertised_only_when_enabled():
+    with patch.dict(os.environ, {"FINAI_ENABLE_REVERSE_STRESS": "0"}):
+        features = client.get("/api/v1/system/capabilities").json()["research_features"]
+    assert "reverse_stress" not in features
+
+    with patch.dict(os.environ, {"FINAI_ENABLE_REVERSE_STRESS": "1"}):
+        features = client.get("/api/v1/system/capabilities").json()["research_features"]
+    assert "reverse_stress" in features
+
+
+def test_reverse_stress_capability_uses_documented_truthy_values():
+    with patch.dict(os.environ, {"FINAI_ENABLE_REVERSE_STRESS": "yes"}):
+        features = client.get("/api/v1/system/capabilities").json()["research_features"]
+    assert "reverse_stress" in features
+
+    with patch.dict(os.environ, {"FINAI_ENABLE_REVERSE_STRESS": "on"}):
+        features = client.get("/api/v1/system/capabilities").json()["research_features"]
+    assert "reverse_stress" not in features
