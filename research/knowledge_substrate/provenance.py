@@ -203,6 +203,50 @@ class EvidenceRecord:
         return record
 
 
+def create_evidence_identity(
+    *,
+    content: str,
+    source_uri: str,
+    source_title: str,
+    retrieved_at: datetime | str,
+    now: datetime | str | None = None,
+) -> dict[str, str | bool] | None:
+    """Create a lightweight citation identity for a safe HTTPS excerpt.
+
+    The identity is deterministic for canonical source URI + content hash.
+    It is not a digital signature, source-authenticity proof, or factual check.
+    Invalid/unsafe metadata returns None so retrieval can still be shown without
+    claiming an evidence identity.
+    """
+    if not isinstance(source_uri, str) or not source_uri.lower().startswith("https://"):
+        return None
+    if not isinstance(content, str) or not content.strip():
+        return None
+    title = source_title.strip() if isinstance(source_title, str) else ""
+    title = title[:MAX_TITLE_LENGTH] or "Retrieved excerpt"
+    try:
+        record = EvidenceRecord.create(
+            content=content,
+            source_uri=source_uri,
+            source_title=title,
+            retrieved_at=retrieved_at,
+            reliability=0.5,
+            evidence_kind="document",
+            now=now,
+        )
+    except (ValueError, TypeError, UnicodeError):
+        return None
+    return {
+        "evidence_id": record.evidence_id,
+        "content_sha256": record.content_sha256,
+        "retrieved_at": record.retrieved_at,
+        "source_uri": record.source_uri,
+        "identity_method": "sha256_source_uri_and_content",
+        "external_source_verified": False,
+        "disclaimer": "Content identity only; the external source and factual accuracy are not independently verified.",
+    }
+
+
 def score_freshness(record: EvidenceRecord, *, now: datetime | str, freshness_window_days: float = 180.0) -> float:
     """Reliability-weighted linear freshness score; transparent heuristic, not truth."""
     if isinstance(freshness_window_days, bool) or not isinstance(freshness_window_days, (int, float)) or not math.isfinite(freshness_window_days) or freshness_window_days <= 0:
