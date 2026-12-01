@@ -57,3 +57,8 @@ def test_api_rejects_unknown_sector_and_nonfinite_shock():
     bad=client.post("/api/v1/portfolio/stress-test",json={"scenario_name":"Drawdown","assets":sample(),"sector_shocks":{"unknown":-5}})
     nan=client.post("/api/v1/portfolio/stress-test",json={"scenario_name":"Drawdown","assets":sample(),"market_shock_percent":"NaN"})
     assert bad.status_code==422 and nan.status_code==422
+
+
+def test_direct_inputs_obey_api_numeric_bounds():
+    with pytest.raises(ValueError, match="at most"):
+        run_stress_test([{"name":"A","quantity":1,"current_price":1_000_000_001}],"bad")

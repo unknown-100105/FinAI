@@ -41,6 +41,7 @@ def run_stress_test(assets: list[dict[str,Any]], scenario_name: str, market_shoc
         name=name.strip(); nk=name.casefold(); names.add(nk)
         qty=_num(a.get("quantity"),f"assets[{i}].quantity"); price=_num(a.get("current_price"),f"assets[{i}].current_price")
         if qty<0 or price<0: raise ValueError("Quantity and current_price must be non-negative.")
+        if qty>Decimal("1000000000") or price>Decimal("1000000000"): raise ValueError("Quantity and current_price must be at most 1,000,000,000.")
         sector=a.get("sector"); cls=a.get("asset_class")
         for key,label in ((sector,"sector"),(cls,"asset_class")):
             if key is not None and (not isinstance(key,str) or len(key.strip())>MAX_NAME): raise ValueError(f"assets[{i}].{label} must be a string up to {MAX_NAME} characters.")
