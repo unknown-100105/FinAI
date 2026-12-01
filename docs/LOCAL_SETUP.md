@@ -458,3 +458,38 @@ Default storage is `data/research_provenance.sqlite3` (ignored by Git). Override
 with `FINAI_PROVENANCE_DB_PATH`. Content is plaintext; do not submit secrets,
 account details, or sensitive documents. A hash verifies integrity, not source
 accuracy. This experiment is not connected to production RAG or financial decisions.
+## Optional research: claim-to-evidence checking
+
+The provenance research module has a conservative, keyless claim-check candidate:
+
+- API: `POST /api/v1/research/provenance/check-claims`
+- Enable with `FINAI_ENABLE_PROVENANCE_RESEARCH=1`; disabled by default.
+- Submit up to 20 claims and 20 evidence records. Each record includes the source
+  text, HTTPS URI, title, retrieval timestamp, and optional exact excerpt. The
+  existing provenance validator rejects unsafe metadata and non-matching excerpts.
+- Verdicts: `SUPPORTED`, `CONTRADICTED`, `CONFLICTING` (different sources disagree),
+  and `INSUFFICIENT`. The method uses conservative lexical overlap, explicit
+  numeric/unit matching, and a basic negation check. Identical evidence is
+  deduplicated and conflicting duplicate metadata is rejected.
+- The checker is research-only: it does not fetch sources, persist evidence,
+  perform semantic entailment, or automatically gate RAG answers. A verdict is
+  not a factual guarantee; review the source and context. The endpoint shares
+  the provenance research 128 KiB request-body limit.
+
+Example request:
+
+```json
+{
+  "claims": ["The annual interest rate is 8.5%"],
+  "records": [
+    {
+      "content": "The annual interest rate is 8.5 percent for this loan.",
+      "source_uri": "https://example.org/rate",
+      "source_title": "Example rate reference",
+      "retrieved_at": "2026-12-01T12:00:00Z",
+      "reliability": 0.8,
+      "evidence_kind": "document"
+    }
+  ]
+}
+```
