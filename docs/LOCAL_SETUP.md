@@ -294,10 +294,13 @@ positive values must round to at least ₹0.01. Invalid configuration raises a
 clear error instead of silently removing the limit. Restart the backend after
 changing the environment variable because the ledger is cached for the process.
 
-The current limit is returned by the paper-trading control endpoint and shown in
-the Paper Trading workspace. This is an accidental-order guard for a simulator,
-not brokerage/exchange risk controls; it does not limit aggregate exposure,
-real-world trades, or market risk.
+The current per-order and per-symbol limits are returned by the paper-trading
+control endpoint and shown in the Paper Trading workspace. The default
+per-symbol cap is **₹250,000** in projected gross holdings value at the entered
+BUY fill price. Override it with `FINAI_PAPER_MAX_POSITION_NOTIONAL`; set it
+to `0` to disable. Both caps are checked by the ledger; the position limit
+blocks new BUYs that would exceed it but never blocks SELLs. It does not
+revalue holdings with live prices or provide broker risk controls.
 
 ## Paper-trading order-entry pause control
 
