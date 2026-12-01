@@ -37,6 +37,9 @@ def test_rag_capability_execution():
     assert result["rag"]["documents"][0]["document_id"] == 210522
     document = result["rag"]["documents"][0]
     assert document["url"] == "https://example.org/payment-data-guide"
+    assert document["temporal"]["freshness_state"] == "STALE"
+    assert document["temporal"]["date_verified"] is False
+    assert document["temporal"]["warnings"]
     provenance = document["provenance"]
     assert provenance["evidence_id"].startswith("ev_")
     assert provenance["content_sha256"] == hashlib.sha256(document["text"].encode()).hexdigest()
@@ -84,6 +87,7 @@ def test_rag_reports_lexical_only_fallback_without_claiming_hybrid():
     assert result["rag"]["retrieval_method"] == "lexical_rrf"
     assert "lexical-only fallback" in result["rag"]["retrieval_warning"]
     assert result["rag"]["documents"][0]["retrieval_method"] == "lexical_rrf"
+    assert result["rag"]["documents"][0]["temporal"]["freshness_state"] == "STALE"
 
 
 def test_orchestrator_rag_omits_identity_for_http_sources():
