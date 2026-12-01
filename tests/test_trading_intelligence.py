@@ -65,3 +65,12 @@ def test_status_disclaims_live_market_and_execution():
 def test_extra_request_fields_rejected():
  data=request();data["unexpected"]="no"
  assert client.post("/api/v1/trading-intelligence/analyze",json=data).status_code==422
+
+def test_position_cap_can_reduce_size_to_zero_and_abstain():
+ data=bars()
+ for row in data:
+  for key in ("open","high","low","close"):row[key]=row[key]*1000000
+ result=analyze_market(request(account_equity=.001,bars=data))
+ assert result["recommendation"]=="NO_TRADE"
+ assert "POSITION_SIZE_ZERO_AFTER_CAP" in result["no_trade_reasons"]
+ assert result["risk_sizing"] is None
