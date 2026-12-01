@@ -110,3 +110,12 @@ NCM is now documented as a separate architecture candidate at `research/ncm/READ
 - Test command: `python -m unittest discover -s research/knowledge_substrate/tests -v`; benchmark: `python -m research.knowledge_substrate.benchmark --cases 200 --seed 20261201`.
 - CI: `.github/workflows/research-knowledge-substrate.yml`.
 - Decision: **DEFER production integration** until durable storage, ingestion hooks, conflict resolution, provenance propagation through retrieved chunks and answer claims, source reliability calibration, and end-to-end evaluation are implemented.
+
+
+## Knowledge substrate provenance candidate (API opt-in)
+
+- Added dependency-free `research/knowledge_substrate` metadata, content digest verification, exact excerpt validation, deterministic IDs, in-memory ledger, and freshness/reliability scoring.
+- Optional research API: `POST /api/v1/research/provenance/rank`; flag `FINAI_ENABLE_PROVENANCE_RESEARCH=1`; advertised as `provenance_ranking` only while enabled.
+- Request guard: 128 KiB streamed body cap; 20 records max; 5,000 characters content per record.
+- Tests/benchmark are isolated and keyless. The endpoint does not fetch, fact-check, persist, or yet propagate provenance through production RAG answer claims.
+- Decision: **DEFER production RAG integration** pending durable storage, ingestion adapters, claim-level citation propagation, conflict resolution, source calibration, and end-to-end evaluation. Details: `research/knowledge_substrate/README.md`.
