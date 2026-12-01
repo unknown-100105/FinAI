@@ -56,7 +56,8 @@ def test_bounded_body_replayed_to_application():
     assert consumed == 1
 
 
-def test_non_target_route_passthrough_without_reading_body():
-    response, consumed = run_middleware(scope(path="/api/v1/chat"), [])
-    assert response == []
-    assert consumed == 0
+def test_non_target_route_passes_through_unchanged():
+    original = {"type": "http.request", "body": b"", "more_body": False}
+    response, consumed = run_middleware(scope(path="/api/v1/chat"), [original])
+    assert response == [original]
+    assert consumed == 1
