@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ExternalLink, ShieldCheck, Sparkles } from "lucide-react";
-import { api, type ProvenanceRankResponse } from "../api/client";
+import { api, type ProvenanceRankPayload, type ProvenanceRankResponse } from "../api/client";
 import "./ProvenanceResearchPanel.css";
 
 function examplePayload(): string {
@@ -64,11 +64,15 @@ export default function ProvenanceResearchPanel() {
     if (busy) return;
     setError("");
     setResult(null);
-    let payload: unknown;
+    let payload: ProvenanceRankPayload;
     try {
-      payload = JSON.parse(payloadText);
+      const parsed: unknown = JSON.parse(payloadText);
+      if (!parsed || typeof parsed !== "object" || !Array.isArray((parsed as {records?: unknown}).records)) {
+        throw new Error("Payload must contain a records array.");
+      }
+      payload = parsed as ProvenanceRankPayload;
     } catch {
-      setError("Enter valid JSON before running the experiment.");
+      setError("Enter valid JSON with a records array before running the experiment.");
       return;
     }
     setBusy(true);
