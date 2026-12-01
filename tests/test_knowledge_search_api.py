@@ -1,4 +1,5 @@
 import hashlib
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
@@ -39,6 +40,10 @@ def test_knowledge_search_returns_evidence_and_fallback_metadata(monkeypatch):
     assert body["retrieval_method"] == "lexical_rrf"
     assert body["evidence_count"] == 1
     assert body["documents"][0]["url"] == "https://example.org/finance/sip"
+    temporal = body["documents"][0]["temporal"]
+    assert temporal["freshness_state"] == "UNKNOWN"
+    assert temporal["date_verified"] is False
+    assert temporal["warnings"]
     provenance = body["documents"][0]["provenance"]
     assert provenance["evidence_id"].startswith("ev_")
     assert len(provenance["content_sha256"]) == 64
@@ -118,3 +123,53 @@ def test_knowledge_search_omits_provenance_for_non_https_source(monkeypatch):
     )
     assert response.status_code == 200
     assert response.json()["documents"][0]["provenance"] is None
+
+def test_knowledge_search_exposes_stale_and_fresh_date_metadata_without_reordering(monkeypatch):
+    recent_date = (datetime.now(timezone.utc) - timedelta(days=10)).date().isoformat()
+
+    class TemporalRetriever:
+        def retrieve(self, query, top_k=5):
+            return [
+                SimpleNamespace(
+                    document_id=100,
+                    title="Old reference",
+                    source="fixture",
+                    date="2000-01-01",
+                    url="https://example.org/old",
+                    text="Old reference text.",
+                    lexical_score=1.0,
+                    semantic_score=None,
+                    fused_score=0.02,
+                    retrieval_method="lexical_rrf",
+                    retrieval_warning=None,
+                    temporal=None,
+                ),
+                SimpleNamespace(
+                    document_id=101,
+                    title="Recent reference",
+                    source="fixture",
+                    date=recent_date,
+                    url="https://example.org/recent",
+                    text="Recent reference text.",
+                    lexical_score=0.5,
+                    semantic_score=None,
+                    fused_score=0.01,
+                    retrieval_method="lexical_rrf",
+                    retrieval_warning=None,
+                    temporal=None,
+                ),
+            ]
+
+    monkeypatch.setattr(main, "_get_knowledge_retriever", lambda: TemporalRetriever())
+    response = TestClient(main.app).post(
+        "/api/v1/knowledge/search",
+        json={"query": "finance reference", "top_k": 3},
+    )
+    assert response.status_code == 200
+    documents = response.json()["documents"]
+    assert [document["document_id"] for document in documents] == [100, 101]
+    assert documents[0]["temporal"]["freshness_state"] == "STALE"
+    assert documents[0]["temporal"]["warnings"]
+    assert documents[1]["temporal"]["freshness_state"] == "FRESH"
+    assert documents[1]["temporal"]["age_days"] == 10
+    assert all(document["temporal"]["date_verified"] is False for document in documents)
