@@ -74,3 +74,8 @@ def test_position_cap_can_reduce_size_to_zero_and_abstain():
  assert result["recommendation"]=="NO_TRADE"
  assert "POSITION_SIZE_ZERO_AFTER_CAP" in result["no_trade_reasons"]
  assert result["risk_sizing"] is None
+
+def test_futures_contract_size_and_margin_are_required():
+ result=analyze_market(request(asset_class="FUTURES"))
+ assert result["recommendation"]=="NO_TRADE"
+ assert "FUTURES_CONTRACT_METADATA_REQUIRED" in result["no_trade_reasons"]
