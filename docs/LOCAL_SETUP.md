@@ -319,3 +319,12 @@ coefficients. Cycles represent instantaneous feedback, not time-ordered contagio
 The model does not discover edges, calibrate coefficients, estimate uncertainty,
 or predict systemic risk. Keep it research-only. The feature appears in
 `GET /api/v1/system/capabilities` only when enabled.
+
+### Research API request-size guard
+
+The cyclic stress endpoint is also protected by a streamed **1 MiB request-body
+limit**. Requests with an oversized declared `Content-Length` are rejected before
+body reading; chunked requests are checked against the actual streamed bytes. The
+guard runs after the mutating-API rate limiter, so rejected oversized payloads
+do not bypass request throttling. This limit is separate from the 10 MiB
+paper-trading restore limit.
