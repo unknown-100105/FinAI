@@ -23,8 +23,8 @@ Prototype financial semantic IR/FSFR, role assignment, multilingual equivalence,
 ## Priority 3 — Knowledge architecture and retrieval
 Build an adapter-based evaluation harness for FTS5, FAISS, hybrid/RRF, hierarchy, STAIR (paper-faithful where possible), graph, ontology, temporal and exact lookup. Share provenance metadata and evaluate update/freshness behavior.
 
-## Priority 4 — Concept-based/NCM research
-First identify what NCM denotes in each candidate paper. Implement concept bottleneck, prototype and compositional alternatives as separate baselines; do not use a single acronym to collapse distinct architectures. Evaluate concept fidelity and task accuracy.
+## Priority 4 — Concept-based and Next-Concept Modeling (NCM) research
+Resolve acronyms and paper-specific definitions before implementation. Concept bottleneck/prototype/compositional methods are human-interpretable concept models; Next-Concept Modeling (NCM, arXiv 2610.14162) is coarse-to-fine text generation using hierarchical residual VQ codes. NCM's released checkpoints are task-specific and not financial; direct provider integration is deferred until a financial checkpoint, reproducible evaluation and target-device resource profile exist. See `research/ncm/README.md`. Evaluate concept fidelity and task accuracy for concept-based models separately from generation quality and latency for NCM.
 
 ## Priority 5 — Non-LLM reasoning alternatives
 Evaluate deterministic engines, symbolic rules, statistics, optimization, graph algorithms, causal models, simulations, temporal/SSM candidates and LLM synthesis by task. Avoid generic cross-task leaderboards.
