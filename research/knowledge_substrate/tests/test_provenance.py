@@ -102,7 +102,7 @@ class ProvenanceTests(unittest.TestCase):
 
     def test_ledger_deduplicates_identical_records_and_snapshots_stably(self):
         first = record()
-        ledger = EvidenceLedger([first, first])
+        ledger = EvidenceLedger([first, first], now=NOW)
         self.assertEqual(len(ledger), 1)
         self.assertEqual(ledger.get(first.evidence_id), first)
         self.assertEqual(ledger.snapshot(), [first.to_dict()])
@@ -112,7 +112,7 @@ class ProvenanceTests(unittest.TestCase):
         first = record(content="Same URL and content", title="Original title")
         conflicting = record(content="Same URL and content", title="Changed title")
         self.assertEqual(first.evidence_id, conflicting.evidence_id)
-        ledger = EvidenceLedger([first])
+        ledger = EvidenceLedger([first], now=NOW)
         with self.assertRaises(ValueError):
             ledger.add(conflicting)
 
