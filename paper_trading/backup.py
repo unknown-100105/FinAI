@@ -3,12 +3,16 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 import re
+import hashlib
+import json
 from typing import Any
 
 MAX_ORDERS = 50000
 CENT = Decimal("0.01")
 STEP = Decimal("0.00000001")
 SYMBOL_RE = re.compile(r"^[A-Z0-9._-]{1,16}$")
+CLIENT_ORDER_ID_RE = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 class BackupValidationError(ValueError):
@@ -31,11 +35,31 @@ def _money(value: Decimal) -> Decimal:
     return value.quantize(CENT, rounding=ROUND_HALF_UP)
 
 
+def valid_client_order_id(value: Any) -> bool:
+    return isinstance(value, str) and CLIENT_ORDER_ID_RE.fullmatch(value) is not None
+
+
+def order_request_fingerprint(symbol: str, side: str, quantity: Any, price: Any, fee_rate: Any) -> str:
+    """Canonical SHA-256 for normalized simulated-order inputs."""
+    qty = _decimal(quantity, "Quantity").quantize(STEP, rounding=ROUND_HALF_UP)
+    unit_price = _money(_decimal(price, "Price"))
+    rate = _decimal(fee_rate, "Fee rate")
+    canonical = {
+        "symbol": str(symbol).strip().upper(),
+        "side": str(side).strip().upper(),
+        "quantity": format(qty, "f"),
+        "price": format(unit_price, "f"),
+        "fee_rate": format(rate.normalize(), "f") if rate else "0",
+    }
+    return hashlib.sha256(json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
+
+
 def validate_backup(data: Any) -> dict[str, Any]:
     """Validate schema, fill arithmetic, dates and derived account fields."""
     if not isinstance(data, dict) or data.get("format") != "finai.paper-trading-backup":
         raise BackupValidationError("Unrecognized backup format.")
-    if type(data.get("schema_version")) is not int or data["schema_version"] != 1:
+    version = data.get("schema_version")
+    if type(version) is not int or version not in (1, 2):
         raise BackupValidationError("Unsupported backup schema version.")
     account = data.get("account")
     if not isinstance(account, dict) or account.get("mode") != "PAPER_TRADING":
@@ -50,6 +74,7 @@ def validate_backup(data: Any) -> dict[str, Any]:
         raise BackupValidationError("Order count mismatch.")
     last_id, last_dt, flow = 0, None, Decimal("0.00")
     clean_orders = []
+    seen_client_ids: set[str] = set
     for raw in orders:
         if not isinstance(raw, dict):
             raise BackupValidationError("Order entry must be an object.")
@@ -80,9 +105,37 @@ def validate_backup(data: Any) -> dict[str, Any]:
             raise BackupValidationError(f"Order {oid} gross arithmetic invalid.")
         if fee < 0 or fee != _money(fee) or fee > _money(gross * Decimal("0.02")) or realized != _money(realized):
             raise BackupValidationError(f"Order {oid} fee or realized P/L invalid.")
+        metadata: dict[str, Any] = {}
+        if version == 2:
+            client_order_id = raw.get("client_order_id")
+            request_hash = raw.get("request_hash")
+            fee_rate_raw = raw.get("fee_rate")
+            cash_after_raw = raw.get("cash_balance_after")
+            if client_order_id is None:
+                if any(value is not None for value in (request_hash, fee_rate_raw, cash_after_raw)):
+                    raise BackupValidationError(f"Order {oid} has incomplete idempotency metadata.")
+                metadata = {"client_order_id": None, "request_hash": None, "fee_rate": None, "cash_balance_after": None}
+            else:
+                if not valid_client_order_id(client_order_id) or client_order_id in seen_client_ids:
+                    raise BackupValidationError(f"Order {oid} client id is invalid or duplicated.")
+                seen_client_ids.add(client_order_id)
+                if not isinstance(request_hash, str) or not SHA256_RE.fullmatch(request_hash):
+                    raise BackupValidationError(f"Order {oid} request hash invalid.")
+                rate = _decimal(fee_rate_raw, "Fee rate")
+                if rate < 0 or rate > Decimal("0.02") or fee != _money(gross * rate):
+                    raise BackupValidationError(f"Order {oid} fee rate does not reconcile.")
+                cash_after = _decimal(cash_after_raw, "Cash after order")
+                if cash_after < 0 or cash_after != _money(cash_after):
+                    raise BackupValidationError(f"Order {oid} cash after order invalid.")
+                expected_hash = order_request_fingerprint(symbol, side, qty, price, rate)
+                if request_hash != expected_hash:
+                    raise BackupValidationError(f"Order {oid} request hash does not reconcile.")
+                metadata = {"client_order_id": client_order_id, "request_hash": request_hash,
+                    "fee_rate": format(rate.normalize(), "f") if rate else "0",
+                    "cash_balance_after": str(cash_after)}
         clean_orders.append({"order_id": oid, "created_at": stamp, "symbol": symbol, "side": side,
             "quantity": str(qty), "price": str(price), "gross_value": str(gross),
-            "fees": str(fee), "realized_pl": str(realized)})
+            "fees": str(fee), "realized_pl": str(realized), **metadata})
         flow += (gross - fee) if side == "SELL" else -(gross + fee)
     starting_cash = _money(cash - flow)
     if starting_cash <= 0:
@@ -115,6 +168,8 @@ def validate_backup(data: Any) -> dict[str, Any]:
                 raise BackupValidationError(f"Order {oid} realized P/L does not reconcile.")
             nq, na = hq - qty, avg if hq - qty > 0 else Decimal("0")
             replay_cash = _money(replay_cash + credit)
+        if order.get("cash_balance_after") is not None and replay_cash != Decimal(order["cash_balance_after"]):
+            raise BackupValidationError(f"Order {oid} cash after order does not reconcile with replay.")
         if nq > 0:
             replay[symbol] = {"qty": nq, "avg": na, "last": price}
         else:
@@ -145,4 +200,4 @@ def validate_backup(data: Any) -> dict[str, Any]:
     for key, value in expected.items():
         if _decimal(account.get(key), key) != value:
             raise BackupValidationError(f"Account {key} does not reconcile with replayed trades.")
-    return {"starting_cash": starting_cash, "cash_balance": cash, "positions": clean_positions, "orders": clean_orders}
+    return {"schema_version": version, "starting_cash": starting_cash, "cash_balance": cash, "positions": clean_positions, "orders": clean_orders}
