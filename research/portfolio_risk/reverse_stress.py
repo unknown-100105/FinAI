@@ -99,11 +99,11 @@ def reverse_stress_test(
     upper_value = value_at(upper)
     tolerance = Decimal("0.00000001")
     if target_value < lower_value - tolerance or target_value > upper_value + tolerance:
-        min_loss = (baseline - lower_value) / baseline * Decimal("100")
-        max_loss = (baseline - upper_value) / baseline * Decimal("100")
+        attainable_min_loss = (baseline - upper_value) / baseline * Decimal("100")
+        attainable_max_loss = (baseline - lower_value) / baseline * Decimal("100")
         raise ValueError(
             "Target loss is unreachable within the market shock bounds; "
-            f"attainable loss range is {min_loss:.4f}% to {max_loss:.4f}%."
+            f"attainable loss range is {attainable_min_loss:.4f}% to {attainable_max_loss:.4f}%."
         )
 
     if abs(target_value - lower_value) <= tolerance:
