@@ -379,9 +379,103 @@ def health() -> dict[str, str]:
     return {"status": "ok", "mode": "offline_demo", "version": APP_VERSION}
 
 
+def _get_chat_knowledge_retriever():
+    """Build a cached lexical-only retriever for chat; never auto-load embeddings."""
+    cached = getattr(app.state, "chat_knowledge_retriever", None)
+    if cached is not None:
+        return cached
+    from rag.hybrid_retriever import HybridRetriever
+
+    retriever = HybridRetriever(
+        db_path=os.environ.get("FINAI_RAG_DB_PATH", "data/rag/finai_rag.db"),
+        faiss_index_path=os.environ.get(
+            "FINAI_RAG_FAISS_INDEX_PATH",
+            "data/rag/embeddings/finai_rag.faiss",
+        ),
+        document_ids_path=os.environ.get(
+            "FINAI_RAG_DOCUMENT_IDS_PATH",
+            "data/rag/embeddings/document_ids.npy",
+        ),
+        embedding_adapter=None,
+    )
+    app.state.chat_knowledge_retriever = retriever
+    return retriever
+
+
+def _chat_with_local_rag_fallback(text: str, language: str, persona: str) -> dict[str, Any]:
+    """Return exact local excerpts when offline cards do not cover a general query."""
+    fallback = _offline_chat(text, language, persona)
+    if fallback.get("status") != "OFFLINE_FALLBACK":
+        return fallback
+    try:
+        documents = _get_chat_knowledge_retriever().retrieve(text, top_k=3)
+    except Exception:
+        return fallback
+    if not documents:
+        return fallback
+
+    retrieved_at = datetime.now(timezone.utc)
+    formatted: list[dict[str, Any]] = []
+    response_lines = [
+        "I found these excerpts in FinAI's local knowledge corpus. They are retrieved text, not a synthesized answer; please verify the sources."
+    ]
+    for index, doc in enumerate(documents, start=1):
+        excerpt = getattr(doc, "text", "")
+        if not isinstance(excerpt, str) or not excerpt.strip():
+            continue
+        title = getattr(doc, "title", "") or getattr(doc, "source", "") or "Retrieved excerpt"
+        title = title.strip()[:200] if isinstance(title, str) else "Retrieved excerpt"
+        raw_url = getattr(doc, "url", None)
+        source_url = raw_url if isinstance(raw_url, str) and raw_url.lower().startswith("https://") else None
+        provenance = _knowledge_evidence_provenance(doc, retrieved_at)
+        item = {
+            "document_id": getattr(doc, "document_id", None),
+            "title": title or "Retrieved excerpt",
+            "source": getattr(doc, "source", "") or "",
+            "date": getattr(doc, "date", "") or "",
+            "url": source_url,
+            "text": excerpt,
+            "lexical_score": getattr(doc, "lexical_score", None),
+            "semantic_score": getattr(doc, "semantic_score", None),
+            "fused_score": getattr(doc, "fused_score", 0.0),
+            "retrieval_method": getattr(doc, "retrieval_method", "lexical_rrf"),
+            "retrieval_warning": getattr(doc, "retrieval_warning", None),
+            "provenance": provenance,
+        }
+        formatted.append(item)
+        response_lines.append(f"\n\n[{index}] {item['title']}\n{excerpt[:1_200].strip()}")
+        if source_url:
+            response_lines.append(f"Source: {source_url}")
+        if provenance:
+            response_lines.append(f"Evidence ID: {provenance['evidence_id']} · SHA-256: {provenance['content_sha256']}")
+    if not formatted:
+        return fallback
+
+    method = formatted[0]["retrieval_method"]
+    warning = formatted[0]["retrieval_warning"]
+    return {
+        **fallback,
+        "status": "RAG_RETRIEVED",
+        "intent": "FINANCIAL_EDUCATION",
+        "source": "local_rag_excerpt",
+        "response": "".join(response_lines),
+        "result": None,
+        "rag": {
+            "query": text,
+            "retrieval_method": method,
+            "retrieval_warning": warning,
+            "evidence_count": len(formatted),
+            "documents": formatted,
+        },
+        "disclaimer": "Retrieved local corpus excerpts only. This is not a generated or personalized financial answer; verify sources and current rules.",
+    }
+
+
 @app.post("/api/v1/chat")
 def chat(payload: ChatRequest) -> dict[str, Any]:
-    return {"timestamp": datetime.now(timezone.utc).isoformat(), **_offline_chat(payload.text, payload.language, payload.persona)}
+    timestamp = datetime.now(timezone.utc).isoformat()
+    response = _chat_with_local_rag_fallback(payload.text, payload.language, payload.persona)
+    return {"timestamp": timestamp, **response}
 
 
 @app.post("/api/v1/finance/emi")
