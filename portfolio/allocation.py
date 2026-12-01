@@ -99,13 +99,14 @@ def analyze_allocations(assets: list[dict[str, Any]]) -> dict[str, Any]:
     total = sum((position["market_value"] for position in positions), Decimal("0"))
     for position in positions:
         weight = position["market_value"] / total * Decimal("100") if total else Decimal("0")
-        position["market_value"] = round(float(position["market_value"]), 2)
-        position["quantity"] = round(float(position["quantity"]), 8)
         position["weight_percent"] = round(float(weight), 4)
     positions.sort(key=lambda row: (-row["market_value"], row["name"].casefold()))
 
     sectors, sector_covered, sector_hhi = _group_rows(positions, "sector", total)
     classes, class_covered, class_hhi = _group_rows(positions, "asset_class", total)
+    for position in positions:
+        position["market_value"] = round(float(position["market_value"]), 2)
+        position["quantity"] = round(float(position["quantity"]), 8)
     coverage_sector = sector_covered / total * Decimal("100") if total else Decimal("0")
     coverage_class = class_covered / total * Decimal("100") if total else Decimal("0")
     largest = positions[0]["weight_percent"] if positions else 0.0
