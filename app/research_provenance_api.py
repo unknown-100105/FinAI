@@ -198,8 +198,8 @@ def check_provenance_claims(payload: ClaimCheckRequest) -> dict[str, Any]:
 
     reference = payload.now or datetime.now(timezone.utc)
     try:
-        if any(not claim.strip() for claim in payload.claims):
-            raise ValueError("claims must not be blank.")
+        if any(not claim.strip() or len(claim) > 500 for claim in payload.claims):
+            raise ValueError("claims must be non-blank and at most 500 characters.")
         records = _evidence_records(
             ProvenanceRankRequest(records=payload.records, now=reference),
             reference,
