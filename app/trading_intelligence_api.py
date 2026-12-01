@@ -1,0 +1,37 @@
+"""Keyless Trading Intelligence endpoints for caller-supplied candles."""
+from __future__ import annotations
+from typing import Literal
+from fastapi import APIRouter,HTTPException
+from pydantic import BaseModel,Field,FiniteFloat
+from trading_intelligence.engine import STRATEGIES,analyze_market
+router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
+class Candle(BaseModel):
+ model_config={"extra":"forbid"}
+ open:FiniteFloat=Field(gt=0,le=1e12)
+ high:FiniteFloat=Field(gt=0,le=1e12)
+ low:FiniteFloat=Field(gt=0,le=1e12)
+ close:FiniteFloat=Field(gt=0,le=1e12)
+ volume:FiniteFloat=Field(ge=0,le=1e18)
+ timestamp:str|None=Field(default=None,max_length=64)
+class AnalysisRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ asset_class:Literal["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"]="EQUITY"
+ timeframe:Literal["1m","5m","15m","1h","4h","1d","1w","1mo"]="1d"
+ source:Literal["user_provided","synthetic_demo"]="user_provided"
+ account_equity:FiniteFloat=Field(gt=0,le=1e12)
+ risk_percent:FiniteFloat=Field(gt=0,le=2)
+ max_position_percent:FiniteFloat=Field(gt=0,le=100)
+ transaction_cost_bps:FiniteFloat=Field(ge=0,le=5000)
+ slippage_bps:FiniteFloat=Field(ge=0,le=5000)
+ bars:list[Candle]=Field(min_length=1,max_length=500)
+@router.get("/status")
+def status():
+ return {"status":"KEYLESS_ANALYSIS_READY","live_market_data":False,"broker_execution":False,"provider_configured":False,"data_required":"User-supplied or clearly labeled synthetic OHLCV candles","supported_asset_classes":["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES"],"options_analysis":"NO_TRADE until contract metadata and analytics are implemented"}
+@router.get("/strategies")
+def strategies():
+ return {"strategies":STRATEGIES}
+@router.post("/analyze")
+def analyze(payload:AnalysisRequest):
+ try:return analyze_market(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
