@@ -1,6 +1,7 @@
 import unittest
 
 from research.concepts.model import analyze, ConceptAnalysisError
+from research.concepts.benchmark import run as run_fixture_benchmark
 
 
 class ConceptBottleneckTests(unittest.TestCase):
