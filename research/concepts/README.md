@@ -71,3 +71,7 @@ guards the expected fixture coverage only.
 
 **Decision:** retain as an isolated, transparent baseline for comparison with
 concept-bottleneck models and the separate Next-Concept Modeling architecture.
+
+## Fixture results (local mirrored execution)
+
+The 40-prompt benchmark was executed in a local mirror of the source fetched from this branch. The candidate top-1 results were 40/40 (100.0%) across the included aliases; the English-only baseline was 21/40 (52.5%) overall, with 20/20 English, 1/9 Tamil (code-mixed OTP query), and 0/11 Hindi. The mirrored test suite reported 17 passing tests. These are fixture-coverage numbers only, not real-world language accuracy; runner latency was not recorded as a portable metric. The dedicated GitHub workflow also completed successfully on an earlier workflow-enabled commit, but final-head CI after the benchmark-guard addition is not confirmed in this checkpoint.
