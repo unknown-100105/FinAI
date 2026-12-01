@@ -178,3 +178,38 @@ def rank_provenance(payload: ProvenanceRankRequest) -> dict[str, Any]:
             "This endpoint validates metadata and ranks submitted evidence; it does not fetch, verify, or fact-check sources."
         ),
     }
+
+class ClaimCheckRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    claims: list[str] = Field(min_length=1, max_length=20)
+    records: list[EvidenceInput] = Field(min_length=1, max_length=20)
+    now: datetime | None = None
+
+
+@router.post("/check-claims")
+def check_provenance_claims(payload: ClaimCheckRequest) -> dict[str, Any]:
+    """Conservative lexical/numeric source matching. Research-only and keyless."""
+    if not enabled():
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "FEATURE_DISABLED", "feature": "claim_check"},
+        )
+    from research.knowledge_substrate.claim_check import check_claims
+
+    reference = payload.now or datetime.now(timezone.utc)
+    try:
+        records = _evidence_records(
+            ProvenanceRankRequest(records=payload.records, now=reference),
+            reference,
+        )
+        checked = check_claims(payload.claims, [record.to_dict() for record in records])
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "INVALID_EVIDENCE", "message": str(exc)},
+        ) from None
+    return {
+        **checked,
+        "input_count": len(payload.records),
+        "unique_evidence_count": len({record.evidence_id for record in records}),
+    }
