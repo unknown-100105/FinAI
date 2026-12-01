@@ -488,8 +488,8 @@ class PaperTradingLedger:
                 "WHERE CAST(quantity AS REAL)>0 ORDER BY symbol"
             ).fetchall()
             order_rows = con.execute(
-                "SELECT order_id, created_at, symbol, side, quantity, price, gross_value, fees, realized_pl,
-                 client_order_id, request_hash, fee_rate, cash_balance_after "
+                "SELECT order_id, created_at, symbol, side, quantity, price, gross_value, fees, realized_pl, "
+                "client_order_id, request_hash, fee_rate, cash_balance_after "
                 "FROM paper_orders ORDER BY order_id ASC"
             ).fetchall()
             account_snapshot = self._portfolio_snapshot(cash, position_rows)
