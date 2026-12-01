@@ -410,8 +410,18 @@ def analyze_portfolio(payload: PortfolioRequest) -> dict[str, Any]:
             sharpe = engine.sharpe_ratio(payload.periodic_returns, payload.risk_free_rate_annual, payload.periods_per_year)
         except ValueError:
             sharpe = None
+        var_95 = engine.historical_var_cvar(payload.periodic_returns, 0.95)
+        var_99 = engine.historical_var_cvar(payload.periodic_returns, 0.99)
         historical_risk = {
             "observations": len(payload.periodic_returns),
+            "historical_var_95_percent": var_95["var_percent"],
+            "historical_cvar_95_percent": var_95["cvar_percent"],
+            "historical_var_99_percent": var_99["var_percent"],
+            "historical_cvar_99_percent": var_99["cvar_percent"],
+            "tail_observations_95": var_95["tail_observations"],
+            "tail_observations_99": var_99["tail_observations"],
+            "risk_measure_method": var_95["method"],
+            "sample_warning": ("Fewer than 100 observations: 95% tail has at most 5 observations and 99% tail at most 1; estimates are sample-sensitive." if len(payload.periodic_returns) < 100 else "Fewer than 1,000 observations: 99% tail has at most 10 observations; estimates are sample-sensitive." if len(payload.periodic_returns) < 1000 else None),
             "periods_per_year": payload.periods_per_year,
             "annualized_volatility_percent": volatility,
             "sharpe_ratio": sharpe,

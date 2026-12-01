@@ -45,6 +45,23 @@ def test_compliance_catalog_is_reachable():
     assert response.json()["items"]
 
 
+def test_portfolio_api_returns_historical_var_and_cvar_for_user_returns():
+    client = TestClient(app)
+    response = client.post("/api/v1/portfolio/analyze", json={
+        "assets": [{"name": "ABC", "quantity": 10, "current_price": 100}],
+        "periodic_returns": [0.01, -0.005, 0.008, -0.012, 0.006, 0.004],
+        "risk_free_rate_annual": 0.06,
+        "periods_per_year": 252,
+    })
+    assert response.status_code == 200
+    risk = response.json()["historical_risk"]
+    assert risk["historical_var_95_percent"] == 1.2
+    assert risk["historical_cvar_95_percent"] == 1.2
+    assert risk["historical_var_99_percent"] == 1.2
+    assert risk["historical_cvar_99_percent"] == 1.2
+    assert risk["sample_warning"]
+
+
 def test_model_registry_endpoint_is_reachable():
     client = TestClient(app)
     response = client.get("/api/v1/models?capability=financial_qa")
