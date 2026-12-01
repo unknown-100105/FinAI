@@ -82,6 +82,12 @@ export default function KnowledgeSearch() {
               <span>RRF score {Number(doc.fused_score||0).toFixed(5)}</span>
               {link&&<a href={link} target="_blank" rel="noopener noreferrer">Open source <ExternalLink size={13}/></a>}
             </div>
+            {doc.provenance&&<div className="knowledge-provenance-meta" aria-label="Retrieved evidence identity">
+              <span><strong>Evidence ID</strong> <code>{doc.provenance.evidence_id}</code></span>
+              <span title={doc.provenance.content_sha256}><strong>SHA-256</strong> <code>{doc.provenance.content_sha256.slice(0,16)}…</code></span>
+              <span><strong>Retrieved</strong> {new Date(doc.provenance.retrieved_at).toLocaleString()}</span>
+              <small>Content identity only; external source not independently verified.</small>
+            </div>}
           </article>;
         })}
       </div>}
