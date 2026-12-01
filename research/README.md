@@ -80,3 +80,12 @@ Research modules must not write user accounts, place trades, move money, or chan
 ## Next-Concept Modeling (NCM) feasibility
 
 NCM is now documented as a separate architecture candidate at `research/ncm/README.md`. The term is explicitly resolved to **Next-Concept Modeling** (hierarchical residual VQ codes generated coarse-to-fine), not a human-readable concept bottleneck. Upstream task checkpoints are not financial models. Decision: defer provider integration until a finance-trained checkpoint, reproducible training/evaluation and target-device memory profiling exist. No NCM weights or GPU dependencies are added to the keyless default.
+
+
+## Financial concept bottleneck candidate
+
+- Module: `research/concepts`; transparent lexicon/rule-based extractor with selected English, Tamil, and Hindi aliases.
+- Concepts: budgeting, cash flow, emergency fund, debt, credit health, interest cost, investing, diversification, risk tolerance, horizon, liquidity, inflation, fees, tax, insurance, fraud prevention, retirement, market volatility, savings, and payment security.
+- Includes compositional co-occurrence signals (debt+interest, risk+horizon+investment, fraud+payment security) with explanation and explicit educational—not advice—scope.
+- Benchmark: 40 hand-authored prompts comparing English-only vs multilingual alias coverage, top-1 accuracy and micro P/R/F1 by language. CI checks candidate fixture coverage and uploads the JSON result.
+- Decision: **DEFER production integration**. This is a lexical baseline, not a semantic model, parser, calibrated classifier, or Next-Concept Modeling implementation. See `research/concepts/README.md`.
