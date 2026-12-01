@@ -1,0 +1,73 @@
+# Interpretable Financial Concept Bottleneck Candidate
+
+This package implements a **lexicon/rule-based multilingual concept bottleneck**
+research baseline for finance. It is distinct from Next-Concept Modeling (NCM).
+It does not load a neural model, call an LLM, or change FinAI's production router.
+
+## Use
+
+From the repository root:
+
+```bash
+python -m research.concepts.benchmark
+python -m unittest discover -s research/concepts/tests -v
+```
+
+Use it in code:
+
+```python
+from research.concepts import analyze
+
+result = analyze(
+    "I have debt, high interest costs, and a long investment horizon",
+    mode="multilingual",
+)
+```
+
+Supported concepts include budgeting, cash flow, emergency fund, debt, credit
+health, interest costs, investing, diversification, risk tolerance, investment
+horizon, liquidity, inflation, fees, tax, insurance, fraud prevention, retirement,
+market volatility, savings, and payment security.
+
+Alias coverage currently includes English, selected Tamil phrases, and selected
+Hindi phrases. Matching is phrase/word-boundary based; this is not a language
+detector or a general semantic parser. English-only mode is an ablation baseline.
+
+## Compositional signals
+
+The extractor can emit transparent co-occurrence signals such as debt + interest
+cost review, investing + risk + horizon alignment, emergency reserves + liquidity,
+and fraud + payment-safety awareness. These signals are educational and not
+personalized financial advice or action instructions.
+
+## Confidence semantics
+
+The `confidence_score` is a heuristic based on alias matches and phrase length.
+It is **not a probability**, has not been calibrated, and should not be compared
+across languages as if calibration were established.
+
+## Benchmark
+
+The benchmark contains 40 hand-authored prompts (20 English, 10 Tamil, 10 Hindi).
+It compares English-only matching with multilingual aliases using top-1 accuracy,
+micro precision/recall/F1, and per-language breakdown. It also records runtime
+observations.
+
+This is a fixture-coverage ablation, not a representative user corpus, independent
+annotation, or generalized multilingual accuracy result. The benchmark threshold
+guards the expected fixture coverage only.
+
+## Safety and integration decision
+
+- Research-only namespace: `research/concepts`.
+- No production chat/routing integration.
+- No external downloads, model weights, API keys, or network required.
+- Negation, implied meaning, sarcasm, polysemy, transliteration variants, and
+  unlisted regional-language expressions are not reliably handled.
+- Before integration, build speaker-reviewed held-out datasets, measure precision
+  and recall by language and financial task, test adversarial/negated queries,
+  compare against router and retrieval baselines, calibrate scores, and review
+  policy/safety implications.
+
+**Decision:** retain as an isolated, transparent baseline for comparison with
+concept-bottleneck models and the separate Next-Concept Modeling architecture.
