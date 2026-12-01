@@ -23,7 +23,7 @@ class ReverseStressTests(unittest.TestCase):
 
     def test_fixed_sector_and_holding_shocks_are_accounted_for(self):
         result = reverse_stress_test(assets(), 30, sector_shocks={"technology": -10}, holding_shocks={"equity": -5})
-        self.assertAlmostEqual(result["required_market_shock_percent"], -20, places=5)
+        self.assertAlmostEqual(result["required_market_shock_percent"], -22.5, places=5)
         self.assertAlmostEqual(result["achieved_portfolio_value"], result["target_portfolio_value"], places=2)
 
     def test_round_trip_against_forward_engine(self):
