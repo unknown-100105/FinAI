@@ -80,7 +80,7 @@ def store_provenance(payload: ProvenanceStoreRequest) -> dict[str, Any]:
         ) from None
     except sqlite3.Error:
         raise HTTPException(status_code=503, detail={"code": "PROVENANCE_STORAGE_UNAVAILABLE"}) from None
-    unique_count = len(ledger)
+    unique_count = len({record.evidence_id for record in records})
     return {
         "status": "STORED" if inserted else "EXISTS",
         "input_count": len(payload.records), "unique_count": unique_count,
