@@ -1,6 +1,9 @@
 name: FinAI Full Python Regression
 
 on:
+  push:
+    branches:
+      - work/finai-completion-research
   pull_request:
     branches:
       - main
