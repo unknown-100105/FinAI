@@ -148,3 +148,10 @@ def test_blank_claim_is_rejected(monkeypatch):
     source = record("Evidence text.", "https://example.org/text")
     response = client.post(PATH, json=payload(["  "], source))
     assert response.status_code == 422
+
+def test_missing_unit_is_ambiguous_not_supported_or_contradicted(monkeypatch):
+    enable(monkeypatch)
+    source = record("The annual interest rate is 8.5 for this loan.", "https://example.org/ambiguous")
+    response = client.post(PATH, json=payload(["The annual interest rate is 8.5%."], source))
+    assert response.status_code == 200
+    assert response.json()["claims"][0]["verdict"] == "INSUFFICIENT"
