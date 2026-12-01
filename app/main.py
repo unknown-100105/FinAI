@@ -20,6 +20,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.rate_limit import LocalRateLimitMiddleware, configured_requests_per_minute
 from app.request_body_limit import ImportBodyLimitMiddleware
 from app.cyclic_research_body_limit import CyclicResearchBodyLimitMiddleware
+from app.research_provenance_body_limit import ProvenanceResearchBodyLimitMiddleware
 from pydantic import BaseModel, Field, FiniteFloat
 from paper_trading.ledger import PaperTradingLedger, LedgerError
 
@@ -46,6 +47,7 @@ extra_origins = [
     for origin in __import__("os").environ.get("FINAI_ALLOWED_ORIGINS", "").split(",")
     if origin.strip()
 ]
+app.add_middleware(ProvenanceResearchBodyLimitMiddleware, limit=128 * 1024)
 app.add_middleware(CyclicResearchBodyLimitMiddleware, limit=1024 * 1024)
 app.add_middleware(ImportBodyLimitMiddleware, limit=10 * 1024 * 1024)
 app.add_middleware(
@@ -65,11 +67,13 @@ from app.models_api import router as models_router
 from app.system_api import router as system_router
 from app.research_portfolio_risk_api import router as research_portfolio_risk_router
 from app.research_cyclic_stress_api import router as research_cyclic_stress_router
+from app.research_provenance_api import router as research_provenance_router
 
 app.include_router(system_router)
 app.include_router(models_router)
 app.include_router(research_portfolio_risk_router)
 app.include_router(research_cyclic_stress_router)
+app.include_router(research_provenance_router)
 
 
 class EMIRequest(BaseModel):
@@ -677,6 +681,8 @@ def capabilities() -> dict[str, Any]:
         research_features.append("reverse_stress")
     if os.environ.get("FINAI_ENABLE_CYCLIC_STRESS_PROPAGATION", "").strip().lower() in {"1", "true", "yes"}:
         research_features.append("cyclic_stress_propagation")
+    if os.environ.get("FINAI_ENABLE_PROVENANCE_RESEARCH", "").strip().lower() in {"1", "true", "yes"}:
+        research_features.append("provenance_ranking")
     return {
         "offline": True,
         "api_keys_required_for_core": False,
