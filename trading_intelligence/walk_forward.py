@@ -102,6 +102,8 @@ def run_walk_forward(payload: Mapping[str, Any]) -> dict[str, Any]:
             "test_end": test_bars[-1]["timestamp"],
             "out_of_sample_bars": len(test_bars),
             "trade_count": len(oos_trades),
+            "first_trade_entry": oos_trades[0]["entry_timestamp"] if oos_trades else None,
+            "last_trade_exit": oos_trades[-1]["exit_timestamp"] if oos_trades else None,
             "net_pnl": round(fold_net, 2),
             "return_percent": round(fold_return, 4),
             "win_rate_percent": metrics["win_rate_percent"],
