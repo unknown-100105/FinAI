@@ -39,6 +39,11 @@ def test_ledger_enforces_gross_limit_at_boundary_without_mutation(tmp_path):
     assert ledger.orders(200) == before_orders
 
 
+def test_ledger_rejects_positive_limit_rounding_to_zero(tmp_path):
+    with pytest.raises(LedgerError, match="at least 0.01"):
+        PaperTradingLedger(tmp_path / "sub-cent-limit.sqlite3", 1000, Decimal("0.001"))
+
+
 def test_none_limit_explicitly_disables_guard(tmp_path):
     ledger = PaperTradingLedger(tmp_path / "unlimited.sqlite3", 10000, max_order_notional=None)
     order = ledger.place_order("ABC", "BUY", 20, 100)
