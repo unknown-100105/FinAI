@@ -610,3 +610,39 @@ movement proxy is not a forward expected return, and no orders are created.
 Options payoffs/Greeks, pairs and live arbitrage, event-driven feeds, and
 scalping execution remain unavailable or research-only. See
 [Trading Intelligence notes](TRADING_INTELLIGENCE.md).
+
+
+
+## Persistent paper-account drawdown guard
+
+The Paper Trading workspace includes a separate, SQLite-persisted portfolio drawdown
+guard. Configure it with:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/paper-trading/risk/drawdown-guard -ContentType "application/json" -Body '{"max_drawdown_percent":10}'
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/paper-trading/mark-to-market -ContentType "application/json" -Body '{"prices":{"ABC":90.50,"XYZ":125.00}}'
+```
+
+The mark request must include exactly one positive price for every open paper symbol;
+partial or unknown-symbol mark sets are rejected. Marks are simulation inputs and
+are never presented as live quotes. The guard maintains a persistent high-water
+equity, current marked equity, drawdown percentage, threshold, trigger time and
+mark source. When the threshold is reached it latches the account's order-entry
+pause: BUYs are blocked while SELLs may reduce existing holdings. A triggered
+guard cannot be resumed through the ordinary pause toggle. Close all positions,
+then explicitly acknowledge it:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/paper-trading/risk/acknowledge -ContentType "application/json" -Body '{"confirm":true}'
+```
+
+Acknowledgement resets the high-water mark to current cash equity and resumes
+paper BUY orders. Manual pauses still block both BUY and SELL. Resetting the
+simulator clears the guard trigger and drawdown history but preserves a manual
+paused state. The drawdown configuration is local to the SQLite database and is
+not exported in account backups.
+
+This is a local simulation control only. No automatic market-data feed, scheduled
+marking, guaranteed liquidation, or broker kill switch is provided. Stale marks
+can hide losses; refresh every open symbol deliberately before relying on the
+displayed drawdown. Live brokerage execution remains disabled.
