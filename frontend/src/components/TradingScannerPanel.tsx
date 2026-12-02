@@ -134,7 +134,7 @@ export default function TradingScannerPanel() {
         <p className="muted">Rank caller-supplied markets, confirm higher timeframes and divide one shared risk budget.</p></div>
       <span className="mode-tag">No live data · No orders</span>
     </div>
-    <div className="ti-safety"><strong>Data boundary</strong><span>Default input is synthetic. Replace it with timestamped OHLCV from a source you trust and select User provided. Event/news feeds and existing holdings are not connected.</span></div>
+    <div className="ti-safety"><strong>Data boundary</strong><span>Default bars are synthetic. Replace them with timestamped OHLCV from a source you trust and select User provided. Event/news feeds remain unavailable. Use Load paper-account risk to import local paper positions and guard state; no live brokerage holdings are fetched.</span></div>
     <div className="tis-controls">
       <label className="field"><span>Account equity</span><input type="number" min="1" value={equity} onChange={e=>setEquity(e.target.value)}/></label>
       <label className="field"><span>Total risk budget (%)</span><input type="number" min=".01" max="2" step=".01" value={risk} onChange={e=>setRisk(e.target.value)}/></label>
