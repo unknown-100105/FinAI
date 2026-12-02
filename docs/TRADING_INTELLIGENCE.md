@@ -254,3 +254,14 @@ Implemented and integrated into the Trading Intelligence workspace:
 - [Research Schema Checks](https://github.com/unknown-100105/FinAI/actions/runs/46894070120), [Concept Bottleneck Research](https://github.com/unknown-100105/FinAI/actions/runs/46894070083), and [Knowledge Substrate Research](https://github.com/unknown-100105/FinAI/actions/runs/46894070135): all passed.
 
 An initial core run caught a test-only numeric string formatting assumption (`24900` versus `24900.0`); the assertion was corrected to compare numeric value. The final code head above passed all five workflows. Existing dependency/collection warnings remain unrelated to alert behavior.
+
+
+## Paper-fill alert integration
+
+- Every newly committed simulated paper fill submits its fill price and ledger timestamp to the local alert store as provenance `paper_fill`. Only active rules for that symbol are evaluated.
+- Idempotent order replays are explicitly skipped, so retrying a client order ID cannot create a duplicate alert observation or trigger event.
+- The paper order remains committed if alert evaluation is rejected because an alert has a newer observation timestamp or the auxiliary alert store is unavailable. The API returns `SKIPPED`/`UNAVAILABLE` separately from the successful fill status.
+- Existing SQLite alert event tables are migrated to accept the new provenance while preserving prior user/synthetic event history. The public mark endpoint still rejects caller-supplied `paper_fill`; only the paper-order path emits it.
+- The Paper Trading workspace reports triggered alert counts after a fill; the Alerts workspace identifies `PAPER_FILL` in event provenance.
+
+**Boundary:** this is fill-driven local simulation integration, not a quote feed. Alerts still do not poll markets, evaluate stops between fills, send push/email/SMS notifications, or place broker orders. Paper fill prices are entered simulation values and must never be presented as live market marks.

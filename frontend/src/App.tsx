@@ -98,7 +98,7 @@ export default function App() {
     setPaperError("");
     setPaperBusy(true);
     try {
-      await api.paperOrder({
+      const result = await api.paperOrder({
         symbol:paperForm.symbol,side:paperForm.side,
         quantity:numberValue(paperForm.quantity),price:numberValue(paperForm.price),
         client_order_id:paperClientOrderId,
@@ -106,6 +106,16 @@ export default function App() {
         ...(paperForm.issuer.trim()?{issuer:paperForm.issuer.trim()}:{}),
       });
       await refreshPaper();
+      const alertResult = result.alert_evaluation;
+      if (alertResult.status === "EVALUATED" && (alertResult.triggered_count ?? 0) > 0) {
+        setPaperNotice("Paper fill recorded. " + alertResult.triggered_count + " matching trading alert(s) triggered.");
+      } else if (alertResult.status === "SKIPPED_IDEMPOTENT_REPLAY") {
+        setPaperNotice("Duplicate submission recognized; no second paper fill or alert event was created.");
+      } else if (alertResult.status === "SKIPPED" || alertResult.status === "UNAVAILABLE") {
+        setPaperNotice("Paper fill recorded. Alert evaluation was skipped: " + (alertResult.message ?? alertResult.reason ?? alertResult.status) + ".");
+      } else {
+        setPaperNotice("Paper fill recorded. Matching active alert rules were evaluated; none crossed a threshold.");
+      }
       setPaperClientOrderId(createClientOrderId());
     } catch (error) {
       setPaperError(error instanceof Error ? error.message : "Order rejected.");

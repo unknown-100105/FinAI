@@ -123,6 +123,10 @@ def test_alert_request_rejects_unknown_fields_and_invalid_symbols(tmp_path, monk
     assert client.post("/api/v1/trading-intelligence/alerts", json={
         "symbol": "NIFTY", "condition": "CROSS", "threshold": 25000,
     }).status_code == 422
+    assert client.post("/api/v1/trading-intelligence/alerts/evaluate", json={
+        "symbol": "NIFTY", "price": 25000, "observed_at": "2026-12-02T09:15:00+05:30",
+        "source": "paper_fill",
+    }).status_code == 422
 
 
 def test_alert_store_limits_active_rules_and_preserves_cancelled_history(tmp_path):
@@ -140,3 +144,52 @@ def test_alert_store_limits_active_rules_and_preserves_cancelled_history(tmp_pat
     cancelled = store.cancel(1)
     assert cancelled["status"] == "CANCELLED"
     assert len(store.list_alerts(200)) == 100
+
+
+
+def test_legacy_event_source_constraint_migrates_and_preserves_history(tmp_path):
+    import sqlite3
+    from trading_intelligence.alerts import TradingAlertStore
+
+    db_path = tmp_path / "legacy-alert-events.sqlite3"
+    store = TradingAlertStore(db_path)
+    store.create({"symbol": "NIFTY", "condition": "AT_OR_ABOVE", "threshold": 100})
+    first = store.evaluate_mark({
+        "symbol": "NIFTY", "price": 100,
+        "observed_at": "2026-12-02T09:15:00+05:30", "source": "user_provided",
+    })
+    assert first["triggered_count"] == 1
+
+    # Recreate the previous CHECK constraint to model an existing user's DB.
+    with sqlite3.connect(db_path) as con:
+        con.execute("ALTER TABLE trading_alert_events RENAME TO trading_alert_events_legacy")
+        con.execute(
+            """CREATE TABLE trading_alert_events (
+                event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                alert_id INTEGER NOT NULL REFERENCES trading_alerts(alert_id),
+                symbol TEXT NOT NULL,
+                condition TEXT NOT NULL,
+                threshold TEXT NOT NULL,
+                price TEXT NOT NULL,
+                observed_at TEXT NOT NULL,
+                source TEXT NOT NULL CHECK (source IN ('user_provided', 'synthetic_demo')),
+                trigger_reason TEXT NOT NULL
+            )"""
+        )
+        con.execute(
+            """INSERT INTO trading_alert_events
+               SELECT event_id, alert_id, symbol, condition, threshold, price, observed_at, source, trigger_reason
+               FROM trading_alert_events_legacy"""
+        )
+        con.execute("DROP TABLE trading_alert_events_legacy")
+
+    migrated = TradingAlertStore(db_path)
+    migrated.create({"symbol": "BANKNIFTY", "condition": "AT_OR_ABOVE", "threshold": 50000})
+    paper_fill = migrated.evaluate_mark({
+        "symbol": "BANKNIFTY", "price": 50000,
+        "observed_at": "2026-12-02T09:16:00+05:30", "source": "paper_fill",
+    })
+    assert paper_fill["triggered_count"] == 1
+    events = migrated.list_events(10)
+    assert len(events) == 2
+    assert {event["source"] for event in events} == {"user_provided", "paper_fill"}

@@ -68,3 +68,45 @@ def test_paper_trading_statistics_api_reports_realized_performance(tmp_path, mon
     assert stats["total_fees"] == "0.32"
     assert stats["gross_turnover"] == "320.00"
     assert stats["per_symbol"][0]["symbol"] == "NIFTY"
+
+
+
+def test_new_paper_fill_evaluates_matching_alert_once_and_ignores_idempotent_replay(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    db_path = tmp_path / "paper-fill-alerts.sqlite3"
+    monkeypatch.setenv("FINAI_PAPER_DB", str(db_path))
+    monkeypatch.setattr(main, "_paper_ledger", PaperTradingLedger(db_path, 50000))
+
+    created = client.post("/api/v1/trading-intelligence/alerts", json={
+        "symbol": "NIFTY", "condition": "AT_OR_ABOVE", "threshold": 100, "label": "Paper fill integration",
+    })
+    assert created.status_code == 200, created.text
+
+    baseline_time = (datetime.now(timezone.utc) - timedelta(seconds=10)).isoformat()
+    baseline = client.post("/api/v1/trading-intelligence/alerts/evaluate", json={
+        "symbol": "NIFTY", "price": 99, "observed_at": baseline_time, "source": "user_provided",
+    })
+    assert baseline.status_code == 200
+    assert baseline.json()["triggered_count"] == 0
+
+    payload = {
+        "symbol": "NIFTY", "side": "BUY", "quantity": 1, "price": 100,
+        "client_order_id": "paper-alert-fill-001",
+    }
+    filled = client.post("/api/v1/paper-trading/orders", json=payload)
+    assert filled.status_code == 200, filled.text
+    body = filled.json()
+    assert body["order"]["idempotency_replayed"] is False
+    assert body["alert_evaluation"]["status"] == "EVALUATED"
+    assert body["alert_evaluation"]["source"] == "PAPER_FILL"
+    assert body["alert_evaluation"]["triggered_count"] == 1
+    assert body["alert_evaluation"]["triggered"][0]["source"] == "paper_fill"
+
+    replay = client.post("/api/v1/paper-trading/orders", json=payload)
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["order"]["idempotency_replayed"] is True
+    assert replay.json()["alert_evaluation"]["status"] == "SKIPPED_IDEMPOTENT_REPLAY"
+    events = client.get("/api/v1/trading-intelligence/alerts").json()["events"]
+    assert len(events) == 1
+    assert events[0]["source"] == "paper_fill"

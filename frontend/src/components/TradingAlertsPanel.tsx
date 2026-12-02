@@ -90,10 +90,10 @@ export default function TradingAlertsPanel(){
   const activeCount=alerts.filter(item=>item.status==="ACTIVE").length;
   return <section className="trading-alerts panel">
     <div className="panel-title-row">
-      <div><p className="eyebrow">RULE-BASED · USER-MARKED ONLY</p><h2><Bell size={18}/> Trading alerts</h2><p className="muted">Persistent threshold rules. No quote polling or external notifications.</p></div>
+      <div><p className="eyebrow">RULE-BASED · USER-MARKED ONLY</p><h2><Bell size={18}/> Trading alerts</h2><p className="muted">Persistent threshold rules. New local paper fills also evaluate matching symbols; no quote polling or external notifications.</p></div>
       <div className="ta-count"><strong>{activeCount}</strong><span>active rules</span></div>
     </div>
-    <div className="ta-safety"><ShieldAlert size={16}/><span>FinAI does not fetch prices in this workspace. Alerts are evaluated only when you submit a timestamped mark; a triggered rule is recorded locally, not pushed to a phone or broker.</span></div>
+    <div className="ta-safety"><ShieldAlert size={16}/><span>FinAI does not fetch prices. Alerts evaluate on your timestamped marks and on newly committed local paper fills for the same symbol; a trigger is recorded locally, not pushed to a phone or broker.</span></div>
     <div className="ta-grid">
       <form className="ta-form" onSubmit={createAlert}>
         <h3><Plus size={16}/> Create a threshold rule</h3>

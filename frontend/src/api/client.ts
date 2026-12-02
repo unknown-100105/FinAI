@@ -419,25 +419,31 @@ export type TradingSharedCashPortfolioBacktestResponse = {
 
 export type TradingAlertCondition = "AT_OR_ABOVE"|"AT_OR_BELOW";
 export type TradingAlertStatus = "ACTIVE"|"TRIGGERED"|"CANCELLED";
+export type TradingAlertSource = "user_provided"|"synthetic_demo"|"paper_fill";
 export type TradingAlert = {
   alert_id:number;symbol:string;condition:TradingAlertCondition;threshold:string;label:string;
   status:TradingAlertStatus;created_at:string;updated_at:string;last_price:string|null;
-  last_observed_at:string|null;last_source:"user_provided"|"synthetic_demo"|null;
-  triggered_at:string|null;trigger_price:string|null;trigger_source:"user_provided"|"synthetic_demo"|null;
+  last_observed_at:string|null;last_source:TradingAlertSource|null;
+  triggered_at:string|null;trigger_price:string|null;trigger_source:TradingAlertSource|null;
   trigger_reason:"INITIAL_MARK_ALREADY_MET"|"THRESHOLD_CROSSED"|null;
 };
 export type TradingAlertEvent = {
   event_id:number;alert_id:number;symbol:string;condition:TradingAlertCondition;threshold:string;
-  price:string;observed_at:string;source:"user_provided"|"synthetic_demo";
+  price:string;observed_at:string;source:TradingAlertSource;
   trigger_reason:"INITIAL_MARK_ALREADY_MET"|"THRESHOLD_CROSSED";
 };
 export type TradingAlertsResponse = {
   status:"READY";alerts:TradingAlert[];events:TradingAlertEvent[];
-  data_source:"USER_MARKS_ONLY";live_market_data:false;broker_execution:false;disclaimer:string;
+  data_source:"USER_MARKS_AND_PAPER_FILLS";live_market_data:false;broker_execution:false;disclaimer:string;
 };
 export type TradingAlertEvaluation = {
-  status:"EVALUATED";symbol:string;price:string;source:"USER_PROVIDED"|"SYNTHETIC_DEMO";
+  status:"EVALUATED";symbol:string;price:string;source:"USER_PROVIDED"|"SYNTHETIC_DEMO"|"PAPER_FILL";
   observed_at:string;evaluated_count:number;triggered_count:number;triggered:TradingAlertEvent[];disclaimer:string;
+};
+export type PaperFillAlertEvaluation = {
+  status:"EVALUATED"|"SKIPPED_IDEMPOTENT_REPLAY"|"SKIPPED"|"UNAVAILABLE";
+  symbol?:string;source?:"PAPER_FILL";evaluated_count?:number;triggered_count?:number;
+  triggered?:TradingAlertEvent[];reason?:string;message?:string;disclaimer?:string;
 };
 
 export const api = {
@@ -490,7 +496,7 @@ export const api = {
   paperJournalUpdate: (journalId:number,payload:PaperJournalUpdatePayload) => request<{status:string;entry:PaperJournalEntry}>("/api/v1/paper-trading/journal/" + journalId + "/update",payload),
   paperAttribution: () => request<PaperJournalAttribution>("/api/v1/paper-trading/attribution"),
   paperJournalExportUrl: () => API_BASE + "/api/v1/paper-trading/journal/export",
-  paperOrder: (payload: {symbol: string; side: "BUY"|"SELL"; quantity: number; price: number; client_order_id?: string; sector?:string; issuer?:string}) => request<{status: string; order: PaperOrder & {idempotency_replayed?:boolean;sector?:string|null;issuer?:string|null}; portfolio: PaperPortfolio}>("/api/v1/paper-trading/orders", payload),
+  paperOrder: (payload: {symbol: string; side: "BUY"|"SELL"; quantity: number; price: number; client_order_id?: string; sector?:string; issuer?:string}) => request<{status: string; order: PaperOrder & {idempotency_replayed?:boolean;sector?:string|null;issuer?:string|null}; portfolio: PaperPortfolio; alert_evaluation:PaperFillAlertEvaluation}>("/api/v1/paper-trading/orders", payload),
   paperReset: (confirm: boolean) => request<{status: string; cash_balance: string; message: string}>("/api/v1/paper-trading/reset", {confirm}),
   paperExportUrl: () => `${API_BASE}/api/v1/paper-trading/export`,
   paperImport: (snapshot: unknown, confirm: boolean) => request<{status:string;order_count:number;starting_cash:string;cash_balance:string;message:string}>("/api/v1/paper-trading/import", {snapshot, confirm}),
