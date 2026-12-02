@@ -200,4 +200,10 @@ Added a keyless batch scanner at POST /api/v1/trading-intelligence/scan and inte
 - Not implemented: live/event/news feeds, current holdings/exposure ingestion into this scanner, calibrated ranking/confidence, covariance optimization, sector/issuer scanner caps, broker execution, taxes, borrow, market impact and live order-book/latency simulation.
 - Correlation is only computed for at least 20 aligned return observations. Unavailable pairs are marked NOT_COMPARABLE; no values are inferred. Scores are heuristic, not probabilities or expected returns.
 
-The scanner does not replace the shared-cash portfolio backtest or persistent paper-account risk controls. It does not create orders. Exact-head CI evidence will be appended after the new commit's workflows complete.
+The scanner does not replace the shared-cash portfolio backtest or persistent paper-account risk controls. It does not create orders. Exact-head verification for code commit 41e826dbf63f6aebd59be49b0f70428838a962d7:
+- [Core Validation](https://github.com/unknown-100105/FinAI/actions/runs/46864312942): passed — backend **449 passed, 2 warnings**; RAG contract suite, TypeScript check, Vite production build and Windows launcher parse passed.
+- [Full Python Regression](https://github.com/unknown-100105/FinAI/actions/runs/46864312787): **670 passed, 3 warnings in 11.55 s**.
+- [Research Schema](https://github.com/unknown-100105/FinAI/actions/runs/46864326093), [Concept Bottleneck](https://github.com/unknown-100105/FinAI/actions/runs/46864326129), and [Knowledge Substrate](https://github.com/unknown-100105/FinAI/actions/runs/46864326274): passed.
+- The additional PR-triggered Core Validation at [this run](https://github.com/unknown-100105/FinAI/actions/runs/46864326165) also passed.
+
+The full-suite warnings are existing dependency/compatibility warnings; passing CI validates software contracts and builds, not profitability, live feeds, broker safeguards or Windows runtime behavior.
