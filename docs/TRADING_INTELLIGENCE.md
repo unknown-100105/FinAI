@@ -232,3 +232,25 @@ The journal/API/UI implementation was verified on code head \`3da9444d88c0acff92
 - Knowledge Substrate: [run 46882742630](https://github.com/unknown-100105/FinAI/actions/runs/46882742630) passed.
 
 The next commit only refreshes this documentation evidence; it does not alter journal/runtime code.
+
+
+## Dec 2 — Persistent rule-based trading alerts
+
+Implemented and integrated into the Trading Intelligence workspace:
+
+- SQLite-backed alert rules share the local paper database file selected by `FINAI_PAPER_DB`, using independent `trading_alerts` and `trading_alert_events` tables. Existing paper-account tables and restore/export payloads are not modified.
+- Rules support one symbol with an `AT_OR_ABOVE` or `AT_OR_BELOW` threshold and an optional label. At most 100 rules may be active at once; cancelled and triggered history is retained.
+- `POST /api/v1/trading-intelligence/alerts/evaluate` accepts an explicit positive price, timezone-aware ISO-8601 observation time and provenance (`user_provided` or `synthetic_demo`). It evaluates only active rules for that symbol.
+- A rule triggers once on the first mark already meeting its threshold or on a false-to-true threshold crossing. Re-arming retains the previous mark as a baseline; the condition must first become false and then true before it can trigger again.
+- Per-rule timestamps must advance monotonically. A stale/repeated mark rejects the entire symbol batch before any rule is changed. Trigger events store the exact price, threshold, timestamp, source and trigger reason.
+- API also exposes list, re-arm and cancel operations. The React Trading Intelligence workspace displays rule state and recent trigger history and allows manual mark evaluation.
+
+**Data/execution boundary:** no quote polling, market-data adapter, scheduler, push notification, email/SMS delivery, broker connection or order submission is implemented. The mark is only as reliable as the user's supplied source and timestamp. This is a local alert-rule ledger, not a real-time exchange alert service.
+
+### Exact-head verification — code head `2930a4c7a8a4478030b804ada5d7db98e55e5176`
+
+- [Core Validation](https://github.com/unknown-100105/FinAI/actions/runs/46894070298): backend/keyless **471 passed, 2 warnings**; hybrid RAG **40 passed**; frontend production build and Windows launcher parsing passed.
+- [Full Python Regression](https://github.com/unknown-100105/FinAI/actions/runs/46894070275): **692 passed, 3 warnings in 10.67 s**.
+- [Research Schema Checks](https://github.com/unknown-100105/FinAI/actions/runs/46894070120), [Concept Bottleneck Research](https://github.com/unknown-100105/FinAI/actions/runs/46894070083), and [Knowledge Substrate Research](https://github.com/unknown-100105/FinAI/actions/runs/46894070135): all passed.
+
+An initial core run caught a test-only numeric string formatting assumption (`24900` versus `24900.0`); the assertion was corrected to compare numeric value. The final code head above passed all five workflows. Existing dependency/collection warnings remain unrelated to alert behavior.
