@@ -157,3 +157,66 @@ def test_shared_cash_reports_symmetric_correlation_and_bounded_concentration():
     assert 0.0 <= result["metrics"]["average_concentration_hhi"] <= 1.0
     assert 0.0 <= result["metrics"]["max_concentration_hhi"] <= 1.0
     assert result["metrics"]["max_single_symbol_exposure_percent"] >= 0.0
+
+
+
+def test_drawdown_guard_is_disabled_by_default_and_zero_is_parity():
+    default = run_shared_cash_portfolio_backtest(payload())
+    explicit = run_shared_cash_portfolio_backtest(payload(max_drawdown_percent=0))
+    assert default == explicit
+    assert default["risk_controls"]["status"] == "DISABLED"
+    assert default["risk_controls"]["enabled"] is False
+    assert default["metrics"]["drawdown_guard_triggered"] is False
+
+
+def test_drawdown_guard_flattens_open_positions_at_next_available_open():
+    result = run_shared_cash_portfolio_backtest(payload(
+        max_portfolio_exposure_percent=100,
+        transaction_cost_bps=5000,
+        slippage_bps=0,
+        max_drawdown_percent=0.1,
+    ))
+    controls = result["risk_controls"]
+    assert controls["status"] == "TRIGGERED"
+    assert controls["trigger_timestamp"] is not None
+    assert controls["flattened_timestamp"] is not None
+    assert controls["flattening_method"] == "NEXT_AVAILABLE_BAR_OPEN"
+    guarded = [trade for trade in result["trades"] if trade["exit_reason"] == "PORTFOLIO_DRAWDOWN_KILL_SWITCH"]
+    assert guarded
+    assert all(trade["entry_timestamp"] <= controls["trigger_timestamp"] for trade in result["trades"])
+    assert all(
+        point["open_positions"] == 0
+        for point in result["equity_curve"]
+        if point["timestamp"] >= controls["flattened_timestamp"]
+    )
+    assert result["metrics"]["drawdown_guard_triggered"] is True
+
+
+def test_drawdown_guard_can_remain_armed_without_triggering():
+    result = run_shared_cash_portfolio_backtest(payload(max_drawdown_percent=50))
+    assert result["risk_controls"]["status"] == "ARMED"
+    assert result["risk_controls"]["trigger_timestamp"] is None
+    assert result["metrics"]["drawdown_guard_triggered"] is False
+
+
+def test_drawdown_guard_rejects_nonfinite_and_out_of_range_values():
+    with pytest.raises(ValueError, match="finite"):
+        run_shared_cash_portfolio_backtest(payload(max_drawdown_percent=float("nan")))
+    with pytest.raises(ValueError, match="Maximum drawdown guard"):
+        run_shared_cash_portfolio_backtest(payload(max_drawdown_percent=100.01))
+    with pytest.raises(ValueError, match="Maximum drawdown guard"):
+        run_shared_cash_portfolio_backtest(payload(max_drawdown_percent=-0.01))
+
+
+def test_drawdown_guard_api_validates_bounds_and_reports_configuration():
+    valid = client.post(
+        "/api/v1/trading-intelligence/shared-cash-backtest",
+        json=payload(max_drawdown_percent=5),
+    )
+    assert valid.status_code == 200, valid.text
+    assert valid.json()["risk_controls"]["max_drawdown_percent"] == 5
+    invalid = client.post(
+        "/api/v1/trading-intelligence/shared-cash-backtest",
+        json=payload(max_drawdown_percent=100.01),
+    )
+    assert invalid.status_code == 422

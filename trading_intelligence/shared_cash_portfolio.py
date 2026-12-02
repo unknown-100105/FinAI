@@ -50,7 +50,8 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
     portfolio_cap_pct = float(payload.get("max_portfolio_exposure_percent", 100))
     fees_bps = float(payload.get("transaction_cost_bps", 10))
     slippage_bps = float(payload.get("slippage_bps", 15))
-    if not all(isfinite(x) for x in (capital, risk_pct, symbol_cap_pct, portfolio_cap_pct, fees_bps, slippage_bps)):
+    drawdown_guard_pct = float(payload.get("max_drawdown_percent", 0))
+    if not all(isfinite(x) for x in (capital, risk_pct, symbol_cap_pct, portfolio_cap_pct, fees_bps, slippage_bps, drawdown_guard_pct)):
         raise ValueError("Portfolio backtest settings must be finite numeric values.")
     if not 0 < capital <= 1e12:
         raise ValueError("Initial capital must be between 0 and 1e12.")
@@ -60,6 +61,8 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
         raise ValueError("Maximum position percent must be between 0 and 100.")
     if not 0 < portfolio_cap_pct <= 100:
         raise ValueError("Maximum portfolio exposure percent must be greater than 0 and at most 100.")
+    if not 0 <= drawdown_guard_pct <= 100:
+        raise ValueError("Maximum drawdown guard must be between 0 and 100 percent.")
     if not 0 <= fees_bps <= 5000 or not 0 <= slippage_bps <= 5000:
         raise ValueError("Fees and slippage must be between 0 and 5000 basis points.")
 
@@ -150,6 +153,14 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
     hhi_samples: list[float] = []
     max_open_positions = 0
     intrabar_max_exposure_pct = 0.0
+    peak_equity = capital
+    kill_switch_active = False
+    kill_switch_pending = False
+    kill_switch_triggered = False
+    kill_switch_trigger_timestamp: str | None = None
+    kill_switch_flattened_timestamp: str | None = None
+    kill_switch_flattening_method = "NOT_TRIGGERED"
+    blocked_entries_after_kill_switch = 0
 
     def marked_equity(prices: Mapping[str, float]) -> float:
         return cash + sum(p["quantity"] * prices[s] for s, p in positions.items())
@@ -201,11 +212,27 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
 
     for index, timestamp in enumerate(timeline):
         open_prices = {s: records[s]["bars"][index]["open"] for s in symbols}
-        for symbol in sorted(pending_exits):
-            close_position(symbol, index, open_prices[symbol], "STRATEGY_EXIT")
-        pending_exits.clear()
+        if kill_switch_pending:
+            for symbol in sorted(list(positions)):
+                close_position(symbol, index, open_prices[symbol], "PORTFOLIO_DRAWDOWN_KILL_SWITCH")
+            pending_exits.clear()
+            kill_switch_pending = False
+            kill_switch_flattened_timestamp = timestamp.isoformat()
+        else:
+            for symbol in sorted(pending_exits):
+                close_position(symbol, index, open_prices[symbol], "STRATEGY_EXIT")
+            pending_exits.clear()
 
         due, pending_entries = pending_entries, {}
+        if kill_switch_active and due:
+            blocked_entries_after_kill_switch += len(due)
+            for symbol, signal in due.items():
+                blocked_count += 1
+                if len(blocked) < 100:
+                    blocked.append({"symbol": symbol, "signal_timestamp": signal["signal_timestamp"],
+                                    "execution_timestamp": timestamp.isoformat(), "side": "LONG",
+                                    "reason": "PORTFOLIO_DRAWDOWN_KILL_SWITCH_ACTIVE"})
+            due = {}
         candidates = []
         for symbol in symbols:
             signal = due.get(symbol)
@@ -304,17 +331,42 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
                 close_position(symbol, index, p["target"], "TARGET")
 
         close_prices = {s: records[s]["bars"][index]["close"] for s in symbols}
-        for symbol in symbols:
-            if symbol in positions:
-                if _exit_signal(strategy, 1, records[symbol]["bars"], records[symbol]["closes"], index):
-                    pending_exits.add(symbol)
-            elif index < len(timeline) - 1:
-                side = _signal(strategy, records[symbol]["bars"], records[symbol]["closes"], index)
-                atr = _atr(records[symbol]["bars"][:index + 1])
-                if side and atr and atr > 0:
-                    pending_entries[symbol] = {"side": side, "atr": atr, "signal_timestamp": timestamp.isoformat()}
+        if not kill_switch_active:
+            for symbol in symbols:
+                if symbol in positions:
+                    if _exit_signal(strategy, 1, records[symbol]["bars"], records[symbol]["closes"], index):
+                        pending_exits.add(symbol)
+                elif index < len(timeline) - 1:
+                    side = _signal(strategy, records[symbol]["bars"], records[symbol]["closes"], index)
+                    atr = _atr(records[symbol]["bars"][:index + 1])
+                    if side and atr and atr > 0:
+                        pending_entries[symbol] = {"side": side, "atr": atr, "signal_timestamp": timestamp.isoformat()}
 
         equity = marked_equity(close_prices)
+        peak_equity = max(peak_equity, equity)
+        drawdown_percent = (peak_equity - equity) / peak_equity * 100.0 if peak_equity > 0 else 0.0
+        if drawdown_guard_pct > 0 and not kill_switch_active and drawdown_percent >= drawdown_guard_pct:
+            kill_switch_active = True
+            kill_switch_triggered = True
+            kill_switch_trigger_timestamp = timestamp.isoformat()
+            for symbol, signal in pending_entries.items():
+                blocked_entries_after_kill_switch += 1
+                blocked_count += 1
+                if len(blocked) < 100:
+                    blocked.append({"symbol": symbol, "signal_timestamp": signal["signal_timestamp"],
+                                    "execution_timestamp": timestamp.isoformat(), "side": "LONG",
+                                    "reason": "PORTFOLIO_DRAWDOWN_KILL_SWITCH_TRIGGERED"})
+            pending_entries.clear()
+            pending_exits.clear()
+            if positions and index < len(timeline) - 1:
+                kill_switch_pending = True
+                kill_switch_flattening_method = "NEXT_AVAILABLE_BAR_OPEN"
+            elif positions:
+                kill_switch_flattened_timestamp = timestamp.isoformat()
+                kill_switch_flattening_method = "FINAL_BAR_CLOSE"
+            else:
+                kill_switch_flattened_timestamp = timestamp.isoformat()
+                kill_switch_flattening_method = "NO_OPEN_POSITIONS"
         exposure = gross_exposure(close_prices)
         exposure_pct = exposure / equity * 100.0 if equity > 0 else 0.0
         cash_pct = cash / equity * 100.0 if equity > 0 else 0.0
@@ -337,14 +389,27 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
                       "gross_exposure_percent": _r(exposure_pct), "open_positions": len(positions),
                       "open_risk_amount": _r(open_risk(), 2),
                       "risk_budget_amount": _r(max(0.0, equity * risk_pct / 100.0), 2),
-                      "concentration_hhi": _r(concentration_hhi, 4)})
+                      "concentration_hhi": _r(concentration_hhi, 4),
+                      "drawdown_peak_equity": _r(peak_equity, 2),
+                      "drawdown_percent": _r(drawdown_percent),
+                      "drawdown_guard_active": kill_switch_active})
 
     last_index = len(timeline) - 1
+    final_exit_reason = ("PORTFOLIO_DRAWDOWN_KILL_SWITCH_END_OF_DATA"
+                         if kill_switch_triggered and kill_switch_flattening_method == "FINAL_BAR_CLOSE"
+                         else "END_OF_DATA")
     for symbol in sorted(list(positions)):
-        close_position(symbol, last_index, records[symbol]["bars"][last_index]["close"], "END_OF_DATA")
+        close_position(symbol, last_index, records[symbol]["bars"][last_index]["close"], final_exit_reason)
+    peak_equity = max(peak_equity, cash)
+    final_drawdown_percent = (peak_equity - cash) / peak_equity * 100.0 if peak_equity > 0 else 0.0
+    if kill_switch_triggered and kill_switch_flattened_timestamp is None:
+        kill_switch_flattened_timestamp = timeline[last_index].isoformat()
     curve[-1].update({"equity": _r(cash, 2), "cash_balance": _r(cash, 2),
                       "gross_exposure": 0.0, "gross_exposure_percent": 0.0,
-                      "open_positions": 0, "open_risk_amount": 0.0, "concentration_hhi": 0.0})
+                      "open_positions": 0, "open_risk_amount": 0.0, "concentration_hhi": 0.0,
+                      "drawdown_peak_equity": _r(peak_equity, 2),
+                      "drawdown_percent": _r(final_drawdown_percent),
+                      "drawdown_guard_active": kill_switch_active})
 
     trades.sort(key=lambda t: (t["entry_timestamp"], t["symbol"], t["exit_timestamp"]))
     net_pnl = cash - capital
@@ -406,6 +471,9 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
         )),
         "max_open_positions": max_open_positions, "blocked_short_signals": blocked_shorts,
         "blocked_entries_count": blocked_count,
+        "drawdown_guard_triggered": kill_switch_triggered,
+        "blocked_entries_after_drawdown_guard": blocked_entries_after_kill_switch,
+        "configured_max_drawdown_percent": _r(drawdown_guard_pct),
         "equal_weight_buy_hold_return_percent": _r((benchmark_end - capital) / capital * 100.0),
     }
     return {
@@ -417,6 +485,20 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
         "ending_equity": _r(cash, 2), "cash_balance": _r(cash, 2),
         "risk_percent": _r(risk_pct), "max_position_percent": _r(symbol_cap_pct),
         "max_portfolio_exposure_percent": _r(portfolio_cap_pct),
+        "risk_controls": {
+            "status": "TRIGGERED" if kill_switch_triggered else ("ARMED" if drawdown_guard_pct > 0 else "DISABLED"),
+            "enabled": drawdown_guard_pct > 0,
+            "max_drawdown_percent": _r(drawdown_guard_pct),
+            "trigger_timestamp": kill_switch_trigger_timestamp,
+            "flattened_timestamp": kill_switch_flattened_timestamp,
+            "flattening_method": kill_switch_flattening_method,
+            "observation_method": "CLOSE_TO_CLOSE_MARK_TO_MARKET",
+            "gap_risk_note": (
+                "The threshold is checked only after each candle close. If triggered with open positions, "
+                "they are flattened at the next available candle open; gaps, fees and slippage can cause "
+                "realized drawdown to exceed the configured threshold."
+            ),
+        },
         "per_instrument": per_instrument, "metrics": metrics, "trades": trades,
         "blocked_entries": blocked, "equity_curve": curve,
         "correlation_sample_bars": max(0, len(timeline) - 1),
@@ -438,6 +520,7 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
             "Signals are evaluated at candle close and entered no earlier than the next candle open.",
             "The aggregate stop-distance risk budget is shared by all open positions; simultaneous new long entries split the remaining budget equally.",
             "max_position_percent is a per-symbol notional cap; max_portfolio_exposure_percent caps aggregate gross long exposure.",
+            "When enabled, the portfolio drawdown guard checks close-to-close marked equity, blocks later entries, and queues open-position liquidation for the next available bar open; gap risk can exceed the threshold.",
             "The account is unlevered and long-only. Short signals are blocked and counted rather than borrowing or assuming margin.",
             "Stops and targets include the entry candle; if both are touched, stop is assumed first. Gap-through stops use the open.",
             "Fees and slippage apply on both sides. Fractional quantity is floored to six decimals to avoid overspending shared cash.",

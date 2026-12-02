@@ -81,3 +81,15 @@ Limitations: no walk-forward/holdout, portfolio-level exposure, borrow/funding, 
 - Correlation is retrospective and descriptive only; it is not used to generate signals or allocate capital. No dividend/corporate-action total-return adjustment is applied.
 - The equity curve reports a concentration Herfindahl-Hirschman Index (HHI) for active long exposure. Summary metrics include average/maximum HHI and maximum single-symbol exposure.
 - The React workspace renders the correlation matrix and HHI summary. These diagnostics are not hard concentration constraints; sector/issuer limits and correlation-aware sizing remain outstanding.
+
+
+
+## Portfolio drawdown kill switch
+
+- Added optional `max_drawdown_percent` to `POST /api/v1/trading-intelligence/shared-cash-backtest`. The default is `0` (disabled) for backward compatibility; the Portfolio Backtesting UI defaults to a 10% research guard and permits 0–100%.
+- The guard observes close-to-close marked portfolio equity and its running high-water mark. It is a portfolio-level stop condition, separate from per-position ATR stops.
+- When the configured drawdown is reached, pending entries are cancelled, future strategy signals are no longer queued, and all open positions are scheduled for liquidation at the next available candle open. The response records trigger/flatten timestamps, flattening method, per-bar drawdown and whether the guard is active.
+- If the threshold is reached on the final candle, remaining positions are liquidated at the final close and the exit reason identifies the end-of-data guard case. If no positions are open at trigger time, no liquidation is required.
+- API validation rejects non-finite values and limits outside 0–100%. The default-disabled path is regression-tested for exact output parity.
+
+**Risk boundary:** the guard is checked only at candle close, not on intrabar portfolio equity. A gap before the next open, exit slippage and fees can cause realized drawdown to exceed the configured threshold. This is a historical research control, not a real-time broker kill switch, guarantee, or production order-management control.

@@ -80,6 +80,7 @@ class PortfolioBacktestRequest(BaseModel):
 
 class SharedCashPortfolioBacktestRequest(PortfolioBacktestRequest):
  max_portfolio_exposure_percent:FiniteFloat=Field(default=100,gt=0,le=100)
+ max_drawdown_percent:FiniteFloat=Field(default=0,ge=0,le=100)
 
 @router.get("/status")
 def status():

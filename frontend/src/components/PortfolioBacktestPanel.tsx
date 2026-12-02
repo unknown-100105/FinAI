@@ -33,6 +33,7 @@ export default function PortfolioBacktestPanel() {
   const [risk, setRisk] = useState("1");
   const [positionCap, setPositionCap] = useState("20");
   const [portfolioExposureCap, setPortfolioExposureCap] = useState("80");
+  const [drawdownGuard, setDrawdownGuard] = useState("10");
   const [fees, setFees] = useState("10");
   const [slippage, setSlippage] = useState("15");
   const [json, setJson] = useState("");
@@ -82,6 +83,7 @@ export default function PortfolioBacktestPanel() {
         risk_percent: Number(risk),
         max_position_percent: Number(positionCap),
         max_portfolio_exposure_percent: Number(portfolioExposureCap),
+        max_drawdown_percent: Number(drawdownGuard),
         transaction_cost_bps: Number(fees),
         slippage_bps: Number(slippage),
         instruments,
@@ -120,6 +122,7 @@ export default function PortfolioBacktestPanel() {
         <label className="field"><span>Portfolio risk budget (%)</span><input type="number" min="0.01" max="2" step="0.01" value={risk} onChange={event => setRisk(event.target.value)} /></label>
         <label className="field"><span>Max position per symbol (%)</span><input type="number" min="0.01" max="100" step="0.01" value={positionCap} onChange={event => setPositionCap(event.target.value)} /></label>
         <label className="field"><span>Max portfolio gross exposure (%)</span><input type="number" min="0.01" max="100" step="0.01" value={portfolioExposureCap} onChange={event => setPortfolioExposureCap(event.target.value)} /></label>
+        <label className="field"><span>Portfolio drawdown kill switch (%) · 0 disables</span><input type="number" min="0" max="100" step="0.1" value={drawdownGuard} onChange={event => setDrawdownGuard(event.target.value)} /></label>
         <label className="field"><span>Fees round trip (bps)</span><input type="number" min="0" max="5000" step="0.1" value={fees} onChange={event => setFees(event.target.value)} /></label>
         <label className="field"><span>Slippage round trip (bps)</span><input type="number" min="0" max="5000" step="0.1" value={slippage} onChange={event => setSlippage(event.target.value)} /></label>
       </div>
@@ -149,8 +152,10 @@ export default function PortfolioBacktestPanel() {
           ["Max gross exposure", format(result.metrics.max_exposure_percent) + "%"],
           ["Blocked short signals", format(result.metrics.blocked_short_signals, 0)],
           ["Max concentration HHI", format(result.metrics.max_concentration_hhi, 4)],
+          ["Drawdown guard", result.risk_controls.status],
         ].map(([label, value]) => <div className="result-tile" key={label}><span>{label}</span><strong>{value}</strong></div>)}
       </div>
+      <p className="disclaimer-text">Drawdown guard: {result.risk_controls.status} · limit {format(result.risk_controls.max_drawdown_percent)}% · trigger {result.risk_controls.trigger_timestamp ?? "not triggered"} · flatten {result.risk_controls.flattened_timestamp ?? "not applicable"}. {result.risk_controls.gap_risk_note}</p>
       <div className="ti-backtest-chart">
         <div className="panel-title-row"><h3>Aggregated portfolio equity</h3><span className="muted">{result.bar_count_per_instrument} synchronized bars</span></div>
         <svg viewBox="0 0 640 180" role="img" aria-label="Aggregated portfolio equity curve"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" /></svg>
