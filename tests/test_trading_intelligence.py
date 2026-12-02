@@ -128,8 +128,12 @@ def test_market_strategy_catalog_covers_supported_and_deferred_domains():
     assert catalog["execution_policy"]["arbitrage_realtime_enabled"] is False
 
 
-def _scanner_instrument(symbol, data, timeframe="1d", confirmation_timeframe=None, confirmation_bars=None):
+def _scanner_instrument(symbol, data, timeframe="1d", confirmation_timeframe=None, confirmation_bars=None, sector=None, issuer=None):
     item = {"symbol": symbol, "asset_class": "EQUITY", "timeframe": timeframe, "bars": data}
+    if sector is not None:
+        item["sector"] = sector
+    if issuer is not None:
+        item["issuer"] = issuer
     if confirmation_timeframe is not None:
         item["confirmation_timeframe"] = confirmation_timeframe
         item["confirmation_bars"] = confirmation_bars
@@ -253,3 +257,142 @@ def test_scanner_rejects_unknown_fields_and_invalid_confirmation_pair():
         _scanner_instrument("BBB", bars(slope=-0.35)),
     ])
     assert scanner_client.post("/api/v1/trading-intelligence/scan", json=invalid).status_code == 422
+
+
+
+def test_scanner_portfolio_kill_switch_and_drawdown_gate_abstain_globally():
+    instruments = [
+        _scanner_instrument("AAA", bars(slope=0.35)),
+        _scanner_instrument("BBB", bars(slope=-0.35)),
+    ]
+    switched = scanner_client.post(
+        "/api/v1/trading-intelligence/scan",
+        json=_scanner_request(instruments, kill_switch_active=True),
+    ).json()
+    assert switched["summary"]["selected_count"] == 0
+    assert switched["portfolio_risk_controls"]["status"] == "BLOCKED"
+    assert all(item["recommendation"] == "NO_TRADE" for item in switched["candidates"])
+    assert all("PORTFOLIO_KILL_SWITCH_ACTIVE" in item["no_trade_reasons"] for item in switched["candidates"])
+
+    drawdown = scanner_client.post(
+        "/api/v1/trading-intelligence/scan",
+        json=_scanner_request(
+            instruments, current_drawdown_percent=8, max_drawdown_percent=8,
+        ),
+    ).json()
+    assert drawdown["summary"]["selected_count"] == 0
+    assert "MAX_DRAWDOWN_REACHED" in drawdown["portfolio_risk_controls"]["global_block_reasons"]
+
+
+def test_scanner_requires_drawdown_state_when_a_drawdown_guard_is_enabled():
+    response = scanner_client.post(
+        "/api/v1/trading-intelligence/scan",
+        json=_scanner_request(
+            [
+                _scanner_instrument("AAA", bars(slope=0.35)),
+                _scanner_instrument("BBB", bars(slope=-0.35)),
+            ],
+            max_drawdown_percent=10,
+        ),
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["summary"]["selected_count"] == 0
+    assert "CURRENT_DRAWDOWN_REQUIRED" in result["portfolio_risk_controls"]["global_block_reasons"]
+
+
+def test_scanner_applies_sector_cap_to_existing_and_candidate_exposure():
+    instruments = [
+        _scanner_instrument("AAA", bars(slope=0.35), sector="Energy", issuer="Issuer A"),
+        _scanner_instrument("BBB", bars(slope=0), sector="Technology", issuer="Issuer B"),
+    ]
+    payload = _scanner_request(
+        instruments,
+        max_sector_exposure_percent=25,
+        max_issuer_exposure_percent=100,
+        existing_exposures=[
+            {"symbol": "OLD", "market_value": 24000, "sector": "Energy", "issuer": "Issuer Z"},
+        ],
+        max_pairwise_correlation=1.0,
+    )
+    response = scanner_client.post("/api/v1/trading-intelligence/scan", json=payload)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    candidate = next(item for item in result["candidates"] if item["symbol"] == "AAA")
+    assert candidate["recommendation"] == "NO_TRADE"
+    assert "MAX_SECTOR_EXPOSURE_REACHED" in candidate["no_trade_reasons"]
+    assert result["summary"]["concentration_blocked_count"] == 1
+
+
+def test_scanner_applies_issuer_cap_and_fails_closed_on_missing_issuer_labels():
+    instruments = [
+        _scanner_instrument("AAA", bars(slope=0.35), sector="Energy", issuer="Issuer A"),
+        _scanner_instrument("BBB", bars(slope=0), sector="Technology", issuer="Issuer B"),
+    ]
+    blocked = scanner_client.post(
+        "/api/v1/trading-intelligence/scan",
+        json=_scanner_request(
+            instruments,
+            max_issuer_exposure_percent=25,
+            existing_exposures=[{"symbol": "OLD", "market_value": 24000, "sector": "Other", "issuer": "Issuer A"}],
+            max_pairwise_correlation=1.0,
+        ),
+    ).json()
+    candidate = next(item for item in blocked["candidates"] if item["symbol"] == "AAA")
+    assert candidate["recommendation"] == "NO_TRADE"
+    assert "MAX_ISSUER_EXPOSURE_REACHED" in candidate["no_trade_reasons"]
+
+    incomplete = scanner_client.post(
+        "/api/v1/trading-intelligence/scan",
+        json=_scanner_request(
+            instruments,
+            max_issuer_exposure_percent=50,
+            existing_exposures=[{"symbol": "OLD", "market_value": 1000, "sector": "Energy"}],
+        ),
+    ).json()
+    assert incomplete["summary"]["selected_count"] == 0
+    assert "EXISTING_ISSUER_CLASSIFICATION_INCOMPLETE" in incomplete["portfolio_risk_controls"]["global_block_reasons"]
+
+
+def test_scanner_fails_closed_when_concentration_caps_have_unknown_holdings():
+    instruments = [
+        _scanner_instrument("AAA", bars(slope=0.35), sector="Energy", issuer="Issuer A"),
+        _scanner_instrument("BBB", bars(slope=-0.35), sector="Technology", issuer="Issuer B"),
+    ]
+    missing_holdings = scanner_client.post(
+        "/api/v1/trading-intelligence/scan",
+        json=_scanner_request(instruments, max_sector_exposure_percent=50),
+    ).json()
+    assert missing_holdings["summary"]["selected_count"] == 0
+    assert "EXISTING_PORTFOLIO_EXPOSURE_REQUIRED" in missing_holdings["portfolio_risk_controls"]["global_block_reasons"]
+
+    missing_classification = scanner_client.post(
+        "/api/v1/trading-intelligence/scan",
+        json=_scanner_request(
+            instruments,
+            max_sector_exposure_percent=50,
+            existing_exposures=[{"symbol": "OLD", "market_value": 1000, "issuer": "Issuer Z"}],
+        ),
+    ).json()
+    assert missing_classification["summary"]["selected_count"] == 0
+    assert "EXISTING_SECTOR_CLASSIFICATION_INCOMPLETE" in missing_classification["portfolio_risk_controls"]["global_block_reasons"]
+
+
+def test_scanner_concentration_caps_require_candidate_classification():
+    response = scanner_client.post(
+        "/api/v1/trading-intelligence/scan",
+        json=_scanner_request(
+            [
+                _scanner_instrument("AAA", bars(slope=0.35)),
+                _scanner_instrument("BBB", bars(slope=-0.35), sector="Technology"),
+            ],
+            max_sector_exposure_percent=50,
+            existing_exposures=[],
+            max_pairwise_correlation=1.0,
+        ),
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    candidate = next(item for item in result["candidates"] if item["symbol"] == "AAA")
+    assert candidate["recommendation"] == "NO_TRADE"
+    assert "CANDIDATE_SECTOR_CLASSIFICATION_REQUIRED" in candidate["no_trade_reasons"]

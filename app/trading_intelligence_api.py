@@ -42,6 +42,15 @@ class ScannerInstrument(BaseModel):
  bars:list[Candle]=Field(min_length=50,max_length=500)
  confirmation_timeframe:Literal["1m","5m","15m","1h","4h","1d","1w","1mo"]|None=None
  confirmation_bars:list[Candle]|None=Field(default=None,min_length=50,max_length=500)
+ sector:str|None=Field(default=None,max_length=64,strict=True)
+ issuer:str|None=Field(default=None,max_length=64,strict=True)
+
+class ScannerExposure(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ market_value:FiniteFloat=Field(ge=0,le=1e12)
+ sector:str|None=Field(default=None,max_length=64,strict=True)
+ issuer:str|None=Field(default=None,max_length=64,strict=True)
 
 class ScannerRequest(BaseModel):
  model_config={"extra":"forbid"}
@@ -53,6 +62,12 @@ class ScannerRequest(BaseModel):
  slippage_bps:FiniteFloat=Field(ge=0,le=5000)
  max_active_positions:int=Field(default=3,ge=1,le=10,strict=True)
  max_pairwise_correlation:FiniteFloat=Field(default=0.90,ge=0.5,le=1)
+ max_sector_exposure_percent:FiniteFloat=Field(default=100,gt=0,le=100)
+ max_issuer_exposure_percent:FiniteFloat=Field(default=100,gt=0,le=100)
+ current_drawdown_percent:FiniteFloat|None=Field(default=None,ge=0,le=100)
+ max_drawdown_percent:FiniteFloat=Field(default=0,ge=0,le=100)
+ kill_switch_active:bool=False
+ existing_exposures:list[ScannerExposure]|None=Field(default=None,max_length=100)
  instruments:list[ScannerInstrument]=Field(min_length=2,max_length=10)
 
 class BacktestRequest(BaseModel):

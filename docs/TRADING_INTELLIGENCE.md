@@ -184,3 +184,17 @@ Added POST /api/v1/trading-intelligence/scan and a dedicated React scanner works
 The scanner is keyless and accepts user-provided or clearly labeled synthetic candles. Event/news context is explicitly unavailable because no verified event provider is configured. Existing holdings and current portfolio exposures are not supplied to this scanner; the shared budget covers only the proposed candidate basket. Correlation is a historical concentration heuristic, not covariance optimization or a guarantee of diversification. No live quotes, order-book data, brokerage execution, taxes, borrow, market impact or market-data feed are connected.
 
 The scanner UI defaults to a synthetic four-market sample, labels it as synthetic, permits user JSON input, and displays the portfolio gates and abstention reasons. It does not create paper or live orders.
+
+
+## Dec 2 — Scanner portfolio exposure and drawdown guard
+
+The multi-market scanner now accepts caller-supplied current gross exposures, candidate sector/issuer labels, portfolio drawdown state and an explicit kill-switch flag.
+
+- max_sector_exposure_percent and max_issuer_exposure_percent are applied to existing supplied market value plus the proposed candidate notional, including earlier selected candidates in the same scan.
+- If either concentration cap is below 100%, the caller must explicitly supply existing_exposures (use an empty array to declare no current holdings) and complete classifications for every existing holding and candidate in the constrained dimension. Unknown exposure is not treated as zero; it fails closed.
+- max_drawdown_percent is disabled at 0. When enabled, current_drawdown_percent is mandatory and reaching or exceeding the threshold abstains all candidates. An active kill_switch_active also blocks all candidates.
+- The response records global portfolio controls, per-candidate projected sector/issuer exposure, and concentration/risk-control block counts. The scanner never reads the paper ledger, marks holdings to market, fetches feeds or creates orders; all exposure and drawdown inputs are manual caller assertions.
+- The React scanner exposes the caps, drawdown and kill-switch controls plus an optional existing-exposure JSON editor. The default remains permissive (100% concentration caps, drawdown guard disabled, kill switch off) for backward compatibility and demonstration; production-like use must supply accurate holdings and current drawdown.
+- Core regression covers kill switch, threshold boundary, missing drawdown, missing holdings, incomplete classifications, candidate classification and concentration rejection.
+
+**Boundary:** This is a deterministic pre-trade research gate over user-supplied snapshots, not a broker-side kill switch, live portfolio integration, automatic liquidation, or guarantee that exposures remain within limits after prices move.

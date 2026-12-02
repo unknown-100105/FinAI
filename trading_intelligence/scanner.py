@@ -6,7 +6,7 @@ events, news, holdings or broker data and never creates orders.
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from math import sqrt
+from math import isfinite, sqrt
 from statistics import mean
 from typing import Any, Mapping, Sequence
 
@@ -129,10 +129,73 @@ def scan_markets(payload: Mapping[str, Any], now: datetime | None = None) -> dic
     slippage = float(payload.get("slippage_bps", 15))
     max_positions = int(payload.get("max_active_positions", 3))
     max_correlation = float(payload.get("max_pairwise_correlation", 0.90))
+    sector_cap = float(payload.get("max_sector_exposure_percent", 100))
+    issuer_cap = float(payload.get("max_issuer_exposure_percent", 100))
+    max_drawdown = float(payload.get("max_drawdown_percent", 0))
+    current_drawdown_raw = payload.get("current_drawdown_percent")
+    current_drawdown = float(current_drawdown_raw) if current_drawdown_raw is not None else None
+    kill_switch_active = bool(payload.get("kill_switch_active", False))
+    raw_existing = payload.get("existing_exposures")
+    existing_exposures_supplied = raw_existing is not None
+    existing_exposures: list[dict[str, Any]] = []
+    for exposure in raw_existing or []:
+        if not isinstance(exposure, Mapping):
+            raise ValueError("Existing portfolio exposures must be objects.")
+        symbol = str(exposure.get("symbol", "")).strip().upper()
+        try:
+            market_value = float(exposure.get("market_value"))
+        except (TypeError, ValueError):
+            raise ValueError("Existing exposure market_value must be a finite non-negative number.") from None
+        if not symbol or len(symbol) > 24 or not isfinite(market_value) or not 0 <= market_value <= 1e12:
+            raise ValueError("Existing exposure symbol or market_value is outside supported bounds.")
+        sector = str(exposure.get("sector") or "").strip()
+        issuer = str(exposure.get("issuer") or "").strip()
+        if len(sector) > 64 or len(issuer) > 64:
+            raise ValueError("Existing exposure sector and issuer labels must be at most 64 characters.")
+        existing_exposures.append({
+            "symbol": symbol, "market_value": market_value,
+            "sector": sector or None, "issuer": issuer or None,
+        })
     if not 0 < equity <= 1e12 or not 0 < total_risk <= 2 or not 0 < total_cap <= 100:
         raise ValueError("Scanner equity, risk budget and position cap are outside supported bounds.")
     if not 1 <= max_positions <= 10 or not 0.5 <= max_correlation <= 1:
         raise ValueError("Scanner position count or correlation threshold is outside supported bounds.")
+    if not 0 < sector_cap <= 100 or not 0 < issuer_cap <= 100:
+        raise ValueError("Sector and issuer exposure caps must be greater than 0 and at most 100 percent.")
+    if not 0 <= max_drawdown <= 100 or (
+        current_drawdown is not None and not 0 <= current_drawdown <= 100
+    ):
+        raise ValueError("Portfolio drawdown values must be between 0 and 100 percent.")
+
+    global_block_reasons: list[str] = []
+    if kill_switch_active:
+        global_block_reasons.append("PORTFOLIO_KILL_SWITCH_ACTIVE")
+    if max_drawdown > 0:
+        if current_drawdown is None:
+            global_block_reasons.append("CURRENT_DRAWDOWN_REQUIRED")
+        elif current_drawdown >= max_drawdown:
+            global_block_reasons.append("MAX_DRAWDOWN_REACHED")
+    if sector_cap < 100:
+        if not existing_exposures_supplied:
+            global_block_reasons.append("EXISTING_PORTFOLIO_EXPOSURE_REQUIRED")
+        elif any(not item["sector"] for item in existing_exposures):
+            global_block_reasons.append("EXISTING_SECTOR_CLASSIFICATION_INCOMPLETE")
+    if issuer_cap < 100:
+        if not existing_exposures_supplied:
+            if "EXISTING_PORTFOLIO_EXPOSURE_REQUIRED" not in global_block_reasons:
+                global_block_reasons.append("EXISTING_PORTFOLIO_EXPOSURE_REQUIRED")
+        elif any(not item["issuer"] for item in existing_exposures):
+            global_block_reasons.append("EXISTING_ISSUER_CLASSIFICATION_INCOMPLETE")
+
+    existing_sector_totals: dict[str, float] = {}
+    existing_issuer_totals: dict[str, float] = {}
+    for item in existing_exposures:
+        if item["sector"]:
+            key = item["sector"].casefold()
+            existing_sector_totals[key] = existing_sector_totals.get(key, 0.0) + item["market_value"]
+        if item["issuer"]:
+            key = item["issuer"].casefold()
+            existing_issuer_totals[key] = existing_issuer_totals.get(key, 0.0) + item["market_value"]
 
     ranked: list[dict[str, Any]] = []
     returns_by_symbol: dict[str, dict[datetime, float]] = {}
@@ -208,13 +271,23 @@ def scan_markets(payload: Mapping[str, Any], now: datetime | None = None) -> dic
             ),
             "multi_timeframe_confirmation": confirmation,
             "correlations": [],
+            "risk_control": {"status": "PENDING", "reason": "Awaiting portfolio risk-control evaluation."},
         })
 
     ranked.sort(key=lambda item: (-(item["ranking_score"] or 0.0), item["symbol"]))
     preliminary_selected: list[dict[str, Any]] = []
     correlation_blocked = 0
+    risk_control_blocked = 0
     for item in ranked:
         if item["analysis"]["recommendation"] not in DIRECTIONS:
+            continue
+        if global_block_reasons:
+            for reason in global_block_reasons:
+                item["analysis"] = _abstain(item["analysis"], reason)
+            item["selection_status"] = "BLOCKED"
+            item["selection_reason"] = "Portfolio-level risk controls require abstention: " + ", ".join(global_block_reasons)
+            item["risk_control"] = {"status": "BLOCKED", "reason": item["selection_reason"]}
+            risk_control_blocked += 1
             continue
         if len(preliminary_selected) >= max_positions:
             item["analysis"] = _abstain(item["analysis"], "MAX_ACTIVE_POSITIONS")
@@ -254,6 +327,9 @@ def scan_markets(payload: Mapping[str, Any], now: datetime | None = None) -> dic
     per_position_risk = total_risk / slots if slots else 0.0
     per_position_cap = total_cap / slots if slots else 0.0
     final_selected = 0
+    concentration_blocked = 0
+    selected_sector_totals: dict[str, float] = {}
+    selected_issuer_totals: dict[str, float] = {}
     for item in preliminary_selected:
         final_payload = _analysis_payload(
             item["instrument"], source=source, account_equity=equity,
@@ -265,11 +341,72 @@ def scan_markets(payload: Mapping[str, Any], now: datetime | None = None) -> dic
             item["analysis"] = _abstain(final_analysis, "PORTFOLIO_ALLOCATION_NO_TRADE")
             item["selection_status"] = "BLOCKED"
             item["selection_reason"] = "The shared per-position risk/notional allocation left no valid size."
+            item["risk_control"] = {"status": "BLOCKED", "reason": item["selection_reason"]}
         else:
-            item["analysis"] = final_analysis
-            item["selection_status"] = "SELECTED"
-            item["selection_reason"] = "Selected; shared risk and notional budgets were divided across this basket."
-            final_selected += 1
+            instrument = item["instrument"]
+            sector = str(instrument.get("sector") or "").strip()
+            issuer = str(instrument.get("issuer") or "").strip()
+            notional = float(final_analysis["risk_sizing"]["position_notional"])
+            sector_pct = None
+            issuer_pct = None
+            risk_reasons: list[str] = []
+            if sector_cap < 100:
+                if not sector:
+                    risk_reasons.append("CANDIDATE_SECTOR_CLASSIFICATION_REQUIRED")
+                else:
+                    key = sector.casefold()
+                    projected = existing_sector_totals.get(key, 0.0) + selected_sector_totals.get(key, 0.0) + notional
+                    sector_pct = projected / equity * 100
+                    if sector_pct > sector_cap + 1e-9:
+                        risk_reasons.append("MAX_SECTOR_EXPOSURE_REACHED")
+            elif sector and existing_exposures_supplied:
+                key = sector.casefold()
+                sector_pct = (existing_sector_totals.get(key, 0.0) + selected_sector_totals.get(key, 0.0) + notional) / equity * 100
+            if issuer_cap < 100:
+                if not issuer:
+                    risk_reasons.append("CANDIDATE_ISSUER_CLASSIFICATION_REQUIRED")
+                else:
+                    key = issuer.casefold()
+                    projected = existing_issuer_totals.get(key, 0.0) + selected_issuer_totals.get(key, 0.0) + notional
+                    issuer_pct = projected / equity * 100
+                    if issuer_pct > issuer_cap + 1e-9:
+                        risk_reasons.append("MAX_ISSUER_EXPOSURE_REACHED")
+            elif issuer and existing_exposures_supplied:
+                key = issuer.casefold()
+                issuer_pct = (existing_issuer_totals.get(key, 0.0) + selected_issuer_totals.get(key, 0.0) + notional) / equity * 100
+
+            if risk_reasons:
+                for reason in risk_reasons:
+                    final_analysis = _abstain(final_analysis, reason)
+                item["analysis"] = final_analysis
+                item["selection_status"] = "BLOCKED"
+                item["selection_reason"] = "Portfolio concentration controls blocked this candidate: " + ", ".join(risk_reasons)
+                item["risk_control"] = {
+                    "status": "BLOCKED", "reason": item["selection_reason"],
+                    "sector_exposure_percent": round(sector_pct, 6) if sector_pct is not None else None,
+                    "issuer_exposure_percent": round(issuer_pct, 6) if issuer_pct is not None else None,
+                }
+                concentration_blocked += 1
+                risk_control_blocked += 1
+            else:
+                item["analysis"] = final_analysis
+                item["selection_status"] = "SELECTED"
+                item["selection_reason"] = "Selected; shared risk, notional and configured portfolio exposure controls passed."
+                item["risk_control"] = {
+                    "status": "PASSED" if (
+                        sector_cap < 100 or issuer_cap < 100 or max_drawdown > 0 or kill_switch_active
+                    ) else "NOT_CONFIGURED",
+                    "reason": "Candidate fits supplied sector/issuer exposure and portfolio drawdown controls.",
+                    "sector_exposure_percent": round(sector_pct, 6) if sector_pct is not None else None,
+                    "issuer_exposure_percent": round(issuer_pct, 6) if issuer_pct is not None else None,
+                }
+                if sector:
+                    key = sector.casefold()
+                    selected_sector_totals[key] = selected_sector_totals.get(key, 0.0) + notional
+                if issuer:
+                    key = issuer.casefold()
+                    selected_issuer_totals[key] = selected_issuer_totals.get(key, 0.0) + notional
+                final_selected += 1
 
     candidates = []
     for item in ranked:
@@ -293,6 +430,9 @@ def scan_markets(payload: Mapping[str, Any], now: datetime | None = None) -> dic
                 "reason": item["selection_reason"],
                 "correlations_to_selected": item["correlations"],
             },
+            "risk_control": item["risk_control"] if item["risk_control"]["status"] != "PENDING" else {
+                "status": "NOT_EVALUATED", "reason": "Individual strategy or data-quality screen abstained before portfolio risk controls."
+            },
             "analysis": analysis,
         })
 
@@ -314,6 +454,8 @@ def scan_markets(payload: Mapping[str, Any], now: datetime | None = None) -> dic
             "selected_count": final_selected,
             "no_trade_or_blocked_count": len(ranked) - final_selected,
             "correlation_blocked_count": correlation_blocked,
+            "concentration_blocked_count": concentration_blocked,
+            "risk_control_blocked_count": risk_control_blocked,
         },
         "risk_budget_allocation": {
             "total_risk_budget_percent_of_equity": total_risk,
@@ -323,12 +465,31 @@ def scan_markets(payload: Mapping[str, Any], now: datetime | None = None) -> dic
             "per_preliminary_position_cap_percent": round(per_position_cap, 6),
             "max_active_positions": max_positions,
         },
+        "portfolio_risk_controls": {
+            "status": "BLOCKED" if global_block_reasons else (
+                "ACTIVE" if sector_cap < 100 or issuer_cap < 100 or max_drawdown > 0 or kill_switch_active
+                else "NOT_CONFIGURED"
+            ),
+            "kill_switch_active": kill_switch_active,
+            "current_drawdown_percent": current_drawdown,
+            "max_drawdown_percent": max_drawdown,
+            "max_sector_exposure_percent": sector_cap,
+            "max_issuer_exposure_percent": issuer_cap,
+            "existing_exposures_supplied": existing_exposures_supplied,
+            "existing_exposure_count": len(existing_exposures),
+            "global_block_reasons": global_block_reasons,
+            "exposure_basis": "Gross absolute market value supplied by the caller; no live marks or paper-ledger lookup.",
+        },
         "context_availability": {
             "multi_timeframe": "Optional caller-supplied higher-timeframe candles; never fetched automatically.",
             "correlation": "Pearson on aligned caller-supplied close-to-close returns; at least 20 overlapping returns required.",
             "event_news": "UNAVAILABLE: no verified event/news provider is configured.",
             "live_quotes": "UNAVAILABLE: no live market-data provider is configured.",
-            "existing_portfolio_exposure": "NOT_SUPPLIED: this scan budgets only the candidate basket.",
+            "existing_portfolio_exposure": (
+                f"SUPPLIED: {len(existing_exposures)} manually entered gross exposures; not fetched from the paper ledger."
+                if existing_exposures_supplied else
+                "NOT_SUPPLIED: no existing holdings were inferred."
+            ),
         },
         "correlation_policy": {
             "positive_correlation_threshold": max_correlation,
@@ -339,7 +500,8 @@ def scan_markets(payload: Mapping[str, Any], now: datetime | None = None) -> dic
         "candidates": candidates,
         "disclaimer": (
             "Research screening only on supplied candles. Ranking scores are uncalibrated heuristics, not probabilities, "
-            "expected returns or investment advice. Missing event feeds, live quotes and existing holdings are not inferred. "
+            "expected returns or investment advice. Holdings, drawdown and kill-switch state are caller supplied; "
+            "classification gaps fail closed only when a concentration cap is enabled. No live marks are fetched. "
             "No orders are created and brokerage execution remains disabled."
         ),
     }
