@@ -203,3 +203,20 @@ The multi-market scanner now accepts caller-supplied current gross exposures, ca
 ### Scanner → local paper-account snapshot integration
 
 The scanner workspace now has a **Load paper-account risk** action. It reads the existing local paper portfolio and control endpoints, then fills account equity, open-position gross market values and their user-supplied sector/issuer labels, configured concentration caps, drawdown state and the kill-switch input. A paused paper account or triggered drawdown guard loads as a blocked scanner state. The user can still edit the snapshot before scanning. Paper marks remain simulated or user-supplied; this does not connect to a broker or a live portfolio.
+
+
+## Dec 2 — Paper-trade journal and attribution
+
+Implemented on the completion branch:
+- Journal entries group one symbol's local simulated fills and preserve immutable fill snapshots, so a paper-account reset does not erase review history.
+- Each entry captures strategy ID, setup, thesis, entry/exit reasons, emotional state, lesson, optional 1–5 review rating and up to eight tags.
+- Open entries can be updated with later SELL fills; the journal reports OPEN, PARTIALLY_CLOSED or CLOSED state and derives realized P/L from linked SELL fills.
+- Attribution groups closed journal entries by strategy, setup, exit reason and tag. It reports win rate, average/total realized P/L, profit factor, fees, turnover and unlinked sell-order coverage.
+- API: GET/POST /api/v1/paper-trading/journal, GET /api/v1/paper-trading/journal/{id}, POST /api/v1/paper-trading/journal/{id}/update, GET /api/v1/paper-trading/attribution, and GET /api/v1/paper-trading/journal/export.
+- The React Paper Trading workspace now includes a journal editor, fill linker, journal history, strategy attribution table and a separate journal export.
+
+Boundaries:
+- Only simulated paper fills can be linked; live broker orders are not imported.
+- Attribution follows the ledger's average-cost realized P/L and user-selected order grouping. If multiple strategies are traded in the same symbol concurrently, manual grouping can misattribute results.
+- The journal backup is separate from the paper-account backup. Both should be exported for a complete local handoff.
+- Metrics are descriptive, not calibrated strategy edge, tax-lot accounting or broker reconciliation.

@@ -23,6 +23,7 @@ from app.cyclic_research_body_limit import CyclicResearchBodyLimitMiddleware
 from app.research_provenance_body_limit import ProvenanceResearchBodyLimitMiddleware
 from pydantic import BaseModel, Field, FiniteFloat
 from paper_trading.ledger import PaperTradingLedger, LedgerError, PaperTradingPausedError, IdempotencyConflictError
+from paper_trading.journal import PaperTradeJournal, PaperJournalError, PaperJournalNotFoundError
 from paper_trading.risk_limits import DEFAULT_MAX_ORDER_NOTIONAL, DEFAULT_MAX_POSITION_NOTIONAL, resolve_max_order_notional, resolve_max_position_notional, format_limit
 
 from finance_engine.engine import FinanceEngine
@@ -226,6 +227,34 @@ class PaperImportRequest(BaseModel):
     confirm: bool = False
 
 
+class PaperJournalCreateRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    order_ids: list[int] = Field(min_length=1, max_length=20)
+    strategy_id: str = Field(default="manual", min_length=1, max_length=48, pattern=r"^[a-z0-9][a-z0-9_-]{0,47}$")
+    setup: str = Field(default="", max_length=80)
+    thesis: str = Field(default="", max_length=2000)
+    entry_reason: str = Field(default="", max_length=1000)
+    exit_reason: str = Field(default="", max_length=500)
+    emotional_state: str = Field(default="", max_length=120)
+    lesson: str = Field(default="", max_length=2000)
+    rating: int | None = Field(default=None, ge=1, le=5)
+    tags: list[str] = Field(default_factory=list, max_length=8)
+
+
+class PaperJournalUpdateRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    order_ids: list[int] | None = Field(default=None, min_length=1, max_length=20)
+    strategy_id: str | None = Field(default=None, min_length=1, max_length=48, pattern=r"^[a-z0-9][a-z0-9_-]{0,47}$")
+    setup: str | None = Field(default=None, max_length=80)
+    thesis: str | None = Field(default=None, max_length=2000)
+    entry_reason: str | None = Field(default=None, max_length=1000)
+    exit_reason: str | None = Field(default=None, max_length=500)
+    emotional_state: str | None = Field(default=None, max_length=120)
+    lesson: str | None = Field(default=None, max_length=2000)
+    rating: int | None = Field(default=None, ge=1, le=5)
+    tags: list[str] | None = Field(default=None, max_length=8)
+
+
 class ChatRequest(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     language: str = Field(default="English", max_length=40)
@@ -350,6 +379,7 @@ def _parse_sip_text(text: str) -> dict[str, Optional[float]]:
 
 
 _paper_ledger: Optional[PaperTradingLedger] = None
+_paper_journal: Optional[PaperTradeJournal] = None
 
 
 def get_paper_ledger() -> PaperTradingLedger:
@@ -360,6 +390,14 @@ def get_paper_ledger() -> PaperTradingLedger:
         position_limit = resolve_max_position_notional(os.environ.get("FINAI_PAPER_MAX_POSITION_NOTIONAL"))
         _paper_ledger = PaperTradingLedger(db_path, max_order_notional=order_limit, max_position_notional=position_limit)
     return _paper_ledger
+
+
+def get_paper_journal() -> PaperTradeJournal:
+    global _paper_journal
+    ledger_path = get_paper_ledger().db_path
+    if _paper_journal is None or _paper_journal.db_path != ledger_path:
+        _paper_journal = PaperTradeJournal(ledger_path)
+    return _paper_journal
 
 
 def _offline_chat(text: str, language: str, persona: str) -> dict[str, Any]:
@@ -665,6 +703,54 @@ def paper_orders(limit: int = Query(default=50, ge=1, le=200)) -> dict[str, Any]
 def paper_statistics() -> dict[str, Any]:
     """All-history performance summary for the local paper-trading simulator."""
     return get_paper_ledger().statistics()
+
+
+@app.get("/api/v1/paper-trading/journal")
+def paper_journal_list(limit: int = Query(default=100, ge=1, le=200)) -> dict[str, Any]:
+    return get_paper_journal().list_entries(limit)
+
+
+@app.post("/api/v1/paper-trading/journal")
+def paper_journal_create(payload: PaperJournalCreateRequest) -> dict[str, Any]:
+    try:
+        entry = get_paper_journal().create_entry(payload.model_dump())
+    except PaperJournalError as exc:
+        status = 409 if "already linked" in str(exc).lower() else 422
+        raise HTTPException(status_code=status, detail=str(exc)) from None
+    return {"status": "CREATED", "entry": entry}
+
+
+@app.get("/api/v1/paper-trading/journal/export")
+def paper_journal_export() -> JSONResponse:
+    return JSONResponse(
+        content=get_paper_journal().export_snapshot(),
+        headers={"Content-Disposition": 'attachment; filename="finai-paper-journal-backup.json"'},
+    )
+
+
+@app.get("/api/v1/paper-trading/journal/{journal_id}")
+def paper_journal_get(journal_id: int) -> dict[str, Any]:
+    try:
+        return {"entry": get_paper_journal().get_entry(journal_id)}
+    except PaperJournalNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+
+
+@app.post("/api/v1/paper-trading/journal/{journal_id}/update")
+def paper_journal_update(journal_id: int, payload: PaperJournalUpdateRequest) -> dict[str, Any]:
+    try:
+        entry = get_paper_journal().update_entry(journal_id, payload.model_dump(exclude_unset=True))
+    except PaperJournalNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    except PaperJournalError as exc:
+        status = 409 if "already linked" in str(exc).lower() else 422
+        raise HTTPException(status_code=status, detail=str(exc)) from None
+    return {"status": "UPDATED", "entry": entry}
+
+
+@app.get("/api/v1/paper-trading/attribution")
+def paper_trade_attribution() -> dict[str, Any]:
+    return get_paper_journal().attribution()
 
 
 @app.get("/api/v1/paper-trading/control")

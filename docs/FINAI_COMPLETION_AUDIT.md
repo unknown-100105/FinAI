@@ -226,3 +226,16 @@ Implementation head: `a224d0c63e92cbcc46900aa177dd49dfbe2c91c7` (risk engine/API
 | Local paper-account snapshot loader | Yes | API/build contracts | Trading Scanner workspace | Exact-head frontend/core CI passed | Paper/simulated marks only; no live brokerage sync |
 
 No production-readiness claim is made. The PR remains draft and unmerged; main remains unchanged.
+
+
+## Dec 2 addendum — Paper-trade journal and attribution
+
+**Implemented / tested / integrated (pending exact-head CI):**
+- Persistent SQLite journal for paper fills, with immutable linked-order snapshots.
+- Strategy/setup/thesis/entry and exit reason/emotional state/lesson/rating/tags fields.
+- Open-to-partially-closed-to-closed review lifecycle by attaching later SELL fills.
+- Descriptive attribution by strategy, setup, exit reason and tags; includes unlinked sell-order coverage.
+- React journal editor and attribution workspace inside Paper Trading.
+- Separate journal export endpoint; paper-account export remains a separate file.
+
+**Outstanding boundaries:** only local paper fills; manual order grouping can misattribute multiple strategies in the same symbol; average-cost accounting is not tax-lot accounting; no broker sync, live prices or predictive performance validation.
