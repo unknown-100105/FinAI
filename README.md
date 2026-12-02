@@ -81,4 +81,6 @@ items FRESH (at most half the window), AGING (within the full window), STALE
 heuristic—not trust, truth, or calibration. Missing seed dates remain UNKNOWN.
 The assessment is visible in Knowledge Search and chat source cards and **does
 not reorder or filter retrieval**. It does not infer legal validity periods.
+## Architecture and model-selection decisions
 
+FinAI's full 32-category AI/model reference catalog, selected-versus-deferred rationale, language/technology decisions, cloud-first inference boundary, ₹0 operating path and STAIR clarification are maintained in [docs/AI_MODEL_TECHNOLOGY_MATRIX.md](docs/AI_MODEL_TECHNOLOGY_MATRIX.md). The catalog is a scope checklist, not a requirement to load or implement every model. Predictive/trading performance is never inferred from software CI passes.
