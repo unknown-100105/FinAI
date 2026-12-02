@@ -14,6 +14,7 @@ from trading_intelligence.options import OPTIONS_STRATEGY_CATALOG, analyze_optio
 from trading_intelligence.catalog import build_catalog
 from trading_intelligence.scanner import scan_markets
 from trading_intelligence.pairs import analyze_pairs
+from trading_intelligence.pairs_discovery import discover_pairs
 from trading_intelligence.pairs_backtest import run_pairs_backtest
 from trading_intelligence.alerts import TradingAlertStore, TradingAlertError, TradingAlertNotFoundError, TradingAlertConflictError
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
@@ -91,6 +92,11 @@ class PairsAnalysisRequest(BaseModel):
  exit_z:FiniteFloat=Field(default=0.5,ge=0,le=1.5)
  transaction_cost_bps:FiniteFloat=Field(default=5.0,ge=0,le=5000)
  slippage_bps:FiniteFloat=Field(default=5.0,ge=0,le=5000)
+
+class PairsDiscoveryRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ pairs:list[PairsAnalysisRequest]=Field(min_length=2,max_length=25)
+ false_discovery_rate:FiniteFloat=Field(default=0.05,gt=0,le=0.20)
 
 class PairsBacktestRequest(PairsAnalysisRequest):
  short_borrow_available:bool=False
@@ -207,6 +213,11 @@ def scan(payload:ScannerRequest):
 @router.post("/pairs/analyze")
 def pairs_analyze(payload:PairsAnalysisRequest):
  try:return analyze_pairs(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+
+@router.post("/pairs/discover")
+def pairs_discover(payload:PairsDiscoveryRequest):
+ try:return discover_pairs(payload.model_dump())
  except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
 
 @router.post("/pairs/backtest")
