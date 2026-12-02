@@ -42,7 +42,7 @@ def test_export_api_sets_download_header_and_returns_backup(tmp_path, monkeypatc
     assert response.headers["content-type"].startswith("application/json")
     assert response.headers["content-disposition"] == 'attachment; filename="finai-paper-trading-backup.json"'
     data = response.json()
-    assert data["schema_version"] == 2
+    assert data["schema_version"] == 3
     assert data["order_count"] == 1
     assert data["account"]["cash_balance"] == "24799.80"
     assert data["order_history"][0]["symbol"] == "NIFTY"
