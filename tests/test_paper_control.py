@@ -1,10 +1,19 @@
 """Tests for the persisted paper-trading order-entry pause control."""
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 import pytest
 import sqlite3
 
 from app import main
 from paper_trading.ledger import LedgerError, PaperTradingLedger, PaperTradingPausedError
+
+
+
+def _isolated_paper_client(monkeypatch, ledger):
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+    isolated_app = FastAPI()
+    isolated_app.include_router(main.app.router)
+    return TestClient(isolated_app)
 
 
 def test_control_defaults_active_and_pause_survives_reopen(tmp_path):
@@ -55,8 +64,7 @@ def test_reset_and_restore_preserve_paused_control(tmp_path):
 
 def test_pause_endpoint_does_not_require_confirmation_and_resume_does(tmp_path, monkeypatch):
     ledger = PaperTradingLedger(tmp_path / "api-control.sqlite3", starting_cash=1000)
-    monkeypatch.setattr(main, "_paper_ledger", ledger)
-    client = TestClient(main.app)
+    client = _isolated_paper_client(monkeypatch, ledger)
 
     status = client.get("/api/v1/paper-trading/control")
     assert status.status_code == 200
@@ -82,8 +90,7 @@ def test_pause_endpoint_does_not_require_confirmation_and_resume_does(tmp_path, 
 
 def test_control_api_rejects_unknown_fields_and_invalid_reason(tmp_path, monkeypatch):
     ledger = PaperTradingLedger(tmp_path / "api-control-validation.sqlite3")
-    monkeypatch.setattr(main, "_paper_ledger", ledger)
-    client = TestClient(main.app)
+    client = _isolated_paper_client(monkeypatch, ledger)
     extra = client.post("/api/v1/paper-trading/control", json={"enabled": False, "extra": "not allowed"})
     assert extra.status_code == 422
     too_long = client.post("/api/v1/paper-trading/control", json={"enabled": False, "reason": "x" * 161})
@@ -155,8 +162,7 @@ def test_manual_pause_still_blocks_risk_reducing_sells(tmp_path):
 
 def test_paper_drawdown_api_configures_marks_and_requires_confirmation(tmp_path, monkeypatch):
     ledger = PaperTradingLedger(tmp_path / "drawdown-api.sqlite3", starting_cash=1000)
-    monkeypatch.setattr(main, "_paper_ledger", ledger)
-    client = TestClient(main.app)
+    client = _isolated_paper_client(monkeypatch, ledger)
     configured = client.post("/api/v1/paper-trading/risk/drawdown-guard", json={"max_drawdown_percent": 10})
     assert configured.status_code == 200
     assert configured.json()["drawdown_guard"]["status"] == "ARMED"
@@ -177,8 +183,7 @@ def test_paper_drawdown_api_configures_marks_and_requires_confirmation(tmp_path,
 
 def test_drawdown_guard_api_rejects_invalid_threshold_and_unknown_fields(tmp_path, monkeypatch):
     ledger = PaperTradingLedger(tmp_path / "drawdown-validation.sqlite3")
-    monkeypatch.setattr(main, "_paper_ledger", ledger)
-    client = TestClient(main.app)
+    client = _isolated_paper_client(monkeypatch, ledger)
     invalid = client.post("/api/v1/paper-trading/risk/drawdown-guard", json={"max_drawdown_percent": 100.01})
     assert invalid.status_code == 422
     extra = client.post("/api/v1/paper-trading/risk/drawdown-guard", json={"max_drawdown_percent": 5, "provider_key": "forbidden"})
