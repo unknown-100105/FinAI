@@ -462,10 +462,18 @@ def test_hac_wald_detects_subthreshold_beta_break_missed_by_split_drift():
     assert "HEDGE_RATIO_BREAK_EVIDENCE" in result["no_trade_reasons"]
 
 
-def test_hac_wald_break_gate_blocks_paired_backtest():
-    result = run_pairs_backtest(_inject_subthreshold_beta_break(pairs_backtest_payload()))
+def test_hac_wald_break_gate_blocks_paired_backtest(monkeypatch):
+    payload = _inject_subthreshold_beta_break(pairs_backtest_payload())
+    # Isolate the HAC gate: the test's synthetic break intentionally also weakens
+    # Engle–Granger inference, so hold the cointegration gate open for this test.
+    monkeypatch.setattr(
+        "trading_intelligence.pairs._engle_granger_test",
+        lambda *_: {"status": "REJECTS_NULL", "p_value": 0.001},
+    )
+    result = run_pairs_backtest(payload)
     assert result["status"] == "NO_TRADES"
     assert result["metrics"]["trade_count"] == 0
+    assert result["model"]["parameter_stability_test"]["status"] == "BREAK_EVIDENCE"
     assert "HEDGE_RATIO_BREAK_EVIDENCE" in result["no_trade_reasons"]
     assert result["orders_created"] is False
 

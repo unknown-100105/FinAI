@@ -258,6 +258,7 @@ export default function PairsResearchPanel() {
         <div><span>Engle–Granger p-value</span><strong>{fmt(backtest.model.cointegration.p_value, 5)} · {backtest.model.cointegration.status}</strong></div>
         <div><span>Net return</span><strong>{fmt(backtest.metrics.total_return_percent, 3)}%</strong></div>
         <div><span>Calibration beta drift</span><strong>{fmt(backtest.calibration.beta_stability.relative_drift_percent, 1)}% · {backtest.calibration.beta_stability.status}</strong></div>
+        <div><span>HAC break test</span><strong>{fmt(backtest.model.parameter_stability_test.p_value, 6)} · {backtest.model.parameter_stability_test.status.replace(/_/g, " ")}</strong></div>
         <div><span>Net P/L</span><strong>{fmt(backtest.metrics.net_pnl, 2)}</strong></div>
         <div><span>Closed trades</span><strong>{backtest.metrics.trade_count}</strong></div>
         <div><span>Win rate</span><strong>{fmt(backtest.metrics.win_rate_percent, 1)}%</strong></div>

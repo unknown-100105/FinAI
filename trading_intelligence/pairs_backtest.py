@@ -104,6 +104,15 @@ def run_pairs_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
     beta_stability = calibration["beta_stability"]["status"]
     if beta_stability in {"UNSTABLE", "UNAVAILABLE"}:
         no_trade_reasons.append("HEDGE_RATIO_UNSTABLE" if beta_stability == "UNSTABLE" else "HEDGE_RATIO_STABILITY_UNAVAILABLE")
+    parameter_stability_test = diagnostics["model"]["parameter_stability_test"]
+    if parameter_stability_test["status"] == "BREAK_EVIDENCE":
+        no_trade_reasons.append("HEDGE_RATIO_BREAK_EVIDENCE")
+    elif parameter_stability_test["status"] in {"UNAVAILABLE", "INVALID"}:
+        no_trade_reasons.append(
+            "PARAMETER_STABILITY_TEST_UNAVAILABLE"
+            if parameter_stability_test["status"] == "UNAVAILABLE"
+            else "PARAMETER_STABILITY_TEST_INVALID"
+        )
     if phi is None or abs(float(phi)) >= 1:
         no_trade_reasons.append("SPREAD_NOT_MEAN_REVERTING")
     elif half_life is not None and float(half_life) > len(zscores):
@@ -356,6 +365,7 @@ def run_pairs_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
             "formal_cointegration_test": diagnostics["model"]["formal_cointegration_test"],
             "cointegration": cointegration,
             "p_value": cointegration["p_value"],
+            "parameter_stability_test": parameter_stability_test,
             "multivariate_johansen_test": "NOT_PERFORMED",
         },
         "assumptions": {
@@ -379,6 +389,7 @@ def run_pairs_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
             "alpha": round(alpha, 10),
             "hedge_ratio_beta": round(beta, 8),
             "beta_stability": calibration["beta_stability"],
+            "parameter_stability_test": parameter_stability_test,
             "spread_mean": round(spread_mean, 10),
             "spread_standard_deviation": round(spread_std, 10),
             "ar1_phi": round(float(phi), 8) if phi is not None else None,
@@ -398,7 +409,8 @@ def run_pairs_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
             "Research-only fixed-hedge-ratio paired simulation on caller-supplied candles. "
             "Signals use close data and fill at the next open; final open positions are "
             "liquidated at the final close. Both legs are assumed to fill simultaneously. "
-            "Short borrow availability is a user assumption, not a locate. Margin, collateral, "
+            "Short borrow availability is a user assumption, not a locate. The fixed-midpoint HAC Wald "
+            "parameter-stability test is approximate and does not search unknown break dates. Margin, collateral, "
             "financing beyond the supplied borrow rate, taxes, dividends, corporate actions, "
             "market impact, venue rules and legging risk are not modeled. No orders are created."
         ),

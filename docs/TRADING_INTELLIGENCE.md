@@ -344,3 +344,6 @@ A p-value below 0.05 adds `HEDGE_RATIO_BREAK_EVIDENCE` and forces `NO_TRADE`, in
 
 
 The discovery table now shows the fixed-midpoint HAC Wald p-value and gate beside the Engle–Granger/BY family result. A `NO_BREAK_EVIDENCE` result is explicitly not treated as proof of stable parameters; the engine exposes that limitation in its warning list and disclaimer.
+
+
+The paired backtest now consumes the same HAC parameter-stability gate as the diagnostic endpoint. `BREAK_EVIDENCE`, `UNAVAILABLE` or `INVALID` prevents simulation entries, and the backtest response/UI includes the test result so the abstention is inspectable. The regression test isolates this gate by stubbing only the Engle–Granger result; the other backtest controls remain active.
