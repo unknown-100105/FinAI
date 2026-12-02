@@ -385,3 +385,16 @@ These are CI checks, not market validation. Research Schema and Concept Bottlene
 - Integrated a pair-universe JSON mode and BY/BH comparison table into the React Pairs Research Lab.
 
 **Limitations:** the universe must be predeclared; FDR cannot remove post-hoc data-mining/selection bias, survivorship bias, non-stationarity or model misspecification. No Johansen system test, point-in-time universe builder, borrow/locate verification, margin/collateral, legging-risk or live feed is implied. Pairs remains research-only.
+
+
+### Exact-head verification — pair-universe BY FDR discovery (Dec 3, 2026)
+
+Branch: `work/finai-completion-research`  
+Implementation/UI head: `b3abd6f9194c3f9445bc856f8498f8eb9af3b909`
+
+- [Core Validation](https://github.com/unknown-100105/FinAI/actions/runs/46953101050): backend/keyless **514 passed, 12 warnings**; hybrid RAG **40 passed**; frontend production build and Windows launcher parse passed.
+- [Full Python Regression](https://github.com/unknown-100105/FinAI/actions/runs/46953101206): **735 passed, 13 warnings in 7.81 s**.
+- [Research Schema](https://github.com/unknown-100105/FinAI/actions/runs/46953101078), [Concept Bottleneck](https://github.com/unknown-100105/FinAI/actions/runs/46953101088), and [Knowledge Substrate](https://github.com/unknown-100105/FinAI/actions/runs/46953101075): passed.
+- The earlier `8a94b1726b9fdab5a930bf706cb3722ae1fdbc0d` run failed at collection because a disclaimer string contained an unescaped source newline. The string was repaired in `a47be7f6858e6b8914777b9ed360ee15c3081b0c`; push and PR core/full-regression runs passed after the fix. No failing head is represented as verified.
+
+This validates the API/UI contracts and CI build only. It does not validate Engle–Granger test power on market data, profitability, point-in-time universe quality, live borrow/locates, broker safety, real feeds or Windows runtime behavior.
