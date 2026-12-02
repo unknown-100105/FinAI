@@ -301,7 +301,7 @@ export type ChatResponse = APIResponse & {
 export type TradingAssetClass = "EQUITY"|"ETF"|"INDEX"|"COMMODITY"|"FX"|"CRYPTO"|"FUTURES"|"OPTIONS";
 export type TradingCandle = {open:number;high:number;low:number;close:number;volume:number;timestamp?:string|null};
 export type TradingStrategyInfo = {
-  id:string;name:string;status:string;description:string;requirements:string[];
+  id:string;name:string;status:string;description:string;requirements?:string[];
   category?:string;styles?:string[];asset_classes?:TradingAssetClass[];horizons?:string[];prerequisites?:string[];risk_disclosure?:string;
 };
 export type TradingMarketInfo = {
