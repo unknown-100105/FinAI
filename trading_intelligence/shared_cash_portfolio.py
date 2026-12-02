@@ -117,6 +117,7 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
     exposure_samples: list[float] = []
     cash_samples: list[float] = []
     max_open_positions = 0
+    intrabar_max_exposure_pct = 0.0
 
     def marked_equity(prices: Mapping[str, float]) -> float:
         return cash + sum(p["quantity"] * prices[s] for s, p in positions.items())
@@ -248,6 +249,20 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
                     records[symbol]["stats"]["peak_notional"], notional
                 )
 
+        # Capture exposure immediately after next-open fills, before intrabar exits.
+        execution_equity = marked_equity(open_prices)
+        execution_exposure = gross_exposure(open_prices)
+        execution_exposure_pct = execution_exposure / execution_equity * 100.0 if execution_equity > 0 else 0.0
+        intrabar_max_exposure_pct = max(intrabar_max_exposure_pct, execution_exposure_pct)
+        max_open_positions = max(max_open_positions, len(positions))
+        for symbol, position in positions.items():
+            symbol_value = position["quantity"] * open_prices[symbol]
+            stats = records[symbol]["stats"]
+            stats["peak_notional"] = max(stats["peak_notional"], symbol_value)
+            stats["max_exposure_pct"] = max(
+                stats["max_exposure_pct"], symbol_value / execution_equity * 100.0 if execution_equity > 0 else 0.0
+            )
+
         for symbol in sorted(list(positions)):
             bar = records[symbol]["bars"][index]
             p = positions[symbol]
@@ -343,7 +358,7 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
         "expectancy_per_trade": _r(net_pnl / count, 2) if count else 0.0,
         "max_drawdown_percent": _r(max_dd), "total_costs": _r(total_costs, 2),
         "average_exposure_percent": _r(mean(exposure_samples)),
-        "max_exposure_percent": _r(max(exposure_samples)),
+        "max_exposure_percent": _r(max(max(exposure_samples), intrabar_max_exposure_pct)),
         "average_cash_percent": _r(mean(cash_samples)),
         "max_open_positions": max_open_positions, "blocked_short_signals": blocked_shorts,
         "blocked_entries_count": blocked_count,

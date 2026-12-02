@@ -59,6 +59,7 @@ def test_shared_cash_backtest_is_deterministic_and_uses_one_account():
 def test_shared_cash_respects_pro_rata_exposure_and_cash_constraints():
     result = run_shared_cash_portfolio_backtest(payload())
     assert result["trades"]
+    assert result["metrics"]["max_exposure_percent"] > 0
     # Entry-time cap is 10%; mark-to-market may drift between bars.
     assert result["metrics"]["max_exposure_percent"] <= 10.6
     assert all(point["cash_balance"] >= -0.01 for point in result["equity_curve"])
@@ -73,7 +74,8 @@ def test_simultaneous_entries_share_aggregate_stop_risk_budget():
     simultaneous = [group for group in entries.values() if len(group) > 1]
     assert simultaneous
     for group in simultaneous:
-        assert sum(trade["risk_budget"] for trade in group) <= 2000.01
+        equity_at_entry = max(trade["entry_equity"] for trade in group)
+        assert sum(trade["risk_budget"] for trade in group) <= equity_at_entry * 0.02 + 0.03
 
 
 def test_short_signals_are_blocked_instead_of_using_unmodeled_margin():
