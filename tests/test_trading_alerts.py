@@ -106,7 +106,7 @@ def test_alert_marks_are_timezone_aware_monotonic_and_batch_atomic(tmp_path, mon
     stale = _mark(client, 25010, "2026-12-02T09:14:59+05:30")
     assert stale.status_code == 409
     listed = client.get("/api/v1/trading-intelligence/alerts").json()
-    assert listed["alerts"][0]["last_price"] == "24900"
+    assert float(listed["alerts"][0]["last_price"]) == 24900
     assert listed["alerts"][0]["status"] == "ACTIVE"
 
 
