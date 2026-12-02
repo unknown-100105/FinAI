@@ -151,3 +151,6 @@ in portable account backups.
 - Core CI includes the options API/engine tests; the full Python regression workflow discovers the new tests.
 - Calculations are keyless and use only user inputs. No market data, IV surface, exchange lot metadata, broker quote, margin, assignment, taxes or settlement integration is implied. Display-range extrema are not global max-profit/loss or margin requirements.
 
+
+
+The general technical-signal scanner still abstains on OPTIONS candles because OHLC-only directional rules do not model option contracts. The separate Options Lab is now marked implemented_limited in the strategy registry: European same-expiry valuation/payoff is available, while contract validation, margin, assignment and settlement remain external.

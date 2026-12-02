@@ -17,7 +17,7 @@ STRATEGIES=[
  {"id":"basis_calendar_funding","name":"Basis/calendar/funding arbitrage","status":"provider_required","description":"Needs contract calendars, funding, carry, expiry and executable prices.","requirements":["contract metadata","live market data","cost/funding inputs"]},
  {"id":"market_neutral","name":"Market-neutral","status":"research_only","description":"Needs validated factor/hedge estimates and portfolio constraints.","requirements":["hedge model","exposure and borrow assumptions"]},
  {"id":"event_driven","name":"Event-driven","status":"provider_required","description":"Needs verified news/event/calendar inputs.","requirements":["source-verified event feed","timestamps and impact model"]},
- {"id":"options_multileg","name":"Options/multi-leg strategies","status":"contract_metadata_required","description":"This screen does not calculate option payoffs or Greeks.","requirements":["contract","expiry","strike","IV","margin/settlement data"]},
+ {"id":"options_multileg","name":"Options/multi-leg strategies","status":"implemented_limited","description":"Dedicated Options Lab supports same-expiry European BSM values, theoretical Greeks and expiry payoff; contract and settlement controls remain limited.","requirements":["user-supplied spot, expiry, volatility and multiplier","European exercise assumption","margin, assignment, taxes and settlement verification remain external"]},
  {"id":"scalping","name":"Scalping","status":"research_only","description":"Not enabled pending microstructure and execution validation.","requirements":["order-book data","latency model","validated costs"]},
 ]
 

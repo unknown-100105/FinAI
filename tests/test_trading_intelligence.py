@@ -19,6 +19,7 @@ def test_catalog_distinguishes_active_and_deferred():
  items=result.json()["strategies"]
  assert {x["id"] for x in items if x["status"]=="implemented"}=={"trend_following","momentum","mean_reversion","breakout"}
  assert any(x["status"]=="provider_required" for x in items) and any(x["status"]=="research_only" for x in items)
+ assert next(x for x in items if x["id"]=="options_multileg")["status"]=="implemented_limited"
 def test_fresh_candles_get_screen_and_capped_risk_size():
  response=client.post("/api/v1/trading-intelligence/analyze",json=request());assert response.status_code==200,response.text
  result=response.json()
