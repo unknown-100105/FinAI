@@ -19,5 +19,8 @@
     "vite": "^6.0.5",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1"
+  },
+  "overrides": {
+    "@babel/helper-globals": "7.29.7"
   }
 }
