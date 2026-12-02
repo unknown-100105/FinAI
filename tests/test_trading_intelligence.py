@@ -110,7 +110,7 @@ def test_market_strategy_catalog_covers_supported_and_deferred_domains():
     assert strategies["basis_calendar_funding"]["status"] == "provider_required"
     assert strategies["event_driven"]["status"] == "provider_required"
     assert strategies["ipo_new_listing"]["status"] == "provider_required"
-    assert strategies["options_calendar_diagonal"]["status"] == "deferred"
+    assert strategies["options_calendar_diagonal"]["status"] == "implemented_limited"
 
     for style in styles.values():
         assert set(style["strategy_ids"]).issubset(strategies)
