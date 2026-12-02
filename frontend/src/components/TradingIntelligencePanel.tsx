@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, Database, Play, ShieldCheck } from "lucide-react";
 import { api, type TradingCandle, type TradingAssetClass, type TradingIntelligenceResponse, type TradingStrategyInfo, type TradingBacktestResponse, type TradingBacktestStrategy, type TradingWalkForwardResponse, type TradingExecutionSensitivityResponse } from "../api/client";
 import "./TradingIntelligencePanel.css";
+import PortfolioBacktestPanel from "./PortfolioBacktestPanel";
 function demoCandles(timeframe="1d"):TradingCandle[]{
  const steps:Record<string,number>={"1m":60000,"5m":300000,"15m":900000,"1h":3600000,"4h":14400000,"1d":86400000,"1w":604800000,"1mo":2592000000};
  const interval=steps[timeframe]||86400000;const bars:TradingCandle[]=[];let previous=100;const now=Date.now()-Math.min(interval/4,300000);
@@ -133,6 +134,7 @@ export default function TradingIntelligencePanel(){
    <div className="table-wrap"><table><thead><tr><th>Fold</th><th>Test start</th><th>Test end</th><th>Bars</th><th>Trades</th><th>Net P/L</th><th>Return</th><th>Max DD</th><th>PF</th></tr></thead><tbody>{walkForward.folds.map(f=><tr key={f.fold}><td>{f.fold}</td><td>{f.test_start.slice(0,10)}</td><td>{f.test_end.slice(0,10)}</td><td>{f.out_of_sample_bars}</td><td>{f.trade_count}</td><td>{money(f.net_pnl)}</td><td>{fmt(f.return_percent)}%</td><td>{fmt(f.max_drawdown_percent)}%</td><td>{fmt(f.profit_factor)}</td></tr>)}</tbody></table></div>
    <p className="disclaimer-text">Fold P/L and aggregate return use separate starting capital per fold and are not compounded. {walkForward.disclaimer}</p>
   </div>}
+  <PortfolioBacktestPanel />
   <div className="panel ti-catalog"><h2>Strategy coverage</h2><div className="ti-strategy-grid">{catalog.map(s=><div className="ti-strategy-card" key={s.id}><strong>{s.name}</strong><span className={"ti-status "+s.status.replace(/_/g,"-")}>{s.status.replace(/_/g," ")}</span><p>{s.description}</p><small>Needs: {s.requirements.join(", ")}</small></div>)}</div></div>
   <div className="panel ti-roadmap"><h2>Not implemented in this screen</h2><p>Options payoff/Greeks, paired trading, live arbitrage, event/news analysis and scalping execution require contract metadata, synchronized feeds, calibrated models and validation. They are not represented as available here.</p></div>
  </section>;
