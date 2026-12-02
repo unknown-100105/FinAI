@@ -84,3 +84,13 @@ The options row above is a historical snapshot and is superseded by the implemen
 | Live option chain / broker margin | No | Not applicable | Not connected | Provider and contract metadata are absent; must remain clearly unavailable |
 
 The options engine is therefore **implemented and API-integrated for European model scenarios**, not production options execution. The new tests check payoff monotonicity for long calls/puts, linear scaling by contract multiplier, fee subtraction, and the absence of global-risk claims for a naked short call. CI must pass on the exact resulting head before these new assertions are marked tested. No live feed or brokerage path was enabled.
+
+
+## Dec 3, 2026 — direct Black–Scholes boundary validation
+
+- Hardened the exported `black_scholes` function itself, not only the FastAPI/Pydantic request model. Direct research-script and Python callers now receive deterministic `ValueError` failures for non-finite inputs, non-positive spot/strike, unsupported option types (including at expiry), out-of-range maturity/rates/dividend yields, and zero/over-limit volatility.
+- Bounds mirror the public options API: maturity 0–10 years, rates/dividend yield −20% to +50%, and volatility greater than 0 through 500%. This prevents invalid direct calls from returning plausible-looking values or reaching division-by-zero/log-domain failures.
+- Added parametrized direct-function regressions for invalid spot, strike, maturity, zero volatility, NaN volatility, invalid option type, and an explicit expiry/unknown-type case.
+- Files: `trading_intelligence/options.py`, `tests/test_trading_intelligence_options.py`.
+- Exact code/test commits: `8d20b9d50c3f179702cef3e6ed17af866352e9fa` and `0bfc65321e964f27988667ecc89182aba3ab85de`.
+- Status: implemented and committed; exact-head GitHub Actions results must be checked before marking CI-tested. No market feed, broker margin, exercise/assignment, taxes, settlement or live execution is implied.
