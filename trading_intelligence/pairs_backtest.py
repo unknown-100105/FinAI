@@ -181,6 +181,8 @@ def run_pairs_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
 
     base_gates = {
         "HEDGE_RATIO_NOT_POSITIVE",
+        "HEDGE_RATIO_UNSTABLE",
+        "HEDGE_RATIO_STABILITY_UNAVAILABLE",
         "SPREAD_NOT_MEAN_REVERTING",
         "HALF_LIFE_EXCEEDS_HOLDOUT_WINDOW",
         "SHORT_BORROW_NOT_CONFIRMED",
