@@ -287,3 +287,12 @@ The Trading Intelligence workspace now includes a separate Pairs Research Lab an
 - Per-leg transaction cost and slippage inputs are interpreted as round-trip basis points; pair costs sum both legs. The convergence figure is a first-order log-spread diagnostic, not an expected return.
 
 **Important boundary:** the strategy registry remains research_only. This is not an Engle–Granger, ADF or Johansen cointegration test; no p-value is produced. It is not a paired-order backtest, does not estimate borrow/locate, funding, margin, tax, market impact or legging risk, and never creates orders. Irregular timestamp gaps, stale/future data, mismatched bars, unstable variance, non-positive hedge ratios and costs that overwhelm the proxy block a candidate. No live feed or broker is used.
+
+
+## Paired statistical-arbitrage holdout backtest
+
+POST /api/v1/trading-intelligence/pairs/backtest adds a single-pair, research-only holdout simulator. It freezes the OLS log-price hedge ratio, residual mean and standard deviation estimated from the calibration window, then calculates holdout z-scores without refitting. A signal observed at candle close is filled at the next candle open; strategy exits use the same next-open rule, while any position still open at the end is liquidated at the final close.
+
+The simulation requires an explicit short_borrow_available: true assumption before it will open either spread direction. A user-supplied annualized borrow-rate assumption is charged against the short leg's notional and actual elapsed timestamps. Fees and slippage are charged on entry and exit as basis points of gross pair notional. It reports closed trades, gross/net P&L, fees, slippage, borrow, win rate, net profit factor, marked drawdown, exposure and an equity curve. The fixed-beta pair is traded one at a time with a notional equal to current research equity.
+
+**Important limits:** this is not a cointegration test or a production-grade execution model. It assumes both legs fill simultaneously at the next open, uses a fixed hedge ratio and calibration normalization, has no intrabar fills, margin/collateral, short locate verification, taxes, dividends, corporate actions, market impact, venue rules or legging risk. Borrow availability is a user assumption only. The backtest does not create orders and does not validate profitability. Pairs remains research_only.
