@@ -10,9 +10,12 @@ function syntheticPair(): TradingPairsAnalysisPayload {
   let previousA = 120;
   let previousB = 100;
   let residual = 0;
+  let seed = 20261203;
   for (let index = 0; index < 120; index += 1) {
     const logB = Math.log(100) + 0.001 * index + 0.02 * Math.sin(index / 8);
-    residual = 0.8 * residual + 0.0015 * Math.sin(index * 2.31) + 0.0008 * Math.cos(index * 1.17);
+    seed = (1664525 * seed + 1013904223) % 4294967296;
+    const innovation = (seed / 4294967296 - 0.5) * 0.004;
+    residual = 0.6 * residual + innovation;
     if (index >= 112) residual = 0.003 + (index - 112) * 0.0018;
     const closeB = Math.exp(logB);
     const closeA = Math.exp(Math.log(1.2) + 1.15 * logB + residual);
@@ -161,6 +164,7 @@ export default function PairsResearchPanel() {
       </div>
       <div className="pairs-metrics">
         <div><span>OLS hedge ratio β</span><strong>{fmt(result.calibration.hedge_ratio_beta, 5)}</strong></div>
+        <div><span>Engle–Granger p-value</span><strong>{fmt(result.model.cointegration.p_value, 5)} · {result.model.cointegration.status}</strong></div>
         <div><span>Calibration beta drift</span><strong>{fmt(result.calibration.beta_stability.relative_drift_percent, 1)}% · {result.calibration.beta_stability.status}</strong></div>
         <div><span>Current spread z-score</span><strong>{fmt(result.holdout.current_spread_zscore, 4)}</strong></div>
         <div><span>AR(1) half-life</span><strong>{fmt(result.calibration.half_life_bars, 2)} bars</strong></div>
@@ -174,6 +178,8 @@ export default function PairsResearchPanel() {
         <p>Indicative notional hedge ratio B:A = {fmt(result.signal.notional_hedge_ratio_leg_b_to_leg_a, 5)}. Share ratio B:A = {fmt(result.signal.share_quantity_ratio_leg_b_to_leg_a, 5)}. No quantities or orders are generated.</p>
       </div>}
       <div className="pairs-holdout">
+        <strong>Formal cointegration · Engle–Granger residual ADF</strong>
+        <span>Statistic {fmt(result.model.cointegration.statistic, 4)} · 5% critical value {fmt(result.model.cointegration.critical_values?.five_percent, 4)} · AIC lag selection · calibration-only sample ({result.model.cointegration.sample_bars} bars)</span>
         <strong>Calibration stability · split-window sensitivity, not a formal break test</strong>
         <span>First-half β {fmt(result.calibration.beta_stability.first_window_beta, 5)} · second-half β {fmt(result.calibration.beta_stability.second_window_beta, 5)} · caution above {fmt(result.calibration.beta_stability.caution_threshold_percent, 0)}% drift; NO_TRADE above {fmt(result.calibration.beta_stability.no_trade_threshold_percent, 0)}%</span>
         <strong>Frozen holdout diagnostics</strong>
@@ -191,6 +197,7 @@ export default function PairsResearchPanel() {
         <span className="mode-tag">{backtest.status.replace("_", " ")}</span>
       </div>
       <div className="pairs-metrics">
+        <div><span>Engle–Granger p-value</span><strong>{fmt(backtest.model.cointegration.p_value, 5)} · {backtest.model.cointegration.status}</strong></div>
         <div><span>Net return</span><strong>{fmt(backtest.metrics.total_return_percent, 3)}%</strong></div>
         <div><span>Calibration beta drift</span><strong>{fmt(backtest.calibration.beta_stability.relative_drift_percent, 1)}% · {backtest.calibration.beta_stability.status}</strong></div>
         <div><span>Net P/L</span><strong>{fmt(backtest.metrics.net_pnl, 2)}</strong></div>

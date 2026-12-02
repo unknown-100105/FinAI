@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from math import isfinite, log
+import warnings
 from statistics import mean, stdev
 from typing import Any, Mapping, Sequence
 
@@ -141,6 +142,83 @@ def _beta_stability(x: Sequence[float], y: Sequence[float]) -> dict[str, Any]:
     return result
 
 
+def _engle_granger_test(y: Sequence[float], x: Sequence[float]) -> dict[str, Any]:
+    """Run the two-step Engle-Granger residual ADF test on calibration data only.
+
+    statsmodels supplies MacKinnon response-surface p-values/critical values for
+    the residual-based test. Missing or numerically invalid inference fails closed.
+    """
+    base: dict[str, Any] = {
+        "method": "ENGLE_GRANGER_TWO_STEP_RESIDUAL_ADF",
+        "status": "UNAVAILABLE",
+        "statistic": None,
+        "p_value": None,
+        "critical_values": None,
+        "significance_level": 0.05,
+        "sample_bars": len(y),
+        "deterministic_terms": "CONSTANT_IN_FIRST_STAGE",
+        "lag_selection": "AIC",
+        "implementation": "statsmodels.tsa.stattools.coint",
+        "package_version": None,
+        "warnings": [],
+        "null_hypothesis": "NO_COINTEGRATION",
+    }
+    if len(y) != len(x) or len(y) < MIN_CALIBRATION_BARS:
+        base["status"] = "INVALID"
+        base["error_type"] = "INSUFFICIENT_OR_MISMATCHED_SAMPLE"
+        return base
+    try:
+        import statsmodels
+        from statsmodels.tsa.stattools import coint
+    except ImportError:
+        return base
+    base["package_version"] = getattr(statsmodels, "__version__", None)
+    try:
+        with warnings.catch_warnings(record=True) as captured:
+            warnings.simplefilter("always")
+            statistic, p_value, critical = coint(
+                y0=list(y),
+                y1=list(x),
+                trend="c",
+                autolag="aic",
+            )
+        warning_names = [item.category.__name__ for item in captured]
+        base["warnings"] = warning_names
+        if any("CollinearityWarning" in name for name in warning_names):
+            base["status"] = "INVALID"
+            base["error_type"] = "NEAR_PERFECT_COLLINEARITY"
+            return base
+        statistic_value = float(statistic)
+        p_value_float = float(p_value)
+        critical_values = [float(value) for value in critical]
+        if (
+            not isfinite(statistic_value)
+            or not isfinite(p_value_float)
+            or not 0.0 <= p_value_float <= 1.0
+            or len(critical_values) != 3
+            or not all(isfinite(value) for value in critical_values)
+        ):
+            base["status"] = "INVALID"
+            base["error_type"] = "NON_FINITE_TEST_OUTPUT"
+            return base
+        base.update({
+            "status": "CONFIRMED" if p_value_float < 0.05 else "NOT_CONFIRMED",
+            "statistic": round(statistic_value, 8),
+            "p_value": round(p_value_float, 8),
+            "critical_values": {
+                "one_percent": round(critical_values[0], 8),
+                "five_percent": round(critical_values[1], 8),
+                "ten_percent": round(critical_values[2], 8),
+            },
+        })
+        return base
+    except Exception as exc:
+        # Numerical/library failures abstain rather than creating a tradable signal.
+        base["status"] = "INVALID"
+        base["error_type"] = type(exc).__name__
+        return base
+
+
 def _ar1_half_life(residuals: Sequence[float]) -> tuple[float | None, float | None]:
     """Estimate AR(1) persistence with an intercept; return phi and half-life."""
     if len(residuals) < 4:
@@ -234,6 +312,7 @@ def analyze_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> di
     train_b = log_b[:calibration_bars]
     alpha, beta = _ols(train_b, train_a)
     beta_stability = _beta_stability(train_b, train_a)
+    cointegration = _engle_granger_test(train_a, train_b)
     calibration_residuals = [
         value_a - alpha - beta * value_b
         for value_a, value_b in zip(train_a, train_b)
@@ -258,6 +337,13 @@ def analyze_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> di
 
     if beta <= 0:
         reasons.append("HEDGE_RATIO_NOT_POSITIVE")
+    if cointegration["status"] != "CONFIRMED":
+        cointegration_reason = {
+            "NOT_CONFIRMED": "COINTEGRATION_NOT_CONFIRMED",
+            "UNAVAILABLE": "COINTEGRATION_TEST_UNAVAILABLE",
+            "INVALID": "COINTEGRATION_TEST_INVALID",
+        }.get(str(cointegration["status"]), "COINTEGRATION_TEST_INVALID")
+        reasons.append(cointegration_reason)
     if beta_stability["status"] in {"UNSTABLE", "UNAVAILABLE"}:
         reasons.append("HEDGE_RATIO_UNSTABLE" if beta_stability["status"] == "UNSTABLE" else "HEDGE_RATIO_STABILITY_UNAVAILABLE")
     elif beta_stability["status"] == "CAUTION":
@@ -305,11 +391,13 @@ def analyze_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> di
         "broker_execution": False,
         "orders_created": False,
         "model": {
-            "id": "OLS_LOG_PRICE_SPREAD_AR1_DIAGNOSTIC_V1",
+            "id": "OLS_LOG_PRICE_SPREAD_AR1_ENGLE_GRANGER_V1",
             "family": "CLASSICAL_STATISTICAL_REGRESSION",
             "parameters_fitted_on": "CALIBRATION_WINDOW_ONLY",
-            "formal_cointegration_test": "NOT_PERFORMED",
-            "p_value": None,
+            "formal_cointegration_test": "ENGLE_GRANGER_RESIDUAL_ADF",
+            "cointegration": cointegration,
+            "p_value": cointegration["p_value"],
+            "multivariate_johansen_test": "NOT_PERFORMED",
         },
         "calibration": {
             "bars": calibration_bars,
@@ -364,9 +452,12 @@ def analyze_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> di
         "no_trade_reasons": list(dict.fromkeys(reasons)),
         "warnings": warnings,
         "disclaimer": (
-            "Research-only OLS residual diagnostic. It does not perform an Engle-Granger or other "
-            "formal cointegration test, discover a stable economic relationship, or backtest paired "
-            "orders. The split-window beta drift is a sensitivity check, not a formal structural-break test. The AR(1) half-life and convergence proxy are sample-dependent diagnostics, not "
+            "Research-only OLS residual diagnostic with a calibration-only Engle-Granger "
+            "residual ADF gate. A p-value below 0.05 is sample evidence against the no-cointegration "
+            "null, not proof of a stable or profitable economic relationship. The test is bivariate, "
+            "single-pair and unadjusted for pair-universe multiple testing; Johansen is not performed. "
+            "The split-window beta drift is a sensitivity check, not a formal structural-break test. "
+            "The AR(1) half-life and convergence proxy are sample-dependent diagnostics, not 
             "expected returns. Borrow, locate, margin, funding, taxes, market impact, legging risk, "
             "venue rules and execution are not modeled. No orders are created."
         ),

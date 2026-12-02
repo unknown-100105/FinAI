@@ -337,13 +337,21 @@ export type TradingPairsAnalysisPayload = {
   timeframe:string;source:"user_provided"|"synthetic_demo";calibration_bars:number;
   entry_z:number;exit_z:number;transaction_cost_bps:number;slippage_bps:number;
 };
+export type TradingPairsCointegrationResult = {
+  method:string;status:"CONFIRMED"|"NOT_CONFIRMED"|"UNAVAILABLE"|"INVALID";
+  statistic:number|null;p_value:number|null;
+  critical_values:{one_percent:number;five_percent:number;ten_percent:number}|null;
+  significance_level:number;sample_bars:number;deterministic_terms:string;lag_selection:string;
+  implementation:string;package_version:string|null;warnings:string[];null_hypothesis:string;
+  error_type?:string;
+};
 export type TradingPairsAnalysisResponse = {
   status:"RESEARCH_DIAGNOSTIC"|"NO_TRADE";strategy_id:"pairs_statistical_arbitrage";
   recommendation:"LONG_SPREAD"|"SHORT_SPREAD"|"NO_TRADE";
   candidate_direction:"LONG_SPREAD"|"SHORT_SPREAD"|null;
   symbols:{leg_a:string;leg_b:string};asset_class:string;timeframe:string;
   data_source:"USER_PROVIDED"|"SYNTHETIC_DEMO";live_market_data:false;broker_execution:false;orders_created:false;
-  model:{id:string;family:string;parameters_fitted_on:string;formal_cointegration_test:"NOT_PERFORMED";p_value:null};
+  model:{id:string;family:string;parameters_fitted_on:string;formal_cointegration_test:"ENGLE_GRANGER_RESIDUAL_ADF";cointegration:TradingPairsCointegrationResult;p_value:number|null;multivariate_johansen_test:"NOT_PERFORMED"};
   calibration:{bars:number;start:string;end:string;alpha:number;hedge_ratio_beta:number;beta_stability:{method:string;first_window_bars:number;second_window_bars:number;first_window_beta:number|null;second_window_beta:number|null;relative_drift_percent:number|null;caution_threshold_percent:number;no_trade_threshold_percent:number;sign_changed:boolean|null;status:"STABLE"|"CAUTION"|"UNSTABLE"|"UNAVAILABLE";formal_structural_break_test:"NOT_PERFORMED"};spread_mean:number;spread_standard_deviation:number;ar1_phi:number|null;half_life_bars:number|null};
   holdout:{bars:number;start:string;end:string;parameters_refit:false;current_spread_zscore:number;mean_spread_zscore:number;spread_zscore_standard_deviation:number;threshold_excursions:number;mean_absolute_zscore_change_per_bar:number};
   data_quality:{status:"FRESH"|"STALE"|"FUTURE";timestamps_aligned:true;bar_count:number;age_seconds:number;freshness_threshold_seconds:number;time_gap_count:number;warnings:string[]};
@@ -369,7 +377,7 @@ export type TradingPairsBacktestResponse = {
   symbols:{leg_a:string;leg_b:string};asset_class:string;timeframe:string;
   data_source:"USER_PROVIDED"|"SYNTHETIC_DEMO";live_market_data:false;
   broker_execution:false;orders_created:false;
-  model:{id:string;family:string;parameters_fitted_on:string;parameters_refit_during_holdout:false;formal_cointegration_test:"NOT_PERFORMED";p_value:null};
+  model:{id:string;family:string;parameters_fitted_on:string;parameters_refit_during_holdout:false;formal_cointegration_test:"ENGLE_GRANGER_RESIDUAL_ADF";cointegration:TradingPairsCointegrationResult;p_value:number|null;multivariate_johansen_test:"NOT_PERFORMED"};
   assumptions:{signal_timing:string;entry_and_signal_exits:string;end_of_sample_liquidation:string;intrabar_execution:false;simultaneous_two_leg_fills_assumed:true;short_borrow_available_assumed:boolean;annual_short_borrow_rate_bps:number;costs_per_side_bps_of_gross_pair_notional:{fees:number;slippage:number};gross_pair_notional_per_entry:string;margin_and_collateral_modeled:false;market_impact_and_legging_risk_modeled:false};
   calibration:{bars:number;alpha:number;hedge_ratio_beta:number;beta_stability:TradingPairsAnalysisResponse["calibration"]["beta_stability"];spread_mean:number;spread_standard_deviation:number;ar1_phi:number|null;half_life_bars:number|null};
   holdout:{bars:number;start:string;end:string;parameters_refit:false};

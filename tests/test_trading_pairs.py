@@ -21,9 +21,12 @@ def pair_payload(now=None, **changes):
     previous_a = 100.0
     previous_b = 100.0
     residual = 0.0
+    seed = 20261203
     for index in range(120):
         log_b = math.log(100.0) + 0.001 * index + 0.02 * math.sin(index / 8.0)
-        residual = 0.80 * residual + 0.0015 * math.sin(index * 2.31) + 0.0008 * math.cos(index * 1.17)
+        seed = (1664525 * seed + 1013904223) % (2**32)
+        innovation = (seed / (2**32) - 0.5) * 0.004
+        residual = 0.60 * residual + innovation
         if index >= 112:
             residual = 0.003 + (index - 112) * 0.0018
         close_b = math.exp(log_b)
@@ -61,7 +64,11 @@ def test_pairs_ols_uses_frozen_calibration_and_holdout():
     result = analyze_pairs(payload, now=datetime.now(timezone.utc))
     assert result["strategy_id"] == "pairs_statistical_arbitrage"
     assert result["model"]["family"] == "CLASSICAL_STATISTICAL_REGRESSION"
-    assert result["model"]["formal_cointegration_test"] == "NOT_PERFORMED"
+    assert result["model"]["formal_cointegration_test"] == "ENGLE_GRANGER_RESIDUAL_ADF"
+    assert result["model"]["cointegration"]["status"] == "CONFIRMED"
+    assert result["model"]["cointegration"]["p_value"] < 0.05
+    assert result["model"]["cointegration"]["critical_values"]["five_percent"] is not None
+    assert result["model"]["multivariate_johansen_test"] == "NOT_PERFORMED"
     assert result["calibration"]["bars"] == 80
     assert result["holdout"]["bars"] == 40
     assert result["holdout"]["parameters_refit"] is False
@@ -174,7 +181,8 @@ def test_pairs_api_returns_research_only_contract_and_rejects_extra_fields():
     body = response.json()
     assert body["status"] in {"RESEARCH_DIAGNOSTIC", "NO_TRADE"}
     assert body["live_market_data"] is False and body["broker_execution"] is False
-    assert body["model"]["formal_cointegration_test"] == "NOT_PERFORMED"
+    assert body["model"]["formal_cointegration_test"] == "ENGLE_GRANGER_RESIDUAL_ADF"
+    assert body["model"]["cointegration"]["status"] == "CONFIRMED"
     assert body["calibration"]["beta_stability"]["status"] == "STABLE"
     payload["provider_api_key"] = "must not be accepted"
     assert client.post("/api/v1/trading-intelligence/pairs/analyze", json=payload).status_code == 422
@@ -321,3 +329,90 @@ def test_pairs_backtest_blocks_unstable_calibration_even_with_borrow_assumed():
     assert result["metrics"]["trade_count"] == 0
     assert "HEDGE_RATIO_UNSTABLE" in result["no_trade_reasons"]
     assert result["orders_created"] is False
+
+def _inject_non_cointegrated_calibration(payload):
+    """Replace only calibration leg A with an independent deterministic random walk."""
+    seed = 71
+    log_price = math.log(100.0)
+    previous = 100.0
+    for index in range(80):
+        seed = (1664525 * seed + 1013904223) % (2**32)
+        innovation = (seed / (2**32) - 0.5) * 0.01
+        log_price += innovation
+        close = math.exp(log_price)
+        row = payload["leg_a"]["bars"][index]
+        row.update({
+            "open": previous,
+            "high": max(previous, close) * 1.002,
+            "low": min(previous, close) * 0.998,
+            "close": close,
+        })
+        previous = close
+    return payload
+
+
+def test_pairs_non_cointegrated_calibration_fails_closed():
+    result = analyze_pairs(
+        _inject_non_cointegrated_calibration(pair_payload()),
+        now=datetime.now(timezone.utc),
+    )
+    test = result["model"]["cointegration"]
+    assert test["status"] == "NOT_CONFIRMED"
+    assert test["p_value"] >= test["significance_level"]
+    assert result["recommendation"] == "NO_TRADE"
+    assert "COINTEGRATION_NOT_CONFIRMED" in result["no_trade_reasons"]
+
+
+def test_pairs_cointegration_is_calibration_only():
+    payload = pair_payload()
+    original = analyze_pairs(payload, now=datetime.now(timezone.utc))["model"]["cointegration"]
+    for index, row in enumerate(payload["leg_a"]["bars"][80:], start=80):
+        close = 500.0 + index
+        row.update({
+            "open": close,
+            "high": close * 1.002,
+            "low": close * 0.998,
+            "close": close,
+        })
+    changed_holdout = analyze_pairs(payload, now=datetime.now(timezone.utc))["model"]["cointegration"]
+    assert changed_holdout["statistic"] == original["statistic"]
+    assert changed_holdout["p_value"] == original["p_value"]
+    assert changed_holdout["critical_values"] == original["critical_values"]
+
+
+def test_pairs_missing_cointegration_implementation_fails_closed(monkeypatch):
+    import trading_intelligence.pairs as pairs_module
+
+    monkeypatch.setattr(
+        pairs_module,
+        "_engle_granger_test",
+        lambda *_: {
+            "method": "ENGLE_GRANGER_TWO_STEP_RESIDUAL_ADF",
+            "status": "UNAVAILABLE",
+            "statistic": None,
+            "p_value": None,
+            "critical_values": None,
+            "significance_level": 0.05,
+            "sample_bars": 80,
+            "deterministic_terms": "CONSTANT_IN_FIRST_STAGE",
+            "lag_selection": "AIC",
+            "implementation": "statsmodels.tsa.stattools.coint",
+            "package_version": None,
+            "warnings": [],
+            "null_hypothesis": "NO_COINTEGRATION",
+        },
+    )
+    result = analyze_pairs(pair_payload(), now=datetime.now(timezone.utc))
+    assert result["recommendation"] == "NO_TRADE"
+    assert "COINTEGRATION_TEST_UNAVAILABLE" in result["no_trade_reasons"]
+
+
+def test_pairs_backtest_blocks_non_cointegrated_pair_even_with_borrow_assumed():
+    payload = pairs_backtest_payload()
+    _inject_non_cointegrated_calibration(payload)
+    result = run_pairs_backtest(payload)
+    assert result["status"] == "NO_TRADES"
+    assert result["metrics"]["trade_count"] == 0
+    assert "COINTEGRATION_NOT_CONFIRMED" in result["no_trade_reasons"]
+    assert result["orders_created"] is False
+

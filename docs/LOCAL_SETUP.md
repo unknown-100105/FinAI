@@ -591,7 +591,7 @@ conflict and user-entered round-trip costs can block with NO_TRADE.
 
 This is not a quote feed or broker. Scores are not calibrated probabilities, the
 movement proxy is not a forward expected return, and no orders are created.
-Options analytics remain limited to the documented European model; live arbitrage, event-driven feeds and scalping execution remain unavailable or research-only. Pairs now have a separate OLS calibration/holdout diagnostic, but the strategy remains research-only and no formal cointegration test or paired backtest is provided. See
+Options analytics remain limited to the documented European model; live arbitrage, event-driven feeds and scalping execution remain unavailable or research-only. Pairs now include a calibration-only Engle–Granger residual ADF test and a simplified paired holdout simulator, but remain research-only. The simulator assumes simultaneous two-leg fills and does not verify borrow/locate, margin, market impact or legging risk. See
 [Trading Intelligence notes](TRADING_INTELLIGENCE.md).
 
 
@@ -606,7 +606,7 @@ conflict and user-entered round-trip costs can block with NO_TRADE.
 
 This is not a quote feed or broker. Scores are not calibrated probabilities, the
 movement proxy is not a forward expected return, and no orders are created.
-Options analytics remain limited to the documented European model; live arbitrage, event-driven feeds and scalping execution remain unavailable or research-only. Pairs now have a separate OLS calibration/holdout diagnostic, but the strategy remains research-only and no formal cointegration test or paired backtest is provided. See
+Options analytics remain limited to the documented European model; live arbitrage, event-driven feeds and scalping execution remain unavailable or research-only. Pairs now include a calibration-only Engle–Granger residual ADF test and a simplified paired holdout simulator, but remain research-only. The simulator assumes simultaneous two-leg fills and does not verify borrow/locate, margin, market impact or legging risk. See
 [Trading Intelligence notes](TRADING_INTELLIGENCE.md).
 
 
@@ -699,4 +699,4 @@ The Pairs Research Lab now includes Run paired holdout backtest. It uses the sam
 
 POST /api/v1/trading-intelligence/pairs/backtest
 
-Run python -m pytest -q tests/test_trading_pairs.py to verify the pair diagnostic and paired backtest contracts. The simulator is research-only and does not create orders.
+The core install includes statsmodels for the calibration-only Engle–Granger residual ADF gate. Run python -m pytest -q tests/test_trading_pairs.py to verify the pair diagnostic and paired backtest contracts. A p-value below 0.05 is required for any candidate; the simulator remains research-only and does not create orders.

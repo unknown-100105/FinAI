@@ -91,6 +91,14 @@ def run_pairs_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
     ]
 
     no_trade_reasons: list[str] = []
+    cointegration = diagnostics["model"]["cointegration"]
+    if cointegration["status"] != "CONFIRMED":
+        cointegration_reason = {
+            "NOT_CONFIRMED": "COINTEGRATION_NOT_CONFIRMED",
+            "UNAVAILABLE": "COINTEGRATION_TEST_UNAVAILABLE",
+            "INVALID": "COINTEGRATION_TEST_INVALID",
+        }.get(str(cointegration["status"]), "COINTEGRATION_TEST_INVALID")
+        no_trade_reasons.append(cointegration_reason)
     if beta <= 0:
         no_trade_reasons.append("HEDGE_RATIO_NOT_POSITIVE")
     beta_stability = calibration["beta_stability"]["status"]
@@ -181,6 +189,9 @@ def run_pairs_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
 
     base_gates = {
         "HEDGE_RATIO_NOT_POSITIVE",
+        "COINTEGRATION_NOT_CONFIRMED",
+        "COINTEGRATION_TEST_UNAVAILABLE",
+        "COINTEGRATION_TEST_INVALID",
         "HEDGE_RATIO_UNSTABLE",
         "HEDGE_RATIO_STABILITY_UNAVAILABLE",
         "SPREAD_NOT_MEAN_REVERTING",
@@ -338,12 +349,14 @@ def run_pairs_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
         "broker_execution": False,
         "orders_created": False,
         "model": {
-            "id": "OLS_LOG_PRICE_SPREAD_AR1_FIXED_HOLDOUT_BACKTEST_V1",
+            "id": "OLS_LOG_PRICE_SPREAD_AR1_ENGLE_GRANGER_FIXED_HOLDOUT_V1",
             "family": "CLASSICAL_STATISTICAL_REGRESSION",
             "parameters_fitted_on": "CALIBRATION_WINDOW_ONLY",
             "parameters_refit_during_holdout": False,
-            "formal_cointegration_test": "NOT_PERFORMED",
-            "p_value": None,
+            "formal_cointegration_test": diagnostics["model"]["formal_cointegration_test"],
+            "cointegration": cointegration,
+            "p_value": cointegration["p_value"],
+            "multivariate_johansen_test": "NOT_PERFORMED",
         },
         "assumptions": {
             "signal_timing": "CANDLE_CLOSE",
