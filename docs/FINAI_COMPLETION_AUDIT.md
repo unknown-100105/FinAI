@@ -398,3 +398,25 @@ Implementation/UI head: `b3abd6f9194c3f9445bc856f8498f8eb9af3b909`
 - The earlier `8a94b1726b9fdab5a930bf706cb3722ae1fdbc0d` run failed at collection because a disclaimer string contained an unescaped source newline. The string was repaired in `a47be7f6858e6b8914777b9ed360ee15c3081b0c`; push and PR core/full-regression runs passed after the fix. No failing head is represented as verified.
 
 This validates the API/UI contracts and CI build only. It does not validate Engle–Granger test power on market data, profitability, point-in-time universe quality, live borrow/locates, broker safety, real feeds or Windows runtime behavior.
+
+
+### Exact final-head verification — pair-universe FDR and reproducible manifest (Dec 3, 2026)
+
+Branch: `work/finai-completion-research`  
+Head: `bdf0dd2444d699f4d45dddd584d11b2baefef2ca`  
+PR: [#27 — draft, open, unmerged](https://github.com/unknown-100105/FinAI/pull/27)  
+Base/main SHA at verification: `3d7cad63354ccabe82c309c785096b26dbf6028f` (unchanged)
+
+- Pair discovery accepts 2–25 candidates from one asset-class/timeframe/source universe and requires a matching calibration-bar count.
+- Each pair uses calibration-only Engle–Granger inference. BY-adjusted p-values gate candidates; BH is displayed as a comparison.
+- The whole family fails closed if any test is invalid/unavailable or fewer than two valid tests remain. No partial subset is adjusted. A candidate that fails the BY gate is explicitly downgraded to `NO_TRADE`.
+- The response includes a reproducible SHA-256 membership digest and request digest. These identify submitted pair membership and exact submitted analysis inputs; provenance is explicitly `USER_SUPPLIED_UNVERIFIED`, and pre-registration is explicitly **not verified**. The hashes do not establish source authenticity, historical universe completeness or pre-registration.
+- The React Pairs Research Lab supports single-pair diagnostics/backtests and pair-universe discovery, displays raw p, BH q, BY q, the family-complete status and both digests.
+- Added tests for known BH/BY values, monotonicity, invalid p-values, FDR candidate abstention, incomplete-family fail-closed behavior, calibration-window consistency, duplicate/universe rejection, API contracts and manifest stability.
+
+**Exact-head CI:**
+- [Core Validation](https://github.com/unknown-100105/FinAI/actions/runs/46954351963): backend/keyless **519 passed, 12 warnings**; hybrid RAG **40 passed**; frontend production build and Windows launcher parse passed.
+- [Full Python Regression](https://github.com/unknown-100105/FinAI/actions/runs/46954351803): **740 passed, 13 warnings in 10.77 s**.
+- [Research Schema](https://github.com/unknown-100105/FinAI/actions/runs/46954351670), [Concept Bottleneck](https://github.com/unknown-100105/FinAI/actions/runs/46954351600), and [Knowledge Substrate](https://github.com/unknown-100105/FinAI/actions/runs/46954351955): passed.
+
+The warnings are existing dependency/pytest-collection warnings. These CI results validate software contracts and build/parse workflows only. They do not establish cointegration power on real market data, strategy profitability, point-in-time universe correctness, borrow/locate availability, margin/collateral safety, live feeds, broker execution or Windows runtime correctness. Pairs remains research-only; live brokerage remains disabled.
