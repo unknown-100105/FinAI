@@ -363,6 +363,7 @@ def run_pairs_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
             "bars": calibration_bars,
             "alpha": round(alpha, 10),
             "hedge_ratio_beta": round(beta, 8),
+            "beta_stability": calibration["beta_stability"],
             "spread_mean": round(spread_mean, 10),
             "spread_standard_deviation": round(spread_std, 10),
             "ar1_phi": round(float(phi), 8) if phi is not None else None,
