@@ -161,7 +161,7 @@ def run_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
         per_instrument.append({
             "symbol": symbol,
             "asset_class": asset_class,
-            "allocation_percent": _round(sleeve_capital / capital * 100.0, 4),
+            "allocation_percent": _round(sleeve_capital / capital * 100.0, 6),
             "allocated_capital": _round(sleeve_capital, 2),
             "ending_equity": _round(result["ending_equity"], 2),
             "metrics": metrics,
