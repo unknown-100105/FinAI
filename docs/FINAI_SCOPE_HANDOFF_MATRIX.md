@@ -94,3 +94,13 @@ The options engine is therefore **implemented and API-integrated for European mo
 - Files: `trading_intelligence/options.py`, `tests/test_trading_intelligence_options.py`.
 - Exact code/test commits: `8d20b9d50c3f179702cef3e6ed17af866352e9fa` and `0bfc65321e964f27988667ecc89182aba3ab85de`.
 - Status: implemented and committed; exact-head GitHub Actions results must be checked before marking CI-tested. No market feed, broker margin, exercise/assignment, taxes, settlement or live execution is implied.
+
+
+## Dec 3, 2026 — shared portfolio risk-budget tranche
+
+- Added `trading_intelligence/risk_budget.py`: deterministic stop-distance sizing across a ranked candidate set against one shared portfolio stop-risk budget. Existing open risk is deducted before allocation; candidate net edge is reduced by caller-estimated costs; per-position notional caps apply.
+- Added fail-closed `NO_TRADE` decisions for active kill switch, drawdown at/above limit, non-positive net edge, and exhausted risk budget. Inputs reject non-finite values, invalid stop/entry, out-of-range confidence and unbounded candidate counts.
+- Exposed through `POST /api/v1/trading-intelligence/portfolio/risk-budget` with strict Pydantic request models (`extra=forbid`). Response explicitly says `live_execution=false`.
+- Added unit coverage for shared-budget cap, deterministic ranking, costs-over-edge, kill switch, drawdown halt, open-risk deduction, invalid inputs, endpoint contract and extra-field rejection.
+- Boundary: stop-distance risk is an approximation; gap risk can exceed it. Correlation, sector/issuer concentration, borrow, exchange margin, contract multipliers, taxes, venue rules and portfolio covariance are not inferred. This is not yet wired to the paper-order commit path and must not be treated as a broker allocation engine.
+- Status: code and tests committed; exact-head CI lookup is the verification gate. No market provider or broker credential is required; no live orders are possible through this endpoint.
