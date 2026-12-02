@@ -119,3 +119,9 @@ NCM is now documented as a separate architecture candidate at `research/ncm/READ
 - Request guard: 128 KiB streamed body cap; 20 records max; 5,000 characters content per record.
 - Tests/benchmark are isolated and keyless. The endpoint does not fetch, fact-check, persist, or yet propagate provenance through production RAG answer claims.
 - Decision: **DEFER production RAG integration** pending durable storage, ingestion adapters, claim-level citation propagation, conflict resolution, source calibration, and end-to-end evaluation. Details: `research/knowledge_substrate/README.md`.
+
+
+
+## Model and technology decision catalog
+
+The complete 32-category reference list, current applicability status, alternatives, benchmark requirements, hardware/cost constraints and model-profile design are in `docs/AI_MODEL_TECHNOLOGY_MATRIX.md`. It is a catalog and evaluation checklist, not a mandate to implement every family. No predictive benchmark is claimed without a reproducible task-specific dataset and holdout.
