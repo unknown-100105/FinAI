@@ -331,9 +331,24 @@ A deterministic two-leg holdout simulator is now integrated into the Pairs Resea
 
 | Feature | Implemented | Tested | Integrated | Verified | Outstanding boundary |
 |---|---|---|---|---|---|
-| Fixed-calibration paired holdout backtest | Yes | Deterministic entry/exit and no-refit tests | /pairs/backtest + React panel | Pending exact-head CI | Not formal cointegration or profitability evidence |
-| Next-bar-open fills | Yes | Signal timestamp precedes fill timestamp | API response and trade table | Pending exact-head CI | Assumes simultaneous fills of both legs |
-| Fees, slippage and borrow cost | Yes | Cost and borrow sensitivity assertions | Trade attribution + controls | Pending exact-head CI | User-supplied assumptions; no locate, margin, collateral or venue schedule |
-| NO_TRADES gates | Yes | Borrow, cost, unstable-model and data-gap cases | API + UI | Pending exact-head CI | No live market data or orders |
+| Fixed-calibration paired holdout backtest | Yes | Deterministic entry/exit and no-refit tests | /pairs/backtest + React panel | Yes — exact-head CI passed on 63528680599221118ce2c7c380d86610287ff47a | Not formal cointegration or profitability evidence |
+| Next-bar-open fills | Yes | Signal timestamp precedes fill timestamp | API response and trade table | Yes — exact-head CI passed on 63528680599221118ce2c7c380d86610287ff47a | Assumes simultaneous fills of both legs |
+| Fees, slippage and borrow cost | Yes | Cost and borrow sensitivity assertions | Trade attribution + controls | Yes — exact-head CI passed on 63528680599221118ce2c7c380d86610287ff47a | User-supplied assumptions; no locate, margin, collateral or venue schedule |
+| NO_TRADES gates | Yes | Borrow, cost, unstable-model and data-gap cases | API + UI | Yes — exact-head CI passed on 63528680599221118ce2c7c380d86610287ff47a | No live market data or orders |
 
 The engine freezes calibration parameters, requires explicit assumed short-borrow availability, charges annualized borrow against the short leg, and never creates orders. It remains research-only. Live locate, margin/collateral, taxes, corporate actions, market impact, legging risk and formal cointegration testing remain outstanding.
+
+
+### Exact-head verification — paired backtest + Pairs Research Lab UI
+
+Verified code/UI head: 63528680599221118ce2c7c380d86610287ff47a.
+
+- [Core Validation](https://github.com/unknown-100105/FinAI/actions/runs/46926914625): backend/keyless **492 passed, 2 warnings**; hybrid RAG **40 passed**; frontend production build and Windows launcher parser passed.
+- [Full Python Regression](https://github.com/unknown-100105/FinAI/actions/runs/46926818519): **713 passed, 3 warnings in 9.72 s**.
+- [Research Schema Checks](https://github.com/unknown-100105/FinAI/actions/runs/46926914590): passed.
+- [Concept Bottleneck Research](https://github.com/unknown-100105/FinAI/actions/runs/46926914663): passed.
+- [Knowledge Substrate Research](https://github.com/unknown-100105/FinAI/actions/runs/46926914781): passed.
+
+The paired backtest adds seven regression tests. All are included in backend and full-suite runs. The three full-suite warnings remain dependency/pytest-collection deprecations; no new dependency was added. A separate duplicate full-regression run for the same code head was still in progress when this audit entry was written; the completed full-regression run linked above already passed on the exact same SHA.
+
+This verifies the code contract and production frontend build only. It does not validate cointegration, profitability, borrow availability, simultaneous fills, margin, venue-specific execution, real market feeds, brokerage safety or Windows runtime behavior. PR #27 remains draft/open/unmerged; main remains untouched.
