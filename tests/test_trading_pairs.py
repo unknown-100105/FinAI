@@ -175,3 +175,106 @@ def test_pairs_api_returns_research_only_contract_and_rejects_extra_fields():
     assert body["model"]["formal_cointegration_test"] == "NOT_PERFORMED"
     payload["provider_api_key"] = "must not be accepted"
     assert client.post("/api/v1/trading-intelligence/pairs/analyze", json=payload).status_code == 422
+
+
+from trading_intelligence.pairs_backtest import run_pairs_backtest
+
+
+def pairs_backtest_payload(**changes):
+    payload = pair_payload()
+    calibration = analyze_pairs(
+        payload,
+        now=datetime.fromisoformat(payload["leg_a"]["bars"][-1]["timestamp"]),
+    )["calibration"]
+    alpha = calibration["alpha"]
+    beta = calibration["hedge_ratio_beta"]
+    previous = payload["leg_a"]["bars"][79]["close"]
+    for index, row_b in enumerate(payload["leg_b"]["bars"][80:], start=80):
+        if 84 <= index <= 87:
+            residual = 0.0038
+        elif 96 <= index <= 99:
+            residual = -0.0038
+        else:
+            residual = 0.0
+        close_b = row_b["close"]
+        close_a = math.exp(alpha + beta * math.log(close_b) + residual)
+        row_a = payload["leg_a"]["bars"][index]
+        row_a.update({
+            "open": previous,
+            "high": max(previous, close_a) * 1.001,
+            "low": min(previous, close_a) * 0.999,
+            "close": close_a,
+        })
+        previous = close_a
+    payload.update({
+        "short_borrow_available": True,
+        "annual_borrow_rate_bps": 250.0,
+        "stop_z": 4.0,
+        "max_holding_bars": 30,
+        "initial_equity": 100000.0,
+    })
+    payload.update(changes)
+    return payload
+
+
+def test_pairs_backtest_uses_frozen_holdout_and_next_open_fills():
+    result = run_pairs_backtest(pairs_backtest_payload())
+    assert result["status"] == "RESEARCH_BACKTEST"
+    assert result["model"]["parameters_refit_during_holdout"] is False
+    assert result["holdout"]["bars"] == 40
+    assert result["metrics"]["trade_count"] >= 2
+    assert all(trade["entry_fill_method"] == "NEXT_BAR_OPEN" for trade in result["trades"])
+    assert all(trade["exit_fill_method"] in {"NEXT_BAR_OPEN", "FINAL_BAR_CLOSE"} for trade in result["trades"])
+    assert all(trade["entry_time"] > trade["entry_signal_time"] for trade in result["trades"])
+    assert result["live_market_data"] is False
+    assert result["broker_execution"] is False and result["orders_created"] is False
+    assert len(result["equity_curve"]) == 40
+
+
+def test_pairs_backtest_requires_explicit_short_borrow_assumption():
+    result = run_pairs_backtest(pairs_backtest_payload(short_borrow_available=False))
+    assert result["status"] == "NO_TRADES"
+    assert result["metrics"]["trade_count"] == 0
+    assert "SHORT_BORROW_NOT_CONFIRMED" in result["no_trade_reasons"]
+
+
+def test_pairs_backtest_cost_gate_blocks_uneconomic_entries():
+    result = run_pairs_backtest(
+        pairs_backtest_payload(transaction_cost_bps=1000, slippage_bps=1000)
+    )
+    assert result["metrics"]["trade_count"] == 0
+    assert "COSTS_OVERWHELM_CONVERGENCE_PROXY" in result["no_trade_reasons"]
+
+
+def test_pairs_backtest_borrow_cost_reduces_net_performance():
+    free = run_pairs_backtest(pairs_backtest_payload(annual_borrow_rate_bps=0))
+    charged = run_pairs_backtest(pairs_backtest_payload(annual_borrow_rate_bps=10000))
+    assert charged["metrics"]["total_borrow_cost"] > free["metrics"]["total_borrow_cost"]
+    assert charged["metrics"]["final_equity"] < free["metrics"]["final_equity"]
+
+
+def test_pairs_backtest_rejects_stop_inside_entry_threshold():
+    with pytest.raises(ValueError, match="above entry_z"):
+        run_pairs_backtest(pairs_backtest_payload(stop_z=2.0))
+
+
+def test_pairs_backtest_rejects_irregular_intervals():
+    payload = pairs_backtest_payload()
+    for leg in (payload["leg_a"], payload["leg_b"]):
+        for row in leg["bars"][50:]:
+            row["timestamp"] = (
+                datetime.fromisoformat(row["timestamp"]) + timedelta(days=4)
+            ).isoformat()
+    with pytest.raises(ValueError, match="regular synchronized intervals"):
+        run_pairs_backtest(payload)
+
+
+def test_pairs_backtest_api_is_strict_and_research_only():
+    payload = pairs_backtest_payload()
+    response = client.post("/api/v1/trading-intelligence/pairs/backtest", json=payload)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "RESEARCH_BACKTEST"
+    assert body["orders_created"] is False
+    payload["unexpected_provider_key"] = "not accepted"
+    assert client.post("/api/v1/trading-intelligence/pairs/backtest", json=payload).status_code == 422
