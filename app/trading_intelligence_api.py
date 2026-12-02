@@ -1,7 +1,8 @@
 """Keyless Trading Intelligence endpoints for caller-supplied candles."""
 from __future__ import annotations
+import os
 from typing import Literal
-from fastapi import APIRouter,HTTPException
+from fastapi import APIRouter,HTTPException,Query
 from pydantic import BaseModel,Field,FiniteFloat
 from trading_intelligence.engine import STRATEGIES,analyze_market
 from trading_intelligence.backtest import run_backtest
@@ -12,6 +13,7 @@ from trading_intelligence.shared_cash_portfolio import run_shared_cash_portfolio
 from trading_intelligence.options import OPTIONS_STRATEGY_CATALOG, analyze_options_strategy
 from trading_intelligence.catalog import build_catalog
 from trading_intelligence.scanner import scan_markets
+from trading_intelligence.alerts import TradingAlertStore, TradingAlertError, TradingAlertNotFoundError, TradingAlertConflictError
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
 class Candle(BaseModel):
  model_config={"extra":"forbid"}
@@ -202,3 +204,72 @@ def portfolio_backtest(payload:PortfolioBacktestRequest):
 def shared_cash_portfolio_backtest(payload:SharedCashPortfolioBacktestRequest):
  try:return run_shared_cash_portfolio_backtest(payload.model_dump())
  except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+
+
+class TradingAlertCreateRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ condition:Literal["AT_OR_ABOVE","AT_OR_BELOW"]
+ threshold:FiniteFloat=Field(gt=0,le=1e12)
+ label:str=Field(default="",max_length=120)
+
+class TradingAlertMarkRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ price:FiniteFloat=Field(gt=0,le=1e12)
+ observed_at:str=Field(min_length=20,max_length=64)
+ source:Literal["user_provided","synthetic_demo"]="user_provided"
+
+def _trading_alert_store():
+ # Alert rules share the local paper database file, but use independent tables.
+ # No market provider or brokerage credentials are required.
+ return TradingAlertStore(os.environ.get("FINAI_PAPER_DB","data/paper_trading.sqlite3"))
+
+def _alert_error(exc:TradingAlertError):
+ if isinstance(exc,TradingAlertNotFoundError):
+  raise HTTPException(status_code=404,detail=str(exc)) from None
+ if isinstance(exc,TradingAlertConflictError):
+  raise HTTPException(status_code=409,detail=str(exc)) from None
+ raise HTTPException(status_code=422,detail=str(exc)) from None
+
+@router.get("/alerts")
+def trading_alerts(limit:int=Query(default=100,ge=1,le=200)):
+ store=_trading_alert_store()
+ return {
+  "status":"READY",
+  "alerts":store.list_alerts(limit),
+  "events":store.list_events(limit),
+  "data_source":"USER_MARKS_ONLY",
+  "live_market_data":False,
+  "broker_execution":False,
+  "disclaimer":"Rules persist locally and are evaluated only against explicit timestamped marks submitted by the user. No quote polling, push delivery or order execution is provided."
+ }
+
+@router.post("/alerts")
+def create_trading_alert(payload:TradingAlertCreateRequest):
+ try:
+  entry=_trading_alert_store().create(payload.model_dump())
+  return {"status":"CREATED","alert":entry,"disclaimer":"The alert is stored locally. It will not evaluate until a user-supplied mark is submitted."}
+ except TradingAlertError as exc:
+  _alert_error(exc)
+
+@router.post("/alerts/evaluate")
+def evaluate_trading_alerts(payload:TradingAlertMarkRequest):
+ try:
+  return _trading_alert_store().evaluate_mark(payload.model_dump())
+ except TradingAlertError as exc:
+  _alert_error(exc)
+
+@router.post("/alerts/{alert_id}/rearm")
+def rearm_trading_alert(alert_id:int):
+ try:
+  return {"status":"REARMED","alert":_trading_alert_store().rearm(alert_id),"disclaimer":"The last mark is retained as the crossing baseline. The condition must become false and then true again before another trigger."}
+ except TradingAlertError as exc:
+  _alert_error(exc)
+
+@router.post("/alerts/{alert_id}/cancel")
+def cancel_trading_alert(alert_id:int):
+ try:
+  return {"status":"CANCELLED","alert":_trading_alert_store().cancel(alert_id)}
+ except TradingAlertError as exc:
+  _alert_error(exc)
