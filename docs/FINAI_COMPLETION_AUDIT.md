@@ -296,3 +296,30 @@ The previous alert tranche is now connected to both newly committed paper fills 
 - [Research Schema Checks](https://github.com/unknown-100105/FinAI/actions/runs/46905457223), [Concept Bottleneck Research](https://github.com/unknown-100105/FinAI/actions/runs/46905457195), and [Knowledge Substrate Research](https://github.com/unknown-100105/FinAI/actions/runs/46905457180): all passed.
 
 Warnings remain dependency/pytest-collection deprecations (Starlette/AnyIO, FastAPI test collection and PEFT/Transformers compatibility), not failures in this tranche. CI validates software contracts and frontend build only; it does not verify real feeds, notifications, brokerage execution, profitability or Windows runtime behavior. PR #27 remains draft/open/unmerged; `main` is untouched.
+
+
+## Dec 2 addendum — Pairs statistical-arbitrage research lab
+
+The Trading Intelligence workspace now has an end-to-end pairs research path. The code implementation head is 583c97bc828d178e252109e20a4e94afd41cc928; the subsequent documentation head validated below is dd76a31928c68ad6bb5693eb0c0df5148eb5c407.
+
+- Added a standard-library OLS log-price hedge-ratio and AR(1) residual half-life diagnostic.
+- Parameters are fit only on the calibration window and frozen for the later holdout. The endpoint reports holdout z-scores and indicative hedge ratios, but no p-value or expected-return claim.
+- Added strict UTC timestamp alignment, chronological OHLCV validation, stale/future and irregular-gap abstention, minimum holdout and variance checks, positive-beta and mean-reversion gates, and a two-leg transaction-cost/slippage buffer.
+- Added POST /api/v1/trading-intelligence/pairs/analyze and a Pairs Research Lab in the React Trading Intelligence workspace. The synthetic sample is explicitly labeled; no market provider is called.
+- Kept pairs/statistical arbitrage marked research_only. Formal cointegration tests, structural-break analysis, point-in-time pair discovery, paired backtesting, borrow/locate, funding, margin, tax, market impact and live execution remain outstanding.
+- No new runtime dependency was added.
+
+| Feature | Implemented | Tested | Integrated | Verified | Outstanding boundary |
+|---|---|---|---|---|---|
+| OLS log-price hedge ratio and AR(1) half-life diagnostic | Yes | Yes, deterministic fixtures | Pairs API + registry | Exact-head CI passed | Not a formal cointegration test |
+| Frozen calibration / holdout z-score | Yes | Yes, no-refit assertion | React Pairs Research Lab | Exact-head CI passed | Not a walk-forward strategy backtest |
+| Pair data-quality and cost abstention | Yes | Yes, including stale/future, alignment, gaps and costs | API returns explicit NO_TRADE reasons | Exact-head CI passed | No venue-specific cost or borrow model |
+| Two-leg signal explanation and hedge ratios | Yes | Yes | UI displays leg directions and indicative ratios | Frontend production build passed | No order quantities or orders are created |
+
+### Exact-head CI — documentation head dd76a31928c68ad6bb5693eb0c0df5148eb5c407
+
+- [Core Validation](https://github.com/unknown-100105/FinAI/actions/runs/46916557052): backend/keyless **485 passed, 2 warnings**; hybrid RAG **40 passed**; TypeScript/Vite frontend build passed; Windows PowerShell launcher parsing passed.
+- [Full Python Regression](https://github.com/unknown-100105/FinAI/actions/runs/46916557353): **706 passed, 3 warnings in 7.51 s**.
+- [Research Schema Checks](https://github.com/unknown-100105/FinAI/actions/runs/46916557202), [Concept Bottleneck Research](https://github.com/unknown-100105/FinAI/actions/runs/46916557143), and [Knowledge Substrate Research](https://github.com/unknown-100105/FinAI/actions/runs/46916557196): all passed.
+
+The warnings remain dependency/pytest collection deprecations and are not failures in the pairs path. CI proves software contracts and buildability, not statistical validity, profitability, live data quality, broker safety or Windows runtime behavior. PR #27 remains draft/open/unmerged; main remains untouched.
