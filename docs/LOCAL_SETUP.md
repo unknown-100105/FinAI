@@ -646,3 +646,42 @@ This is a local simulation control only. No automatic market-data feed, schedule
 marking, guaranteed liquidation, or broker kill switch is provided. Stale marks
 can hide losses; refresh every open symbol deliberately before relying on the
 displayed drawdown. Live brokerage execution remains disabled.
+
+
+## Persistent paper-account sector and issuer concentration controls
+
+The paper simulator stores optional sector and issuer labels in SQLite and
+enforces configurable aggregate exposure caps on new BUY orders.
+
+Configure both limits (percent of projected marked account equity):
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/paper-trading/risk/concentration-limits -ContentType "application/json" -Body '{"max_sector_exposure_percent":35,"max_issuer_exposure_percent":15}'
+```
+
+Zero disables that dimension; 100 is effectively uncapped. Defaults are 100/100
+for backward compatibility. Limits persist in the local database. If a cap below
+100 is enabled, every currently open position must have the relevant metadata
+before any new BUY is accepted. Missing classification fails closed for BUYs;
+SELLs remain available to reduce holdings. Existing holdings are not forcibly
+liquidated when a cap is tightened, and the control response reports current
+exposure and any existing breaches.
+
+Attach or complete metadata for a previously traded symbol:
+
+```powershell
+Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/paper-trading/instruments/metadata -ContentType "application/json" -Body '{"symbol":"ABC","sector":"Technology","issuer":"ABC Holdings"}'
+```
+
+New BUY requests may also include optional `sector` and `issuer` fields. These
+labels are user supplied and are not verified against an exchange, company
+registry, or corporate-action feed. A symbol's classification cannot be changed
+while its paper position is open; close it first. This prevents relabeling an
+open position to evade an active cap.
+
+The version-3 paper backup includes instrument classifications and concentration
+limits. Version-1 and version-2 backups remain importable; older backups contain
+no classification metadata, so classify restored open positions before enabling
+caps below 100. Concentration calculations use the last simulated fill or
+user-supplied mark, not live quotes. This is a local paper-account control, not a
+broker-side risk engine.
