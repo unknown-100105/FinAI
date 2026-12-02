@@ -93,6 +93,9 @@ def run_pairs_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
     no_trade_reasons: list[str] = []
     if beta <= 0:
         no_trade_reasons.append("HEDGE_RATIO_NOT_POSITIVE")
+    beta_stability = calibration["beta_stability"]["status"]
+    if beta_stability in {"UNSTABLE", "UNAVAILABLE"}:
+        no_trade_reasons.append("HEDGE_RATIO_UNSTABLE" if beta_stability == "UNSTABLE" else "HEDGE_RATIO_STABILITY_UNAVAILABLE")
     if phi is None or abs(float(phi)) >= 1:
         no_trade_reasons.append("SPREAD_NOT_MEAN_REVERTING")
     elif half_life is not None and float(half_life) > len(zscores):
