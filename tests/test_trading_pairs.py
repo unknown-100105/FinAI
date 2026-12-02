@@ -175,6 +175,7 @@ def test_pairs_api_returns_research_only_contract_and_rejects_extra_fields():
     assert body["status"] in {"RESEARCH_DIAGNOSTIC", "NO_TRADE"}
     assert body["live_market_data"] is False and body["broker_execution"] is False
     assert body["model"]["formal_cointegration_test"] == "NOT_PERFORMED"
+    assert body["calibration"]["beta_stability"]["status"] == "STABLE"
     payload["provider_api_key"] = "must not be accepted"
     assert client.post("/api/v1/trading-intelligence/pairs/analyze", json=payload).status_code == 422
 
@@ -279,6 +280,7 @@ def test_pairs_backtest_api_is_strict_and_research_only():
     body = response.json()
     assert body["status"] == "RESEARCH_BACKTEST"
     assert body["orders_created"] is False
+    assert body["calibration"]["beta_stability"]["status"] == "STABLE"
     payload["unexpected_provider_key"] = "not accepted"
     assert client.post("/api/v1/trading-intelligence/pairs/backtest", json=payload).status_code == 422
 
