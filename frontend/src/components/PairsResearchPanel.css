@@ -20,3 +20,14 @@
 .pairs-holdout{font-size:.88rem}
 .pairs-reasons{margin:0;padding-left:20px;color:#a34b18}
 @media(max-width:640px){.pairs-legs{grid-template-columns:1fr}}
+
+
+.pairs-backtest-controls{display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:1px solid var(--border,#d8dee8);border-radius:10px;padding:12px;font-size:.84rem}
+.pairs-backtest-controls label{display:flex;gap:8px;align-items:center}
+.pairs-backtest-controls input[type=number]{width:110px;padding:6px;border:1px solid var(--border,#d8dee8);border-radius:6px;background:var(--surface,#fff);color:var(--text,#1f2937)}
+.pairs-backtest-controls span{color:var(--muted,#687386);flex-basis:100%}
+.pairs-backtest-result{display:grid;gap:12px;border-top:1px solid var(--border,#d8dee8);padding-top:16px}
+.pairs-trade-table-wrap{overflow-x:auto}
+.pairs-trade-table{width:100%;border-collapse:collapse;font-size:.82rem}
+.pairs-trade-table th,.pairs-trade-table td{text-align:left;padding:8px;border-bottom:1px solid var(--border,#d8dee8);white-space:nowrap}
+.pairs-trade-table th{color:var(--muted,#687386);font-weight:600}
