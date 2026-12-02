@@ -14,7 +14,7 @@ def test_export_snapshot_includes_full_history_beyond_recent_orders(tmp_path):
     snapshot = ledger.export_snapshot()
 
     assert snapshot["format"] == "finai.paper-trading-backup"
-    assert snapshot["schema_version"] == 2
+    assert snapshot["schema_version"] == 3
     assert snapshot["order_count"] == 205
     assert len(snapshot["order_history"]) == 205
     assert [item["order_id"] for item in snapshot["order_history"]] == list(range(1, 206))
