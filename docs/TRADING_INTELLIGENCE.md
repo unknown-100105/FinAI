@@ -93,3 +93,25 @@ Limitations: no walk-forward/holdout, portfolio-level exposure, borrow/funding, 
 - API validation rejects non-finite values and limits outside 0–100%. The default-disabled path is regression-tested for exact output parity.
 
 **Risk boundary:** the guard is checked only at candle close, not on intrabar portfolio equity. A gap before the next open, exit slippage and fees can cause realized drawdown to exceed the configured threshold. This is a historical research control, not a real-time broker kill switch, guarantee, or production order-management control.
+
+
+
+## Persistent paper-account drawdown guard
+
+The historical shared-cash backtest guard is separate from the persistent
+Paper Trading account guard. The latter stores its threshold, high-water equity,
+last marked equity, drawdown and trigger latch in SQLite. It can be configured
+through `POST /api/v1/paper-trading/risk/drawdown-guard` and evaluated with a
+complete user-supplied mark set at `POST /api/v1/paper-trading/mark-to-market`.
+When triggered, the account blocks new BUYs but permits SELLs only to reduce
+existing holdings. The lock remains latched after positions are closed until
+`POST /api/v1/paper-trading/risk/acknowledge` receives explicit confirmation.
+Acknowledgement requires a flat paper account and resets the high-water mark
+to current cash equity.
+
+**Boundary:** the app does not fetch or schedule live marks. The user must supply
+a positive price for every open symbol; the system rejects partial mark sets.
+A manual mark is not a live quote, and the guard is not a real-time broker kill
+switch or guaranteed liquidation mechanism. Manual pause remains stricter and
+blocks both sides. Guard settings are local SQLite state and are not included
+in portable account backups.
