@@ -86,7 +86,7 @@ ASSET_CLASS_CATALOG = [
         "tradable_directly": True,
         "contract_metadata_required": True,
         "additional_metadata": ["underlying", "call_or_put", "strike", "expiry", "exercise_style", "multiplier", "implied_volatility", "dividend_or_carry", "margin", "assignment_and_settlement"],
-        "notes": "Options Lab is limited to user-input European same-expiry valuation and expiry payoff. It is not an exchange contract master or margin engine.",
+        "notes": "Options Lab supports user-input European same-expiry analytics and a limited two-expiry calendar/diagonal nearest-expiry mark-to-model scenario. It is not an exchange contract master or margin engine.",
     },
 ]
 
@@ -215,17 +215,17 @@ STRATEGY_CATALOG = [
         "id": "options_multileg", "name": "Options multi-leg strategies", "category": "derivatives",
         "styles": ["OPTIONS_MULTI_LEG", "HEDGING"], "asset_classes": ["OPTIONS"],
         "horizons": ["SAME_EXPIRY"], "status": "implemented_limited",
-        "description": "Options Lab supports user-input European same-expiry legs, BSM theoretical values/Greeks and expiry payoff for recognized spreads and combinations.",
+        "description": "Options Lab supports user-input European single- and multi-leg strategies, per-leg expiries, BSM theoretical values/Greeks, same-expiry payoff and limited nearest-expiry calendar/diagonal scenarios.",
         "prerequisites": ["underlying spot", "strike, expiry, exercise style and multiplier", "user-supplied IV and rates", "margin/assignment/settlement verification outside FinAI"],
         "risk_disclosure": "No live IV surface, American exercise, early assignment, margin, tax, lot-size or exchange settlement model.",
     },
     {
         "id": "options_calendar_diagonal", "name": "Options calendar / diagonal spreads", "category": "derivatives",
         "styles": ["OPTIONS_MULTI_LEG"], "asset_classes": ["OPTIONS"],
-        "horizons": ["MULTI_EXPIRY"], "status": "deferred",
-        "description": "Not priced because separate-expiry term structures, volatility surfaces and roll/assignment effects are not modeled.",
-        "prerequisites": ["per-expiry volatility surface", "exercise and assignment rules", "term structure and margin model"],
-        "risk_disclosure": "Calendar/diagonal payoff is path- and volatility-surface-dependent; a single expiry payoff diagram is insufficient.",
+        "horizons": ["MULTI_EXPIRY"], "status": "implemented_limited",
+        "description": "European calendar/diagonal recognition and nearest-expiry mark-to-model P/L; longer-dated legs retain time value using constant user-supplied per-leg IV.",
+        "prerequisites": ["two option expiries", "long later-expiry and short nearer-expiry same-type legs", "per-leg IV and shared rates", "independent margin/assignment/settlement verification"],
+        "risk_disclosure": "One-horizon scenario only; volatility-surface evolution, path-dependent adjustments, American exercise, margin, assignment and settlement are not modeled.",
     },
     {
         "id": "futures_directional", "name": "Directional futures", "category": "derivatives",
