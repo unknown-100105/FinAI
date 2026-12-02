@@ -74,3 +74,21 @@ Exact-head CI:
 - Full Python regression was still running on 9260c54d; follow-up commits have triggered fresh CI. Do not treat newer heads as verified until their own checks complete.
 
 Boundaries: strategy scores are heuristics, not calibrated probabilities; the movement proxy is not expected return. Options Greeks/payoffs, futures contract sizing, paired/live arbitrage, event/news feeds, scalping execution, live data providers and brokerage are not implemented. The user has not performed Windows runtime testing.
+
+
+
+## Dec 2 addendum — Persistent paper-account concentration and model-scope record
+
+Implementation on `work/finai-completion-research`, exact verified head
+`8dec6e1f7940094bfd21f5a9924cc9d9f24bb1a9` (before this documentation-only addendum):
+
+- SQLite-persisted sector/issuer classifications and exposure caps, enforced on projected BUY exposure; SELLs remain available.
+- API endpoints for cap configuration and instrument classification; frontend controls and order metadata inputs.
+- Paper backup schema v3 preserves classification and cap settings; schema v1/v2 remain importable.
+- Exact-head Core Validation, frontend build, backend-keyless, RAG-keyless, Windows launcher parse, research schema, concept benchmark, provenance benchmark and full Python regression workflows all completed successfully. See PR #27 checks and [Full Python Regression](https://github.com/unknown-100105/FinAI/actions/runs/46826922491).
+
+Scope clarification: repository research context resolves the user's typed “stair” to **STAIR — Structure Aware Information Retriever**. The isolated package includes a validated ToC schema and a tiny keyless lexical ablation; paper-faithful model training/decoding and SearchTome reproduction remain deferred. A separate “STAI” acronym is not established. “EPO” remains undefined and is not treated as a proprietary instrument; equities, IPO/new listings and options stay separate categories.
+
+The 32-category model reference and decision status are recorded in `docs/AI_MODEL_TECHNOLOGY_MATRIX.md`. Python/FastAPI, React/TypeScript and SQLite are current choices. Rust is explicitly deferred until a measured performance or safety boundary justifies the FFI/build cost. Hosted inference remains optional and no platform-operated free inference capacity is provisioned. The ₹0 path uses deterministic engines, fixtures, local SQLite and keyless retrieval; live data and hosted inference cannot be promised lifetime-free.
+
+Outstanding: Windows runtime smoke test by the user; live market-data/provider verification; managed multi-provider inference health/failover and cost/privacy operations; authoritative sector/issuer classification; strategy model benchmarks and calibration; options/futures accounting; tax, borrow, funding, corporate-action and market-impact models; persistent paper-account mark scheduling; brokerage execution safeguards (still disabled); and full cross-feature completion/verification. Do not label the application production-ready from CI alone.
