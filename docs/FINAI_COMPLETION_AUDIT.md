@@ -154,3 +154,23 @@ The registry is metadata, not an active feed or signal for every listed strategy
 The Options Lab now accepts a bounded per-leg `days_to_expiry` override. It recognizes a conventional long-later/short-nearer calendar (same strike) or diagonal (different strikes), prices each European leg with its own expiry, and reports the P/L curve at the nearest expiry. Longer-dated legs are marked with remaining-time BSM value using the user-supplied IV held constant; nearer legs are settled at intrinsic value in the scenario.
 
 This is deliberately limited: at most two distinct expiries, European exercise only, no path-dependent volatility/skew evolution, early assignment, margin, taxes, lot rules, liquidity or settlement. It is not a broker payoff/margin calculator and not evidence of strategy profitability. Regression coverage is included in the options suite; exact-head CI is recorded separately after GitHub Actions completes.
+
+
+## Dec 2 addendum — Per-leg expiry options and exact-head CI
+
+Implementation head: `e82a2de4ac468351897b320204ab8fd1232ab571`.
+
+- Added optional, bounded `days_to_expiry` per option leg while preserving the shared-expiry request format for existing callers.
+- Recognizes conventional European calendar and diagonal structures only when the long leg expires later than the short leg and both legs share the same option type. Same strike is calendar; different strikes are diagonal. Other cross-expiry two-leg combinations remain custom rather than being mislabeled as vertical spreads or straddles.
+- At most two distinct expiries are accepted. The displayed scenario is explicitly at the nearest expiry: the near leg uses intrinsic value and later legs are re-priced with remaining time using their individual user-supplied IV held constant.
+- Options Lab exposes per-leg expiry overrides, identifies the curve as a nearest-expiry mark-to-model scenario, and displays each leg's expiry.
+- Updated the market/strategy capability registry and contract tests to mark this as `implemented_limited`, not full multi-expiry/volatility-surface support.
+
+Exact-head GitHub Actions evidence:
+- [Core Validation](https://github.com/unknown-100105/FinAI/actions/runs/46852687625): passed. Backend keyless suite **443 passed, 2 warnings**; RAG **40 passed**; TypeScript check and Vite production build passed; Windows launcher parse passed.
+- [Full Python Regression](https://github.com/unknown-100105/FinAI/actions/runs/46852687246): **664 passed, 3 warnings in 11.02 s**.
+- [Research Schema](https://github.com/unknown-100105/FinAI/actions/runs/46852687605), [Concept Bottleneck](https://github.com/unknown-100105/FinAI/actions/runs/46852687278), and [Knowledge Substrate](https://github.com/unknown-100105/FinAI/actions/runs/46852687216): passed.
+
+The first core run on the preceding commit caught one stale registry test that still expected calendar/diagonal to be deferred. The implementation and registry were retained; the contract assertion was corrected to `implemented_limited`, then all five workflows passed on the exact head above.
+
+Remaining options boundaries: no American early exercise/assignment, calibrated IV surface or skew dynamics, path simulation, dynamic hedging, margin, exchange lot validation, taxes, liquidity/market impact or settlement model. The nearest-expiry curve is a conditional model scenario, not a full strategy valuation or evidence of profitability. No live quotes or broker execution are connected.
