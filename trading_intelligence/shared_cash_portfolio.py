@@ -1,7 +1,7 @@
 """Shared-cash, long-only multi-instrument portfolio backtests."""
 from __future__ import annotations
 
-from math import floor, isfinite
+from math import floor, isfinite, sqrt
 from statistics import mean
 from typing import Any, Mapping
 
@@ -19,6 +19,20 @@ def _r(value: float, digits: int = 4) -> float:
 
 def _quantity(value: float) -> float:
     return floor(max(0.0, value) * 1_000_000) / 1_000_000
+
+
+def _correlation(left: list[float], right: list[float]) -> float | None:
+    if len(left) != len(right) or len(left) < 2:
+        return None
+    left_mean = mean(left)
+    right_mean = mean(right)
+    left_variance = sum((value - left_mean) ** 2 for value in left)
+    right_variance = sum((value - right_mean) ** 2 for value in right)
+    denominator = sqrt(left_variance * right_variance)
+    if denominator <= 1e-15:
+        return None
+    covariance = sum((a - left_mean) * (b - right_mean) for a, b in zip(left, right))
+    return _r(max(-1.0, min(1.0, covariance / denominator)), 4)
 
 
 def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
@@ -103,6 +117,23 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
         if records[symbol]["stamps"] != timeline:
             raise ValueError("%s: all instruments must have identical chronological timestamps." % symbol)
 
+    # Retrospective Pearson correlations on unadjusted close-to-close simple
+    # returns. This diagnostic is not used by the strategy or position sizer.
+    return_series = {
+        symbol: [
+            records[symbol]["closes"][i] / records[symbol]["closes"][i - 1] - 1.0
+            for i in range(1, len(timeline))
+        ]
+        for symbol in symbols
+    }
+    correlation_matrix = []
+    for symbol in symbols:
+        correlations = {
+            other: _correlation(return_series[symbol], return_series[other])
+            for other in symbols
+        }
+        correlation_matrix.append({"symbol": symbol, "correlations": correlations})
+
     fee_side = fees_bps / 20000.0
     slip_side = slippage_bps / 20000.0
     cash = capital
@@ -116,6 +147,7 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
     curve: list[dict[str, Any]] = []
     exposure_samples: list[float] = []
     cash_samples: list[float] = []
+    hhi_samples: list[float] = []
     max_open_positions = 0
     intrabar_max_exposure_pct = 0.0
 
@@ -286,8 +318,14 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
         exposure = gross_exposure(close_prices)
         exposure_pct = exposure / equity * 100.0 if equity > 0 else 0.0
         cash_pct = cash / equity * 100.0 if equity > 0 else 0.0
+        weights = [
+            positions[s]["quantity"] * close_prices[s] / exposure
+            for s in positions
+        ] if exposure > 0 else []
+        concentration_hhi = sum(weight * weight for weight in weights) if weights else 0.0
         exposure_samples.append(exposure_pct)
         cash_samples.append(cash_pct)
+        hhi_samples.append(concentration_hhi)
         max_open_positions = max(max_open_positions, len(positions))
         for symbol, position in positions.items():
             market_value = position["quantity"] * close_prices[symbol]
@@ -298,14 +336,15 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
                       "cash_balance": _r(cash, 2), "gross_exposure": _r(exposure, 2),
                       "gross_exposure_percent": _r(exposure_pct), "open_positions": len(positions),
                       "open_risk_amount": _r(open_risk(), 2),
-                      "risk_budget_amount": _r(max(0.0, equity * risk_pct / 100.0), 2)})
+                      "risk_budget_amount": _r(max(0.0, equity * risk_pct / 100.0), 2),
+                      "concentration_hhi": _r(concentration_hhi, 4)})
 
     last_index = len(timeline) - 1
     for symbol in sorted(list(positions)):
         close_position(symbol, last_index, records[symbol]["bars"][last_index]["close"], "END_OF_DATA")
     curve[-1].update({"equity": _r(cash, 2), "cash_balance": _r(cash, 2),
                       "gross_exposure": 0.0, "gross_exposure_percent": 0.0,
-                      "open_positions": 0, "open_risk_amount": 0.0})
+                      "open_positions": 0, "open_risk_amount": 0.0, "concentration_hhi": 0.0})
 
     trades.sort(key=lambda t: (t["entry_timestamp"], t["symbol"], t["exit_timestamp"]))
     net_pnl = cash - capital
@@ -360,6 +399,11 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
         "average_exposure_percent": _r(mean(exposure_samples)),
         "max_exposure_percent": _r(max(max(exposure_samples), intrabar_max_exposure_pct)),
         "average_cash_percent": _r(mean(cash_samples)),
+        "average_concentration_hhi": _r(mean(hhi_samples), 4),
+        "max_concentration_hhi": _r(max(hhi_samples), 4),
+        "max_single_symbol_exposure_percent": _r(max(
+            records[s]["stats"]["max_exposure_pct"] for s in symbols
+        )),
         "max_open_positions": max_open_positions, "blocked_short_signals": blocked_shorts,
         "blocked_entries_count": blocked_count,
         "equal_weight_buy_hold_return_percent": _r((benchmark_end - capital) / capital * 100.0),
@@ -375,6 +419,13 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
         "max_portfolio_exposure_percent": _r(portfolio_cap_pct),
         "per_instrument": per_instrument, "metrics": metrics, "trades": trades,
         "blocked_entries": blocked, "equity_curve": curve,
+        "correlation_sample_bars": max(0, len(timeline) - 1),
+        "correlation_matrix": correlation_matrix,
+        "correlation_methodology": (
+            "Pearson correlation of unadjusted close-to-close simple returns over the full supplied sample. "
+            "It is a retrospective diagnostic only and is not used for signal generation or allocation. "
+            "Dividends, corporate actions and total-return adjustments are not included."
+        ),
         "allocation_method": "SHARED_CASH_LONG_ONLY",
         "methodology": (
             "One shared cash balance is used across instruments. Existing open stop-distance risk is deducted "

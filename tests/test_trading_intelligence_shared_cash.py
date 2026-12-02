@@ -142,3 +142,18 @@ def test_shared_cash_api_validates_portfolio_exposure_limit():
         json=payload(max_portfolio_exposure_percent=101),
     )
     assert response.status_code == 422
+
+
+
+def test_shared_cash_reports_symmetric_correlation_and_bounded_concentration():
+    result = run_shared_cash_portfolio_backtest(payload(max_portfolio_exposure_percent=100))
+    matrix = {row["symbol"]: row["correlations"] for row in result["correlation_matrix"]}
+    assert result["correlation_sample_bars"] == 99
+    assert set(matrix) == {"ALPHA", "BETA"}
+    assert matrix["ALPHA"]["ALPHA"] == 1.0
+    assert matrix["BETA"]["BETA"] == 1.0
+    assert matrix["ALPHA"]["BETA"] == pytest.approx(matrix["BETA"]["ALPHA"], abs=0.0001)
+    assert -1.0 <= matrix["ALPHA"]["BETA"] <= 1.0
+    assert 0.0 <= result["metrics"]["average_concentration_hhi"] <= 1.0
+    assert 0.0 <= result["metrics"]["max_concentration_hhi"] <= 1.0
+    assert result["metrics"]["max_single_symbol_exposure_percent"] >= 0.0

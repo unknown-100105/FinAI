@@ -305,10 +305,11 @@ export type TradingSharedCashPortfolioBacktestResponse = {
  instrument_count:number;bar_count_per_instrument:number;total_input_bars:number;initial_capital:number;ending_equity:number;cash_balance:number;
  risk_percent:number;max_position_percent:number;max_portfolio_exposure_percent:number;
  per_instrument:Array<{symbol:string;asset_class:TradingCashAssetClass;peak_deployed_notional:number;max_exposure_percent:number;realized_net_pnl:number;gross_pnl:number;trade_count:number;winning_trades:number;losing_trades:number;win_rate_percent:number;profit_factor:number|null;total_costs:number;ending_position_value:number}>;
- metrics:{total_trades:number;winning_trades:number;losing_trades:number;win_rate_percent:number;net_pnl:number;total_return_percent:number;gross_profit:number;gross_loss:number;profit_factor:number|null;expectancy_per_trade:number;max_drawdown_percent:number;total_costs:number;average_exposure_percent:number;max_exposure_percent:number;average_cash_percent:number;max_open_positions:number;blocked_short_signals:number;blocked_entries_count:number;equal_weight_buy_hold_return_percent:number};
+ metrics:{total_trades:number;winning_trades:number;losing_trades:number;win_rate_percent:number;net_pnl:number;total_return_percent:number;gross_profit:number;gross_loss:number;profit_factor:number|null;expectancy_per_trade:number;max_drawdown_percent:number;total_costs:number;average_exposure_percent:number;max_exposure_percent:number;average_cash_percent:number;average_concentration_hhi:number;max_concentration_hhi:number;max_single_symbol_exposure_percent:number;max_open_positions:number;blocked_short_signals:number;blocked_entries_count:number;equal_weight_buy_hold_return_percent:number};
  trades:Array<TradingBacktestTrade & {symbol:string;asset_class:TradingCashAssetClass}>;
  blocked_entries:Array<{symbol:string;signal_timestamp:string;execution_timestamp:string;side:"LONG"|"SHORT";reason:string}>;
- equity_curve:Array<{timestamp:string;equity:number;cash_balance:number;gross_exposure:number;gross_exposure_percent:number;open_positions:number;open_risk_amount:number;risk_budget_amount:number}>;
+ equity_curve:Array<{timestamp:string;equity:number;cash_balance:number;gross_exposure:number;gross_exposure_percent:number;open_positions:number;open_risk_amount:number;risk_budget_amount:number;concentration_hhi:number}>;
+ correlation_sample_bars:number;correlation_matrix:Array<{symbol:string;correlations:Record<string,number|null>}>;correlation_methodology:string;
  allocation_method:"SHARED_CASH_LONG_ONLY";methodology:string;assumptions:string[];disclaimer:string;
 };
 

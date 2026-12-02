@@ -148,12 +148,20 @@ export default function PortfolioBacktestPanel() {
           ["Execution costs", currency(result.metrics.total_costs)],
           ["Max gross exposure", format(result.metrics.max_exposure_percent) + "%"],
           ["Blocked short signals", format(result.metrics.blocked_short_signals, 0)],
+          ["Max concentration HHI", format(result.metrics.max_concentration_hhi, 4)],
         ].map(([label, value]) => <div className="result-tile" key={label}><span>{label}</span><strong>{value}</strong></div>)}
       </div>
       <div className="ti-backtest-chart">
         <div className="panel-title-row"><h3>Aggregated portfolio equity</h3><span className="muted">{result.bar_count_per_instrument} synchronized bars</span></div>
         <svg viewBox="0 0 640 180" role="img" aria-label="Aggregated portfolio equity curve"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" /></svg>
         <div className="ti-chart-labels"><span>{currency(minimum)}</span><span>{currency(maximum)}</span></div>
+      </div>
+      <div className="table-wrap">
+        <div className="panel-title-row"><h3>Historical return correlation</h3><span className="muted">{result.correlation_sample_bars} return observations</span></div>
+        <table><thead><tr><th>Instrument</th>{result.per_instrument.map(item => <th key={item.symbol}>{item.symbol}</th>)}</tr></thead>
+          <tbody>{result.correlation_matrix.map(row => <tr key={row.symbol}><td>{row.symbol}</td>{result.per_instrument.map(item => <td key={item.symbol}>{row.correlations[item.symbol] == null ? "—" : format(row.correlations[item.symbol], 4)}</td>)}</tr>)}</tbody>
+        </table>
+        <p className="disclaimer-text">{result.correlation_methodology}</p>
       </div>
       <div className="table-wrap"><table><thead><tr><th>Instrument</th><th>Class</th><th>Peak deployed</th><th>Peak exposure</th><th>Trades</th><th>Realized P/L</th><th>Win rate</th><th>Costs</th></tr></thead>
         <tbody>{result.per_instrument.map(item => <tr key={item.symbol}><td>{item.symbol}</td><td>{item.asset_class}</td><td>{currency(item.peak_deployed_notional)}</td><td>{format(item.max_exposure_percent)}%</td><td>{format(item.trade_count, 0)}</td><td>{currency(item.realized_net_pnl)}</td><td>{format(item.win_rate_percent)}%</td><td>{currency(item.total_costs)}</td></tr>)}</tbody>

@@ -73,3 +73,11 @@ Limitations: no walk-forward/holdout, portfolio-level exposure, borrow/funding, 
 - Core CI includes deterministic tests for shared cash, simultaneous-entry risk sharing, pro-rata exposure/cash constraints, short-signal rejection, strict schema, timestamp alignment and per-symbol attribution.
 
 **Interpretation boundary:** this is a deterministic long-only research simulator using supplied OHLCV. It is not a broker simulator, derivatives engine, margin model, or evidence of future performance. Correlation-aware allocation and sector/issuer concentration controls remain outstanding.
+
+
+### Shared-cash correlation and concentration diagnostics
+
+- The shared-cash response now includes a symmetric Pearson correlation matrix over unadjusted close-to-close simple returns for the supplied sample. Constant-return series return null because correlation is undefined.
+- Correlation is retrospective and descriptive only; it is not used to generate signals or allocate capital. No dividend/corporate-action total-return adjustment is applied.
+- The equity curve reports a concentration Herfindahl-Hirschman Index (HHI) for active long exposure. Summary metrics include average/maximum HHI and maximum single-symbol exposure.
+- The React workspace renders the correlation matrix and HHI summary. These diagnostics are not hard concentration constraints; sector/issuer limits and correlation-aware sizing remain outstanding.
