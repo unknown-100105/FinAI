@@ -150,3 +150,90 @@ def test_system_capabilities_report_limit_configuration(monkeypatch):
     assert disabled["enforced"] is False
     assert disabled["max_position_notional"] is None
     assert disabled["position_limit_enforced"] is False
+
+
+
+def test_persistent_sector_cap_blocks_combined_group_exposure(tmp_path):
+    ledger = PaperTradingLedger(
+        tmp_path / "sector-cap.sqlite3", 20000,
+        max_order_notional=Decimal("20000"), max_position_notional=Decimal("20000"),
+    )
+    ledger.configure_concentration_limits(60, 100)
+    ledger.place_order("ABC", "BUY", 8, 1000, sector="Technology", issuer="ABC Ltd")
+    before = ledger.portfolio()
+    with pytest.raises(LedgerError, match="sector exposure"):
+        ledger.place_order("XYZ", "BUY", 5, 1000, sector="Technology", issuer="XYZ Ltd")
+    assert ledger.portfolio() == before
+    assert len(ledger.orders(200)) == 1
+
+
+def test_persistent_issuer_cap_blocks_combined_legal_entity_exposure(tmp_path):
+    ledger = PaperTradingLedger(
+        tmp_path / "issuer-cap.sqlite3", 20000,
+        max_order_notional=Decimal("20000"), max_position_notional=Decimal("20000"),
+    )
+    ledger.configure_concentration_limits(100, 45)
+    ledger.place_order("ABC", "BUY", 8, 1000, sector="Technology", issuer="Parent Ltd")
+    with pytest.raises(LedgerError, match="issuer exposure"):
+        ledger.place_order("XYZ", "BUY", 2, 1000, sector="Finance", issuer="Parent Ltd")
+    assert len(ledger.orders(200)) == 1
+
+
+def test_active_caps_fail_closed_until_all_open_positions_are_classified(tmp_path):
+    ledger = PaperTradingLedger(tmp_path / "classification-required.sqlite3", 10000)
+    ledger.place_order("OLD", "BUY", 1, 100)
+    ledger.configure_concentration_limits(50, 50)
+    with pytest.raises(LedgerError, match="unclassified"):
+        ledger.place_order("NEW", "BUY", 1, 100, sector="Technology", issuer="New Ltd")
+    ledger.set_instrument_metadata("OLD", sector="Technology", issuer="Old Ltd")
+    accepted = ledger.place_order("NEW", "BUY", 1, 100, sector="Finance", issuer="New Ltd")
+    assert accepted["status"] == "FILLED_SIMULATED"
+    assert ledger.concentration_status()["unclassified_sector_positions"] == 0
+
+
+def test_sell_remains_available_when_open_position_is_unclassified(tmp_path):
+    ledger = PaperTradingLedger(tmp_path / "risk-reducing-sell.sqlite3", 10000)
+    ledger.place_order("OLD", "BUY", 2, 100)
+    ledger.configure_concentration_limits(50, 50)
+    with pytest.raises(LedgerError, match="unclassified"):
+        ledger.place_order("NEW", "BUY", 1, 100, sector="Technology", issuer="New Ltd")
+    sold = ledger.place_order("OLD", "SELL", 1, 100)
+    assert sold["status"] == "FILLED_SIMULATED"
+    assert ledger.portfolio()["positions"][0]["quantity"] == "1.00000000"
+
+
+def test_concentration_limits_and_metadata_persist_across_restart(tmp_path):
+    path = tmp_path / "concentration-persistence.sqlite3"
+    ledger = PaperTradingLedger(path, 10000)
+    ledger.configure_concentration_limits(45, 25)
+    ledger.place_order("ABC", "BUY", 2, 100, sector="Technology", issuer="ABC Ltd")
+    reopened = PaperTradingLedger(path)
+    status = reopened.control_status()["concentration_limits"]
+    assert status["max_sector_exposure_percent"] == "45.00"
+    assert status["max_issuer_exposure_percent"] == "25.00"
+    assert reopened.portfolio()["positions"][0]["sector"] == "Technology"
+    assert reopened.portfolio()["positions"][0]["issuer"] == "ABC Ltd"
+
+
+def test_concentration_api_handlers_configure_limits_and_classification(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "concentration-api.sqlite3", 10000)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+    configured = main.paper_concentration_limits_configure(
+        main.PaperConcentrationLimitsRequest(max_sector_exposure_percent=40, max_issuer_exposure_percent=20)
+    )
+    assert configured["concentration_limits"]["max_sector_exposure_percent"] == "40.00"
+    order = main.paper_place_order(
+        main.PaperOrderRequest(
+            symbol="ABC", side="BUY", quantity=1, price=100,
+            sector="Technology", issuer="ABC Ltd",
+        )
+    )
+    assert order["status"] == "FILLED_SIMULATED"
+    classified = main.paper_instrument_metadata_set(
+        main.PaperInstrumentMetadataRequest(symbol="ABC", sector="Technology", issuer="ABC Ltd")
+    )
+    assert classified["status"] == "UPDATED"
+    assert classified["sector"] == "Technology"
+    assert classified["issuer"] == "ABC Ltd"
+    assert "/api/v1/paper-trading/risk/concentration-limits" in {route.path for route in main.app.routes}
+    assert "/api/v1/paper-trading/instruments/metadata" in {route.path for route in main.app.routes}
