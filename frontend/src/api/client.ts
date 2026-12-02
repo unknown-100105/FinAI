@@ -300,7 +300,22 @@ export type ChatResponse = APIResponse & {
 };
 export type TradingAssetClass = "EQUITY"|"ETF"|"INDEX"|"COMMODITY"|"FX"|"CRYPTO"|"FUTURES"|"OPTIONS";
 export type TradingCandle = {open:number;high:number;low:number;close:number;volume:number;timestamp?:string|null};
-export type TradingStrategyInfo = {id:string;name:string;status:string;description:string;requirements:string[]};
+export type TradingStrategyInfo = {
+  id:string;name:string;status:string;description:string;requirements:string[];
+  category?:string;styles?:string[];asset_classes?:TradingAssetClass[];horizons?:string[];prerequisites?:string[];risk_disclosure?:string;
+};
+export type TradingMarketInfo = {
+  id:TradingAssetClass;label:string;market_types:string[];instrument_types:string[];
+  tradable_directly:boolean;contract_metadata_required:boolean;additional_metadata:string[];notes:string;
+};
+export type TradingStyleInfo = {id:string;label:string;status:string;strategy_ids:string[]};
+export type TradingCatalogResponse = {
+  catalog_version:string;market_taxonomy:TradingMarketInfo[];trading_styles:TradingStyleInfo[];
+  strategies:TradingStrategyInfo[];status_definitions:Record<string,string>;
+  unresolved_terms:Record<string,string>;
+  execution_policy:{live_brokerage_enabled:boolean;scalping_live_execution_enabled:boolean;arbitrage_realtime_enabled:boolean;market_data_live:boolean;data_policy:string};
+  disclaimer:string;
+};
 export type TradingIntelligenceResponse = {
  status:"ANALYZED"|"NO_TRADE";symbol:string;asset_class:string;timeframe:string;data_source:"USER_PROVIDED"|"SYNTHETIC_DEMO";live_data:false;
  recommendation:"LONG"|"SHORT"|"NO_TRADE";selected_strategy:string|null;selected_strategy_id:string|null;confidence_score:number|null;confidence_semantics:string;
@@ -345,6 +360,7 @@ export type TradingSharedCashPortfolioBacktestResponse = {
 export const api = {
   systemCapabilities: () => request<SystemCapabilities>("/api/v1/system/capabilities"),
   tradingStrategies: () => request<{strategies:TradingStrategyInfo[]}>("/api/v1/trading-intelligence/strategies"),
+  tradingCatalog: () => request<TradingCatalogResponse>("/api/v1/trading-intelligence/catalog"),
   tradingOptionsAnalyze:(payload:{symbol:string;spot:number;days_to_expiry:number;risk_free_rate_percent:number;dividend_yield_percent:number;display_range_percent:number;curve_points:number;fee_per_unit:number;legs:TradingOptionLegInput[]})=>request<TradingOptionAnalysisResponse>("/api/v1/trading-intelligence/options/analyze",payload),
   tradingAnalyze: (payload: {symbol:string;asset_class:TradingAssetClass;timeframe:string;source:"user_provided"|"synthetic_demo";account_equity:number;risk_percent:number;max_position_percent:number;transaction_cost_bps:number;slippage_bps:number;bars:TradingCandle[]}) => request<TradingIntelligenceResponse>("/api/v1/trading-intelligence/analyze", payload),
   tradingBacktest: (payload: {symbol:string;asset_class:TradingAssetClass;timeframe:string;source:"user_provided"|"synthetic_demo";strategy:TradingBacktestStrategy;initial_capital:number;risk_percent:number;max_position_percent:number;transaction_cost_bps:number;slippage_bps:number;bars:TradingCandle[]}) => request<TradingBacktestResponse>("/api/v1/trading-intelligence/backtest", payload),
