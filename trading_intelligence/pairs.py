@@ -90,6 +90,57 @@ def _ols(x: Sequence[float], y: Sequence[float]) -> tuple[float, float]:
     return alpha, beta
 
 
+def _beta_stability(x: Sequence[float], y: Sequence[float]) -> dict[str, Any]:
+    """Compare two chronological OLS fits contained entirely in calibration.
+
+    This split-window sensitivity check is deliberately not called a formal
+    structural-break test. It is a conservative warning against fitting one
+    hedge ratio across visibly different calibration subperiods.
+    """
+    split = len(x) // 2
+    first_count, second_count = split, len(x) - split
+    result: dict[str, Any] = {
+        "method": "TWO_CHRONOLOGICAL_CALIBRATION_HALVES",
+        "first_window_bars": first_count,
+        "second_window_bars": second_count,
+        "first_window_beta": None,
+        "second_window_beta": None,
+        "relative_drift_percent": None,
+        "caution_threshold_percent": 25.0,
+        "no_trade_threshold_percent": 50.0,
+        "sign_changed": None,
+        "status": "UNAVAILABLE",
+        "formal_structural_break_test": "NOT_PERFORMED",
+    }
+    if first_count < 20 or second_count < 20:
+        return result
+    try:
+        _, first_beta = _ols(x[:split], y[:split])
+        _, second_beta = _ols(x[split:], y[split:])
+    except ValueError:
+        return result
+    scale = (abs(first_beta) + abs(second_beta)) / 2.0
+    drift = abs(second_beta - first_beta) / max(scale, 1e-8) * 100.0
+    sign_changed = (
+        first_beta == 0.0
+        or second_beta == 0.0
+        or (first_beta < 0) != (second_beta < 0)
+    )
+    status = (
+        "UNSTABLE" if sign_changed or drift > 50.0
+        else "CAUTION" if drift > 25.0
+        else "STABLE"
+    )
+    result.update({
+        "first_window_beta": round(first_beta, 8),
+        "second_window_beta": round(second_beta, 8),
+        "relative_drift_percent": round(drift, 6),
+        "sign_changed": sign_changed,
+        "status": status,
+    })
+    return result
+
+
 def _ar1_half_life(residuals: Sequence[float]) -> tuple[float | None, float | None]:
     """Estimate AR(1) persistence with an intercept; return phi and half-life."""
     if len(residuals) < 4:
@@ -182,6 +233,7 @@ def analyze_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> di
     train_a = log_a[:calibration_bars]
     train_b = log_b[:calibration_bars]
     alpha, beta = _ols(train_b, train_a)
+    beta_stability = _beta_stability(train_b, train_a)
     calibration_residuals = [
         value_a - alpha - beta * value_b
         for value_a, value_b in zip(train_a, train_b)
@@ -206,6 +258,10 @@ def analyze_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> di
 
     if beta <= 0:
         reasons.append("HEDGE_RATIO_NOT_POSITIVE")
+    if beta_stability["status"] in {"UNSTABLE", "UNAVAILABLE"}:
+        reasons.append("HEDGE_RATIO_UNSTABLE" if beta_stability["status"] == "UNSTABLE" else "HEDGE_RATIO_STABILITY_UNAVAILABLE")
+    elif beta_stability["status"] == "CAUTION":
+        warnings.append("HEDGE_RATIO_DRIFT_CAUTION")
     if phi is None or abs(phi) >= 1:
         reasons.append("SPREAD_NOT_MEAN_REVERTING")
     elif half_life is not None and half_life > len(holdout_z):
@@ -261,6 +317,7 @@ def analyze_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> di
             "end": stamps_a[calibration_bars - 1].isoformat(),
             "alpha": round(alpha, 10),
             "hedge_ratio_beta": round(beta, 8),
+            "beta_stability": beta_stability,
             "spread_mean": round(spread_mean, 10),
             "spread_standard_deviation": round(spread_std, 10),
             "ar1_phi": round(phi, 8) if phi is not None else None,
@@ -309,7 +366,7 @@ def analyze_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> di
         "disclaimer": (
             "Research-only OLS residual diagnostic. It does not perform an Engle-Granger or other "
             "formal cointegration test, discover a stable economic relationship, or backtest paired "
-            "orders. The AR(1) half-life and convergence proxy are sample-dependent diagnostics, not "
+            "orders. The split-window beta drift is a sensitivity check, not a formal structural-break test. The AR(1) half-life and convergence proxy are sample-dependent diagnostics, not "
             "expected returns. Borrow, locate, margin, funding, taxes, market impact, legging risk, "
             "venue rules and execution are not modeled. No orders are created."
         ),
