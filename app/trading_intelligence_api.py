@@ -11,6 +11,7 @@ from trading_intelligence.portfolio_backtest import run_portfolio_backtest
 from trading_intelligence.shared_cash_portfolio import run_shared_cash_portfolio_backtest
 from trading_intelligence.options import OPTIONS_STRATEGY_CATALOG, analyze_options_strategy
 from trading_intelligence.catalog import build_catalog
+from trading_intelligence.scanner import scan_markets
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
 class Candle(BaseModel):
  model_config={"extra":"forbid"}
@@ -32,6 +33,27 @@ class AnalysisRequest(BaseModel):
  transaction_cost_bps:FiniteFloat=Field(ge=0,le=5000)
  slippage_bps:FiniteFloat=Field(ge=0,le=5000)
  bars:list[Candle]=Field(min_length=1,max_length=500)
+
+class ScannerInstrument(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ asset_class:Literal["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"]="EQUITY"
+ timeframe:Literal["1m","5m","15m","1h","4h","1d","1w","1mo"]="1d"
+ bars:list[Candle]=Field(min_length=50,max_length=500)
+ confirmation_timeframe:Literal["1m","5m","15m","1h","4h","1d","1w","1mo"]|None=None
+ confirmation_bars:list[Candle]|None=Field(default=None,min_length=50,max_length=500)
+
+class ScannerRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ source:Literal["user_provided","synthetic_demo"]="user_provided"
+ account_equity:FiniteFloat=Field(gt=0,le=1e12)
+ risk_percent:FiniteFloat=Field(gt=0,le=2)
+ max_position_percent:FiniteFloat=Field(gt=0,le=100)
+ transaction_cost_bps:FiniteFloat=Field(ge=0,le=5000)
+ slippage_bps:FiniteFloat=Field(ge=0,le=5000)
+ max_active_positions:int=Field(default=3,ge=1,le=10,strict=True)
+ max_pairwise_correlation:FiniteFloat=Field(default=0.90,ge=0.5,le=1)
+ instruments:list[ScannerInstrument]=Field(min_length=2,max_length=10)
 
 class BacktestRequest(BaseModel):
  model_config={"extra":"forbid"}
@@ -133,6 +155,11 @@ def trading_catalog():
 @router.get("/strategies")
 def strategies():
  return {"strategies":STRATEGIES}
+@router.post("/scan")
+def scan(payload:ScannerRequest):
+ try:return scan_markets(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+
 @router.post("/analyze")
 def analyze(payload:AnalysisRequest):
  try:return analyze_market(payload.model_dump())

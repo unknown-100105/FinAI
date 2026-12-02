@@ -188,3 +188,16 @@ Exact-head verification:
 - [Research Schema](https://github.com/unknown-100105/FinAI/actions/runs/46853133654), [Concept Bottleneck](https://github.com/unknown-100105/FinAI/actions/runs/46853133665), and [Knowledge Substrate](https://github.com/unknown-100105/FinAI/actions/runs/46853133738): passed.
 
 The two backend warnings are the existing Starlette anyio alias deprecation and pytest collection warning; full regression also reports the existing PEFT/Transformers compatibility warning. No Windows runtime or external-provider verification is implied.
+
+
+## Dec 2 addendum — Multi-market scanner
+
+Added a keyless batch scanner at POST /api/v1/trading-intelligence/scan and integrated a React scanner workspace.
+
+- Implemented: bounded 2–10 instrument universe; individual OHLC quality/freshness checks; optional higher-timeframe direction confirmation; deterministic cross-sectional ranking; positive-correlation concentration gate on aligned caller-supplied returns; shared risk and notional allocation; explicit NO_TRADE and portfolio-block reasons.
+- Tests: scanner API contract, higher-timeframe conflict and timeframe ordering, duplicate symbols, correlation rejection, active-position limits, shared risk/notional budget, stale data, strict schema and provider/live-execution disclaimers.
+- Integrated: Trading Intelligence navigation panel, typed frontend client, synthetic demo universe and user-supplied JSON workflow.
+- Not implemented: live/event/news feeds, current holdings/exposure ingestion into this scanner, calibrated ranking/confidence, covariance optimization, sector/issuer scanner caps, broker execution, taxes, borrow, market impact and live order-book/latency simulation.
+- Correlation is only computed for at least 20 aligned return observations. Unavailable pairs are marked NOT_COMPARABLE; no values are inferred. Scores are heuristic, not probabilities or expected returns.
+
+The scanner does not replace the shared-cash portfolio backtest or persistent paper-account risk controls. It does not create orders. Exact-head CI evidence will be appended after the new commit's workflows complete.

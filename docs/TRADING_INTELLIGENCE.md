@@ -169,3 +169,18 @@ Added keyless `GET /api/v1/trading-intelligence/catalog` and the typed Trading I
 Safety boundary: live brokerage execution, real-time arbitrage and scalping execution are explicitly false/disabled in the registry. Cross-venue and event-driven entries require synchronized/source-verified providers. Futures sizing remains blocked without contract multipliers, tick value, margin, expiry and settlement. Calendar/diagonal options have a limited European nearest-expiry mark-to-model workflow; constant per-leg IV, no path simulation, and no American exercise/assignment/margin/settlement are modeled.
 
 Core regression adds contract tests for all eight market families, strategy/style referential integrity, risk disclosure coverage and disabled execution flags. This registry is a coverage map, not evidence of profitability, suitability or production readiness.
+
+
+## Dec 2 — Multi-market scanner and shared candidate risk budget
+
+Added POST /api/v1/trading-intelligence/scan and a dedicated React scanner workspace.
+
+- Accepts 2–10 instruments with 50–500 timestamped OHLCV candles each. Optional higher-timeframe candles must use a strictly higher timeframe; an opposite or absent higher-timeframe direction forces NO_TRADE rather than overriding the base screen.
+- Ranks the existing deterministic trend, momentum, mean-reversion and breakout screens using their heuristic score. Scores remain uncalibrated and are never described as probabilities.
+- Applies a maximum active-position count and a shared risk/notional budget. The preliminary selected basket divides both requested budgets equally, then recalculates each candidate size under its allocated share.
+- Computes Pearson correlation only from overlapping caller-supplied close-to-close returns with at least 20 aligned observations. A candidate at or above the configured positive-correlation threshold is blocked against already selected candidates. Negative correlation is not penalized. Missing alignment or zero variance is reported as NOT_COMPARABLE rather than guessed.
+- Every candidate exposes its individual analysis, higher-timeframe state, data-quality status, ranking score, portfolio-selection decision, correlation evidence and explicit NO_TRADE reasons.
+
+The scanner is keyless and accepts user-provided or clearly labeled synthetic candles. Event/news context is explicitly unavailable because no verified event provider is configured. Existing holdings and current portfolio exposures are not supplied to this scanner; the shared budget covers only the proposed candidate basket. Correlation is a historical concentration heuristic, not covariance optimization or a guarantee of diversification. No live quotes, order-book data, brokerage execution, taxes, borrow, market impact or market-data feed are connected.
+
+The scanner UI defaults to a synthetic four-market sample, labels it as synthetic, permits user JSON input, and displays the portfolio gates and abstention reasons. It does not create paper or live orders.

@@ -121,3 +121,127 @@ def test_market_strategy_catalog_covers_supported_and_deferred_domains():
     assert catalog["execution_policy"]["live_brokerage_enabled"] is False
     assert catalog["execution_policy"]["scalping_live_execution_enabled"] is False
     assert catalog["execution_policy"]["arbitrage_realtime_enabled"] is False
+
+
+def _scanner_instrument(symbol, data, timeframe="1d", confirmation_timeframe=None, confirmation_bars=None):
+    item = {"symbol": symbol, "asset_class": "EQUITY", "timeframe": timeframe, "bars": data}
+    if confirmation_timeframe is not None:
+        item["confirmation_timeframe"] = confirmation_timeframe
+        item["confirmation_bars"] = confirmation_bars
+    return item
+
+
+def _scanner_request(instruments, **changes):
+    data = {
+        "source": "user_provided",
+        "account_equity": 100000,
+        "risk_percent": 1,
+        "max_position_percent": 20,
+        "transaction_cost_bps": 10,
+        "slippage_bps": 15,
+        "max_active_positions": 3,
+        "max_pairwise_correlation": 0.90,
+        "instruments": instruments,
+    }
+    data.update(changes)
+    return data
+
+
+def test_multi_market_scanner_returns_ranked_candidates_and_keyless_context():
+    payload = _scanner_request([
+        _scanner_instrument("AAA", bars(slope=0.35)),
+        _scanner_instrument("BBB", bars(slope=-0.35)),
+    ], max_pairwise_correlation=0.99)
+    response = client.post("/api/v1/trading-intelligence/scan", json=payload)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["live_data"] is False and result["broker_execution"] is False
+    assert result["data_source"] == "USER_PROVIDED"
+    assert result["summary"]["universe_size"] == 2
+    assert result["recommendation"] in {"CANDIDATES_SELECTED", "NO_TRADE"}
+    assert result["context_availability"]["event_news"].startswith("UNAVAILABLE")
+    assert result["context_availability"]["existing_portfolio_exposure"].startswith("NOT_SUPPLIED")
+    assert all(item["score_semantics"].startswith("heuristic") for item in result["candidates"])
+
+
+def test_scanner_allocates_one_shared_risk_budget_across_selected_positions():
+    payload = _scanner_request([
+        _scanner_instrument("UP", bars(slope=0.35)),
+        _scanner_instrument("DOWN", bars(slope=-0.35)),
+    ], max_pairwise_correlation=0.99)
+    result = client.post("/api/v1/trading-intelligence/scan", json=payload).json()
+    selected = [item for item in result["candidates"] if item["portfolio_selection"]["status"] == "SELECTED"]
+    assert len(selected) == result["summary"]["selected_count"]
+    assert len(selected) >= 1
+    assert sum(item["risk_sizing"]["risk_percent_of_equity"] for item in selected) <= 1.0001
+    assert sum(item["risk_sizing"]["position_notional"] for item in selected) <= 20000.01
+
+
+def test_scanner_blocks_duplicate_and_highly_correlated_symbols():
+    duplicate = _scanner_request([
+        _scanner_instrument("SAME", bars()),
+        _scanner_instrument("same", bars()),
+    ])
+    assert client.post("/api/v1/trading-intelligence/scan", json=duplicate).status_code == 422
+
+    correlated = _scanner_request([
+        _scanner_instrument("AAA", bars()),
+        _scanner_instrument("BBB", bars()),
+    ], max_pairwise_correlation=0.80)
+    response = client.post("/api/v1/trading-intelligence/scan", json=correlated)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["summary"]["selected_count"] == 1
+    blocked = next(item for item in result["candidates"] if item["portfolio_selection"]["status"] == "BLOCKED")
+    assert blocked["recommendation"] == "NO_TRADE"
+    assert "HIGH_POSITIVE_CORRELATION" in blocked["no_trade_reasons"]
+
+
+def test_scanner_requires_higher_timeframe_directional_confirmation_when_requested():
+    conflict = _scanner_request([
+        _scanner_instrument("AAA", bars(slope=0.35), "1d", "1w", bars(slope=-0.35))
+    ])
+    response = client.post("/api/v1/trading-intelligence/scan", json=conflict)
+    assert response.status_code == 200, response.text
+    candidate = response.json()["candidates"][0]
+    assert candidate["recommendation"] == "NO_TRADE"
+    assert candidate["multi_timeframe_confirmation"]["status"] == "CONFLICT"
+    assert "HIGHER_TIMEFRAME_CONFLICT" in candidate["no_trade_reasons"]
+
+    invalid = _scanner_request([
+        _scanner_instrument("AAA", bars(), "1d", "4h", bars())
+    ])
+    assert client.post("/api/v1/trading-intelligence/scan", json=invalid).status_code == 422
+
+
+def test_scanner_enforces_active_position_limit_and_abstains_without_fresh_data():
+    limited = _scanner_request([
+        _scanner_instrument("AAA", bars()),
+        _scanner_instrument("BBB", bars(slope=-0.35)),
+    ], max_active_positions=1, max_pairwise_correlation=1.0)
+    result = client.post("/api/v1/trading-intelligence/scan", json=limited).json()
+    assert result["summary"]["selected_count"] <= 1
+
+    stale = bars(start=datetime.now(timezone.utc) - timedelta(days=30))
+    no_trade = _scanner_request([
+        _scanner_instrument("OLD", stale),
+        _scanner_instrument("FLAT", bars(slope=0)),
+    ])
+    result = client.post("/api/v1/trading-intelligence/scan", json=no_trade).json()
+    old = next(item for item in result["candidates"] if item["symbol"] == "OLD")
+    assert old["recommendation"] == "NO_TRADE"
+    assert "STALE_DATA" in old["no_trade_reasons"]
+
+
+def test_scanner_rejects_unknown_fields_and_invalid_confirmation_pair():
+    payload = _scanner_request([
+        _scanner_instrument("AAA", bars()),
+        _scanner_instrument("BBB", bars(slope=-0.35)),
+    ])
+    payload["unexpected"] = True
+    assert client.post("/api/v1/trading-intelligence/scan", json=payload).status_code == 422
+    invalid = _scanner_request([
+        _scanner_instrument("AAA", bars(), "1d", "1w", None),
+        _scanner_instrument("BBB", bars(slope=-0.35)),
+    ])
+    assert client.post("/api/v1/trading-intelligence/scan", json=invalid).status_code == 422

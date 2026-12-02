@@ -326,6 +326,31 @@ export type TradingIntelligenceResponse = {
  no_trade_reasons:string[];cost_assumptions:{transaction_cost_bps_round_trip:number;slippage_bps_round_trip:number;total_round_trip_bps:number;signal_edge_proxy_percent:number;edge_proxy_is_forward_forecast:false};disclaimer:string;
 };
 
+export type TradingScannerInstrumentInput = {
+  symbol:string;asset_class:TradingAssetClass;timeframe:string;bars:TradingCandle[];
+  confirmation_timeframe?:string|null;confirmation_bars?:TradingCandle[]|null;
+};
+export type TradingScannerCandidate = {
+  symbol:string;asset_class:TradingAssetClass;timeframe:string;
+  recommendation:"LONG"|"SHORT"|"NO_TRADE";
+  pre_portfolio_recommendation:"LONG"|"SHORT"|"NO_TRADE";
+  strategy_id:string|null;ranking_score:number|null;score_semantics:string;market_regime:string;
+  data_quality:TradingIntelligenceResponse["data_quality"];
+  risk_sizing:TradingIntelligenceResponse["risk_sizing"];
+  no_trade_reasons:string[];
+  multi_timeframe_confirmation:{status:string;timeframe:string|null;recommendation:string|null;selected_strategy_id:string|null;reason:string};
+  portfolio_selection:{status:"SELECTED"|"NO_TRADE"|"BLOCKED";reason:string;correlations_to_selected:Array<{symbol:string;correlation:number|null;observations:number;status:"COMPUTED"|"NOT_COMPARABLE"}>};
+  analysis:TradingIntelligenceResponse;
+};
+export type TradingScannerResponse = {
+  status:"SCAN_COMPLETE"|"NO_TRADE";recommendation:"CANDIDATES_SELECTED"|"NO_TRADE";
+  data_source:"USER_PROVIDED"|"SYNTHETIC_DEMO";live_data:false;broker_execution:false;
+  summary:{universe_size:number;actionable_before_portfolio_constraints:number;selected_count:number;no_trade_or_blocked_count:number;correlation_blocked_count:number};
+  risk_budget_allocation:{total_risk_budget_percent_of_equity:number;selected_risk_budget_percent_of_equity:number;total_position_cap_percent_of_equity:number;per_preliminary_position_risk_budget_percent:number;per_preliminary_position_cap_percent:number;max_active_positions:number};
+  context_availability:{multi_timeframe:string;correlation:string;event_news:string;live_quotes:string;existing_portfolio_exposure:string};
+  correlation_policy:{positive_correlation_threshold:number;negative_correlation_is_not_penalized:boolean;unavailable_correlation:string;limitations:string};
+  candidates:TradingScannerCandidate[];disclaimer:string;
+};
 export type TradingOptionLegInput={instrument_type:"OPTION"|"UNDERLYING";side:"LONG"|"SHORT";quantity:number;multiplier:number;option_type?:"CALL"|"PUT";strike?:number;implied_volatility_percent?:number;market_premium?:number;days_to_expiry?:number};
 export type TradingOptionAnalysisResponse={status:"ANALYZED";symbol:string;strategy_classification:string;expiry_days:number;valuation_horizon_days:number;payoff_curve_kind:"AT_EXPIRY"|"AT_NEAREST_EXPIRY";payoff_curve_note:string;underlying_spot:number;pricing_model:"BLACK_SCHOLES_MERTON_EUROPEAN";theoretical_value_source:string;net_initial_cashflow:number;net_debit:number;net_credit:number;estimated_fees:number;aggregate_greeks:{delta:number|null;gamma:number|null;vega_per_vol_point:number|null;theta_per_day:number|null;rho_per_rate_point:number|null};greeks_note:string;legs:Array<{leg:number;instrument_type:"OPTION"|"UNDERLYING";side:"LONG"|"SHORT";quantity:number;multiplier:number;option_type:"CALL"|"PUT"|null;strike:number|null;implied_volatility_percent:number|null;days_to_expiry:number|null;entry_premium:number;theoretical_value:number;model_minus_entry:number;greeks_per_leg:Record<string,number|null>}>;breakeven_estimates:number[];display_range:{low:number;high:number;points:number};expiry_payoff_curve:Array<{terminal_spot:number;profit_loss:number}>;display_range_summary:{best_profit_in_display_range:number;worst_loss_in_display_range:number;best_terminal_spot_in_display_range:number;worst_terminal_spot_in_display_range:number;warning:string};assumptions:string[];live_quotes:false;broker_execution:false;disclaimer:string};
 export type TradingBacktestStrategy = "trend_following"|"momentum"|"mean_reversion"|"breakout";
@@ -362,6 +387,7 @@ export const api = {
   tradingStrategies: () => request<{strategies:TradingStrategyInfo[]}>("/api/v1/trading-intelligence/strategies"),
   tradingCatalog: () => request<TradingCatalogResponse>("/api/v1/trading-intelligence/catalog"),
   tradingOptionsAnalyze:(payload:{symbol:string;spot:number;days_to_expiry:number;risk_free_rate_percent:number;dividend_yield_percent:number;display_range_percent:number;curve_points:number;fee_per_unit:number;legs:TradingOptionLegInput[]})=>request<TradingOptionAnalysisResponse>("/api/v1/trading-intelligence/options/analyze",payload),
+  tradingScan: (payload: {source:"user_provided"|"synthetic_demo";account_equity:number;risk_percent:number;max_position_percent:number;transaction_cost_bps:number;slippage_bps:number;max_active_positions:number;max_pairwise_correlation:number;instruments:TradingScannerInstrumentInput[]}) => request<TradingScannerResponse>("/api/v1/trading-intelligence/scan", payload),
   tradingAnalyze: (payload: {symbol:string;asset_class:TradingAssetClass;timeframe:string;source:"user_provided"|"synthetic_demo";account_equity:number;risk_percent:number;max_position_percent:number;transaction_cost_bps:number;slippage_bps:number;bars:TradingCandle[]}) => request<TradingIntelligenceResponse>("/api/v1/trading-intelligence/analyze", payload),
   tradingBacktest: (payload: {symbol:string;asset_class:TradingAssetClass;timeframe:string;source:"user_provided"|"synthetic_demo";strategy:TradingBacktestStrategy;initial_capital:number;risk_percent:number;max_position_percent:number;transaction_cost_bps:number;slippage_bps:number;bars:TradingCandle[]}) => request<TradingBacktestResponse>("/api/v1/trading-intelligence/backtest", payload),
   tradingWalkForward: (payload: {symbol:string;asset_class:TradingAssetClass;timeframe:string;source:"user_provided"|"synthetic_demo";strategy:TradingBacktestStrategy;initial_capital:number;risk_percent:number;max_position_percent:number;transaction_cost_bps:number;slippage_bps:number;bars:TradingCandle[];folds:number;warmup_bars:number}) => request<TradingWalkForwardResponse>("/api/v1/trading-intelligence/walk-forward", payload),

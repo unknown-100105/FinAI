@@ -3,6 +3,7 @@ import { AlertTriangle, Database, Play, ShieldCheck } from "lucide-react";
 import { api, type TradingCandle, type TradingAssetClass, type TradingIntelligenceResponse, type TradingStrategyInfo, type TradingMarketInfo, type TradingStyleInfo, type TradingBacktestResponse, type TradingBacktestStrategy, type TradingWalkForwardResponse, type TradingExecutionSensitivityResponse } from "../api/client";
 import "./TradingIntelligencePanel.css";
 import PortfolioBacktestPanel from "./PortfolioBacktestPanel";
+import TradingScannerPanel from "./TradingScannerPanel";
 function demoCandles(timeframe="1d"):TradingCandle[]{
  const steps:Record<string,number>={"1m":60000,"5m":300000,"15m":900000,"1h":3600000,"4h":14400000,"1d":86400000,"1w":604800000,"1mo":2592000000};
  const interval=steps[timeframe]||86400000;const bars:TradingCandle[]=[];let previous=100;const now=Date.now()-Math.min(interval/4,300000);
@@ -80,6 +81,7 @@ export default function TradingIntelligencePanel(){
  return <section className="trading-intelligence">
   <div className="page-heading ti-heading"><div><p className="eyebrow">KEYLESS · CANDLE-INPUT ANALYSIS</p><h1>Trading Intelligence</h1><p className="muted">Compare technical screens, inspect risk sizing and understand abstention. No live quotes or orders.</p></div><span className="mode-tag"><ShieldCheck size={14}/> Research only</span></div>
   <div className="ti-safety"><AlertTriangle size={16}/><div><strong>Not live market analysis</strong><span>Paste candles or load a synthetic example. Demo candles are labeled and never shown as live prices.</span></div></div>
+  <TradingScannerPanel />
   <form className="ti-form panel" onSubmit={submit}>
    <div className="ti-form-grid">
     <label className="field"><span>Symbol</span><input value={symbol} onChange={e=>setSymbol(e.target.value)} maxLength={24} required/></label>
