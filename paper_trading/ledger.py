@@ -251,8 +251,9 @@ class PaperTradingLedger:
             "open_positions": int(open_positions),
             "allow_risk_reducing_sells": risk_reducing_sells,
             "valuation_note": (
-                "User-supplied marks are required to revalue every open position. "
-                "Until then, values use the last simulated fill and are not live quotes."
+                "The latest account value uses manually supplied marks."
+                if guard is not None and guard["last_mark_source"] == "USER_SUPPLIED_PRICES"
+                else "Values use the last simulated prices (fills and/or marks), not live quotes. Refresh every open symbol before relying on drawdown."
             ),
         }
         return {
@@ -537,7 +538,7 @@ class PaperTradingLedger:
                  client_order_id, request_hash, stored_fee_rate, str(cash) if client_order_id is not None else None),
             )
             order_id = cursor.lastrowid
-            self._update_drawdown_state(con, now, mark_source="LAST_SIMULATED_FILL_ONLY", update_mark_timestamp=True)
+            self._update_drawdown_state(con, now, mark_source="SIMULATED_LEDGER_PRICES", update_mark_timestamp=True)
             con.commit()
             return {
                 "order_id": order_id,
@@ -608,7 +609,19 @@ class PaperTradingLedger:
                 "SELECT symbol,quantity,average_cost,last_simulated_price FROM paper_positions "
                 "WHERE CAST(quantity AS REAL)>0 ORDER BY symbol"
             ).fetchall()
-        return self._portfolio_snapshot(cash, rows)
+            guard = con.execute("SELECT last_mark_source FROM paper_drawdown_guard WHERE guard_id=1").fetchone()
+        snapshot = self._portfolio_snapshot(cash, rows)
+        source = guard["last_mark_source"] if guard is not None else "INITIAL"
+        snapshot["price_source"] = (
+            "user_supplied_marks" if source == "USER_SUPPLIED_PRICES"
+            else "simulated_prices" if source in {"SIMULATED_LEDGER_PRICES", "RESTORED_SIMULATED_PRICES"}
+            else "last_simulated_fill_only"
+        )
+        snapshot["disclaimer"] = (
+            "Values use simulated fills and/or user-supplied marks, never live quotes. "
+            "This local ledger is not connected to a broker."
+        )
+        return snapshot
 
     def orders(self, limit: int = 50) -> list[dict[str, Any]]:
         limit = max(1, min(int(limit), 200))
@@ -821,7 +834,7 @@ class PaperTradingLedger:
                 )
             self._update_drawdown_state(
                 con, datetime.now(timezone.utc).isoformat(),
-                mark_source="RESTORED_LAST_FILL_VALUES", update_mark_timestamp=True,
+                mark_source="RESTORED_SIMULATED_PRICES", update_mark_timestamp=True,
             )
             con.commit()
         except Exception:
@@ -852,7 +865,22 @@ class PaperTradingLedger:
                    WHERE guard_id=1""",
                 (str(starting_cash), str(starting_cash), now),
             )
-            con.execute("UPDATE paper_trading_control SET risk_reducing_sells=0 WHERE control_id=1")
+            control = con.execute(
+                "SELECT risk_reducing_sells FROM paper_trading_control WHERE control_id=1"
+            ).fetchone()
+            reset_reason = (
+                "Reset after drawdown guard; order entry remains paused until explicitly resumed."
+                if control is not None and bool(control["risk_reducing_sells"])
+                else None
+            )
+            con.execute(
+                """UPDATE paper_trading_control
+                   SET risk_reducing_sells=0,
+                       reason=CASE WHEN risk_reducing_sells=1 THEN ? ELSE reason END,
+                       updated_at=?
+                   WHERE control_id=1""",
+                (reset_reason, now),
+            )
             con.commit()
         self.starting_cash = starting_cash
         return {"status": "RESET", "cash_balance": str(starting_cash), "message": "Paper-trading simulation reset. No real funds were involved."}
