@@ -139,3 +139,15 @@ in portable account backups.
 - Existing breaches after tightening a cap are reported, not forcibly liquidated. The guard uses the ledger's last simulated fill or user-supplied mark, not live market data. Metadata is manual and not exchange-verified; changing a classification while a position is open is blocked.
 - Paper backup schema v3 preserves instrument metadata and concentration settings; schema v1/v2 remain importable. Legacy restore clears instrument labels, so positions must be reclassified before activating caps below 100%.
 - This is a local paper-account safeguard, not a broker-side limit, market-data service or guarantee of liquidation. See `docs/LOCAL_SETUP.md` for request examples and `docs/AI_MODEL_TECHNOLOGY_MATRIX.md` for the wider model/technology scope.
+
+
+## Same-expiry options analytics tranche (Dec 2, 2026)
+
+- Added \`POST /api/v1/trading-intelligence/options/analyze\` for one-to-eight option and underlying legs, plus a supported/deferred strategy catalog in the options workspace.
+- The deterministic Black-Scholes-Merton implementation supports European calls/puts with continuous dividend yield, user-supplied volatility and optional market premium. It reports theoretical per-leg values, signed portfolio Greeks (delta, gamma, vega per vol point, theta per day and rho per rate point), entry cashflow/fees, expiry payoff curve and grid-interpolated breakeven estimates.
+- Recognizes long calls/puts, covered calls, protective puts, collars, same-expiry vertical spreads, straddles/strangles, iron condors and 1:-2:1 butterflies from the submitted legs. Generic combinations remain available as custom legs.
+- Calendar/diagonal spreads are explicitly deferred because separate expiries, term structure and roll/early-exercise effects are not modeled. Ratio backspreads are custom legs and require independent risk review.
+- Added a dedicated Options Lab UI with leg editor, theoretical Greeks, model-vs-entry audit and expiry payoff curve.
+- Core CI includes the options API/engine tests; the full Python regression workflow discovers the new tests.
+- Calculations are keyless and use only user inputs. No market data, IV surface, exchange lot metadata, broker quote, margin, assignment, taxes or settlement integration is implied. Display-range extrema are not global max-profit/loss or margin requirements.
+

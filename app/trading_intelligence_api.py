@@ -9,6 +9,7 @@ from trading_intelligence.walk_forward import run_walk_forward
 from trading_intelligence.sensitivity import run_execution_sensitivity
 from trading_intelligence.portfolio_backtest import run_portfolio_backtest
 from trading_intelligence.shared_cash_portfolio import run_shared_cash_portfolio_backtest
+from trading_intelligence.options import OPTIONS_STRATEGY_CATALOG, analyze_options_strategy
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
 class Candle(BaseModel):
  model_config={"extra":"forbid"}
@@ -49,6 +50,29 @@ class WalkForwardRequest(BacktestRequest):
  folds:int=Field(default=3,ge=2,le=5)
  warmup_bars:int=Field(default=50,ge=50,le=500)
 
+class OptionsLegRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ instrument_type:Literal["OPTION","UNDERLYING"]="OPTION"
+ side:Literal["LONG","SHORT"]
+ quantity:FiniteFloat=Field(gt=0,le=1_000_000)
+ multiplier:FiniteFloat=Field(default=1,gt=0,le=1_000_000)
+ option_type:Literal["CALL","PUT"]|None=None
+ strike:FiniteFloat|None=Field(default=None,gt=0,le=1e12)
+ implied_volatility_percent:FiniteFloat|None=Field(default=None,gt=0,le=500)
+ market_premium:FiniteFloat|None=Field(default=None,ge=0,le=1e12)
+
+class OptionsAnalysisRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ spot:FiniteFloat=Field(gt=0,le=1e12)
+ days_to_expiry:FiniteFloat=Field(ge=0,le=3650)
+ risk_free_rate_percent:FiniteFloat=Field(default=0,ge=-20,le=50)
+ dividend_yield_percent:FiniteFloat=Field(default=0,ge=-20,le=50)
+ display_range_percent:FiniteFloat=Field(default=50,ge=10,le=200)
+ curve_points:int=Field(default=61,ge=21,le=201,strict=True)
+ fee_per_unit:FiniteFloat=Field(default=0,ge=0,le=1_000_000)
+ legs:list[OptionsLegRequest]=Field(min_length=1,max_length=8)
+
 class SensitivityScenario(BaseModel):
  model_config={"extra":"forbid"}
  name:str=Field(min_length=1,max_length=40)
@@ -88,9 +112,18 @@ class SharedCashPortfolioBacktestRequest(PortfolioBacktestRequest):
  correlation_penalty:FiniteFloat=Field(default=0.5,ge=0,le=1)
  correlation_lookback_bars:int=Field(default=60,ge=20,le=252,strict=True)
 
+@router.get("/options/strategies")
+def option_strategies():
+ return {"strategies":OPTIONS_STRATEGY_CATALOG}
+
+@router.post("/options/analyze")
+def options_analyze(payload:OptionsAnalysisRequest):
+ try:return analyze_options_strategy(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+
 @router.get("/status")
 def status():
- return {"status":"KEYLESS_ANALYSIS_READY","live_market_data":False,"broker_execution":False,"provider_configured":False,"data_required":"User-supplied or clearly labeled synthetic OHLCV candles","supported_asset_classes":["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"],"options_analysis":"NO_TRADE until contract metadata and analytics are implemented"}
+ return {"status":"KEYLESS_ANALYSIS_READY","live_market_data":False,"broker_execution":False,"provider_configured":False,"data_required":"User-supplied or clearly labeled synthetic OHLCV candles","supported_asset_classes":["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"],"options_analysis":"same-expiry European Black-Scholes-Merton and expiry payoff scenarios; no live quotes, margin, assignment or settlement"}
 @router.get("/strategies")
 def strategies():
  return {"strategies":STRATEGIES}

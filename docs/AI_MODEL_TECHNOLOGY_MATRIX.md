@@ -120,3 +120,12 @@ Each adopted model/library/provider/language must record:
 - exact commit, commands, CI run and benchmark artifact.
 
 **Current evidence rule:** CI pass rates are software-contract evidence, not evidence that a trading strategy or predictive model is profitable, calibrated or production-safe.
+
+
+### Options analytics decision (Dec 2, 2026)
+
+**Selected:** small pure-Python Black-Scholes-Merton European pricer and intrinsic expiry payoff evaluator, with no new runtime dependency. This keeps the ₹0/keyless path deterministic and makes the numerical assumptions inspectable. The implementation uses the standard library (\`math.erf\`, \`exp\`, \`log\`) and reports model Greeks with explicit units.
+
+**Alternatives considered:** (1) QuantLib or another derivatives library—broader calendars, curves, exercise and instrument coverage, but a larger dependency/build surface and more contract configuration; (2) a hosted pricing API—would add provider availability, privacy and recurring-cost dependencies; (3) local ML/LLM price prediction—unsuitable for deterministic payoff accounting and not a substitute for arbitrage-free pricing. The small BSM engine is preferable only for the bounded European, same-expiry educational use case; it is not a general derivatives valuation stack.
+
+**Evidence and limits:** CI tests check standard BSM reference values, put-call parity, Greek signs, expiry intrinsic values, multi-leg recognition, breakeven/payoff calculations and strict API validation. These are correctness fixtures, not market calibration or execution evidence. No runtime or accuracy benchmark is claimed. Calendar/diagonal, American exercise, volatility surface/skew, early assignment, margin, lot-size and settlement remain out of scope.
