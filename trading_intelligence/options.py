@@ -76,14 +76,14 @@ def black_scholes(spot: float, strike: float, years: float, rate: float,
 def _classify(legs: Sequence[Mapping[str, Any]]) -> str:
     options=[x for x in legs if x["instrument_type"]=="OPTION"]
     underlying=[x for x in legs if x["instrument_type"]=="UNDERLYING"]
-    if not underlying and len(options)==2:
+    if not underlying and len(options)==2 and options[0]["days_to_expiry"]!=options[1]["days_to_expiry"]:
         left,right=options
-        if (left["option_type"]==right["option_type"] and left["side"]!=right["side"]
-            and left["days_to_expiry"]!=right["days_to_expiry"]):
+        if left["option_type"]==right["option_type"] and left["side"]!=right["side"]:
             long_leg=left if left["side"]=="LONG" else right
             short_leg=left if left["side"]=="SHORT" else right
             if long_leg["days_to_expiry"]>short_leg["days_to_expiry"]:
                 return "calendar_spread" if long_leg["strike"]==short_leg["strike"] else "diagonal_spread"
+        return "custom_multi_leg"
     if underlying:
         long_units=sum(x["quantity"]*x["multiplier"] for x in underlying if x["side"]=="LONG")
         short_units=sum(x["quantity"]*x["multiplier"] for x in underlying if x["side"]=="SHORT")
@@ -147,7 +147,7 @@ def analyze_options_strategy(payload: Mapping[str, Any]) -> dict[str, Any]:
     if fee<0 or fee>1_000_000: raise ValueError("Fee per unit must be between 0 and 1,000,000.")
     raw_legs=payload.get("legs")
     if not isinstance(raw_legs,list) or not 1<=len(raw_legs)<=8: raise ValueError("Provide between 1 and 8 strategy legs.")
-    rate,dividend,years=rate_pct/100,dividend_pct/100,days/365
+    rate,dividend=rate_pct/100,dividend_pct/100
     legs=[]
     for index,raw in enumerate(raw_legs,1):
         if not isinstance(raw,Mapping): raise ValueError(f"Leg {index} must be an object.")
