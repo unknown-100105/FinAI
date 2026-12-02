@@ -459,8 +459,7 @@ def analyze_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> di
             "null, not proof of a stable or profitable economic relationship. The test is bivariate, "
             "single-pair and unadjusted for pair-universe multiple testing; Johansen is not performed. "
             "The split-window beta drift is a sensitivity check, not a formal structural-break test. "
-            "The AR(1) half-life and convergence proxy are sample-dependent diagnostics, not 
-            "expected returns. Borrow, locate, margin, funding, taxes, market impact, legging risk, "
+            "The AR(1) half-life and convergence proxy are sample-dependent diagnostics, not expected returns. Borrow, locate, margin, funding, taxes, market impact, legging risk, "
             "venue rules and execution are not modeled. No orders are created."
         ),
     }
