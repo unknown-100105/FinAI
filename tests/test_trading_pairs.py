@@ -83,11 +83,10 @@ def test_pairs_cost_gate_abstains_when_two_leg_costs_overwhelm_proxy():
 
 def test_pairs_below_entry_threshold_abstains():
     payload = pair_payload()
+    factor = math.exp(-0.016)
     for row in payload["leg_a"]["bars"][112:]:
-        row["close"] = row["close"] * 0.99
-        row["open"] = min(row["open"], row["close"])
-        row["high"] = max(row["high"], row["close"]) * 1.002
-        row["low"] = min(row["low"], row["close"]) * 0.998
+        for field in ("open", "high", "low", "close"):
+            row[field] *= factor
     result = analyze_pairs(payload, now=datetime.now(timezone.utc))
     assert result["recommendation"] == "NO_TRADE"
     assert "SPREAD_ZSCORE_BELOW_ENTRY" in result["no_trade_reasons"]
