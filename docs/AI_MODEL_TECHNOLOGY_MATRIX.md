@@ -142,3 +142,14 @@ Each adopted model/library/provider/language must record:
 **Why selected:** no new package, deterministic O(n) processing over bounded 60–500-bar inputs, inspectable formulas, fixed calibration/holdout separation and explicit abstention. The method is useful for candidate triage only; it is not a validated trading strategy. The strategy registry therefore remains research_only.
 
 **Evidence and limitations:** regression tests cover frozen calibration, holdout scoring, synchronized UTC timestamps, irregular-gap abstention, stale/future data, cost gates, low-signal abstention, insufficient holdout, unstable variance, strict API fields and no-order boundaries. These are software-contract fixtures, not cointegration power, predictive accuracy, calibration, profitability or latency benchmarks. No p-value, runtime, throughput, CPU/RAM/VRAM measurement or market validation is claimed. A formal test, point-in-time pair universe, structural-break analysis, borrow/funding/venue costs and paired backtest are outstanding.
+
+
+### Pairs fixed-parameter holdout backtest decision — Dec 2, 2026
+
+**Problem:** extend the existing two-leg OLS/AR(1) research diagnostic into an inspectable event-driven simulation without introducing a broker dependency or refitting on holdout observations.
+
+**Selected:** standard-library fixed-beta spread simulation. OLS hedge ratio, residual mean and standard deviation are fitted only on the calibration window. Signals use holdout closes; entries and signal exits fill at the next bar open, with final-bar-close liquidation for an open position. The simulator requires an explicit user assumption that short borrow is available, accepts an annualized borrow-rate input, charges both-leg aggregate fees/slippage on gross pair notional, and reports a marked equity curve and trade-level attribution.
+
+**Alternatives considered:** (1) immediate same-close fills—rejected because they would use the close that generated the signal; (2) a full event/limit-order-book simulator—deferred because there are no venue feeds, queue/latency data or contract-specific borrow/locate sources; (3) dynamic Kalman hedge ratios—deferred pending independent stability and walk-forward validation; (4) statsmodels Engle–Granger/ADF p-values—deferred pending deterministic-term/lag choices, residual critical-value handling and multiple-pair testing controls.
+
+**Evidence:** deterministic fixtures assert frozen calibration, next-open timing, two-leg borrow assumptions, fees/slippage, cost-gate abstention, irregular interval rejection and no-order API behavior. These tests establish software contracts only. No strategy profitability, statistical significance, formal cointegration, runtime benchmark or market validity is claimed. No new dependency is added.
