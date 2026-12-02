@@ -28,7 +28,7 @@ def _timestamp(value: Any, label: str, index: int) -> datetime:
     except ValueError:
         raise ValueError(f"{label} candle {index + 1} timestamp must be valid ISO-8601.") from None
     if parsed.tzinfo is None or parsed.utcoffset() is None:
-        raise ValueError(f"{label} candle {index + 1} timestamp must include a UTC offset.")
+        raise ValueError(f"{label} candle {index + 1} timestamp must be timezone-aware and include a UTC offset.")
     return parsed.astimezone(timezone.utc)
 
 
