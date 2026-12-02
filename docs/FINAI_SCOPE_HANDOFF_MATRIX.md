@@ -69,3 +69,18 @@ Selection rule: this is a reference catalog, not a mandate to load or implement 
 5. Verify no live brokerage path can be activated by default; never place live orders during this work.
 6. Publish a final feature-by-feature matrix with implemented/tested/integrated/verified states, exact SHA, CI, known blockers and Windows PowerShell setup instructions.
 7. Do not claim production readiness while live feeds, hosted inference capacity, external provider keys, broker safeguards and Windows runtime remain unverified.
+
+
+## Addendum — options engine verification correction (2026-12-03)
+
+The options row above is a historical snapshot and is superseded by the implementation now present in `trading_intelligence/options.py`, `app/trading_intelligence_api.py`, and `tests/test_trading_intelligence_options.py`:
+
+| Capability | Implemented | Tested | Integrated | Verified / limitation |
+|---|---|---|---|---|
+| European BSM valuation and local Greeks | Yes | Reference values, put-call parity, sign and expiry tests | Options analysis API | Formula-level tests only; no independent market-data validation |
+| Multi-leg payoff and strategy classification | Yes | Calls/puts, verticals, straddles/strangles, iron condor, butterflies, covered calls, protective puts, collars, calendars and diagonals | Options API and strategy catalog | Generic custom legs are accepted; classification is not proof of margin eligibility |
+| Per-leg expiry and nearest-expiry mark-to-model | Yes | Calendar/diagonal and expiry-boundary tests | Options API | Constant per-leg IV at the horizon; no volatility-surface dynamics or path simulation |
+| Fees, multipliers and payoff curve | Yes | Linear multiplier/fee and monotonicity invariants added in this tranche | Options API | User-supplied multiplier/fees; no exchange lot, tax, margin, assignment or settlement verification |
+| Live option chain / broker margin | No | Not applicable | Not connected | Provider and contract metadata are absent; must remain clearly unavailable |
+
+The options engine is therefore **implemented and API-integrated for European model scenarios**, not production options execution. The new tests check payoff monotonicity for long calls/puts, linear scaling by contract multiplier, fee subtraction, and the absence of global-risk claims for a naked short call. CI must pass on the exact resulting head before these new assertions are marked tested. No live feed or brokerage path was enabled.
