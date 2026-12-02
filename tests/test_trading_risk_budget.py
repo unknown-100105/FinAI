@@ -1,0 +1,67 @@
+import pytest
+
+from trading_intelligence.risk_budget import allocate_portfolio_risk
+
+
+def test_shared_budget_caps_total_stop_risk_and_ranks_net_edge():
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000,
+        "portfolio_risk_percent": 1,
+        "max_position_percent": 100,
+        "candidates": [
+            {"symbol": "B", "entry_price": 100, "stop_price": 95,
+             "expected_edge_bps": 80, "estimated_cost_bps": 10, "confidence": 0.8},
+            {"symbol": "A", "entry_price": 50, "stop_price": 45,
+             "expected_edge_bps": 120, "estimated_cost_bps": 10, "confidence": 0.7},
+        ],
+    })
+    assert result["status"] == "ALLOCATED"
+    assert result["allocations"][0]["symbol"] == "A"
+    assert result["new_risk_allocated"] <= 1000
+    assert result["remaining_risk_budget"] >= 0
+
+
+def test_costs_over_edge_and_kill_switch_fail_closed():
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000, "portfolio_risk_percent": 1,
+        "kill_switch_active": True,
+        "candidates": [
+            {"symbol": "X", "entry_price": 100, "stop_price": 98,
+             "expected_edge_bps": 5, "estimated_cost_bps": 10, "confidence": 0.9},
+        ],
+    })
+    assert result["status"] == "HALTED"
+    assert result["allocations"][0]["decision"] == "NO_TRADE"
+    assert result["allocations"][0]["units"] == 0
+
+
+def test_drawdown_limit_halts_and_open_risk_reduces_budget():
+    halted = allocate_portfolio_risk({
+        "account_equity": 50_000, "portfolio_risk_percent": 2,
+        "current_drawdown_percent": 10, "max_drawdown_percent": 10,
+        "candidates": [{"symbol": "X", "entry_price": 10, "stop_price": 9,
+                        "expected_edge_bps": 100, "confidence": 1}],
+    })
+    assert halted["status"] == "HALTED"
+    assert halted["allocations"][0]["decision"] == "NO_TRADE"
+
+    reduced = allocate_portfolio_risk({
+        "account_equity": 50_000, "portfolio_risk_percent": 2,
+        "open_risk_amount": 900, "max_position_percent": 100,
+        "candidates": [{"symbol": "X", "entry_price": 10, "stop_price": 9,
+                        "expected_edge_bps": 100, "confidence": 1}],
+    })
+    assert reduced["portfolio_risk_budget"] == 1000
+    assert reduced["new_risk_allocated"] <= 100
+
+
+@pytest.mark.parametrize("payload", [
+    {"account_equity": float("nan"), "portfolio_risk_percent": 1, "candidates": []},
+    {"account_equity": 1000, "portfolio_risk_percent": 0, "candidates": [{}]},
+    {"account_equity": 1000, "portfolio_risk_percent": 1,
+     "candidates": [{"symbol": "X", "entry_price": 10, "stop_price": 10,
+                    "expected_edge_bps": 20}]},
+])
+def test_invalid_inputs_rejected(payload):
+    with pytest.raises(ValueError):
+        allocate_portfolio_risk(payload)
