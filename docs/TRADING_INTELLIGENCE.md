@@ -274,3 +274,16 @@ An initial core run caught a test-only numeric string formatting assumption (`24
 - The Portfolio risk-control UI reports the number of alert triggers and any per-symbol evaluation skips. Together with paper-fill evaluation, this connects both local simulated fills and explicit portfolio marks to the same persistent threshold rules.
 
 **Boundary:** marks remain manually entered prices, not live data. No scheduler, quote polling, notification delivery or brokerage execution is added.
+
+
+## Pairs / statistical-arbitrage research lab — Dec 2, 2026
+
+The Trading Intelligence workspace now includes a separate Pairs Research Lab and the keyless endpoint POST /api/v1/trading-intelligence/pairs/analyze.
+
+- Accepts two distinct, timestamped OHLCV legs with exactly aligned UTC timestamps; each leg has 60–500 bars. The selected cash-like asset class and timeframe are explicit.
+- Fits an OLS regression of log(A) on log(B) only on the first 40–400 calibration bars. It estimates the residual mean/standard deviation and AR(1) persistence/half-life from that calibration window.
+- Freezes alpha, beta, residual mean and standard deviation, then evaluates the remaining minimum 20-bar holdout without refitting. It reports the current residual z-score, holdout diagnostics, indicative hedge ratios and two-leg costs.
+- A LONG_SPREAD or SHORT_SPREAD research candidate is emitted only when the residual crosses the configured entry threshold, beta is positive, AR(1) persistence is mean-reverting, the estimated half-life fits inside the holdout, timestamps are fresh/regular, and the simple convergence proxy clears a 1.25x cost buffer. Otherwise it explicitly returns NO_TRADE with reasons.
+- Per-leg transaction cost and slippage inputs are interpreted as round-trip basis points; pair costs sum both legs. The convergence figure is a first-order log-spread diagnostic, not an expected return.
+
+**Important boundary:** the strategy registry remains research_only. This is not an Engle–Granger, ADF or Johansen cointegration test; no p-value is produced. It is not a paired-order backtest, does not estimate borrow/locate, funding, margin, tax, market impact or legging risk, and never creates orders. Irregular timestamp gaps, stale/future data, mismatched bars, unstable variance, non-positive hedge ratios and costs that overwhelm the proxy block a candidate. No live feed or broker is used.
