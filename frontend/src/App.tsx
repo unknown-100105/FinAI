@@ -19,7 +19,7 @@ type Calc = "emi" | "sip" | "compound";
 type ChatSource = { title: string; url: string; evidenceId?: string; contentSha256?: string; temporal?: KnowledgeDocumentTemporal | null };
 type Message = { role: "user" | "assistant"; text: string; details?: string; sources?: ChatSource[] };
 type PaperSide = "BUY" | "SELL";
-type PaperOrderForm = {symbol:string;side:PaperSide;quantity:string;price:string};
+type PaperOrderForm = {symbol:string;side:PaperSide;quantity:string;price:string;sector:string;issuer:string};
 
 const currency = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(value);
 const safeHttps = (value?: string | null): string | null => { try { const url = new URL(value || ""); return url.protocol === "https:" ? url.href : null; } catch { return null; } };
@@ -52,7 +52,7 @@ export default function App() {
   const [paperPortfolio, setPaperPortfolio] = useState<PaperPortfolio | null>(null);
   const [paperStatistics, setPaperStatistics] = useState<PaperStatistics | null>(null);
   const [paperOrders, setPaperOrders] = useState<PaperOrder[]>([]);
-  const [paperForm, setPaperForm] = useState<PaperOrderForm>({symbol:"NIFTY",side:"BUY",quantity:"1",price:"100"});
+  const [paperForm, setPaperForm] = useState<PaperOrderForm>({symbol:"NIFTY",side:"BUY",quantity:"1",price:"100",sector:"",issuer:""});
   const [paperClientOrderId, setPaperClientOrderId] = useState(() => createClientOrderId());
   const [paperError, setPaperError] = useState("");
   const [paperBusy, setPaperBusy] = useState(false);
@@ -96,7 +96,13 @@ export default function App() {
     setPaperError("");
     setPaperBusy(true);
     try {
-      await api.paperOrder({symbol:paperForm.symbol,side:paperForm.side,quantity:numberValue(paperForm.quantity),price:numberValue(paperForm.price),client_order_id:paperClientOrderId});
+      await api.paperOrder({
+        symbol:paperForm.symbol,side:paperForm.side,
+        quantity:numberValue(paperForm.quantity),price:numberValue(paperForm.price),
+        client_order_id:paperClientOrderId,
+        ...(paperForm.sector.trim()?{sector:paperForm.sector.trim()}:{}),
+        ...(paperForm.issuer.trim()?{issuer:paperForm.issuer.trim()}:{}),
+      });
       await refreshPaper();
       setPaperClientOrderId(createClientOrderId());
     } catch (error) {
@@ -358,9 +364,13 @@ function PaperTrading({portfolio,statistics,control,onToggleControl,onRefresh,or
         <label className="field"><span>Side</span><select value={form.side} onChange={e=>onFormChange("side",e.target.value as PaperSide)}><option value="BUY">Buy</option><option value="SELL">Sell</option></select></label>
         <Field label="Quantity" value={form.quantity} onChange={v=>onFormChange("quantity",v)}/>
         <Field label="Order price (₹)" value={form.price} onChange={v=>onFormChange("price",v)}/>
+        {form.side==="BUY"&&<>
+          <Field label="Sector classification (when sector cap is active)" value={form.sector} onChange={v=>onFormChange("sector",v)} inputType="text" placeholder="e.g. Information Technology"/>
+          <Field label="Issuer / legal entity (when issuer cap is active)" value={form.issuer} onChange={v=>onFormChange("issuer",v)} inputType="text" placeholder="e.g. ABC Holdings Ltd"/>
+        </>}
         <button className="primary-button" type="submit" disabled={busy || !control || (!control.enabled && (form.side==="BUY" || !control.risk_reducing_sells))}>{busy?"Processing…":form.side==="BUY"?"Simulate buy":"Simulate sell"}</button>
       </form>{error&&<div className="error-banner">{error}</div>}<button className="text-button paper-reset" onClick={onReset} disabled={busy}>Reset simulation account</button></div>
-      <div className="panel"><div className="panel-title-row"><h2>Positions</h2><span className="muted">{portfolio?.positions.length??0} symbols</span></div>{portfolio?.positions.length? <div className="table-wrap"><table><thead><tr><th>Symbol</th><th>Qty</th><th>Avg. cost</th><th>Last simulated price</th><th>Unrealized</th></tr></thead><tbody>{portfolio.positions.map(p=><tr key={p.symbol}><td>{p.symbol}</td><td>{p.quantity}</td><td>{currency(Number(p.average_cost))}</td><td>{currency(Number(p.last_simulated_price))}</td><td>{currency(Number(p.unrealized_pl))}</td></tr>)}</tbody></table></div>:<div className="empty-state"><Wallet size={22}/><p>No paper positions yet</p><span>Simulate a buy order to populate the ledger.</span></div>}</div>
+      <div className="panel"><div className="panel-title-row"><h2>Positions</h2><span className="muted">{portfolio?.positions.length??0} symbols</span></div>{portfolio?.positions.length? <div className="table-wrap"><table><thead><tr><th>Symbol</th><th>Sector</th><th>Issuer</th><th>Qty</th><th>Avg. cost</th><th>Last simulated price</th><th>Unrealized</th></tr></thead><tbody>{portfolio.positions.map(p=><tr key={p.symbol}><td>{p.symbol}</td><td>{p.sector??"Unclassified"}</td><td>{p.issuer??"Unclassified"}</td><td>{p.quantity}</td><td>{currency(Number(p.average_cost))}</td><td>{currency(Number(p.last_simulated_price))}</td><td>{currency(Number(p.unrealized_pl))}</td></tr>)}</tbody></table></div>:<div className="empty-state"><Wallet size={22}/><p>No paper positions yet</p><span>Simulate a buy order to populate the ledger.</span></div>}</div>
     </div>
     {statistics&&<div className="panel paper-stats-panel">
       <div className="panel-title-row"><h2>Performance statistics</h2><span className="muted">{statistics.order_count} orders · all history</span></div>
