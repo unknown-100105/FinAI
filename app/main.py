@@ -190,6 +190,21 @@ class PaperControlRequest(BaseModel):
     reason: str = Field(default="", max_length=160)
 
 
+class PaperDrawdownGuardRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    max_drawdown_percent: FiniteFloat = Field(ge=0, le=100)
+
+
+class PaperMarkToMarketRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    prices: dict[str, Decimal] = Field(default_factory=dict, max_length=100)
+
+
+class PaperDrawdownAcknowledgeRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    confirm: bool = False
+
+
 class PaperImportRequest(BaseModel):
     model_config = {"extra": "forbid"}
     snapshot: dict[str, Any]
@@ -650,6 +665,32 @@ def paper_control_update(payload: PaperControlRequest) -> dict[str, Any]:
         return get_paper_ledger().set_trading_enabled(payload.enabled, reason=payload.reason)
     except LedgerError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/v1/paper-trading/risk/drawdown-guard")
+def paper_drawdown_guard_configure(payload: PaperDrawdownGuardRequest) -> dict[str, Any]:
+    try:
+        return get_paper_ledger().configure_drawdown_guard(payload.max_drawdown_percent)
+    except LedgerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@app.post("/api/v1/paper-trading/mark-to-market")
+def paper_mark_to_market(payload: PaperMarkToMarketRequest) -> dict[str, Any]:
+    try:
+        return get_paper_ledger().mark_to_market(payload.prices)
+    except LedgerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@app.post("/api/v1/paper-trading/risk/acknowledge")
+def paper_drawdown_guard_acknowledge(payload: PaperDrawdownAcknowledgeRequest) -> dict[str, Any]:
+    if not payload.confirm:
+        raise HTTPException(status_code=400, detail="Explicit confirmation is required to acknowledge the drawdown guard.")
+    try:
+        return get_paper_ledger().acknowledge_drawdown_guard(confirm=True)
+    except LedgerError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
 
 
 @app.get("/api/v1/paper-trading/export")
