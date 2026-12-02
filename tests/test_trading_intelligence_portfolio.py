@@ -1,12 +1,16 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.trading_intelligence_api import router as trading_intelligence_router
 from trading_intelligence.portfolio_backtest import run_portfolio_backtest
 
-client = TestClient(app)
+# Keep endpoint tests isolated from app.main's process-local mutating-request limiter.
+isolated_app = FastAPI()
+isolated_app.include_router(trading_intelligence_router)
+client = TestClient(isolated_app)
 
 
 def bars(n=80, slope=0.4, start=None):
