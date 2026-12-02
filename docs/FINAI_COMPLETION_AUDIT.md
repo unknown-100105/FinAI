@@ -323,3 +323,17 @@ The Trading Intelligence workspace now has an end-to-end pairs research path. Th
 - [Research Schema Checks](https://github.com/unknown-100105/FinAI/actions/runs/46916557202), [Concept Bottleneck Research](https://github.com/unknown-100105/FinAI/actions/runs/46916557143), and [Knowledge Substrate Research](https://github.com/unknown-100105/FinAI/actions/runs/46916557196): all passed.
 
 The warnings remain dependency/pytest collection deprecations and are not failures in the pairs path. CI proves software contracts and buildability, not statistical validity, profitability, live data quality, broker safety or Windows runtime behavior. PR #27 remains draft/open/unmerged; main remains untouched.
+
+
+## Dec 2 addendum — paired statistical-arbitrage holdout backtest
+
+A deterministic two-leg holdout simulator is now integrated into the Pairs Research Lab.
+
+| Feature | Implemented | Tested | Integrated | Verified | Outstanding boundary |
+|---|---|---|---|---|---|
+| Fixed-calibration paired holdout backtest | Yes | Deterministic entry/exit and no-refit tests | /pairs/backtest + React panel | Pending exact-head CI | Not formal cointegration or profitability evidence |
+| Next-bar-open fills | Yes | Signal timestamp precedes fill timestamp | API response and trade table | Pending exact-head CI | Assumes simultaneous fills of both legs |
+| Fees, slippage and borrow cost | Yes | Cost and borrow sensitivity assertions | Trade attribution + controls | Pending exact-head CI | User-supplied assumptions; no locate, margin, collateral or venue schedule |
+| NO_TRADES gates | Yes | Borrow, cost, unstable-model and data-gap cases | API + UI | Pending exact-head CI | No live market data or orders |
+
+The engine freezes calibration parameters, requires explicit assumed short-borrow availability, charges annualized borrow against the short leg, and never creates orders. It remains research-only. Live locate, margin/collateral, taxes, corporate actions, market impact, legging risk and formal cointegration testing remain outstanding.
