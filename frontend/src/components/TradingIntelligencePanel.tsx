@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, Database, Play, ShieldCheck } from "lucide-react";
-import { api, type TradingCandle, type TradingAssetClass, type TradingIntelligenceResponse, type TradingStrategyInfo, type TradingBacktestResponse, type TradingBacktestStrategy, type TradingWalkForwardResponse } from "../api/client";
+import { api, type TradingCandle, type TradingAssetClass, type TradingIntelligenceResponse, type TradingStrategyInfo, type TradingBacktestResponse, type TradingBacktestStrategy, type TradingWalkForwardResponse, type TradingExecutionSensitivityResponse } from "../api/client";
 import "./TradingIntelligencePanel.css";
 function demoCandles(timeframe="1d"):TradingCandle[]{
  const steps:Record<string,number>={"1m":60000,"5m":300000,"15m":900000,"1h":3600000,"4h":14400000,"1d":86400000,"1w":604800000,"1mo":2592000000};
@@ -21,8 +21,9 @@ export default function TradingIntelligencePanel(){
  const [catalog,setCatalog]=useState<TradingStrategyInfo[]>([]),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const [backtestStrategy,setBacktestStrategy]=useState<TradingBacktestStrategy>("momentum"),[backtest,setBacktest]=useState<TradingBacktestResponse|null>(null),[backtestError,setBacktestError]=useState(""),[backtestBusy,setBacktestBusy]=useState(false);
  const [walkForward,setWalkForward]=useState<TradingWalkForwardResponse|null>(null),[walkForwardError,setWalkForwardError]=useState(""),[walkForwardBusy,setWalkForwardBusy]=useState(false),[walkFolds,setWalkFolds]=useState("3"),[warmupBars,setWarmupBars]=useState("50");
+ const [sensitivity,setSensitivity]=useState<TradingExecutionSensitivityResponse|null>(null),[sensitivityError,setSensitivityError]=useState(""),[sensitivityBusy,setSensitivityBusy]=useState(false);
  useEffect(()=>{api.tradingStrategies().then(r=>setCatalog(r.strategies)).catch(()=>setCatalog([]));},[]);
- function loadDemo(){setJson(JSON.stringify(demoCandles(timeframe),null,2));setSynthetic(true);setResult(null);setBacktest(null);setBacktestError("");setWalkForward(null);setWalkForwardError("");setError("");}
+ function loadDemo(){setJson(JSON.stringify(demoCandles(timeframe),null,2));setSynthetic(true);setResult(null);setBacktest(null);setBacktestError("");setWalkForward(null);setWalkForwardError("");setSensitivity(null);setSensitivityError("");setError("");}
  async function submit(e:FormEvent){e.preventDefault();setError("");setResult(null);let bars:TradingCandle[];
   try{const parsed:unknown=JSON.parse(json);if(!Array.isArray(parsed))throw new Error("Candle data must be a JSON array.");bars=parsed as TradingCandle[];}
   catch(err){setError(err instanceof Error?err.message:"Invalid JSON.");return;}
@@ -52,6 +53,24 @@ export default function TradingIntelligencePanel(){
   catch(err){setWalkForwardError(err instanceof Error?err.message:"Walk-forward evaluation failed.");}
   finally{setWalkForwardBusy(false);}
  }
+ async function runExecutionSensitivity(){
+  setSensitivityError("");setSensitivity(null);
+  if(asset==="FUTURES"||asset==="OPTIONS"){setSensitivityError("Futures and options sensitivity are disabled until contract multipliers, margin, expiry and settlement rules are modeled.");return;}
+  let parsed:unknown;
+  try{parsed=JSON.parse(json);if(!Array.isArray(parsed))throw new Error("Candle data must be a JSON array.");}
+  catch(err){setSensitivityError(err instanceof Error?err.message:"Invalid JSON.");return;}
+  const riskValue=Number(risk),capValue=Number(cap),feeValue=Number(fees),slippageValue=Number(slippage);
+  const scenarios=[
+   {name:"Half risk budget",risk_percent:Math.max(0.01,riskValue/2)},
+   {name:"Higher fees and slippage",transaction_cost_bps:Math.min(5000,Math.max(feeValue*1.5,feeValue+1)),slippage_bps:Math.min(5000,Math.max(slippageValue*1.5,slippageValue+1))},
+   {name:"Double slippage",slippage_bps:Math.min(5000,Math.max(slippageValue*2,slippageValue+5))},
+   {name:"Half position cap",max_position_percent:Math.max(0.01,capValue/2)}
+  ];
+  setSensitivityBusy(true);
+  try{setSensitivity(await api.tradingExecutionSensitivity({symbol:symbol.trim().toUpperCase(),asset_class:asset,timeframe,source:synthetic?"synthetic_demo":"user_provided",strategy:backtestStrategy,initial_capital:Number(equity),risk_percent:riskValue,max_position_percent:capValue,transaction_cost_bps:feeValue,slippage_bps:slippageValue,bars:parsed as TradingCandle[],scenarios}));}
+  catch(err){setSensitivityError(err instanceof Error?err.message:"Execution sensitivity failed.");}
+  finally{setSensitivityBusy(false);}
+ }
  const sizing=result?.risk_sizing;
  const curve=backtest?.equity_curve??[];const curveMin=curve.length?Math.min(...curve.map(p=>p.equity)):0;const curveMax=curve.length?Math.max(...curve.map(p=>p.equity)):1;const chartPoints=curve.map((p,i)=>((curve.length<=1?0:i/(curve.length-1)*620).toFixed(2))+","+(170-(p.equity-curveMin)/(curveMax-curveMin||1)*150).toFixed(2)).join(" ");
  const riskTiles=sizing?[["Quantity",fmt(sizing.quantity,6)],["Notional",money(sizing.position_notional)],["Estimated risk",money(sizing.estimated_risk)],["Stop reference",fmt(sizing.stop_reference_price,4)],["Target reference",fmt(sizing.target_reference_price,4)],["Risk / equity",fmt(sizing.risk_percent_of_equity)+"%"]]:[];
@@ -74,7 +93,7 @@ export default function TradingIntelligencePanel(){
    </div>
    <div className="ti-candle-actions"><button type="button" className="secondary-button" onClick={loadDemo}><Database size={15}/> Load synthetic 80-bar demo</button><span>{json.trim()?json.trim().length.toLocaleString()+" JSON characters":"No candle data loaded"}</span></div>
    <label className="field ti-bars"><span>OHLCV candle JSON (chronological, oldest first)</span><textarea value={json} onChange={e=>{setJson(e.target.value);setSynthetic(false);setResult(null);setBacktest(null);setBacktestError("");setWalkForward(null);setWalkForwardError("");}} rows={9} placeholder={'Array of candles: open, high, low, close, volume, timestamp (ISO with timezone).'} /></label>
-   <div className="ti-candle-actions"><button className="primary-button ti-analyze" type="submit" disabled={busy||!json.trim()}><Play size={15}/>{busy?"Analyzing…":"Analyze supplied candles"}</button><button className="secondary-button" type="button" onClick={runBacktest} disabled={backtestBusy||!json.trim()}>{backtestBusy?"Backtesting…":"Run historical backtest"}</button><button className="secondary-button" type="button" onClick={runWalkForward} disabled={walkForwardBusy||!json.trim()}>{walkForwardBusy?"Evaluating folds…":"Run walk-forward"}</button></div>
+   <div className="ti-candle-actions"><button className="primary-button ti-analyze" type="submit" disabled={busy||!json.trim()}><Play size={15}/>{busy?"Analyzing…":"Analyze supplied candles"}</button><button className="secondary-button" type="button" onClick={runBacktest} disabled={backtestBusy||!json.trim()}>{backtestBusy?"Backtesting…":"Run historical backtest"}</button><button className="secondary-button" type="button" onClick={runWalkForward} disabled={walkForwardBusy||!json.trim()}>{walkForwardBusy?"Evaluating folds…":"Run walk-forward"}</button><button className="secondary-button" type="button" onClick={runExecutionSensitivity} disabled={sensitivityBusy||!json.trim()}>{sensitivityBusy?"Comparing scenarios…":"Run execution sensitivity"}</button></div>
   </form>
   {error&&<div className="error-banner ti-error">{error}</div>}
   {result&&<div className="ti-results">
@@ -89,6 +108,16 @@ export default function TradingIntelligencePanel(){
 
   {backtestError&&<div className="error-banner ti-error" role="alert">{backtestError}</div>}
   {walkForwardError&&<div className="error-banner ti-error" role="alert">{walkForwardError}</div>}
+  {sensitivityError&&<div className="error-banner ti-error" role="alert">{sensitivityError}</div>}
+  {sensitivity&&<div className="panel ti-backtest-results">
+   <div className="panel-title-row"><div><p className="eyebrow">EXECUTION & RISK SENSITIVITY · {sensitivity.data_source}</p><h2>{sensitivity.strategy.replace(/_/g," ")} · {sensitivity.symbol}</h2></div><span className="mode-tag">Fixed signals · no optimization</span></div>
+   <p className="disclaimer-text">{sensitivity.methodology}</p>
+   <div className="table-wrap"><table><thead><tr><th>Scenario</th><th>Risk %</th><th>Cap %</th><th>Fees bps</th><th>Slippage bps</th><th>Net P/L</th><th>Δ P/L</th><th>Return</th><th>Max DD</th><th>Costs</th></tr></thead><tbody>
+    <tr><td><strong>Baseline</strong></td><td>{fmt(sensitivity.baseline.parameters.risk_percent)}</td><td>{fmt(sensitivity.baseline.parameters.max_position_percent)}</td><td>{fmt(sensitivity.baseline.parameters.transaction_cost_bps)}</td><td>{fmt(sensitivity.baseline.parameters.slippage_bps)}</td><td>{money(sensitivity.baseline.metrics.net_pnl)}</td><td>—</td><td>{fmt(sensitivity.baseline.metrics.total_return_percent)}%</td><td>{fmt(sensitivity.baseline.metrics.max_drawdown_percent)}%</td><td>{money(sensitivity.baseline.metrics.total_costs)}</td></tr>
+    {sensitivity.scenarios.map(s=><tr key={s.name}><td>{s.name}</td><td>{fmt(s.parameters.risk_percent)}</td><td>{fmt(s.parameters.max_position_percent)}</td><td>{fmt(s.parameters.transaction_cost_bps)}</td><td>{fmt(s.parameters.slippage_bps)}</td><td>{money(s.metrics.net_pnl)}</td><td>{money(s.delta_vs_baseline.net_pnl)}</td><td>{fmt(s.metrics.total_return_percent)}%</td><td>{fmt(s.metrics.max_drawdown_percent)}%</td><td>{money(s.metrics.total_costs)}</td></tr>)}
+   </tbody></table></div>
+   <p className="disclaimer-text">{sensitivity.disclaimer}</p>
+  </div>}
   {backtest&&<div className="panel ti-backtest-results">
    <div className="panel-title-row"><div><p className="eyebrow">HISTORICAL SIMULATION · {backtest.data_source}</p><h2>{backtest.strategy.replace(/_/g," ")} · {backtest.symbol}</h2></div><span className="mode-tag">No live orders</span></div>
    <div className="ti-backtest-metrics">{[["Trades",fmt(backtest.metrics.total_trades,0)],["Net P/L",money(backtest.metrics.net_pnl)],["Return",fmt(backtest.metrics.total_return_percent)+"%"],["Max drawdown",fmt(backtest.metrics.max_drawdown_percent)+"%"],["Win rate",fmt(backtest.metrics.win_rate_percent)+"%"],["Profit factor",fmt(backtest.metrics.profit_factor)],["Expectancy",money(backtest.metrics.expectancy_per_trade)],["Costs",money(backtest.metrics.total_costs)]].map(([label,value])=><div className="result-tile" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
