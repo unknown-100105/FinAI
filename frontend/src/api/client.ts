@@ -371,7 +371,7 @@ export type TradingPairsBacktestResponse = {
   broker_execution:false;orders_created:false;
   model:{id:string;family:string;parameters_fitted_on:string;parameters_refit_during_holdout:false;formal_cointegration_test:"NOT_PERFORMED";p_value:null};
   assumptions:{signal_timing:string;entry_and_signal_exits:string;end_of_sample_liquidation:string;intrabar_execution:false;simultaneous_two_leg_fills_assumed:true;short_borrow_available_assumed:boolean;annual_short_borrow_rate_bps:number;costs_per_side_bps_of_gross_pair_notional:{fees:number;slippage:number};gross_pair_notional_per_entry:string;margin_and_collateral_modeled:false;market_impact_and_legging_risk_modeled:false};
-  calibration:{bars:number;alpha:number;hedge_ratio_beta:number;spread_mean:number;spread_standard_deviation:number;ar1_phi:number|null;half_life_bars:number|null};
+  calibration:{bars:number;alpha:number;hedge_ratio_beta:number;beta_stability:TradingPairsAnalysisResponse["calibration"]["beta_stability"];spread_mean:number;spread_standard_deviation:number;ar1_phi:number|null;half_life_bars:number|null};
   holdout:{bars:number;start:string;end:string;parameters_refit:false};
   metrics:{initial_equity:number;final_equity:number;net_pnl:number;total_return_percent:number;trade_count:number;win_rate_percent:number;net_profit_factor:number|null;max_mark_to_market_drawdown_percent:number;total_fees:number;total_slippage:number;total_borrow_cost:number;average_holding_bars:number;exposure_percent_of_holdout_bars:number;cost_gate_rejections:number};
   trades:TradingPairsBacktestTrade[];equity_curve:Array<{timestamp:string;equity:number;zscore:number;position:string}>;
