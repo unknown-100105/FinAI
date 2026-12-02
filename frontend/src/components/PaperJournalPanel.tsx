@@ -103,7 +103,7 @@ export default function PaperJournalPanel({orders}: Props) {
     }
   }
 
-  const closedEntries = entries.filter(entry => entry.sell_order_count > 0);
+  const closedEntries = entries.filter(entry => entry.status === "CLOSED");
   return <section className="panel paper-journal-panel">
     <div className="panel-title-row">
       <div><p className="eyebrow">PAPER TRADING · REVIEW LOOP</p><h2>Trade journal & performance attribution</h2></div>
@@ -111,9 +111,10 @@ export default function PaperJournalPanel({orders}: Props) {
     </div>
     <p className="muted">Group simulated fills into a trade, record the thesis and review, then attribute realized results by strategy, setup, exit reason and tags.</p>
     <div className="pj-summary">
-      <div><span>Journaled closed trades</span><strong>{attribution?.journaled_trade_count ?? "—"}</strong></div>
+      <div><span>Fully closed trades</span><strong>{attribution?.journaled_trade_count ?? "—"}</strong></div>
+      <div><span>Partially closed</span><strong>{attribution?.partially_closed_journal_entry_count ?? "—"}</strong></div>
       <div><span>Journal coverage</span><strong>{attribution ? String(attribution.journal_coverage_percent) + "%" : "—"}</strong></div>
-      <div><span>Journaled realized P/L</span><strong>{attribution ? money(attribution.journaled_realized_pl) : "—"}</strong></div>
+      <div><span>Closed-trade realized P/L</span><strong>{attribution ? money(attribution.journaled_realized_pl) : "—"}</strong></div>
       <div><span>Unlinked sell orders</span><strong>{attribution?.unlinked_sell_order_count ?? "—"}</strong></div>
     </div>
     <div className="pj-editor">

@@ -21,7 +21,7 @@ from app.rate_limit import LocalRateLimitMiddleware, configured_requests_per_min
 from app.request_body_limit import ImportBodyLimitMiddleware
 from app.cyclic_research_body_limit import CyclicResearchBodyLimitMiddleware
 from app.research_provenance_body_limit import ProvenanceResearchBodyLimitMiddleware
-from pydantic import BaseModel, Field, FiniteFloat
+from pydantic import BaseModel, Field, FiniteFloat, StrictInt
 from paper_trading.ledger import PaperTradingLedger, LedgerError, PaperTradingPausedError, IdempotencyConflictError
 from paper_trading.journal import PaperTradeJournal, PaperJournalError, PaperJournalNotFoundError
 from paper_trading.risk_limits import DEFAULT_MAX_ORDER_NOTIONAL, DEFAULT_MAX_POSITION_NOTIONAL, resolve_max_order_notional, resolve_max_position_notional, format_limit
@@ -229,7 +229,7 @@ class PaperImportRequest(BaseModel):
 
 class PaperJournalCreateRequest(BaseModel):
     model_config = {"extra": "forbid"}
-    order_ids: list[int] = Field(min_length=1, max_length=20)
+    order_ids: list[StrictInt] = Field(min_length=1, max_length=20)
     strategy_id: str = Field(default="manual", min_length=1, max_length=48, pattern=r"^[a-z0-9][a-z0-9_-]{0,47}$")
     setup: str = Field(default="", max_length=80)
     thesis: str = Field(default="", max_length=2000)
@@ -243,7 +243,7 @@ class PaperJournalCreateRequest(BaseModel):
 
 class PaperJournalUpdateRequest(BaseModel):
     model_config = {"extra": "forbid"}
-    order_ids: list[int] | None = Field(default=None, min_length=1, max_length=20)
+    order_ids: list[StrictInt] | None = Field(default=None, min_length=1, max_length=20)
     strategy_id: str | None = Field(default=None, min_length=1, max_length=48, pattern=r"^[a-z0-9][a-z0-9_-]{0,47}$")
     setup: str | None = Field(default=None, max_length=80)
     thesis: str | None = Field(default=None, max_length=2000)

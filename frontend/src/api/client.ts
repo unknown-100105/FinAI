@@ -87,7 +87,7 @@ export type PaperJournalGroup = {
 };
 export type PaperJournalAttribution = {
   status:"ANALYZED";journaled_trade_count:number;open_journal_entry_count:number;
-  journaled_realized_pl:string;current_ledger_sell_order_count:number;journaled_current_sell_order_count:number;
+  partially_closed_journal_entry_count:number;partially_closed_realized_pl:string;journaled_realized_pl:string;current_ledger_sell_order_count:number;journaled_current_sell_order_count:number;
   unlinked_sell_order_count:number;unlinked_realized_pl:string;journal_coverage_percent:string;
   by_strategy:PaperJournalGroup[];by_setup:PaperJournalGroup[];by_exit_reason:PaperJournalGroup[];
   by_tag:PaperJournalGroup[];disclaimer:string

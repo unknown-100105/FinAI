@@ -121,7 +121,7 @@ def test_unlinked_sells_are_reported_and_reset_does_not_destroy_journal_snapshot
     path = tmp_path / "journal-reset.sqlite3"
     ledger = PaperTradingLedger(path, starting_cash=10000)
     buy = ledger.place_order("ABC", "BUY", 2, 100)
-    sell = ledger.place_order("ABC", "SELL", 1, 120)
+    sell = ledger.place_order("ABC", "SELL", 2, 120)
     journal = PaperTradeJournal(path)
     journal.create_entry({"order_ids": [buy["order_id"], sell["order_id"]], "strategy_id": "manual"})
     ledger.place_order("XYZ", "BUY", 1, 100)

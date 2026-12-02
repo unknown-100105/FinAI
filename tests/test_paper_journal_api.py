@@ -43,6 +43,8 @@ def test_journal_api_rejects_invalid_order_links_and_extra_fields(tmp_path, monk
     assert extra.status_code == 422
     missing = client.post("/api/v1/paper-trading/journal", json={"order_ids": [999], "strategy_id": "manual"})
     assert missing.status_code == 422
+    boolean_id = client.post("/api/v1/paper-trading/journal", json={"order_ids": [True], "strategy_id": "manual"})
+    assert boolean_id.status_code == 422
     assert client.get("/api/v1/paper-trading/journal/999").status_code == 404
 
 

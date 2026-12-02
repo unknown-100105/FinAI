@@ -179,6 +179,8 @@ class PaperTradeJournal:
             raise PaperJournalError("Linked order symbol is invalid.")
         if symbol is not None and normalized_symbol != symbol:
             raise PaperJournalError("New linked orders must match the journal entry symbol.")
+        if not any(order["side"] == "BUY" for order in orders):
+            raise PaperJournalError("Link at least one BUY order to establish the simulated trade.")
         available = Decimal("0")
         for order in sorted(orders, key=lambda item: int(item["order_id"])):
             quantity = _decimal(order["quantity"], "Order quantity")
@@ -188,8 +190,6 @@ class PaperTradeJournal:
                 available -= quantity
                 if available < 0:
                     raise PaperJournalError("Linked SELL fills must follow enough linked BUY quantity.")
-        if not any(order["side"] == "BUY" for order in orders):
-            raise PaperJournalError("Link at least one BUY order to establish the simulated trade.")
         return normalized_symbol
 
     @staticmethod
@@ -386,14 +386,18 @@ class PaperTradeJournal:
         finally:
             con.close()
 
-    def list_entries(self, limit: int = 100) -> dict[str, Any]:
-        limit = max(1, min(int(limit), 200))
+    def _load_entries(self, limit: int | None = None) -> list[dict[str, Any]]:
         con = self._connect()
         try:
-            entries = con.execute(
-                "SELECT * FROM paper_journal_entries ORDER BY updated_at DESC, journal_id DESC LIMIT ?",
-                (limit,),
-            ).fetchall()
+            if limit is None:
+                entries = con.execute(
+                    "SELECT * FROM paper_journal_entries ORDER BY updated_at DESC, journal_id DESC"
+                ).fetchall()
+            else:
+                entries = con.execute(
+                    "SELECT * FROM paper_journal_entries ORDER BY updated_at DESC, journal_id DESC LIMIT ?",
+                    (limit,),
+                ).fetchall()
             output = []
             for entry in entries:
                 orders = con.execute(
@@ -405,8 +409,12 @@ class PaperTradeJournal:
                 output.append(self._entry_view(dict(entry), [dict(row) for row in orders]))
         finally:
             con.close()
+        return output
+
+    def list_entries(self, limit: int = 100) -> dict[str, Any]:
+        limit = max(1, min(int(limit), 200))
         return {
-            "entries": output,
+            "entries": self._load_entries(limit),
             "disclaimer": "Journal records are user-authored and linked to immutable local paper-fill snapshots. P/L uses the simulator's average-cost accounting, not broker statements or tax-lot accounting.",
         }
 
@@ -449,8 +457,9 @@ class PaperTradeJournal:
         return output
 
     def attribution(self) -> dict[str, Any]:
-        entries = self.list_entries(200)["entries"]
-        closed = [entry for entry in entries if entry["sell_order_count"] > 0]
+        entries = self._load_entries(None)
+        closed = [entry for entry in entries if entry["status"] == "CLOSED"]
+        partially_closed = [entry for entry in entries if entry["status"] == "PARTIALLY_CLOSED"]
         con = self._connect()
         try:
             current_orders = con.execute(
@@ -470,7 +479,9 @@ class PaperTradeJournal:
         return {
             "status": "ANALYZED",
             "journaled_trade_count": len(closed),
-            "open_journal_entry_count": sum(1 for entry in entries if entry["sell_order_count"] == 0),
+            "open_journal_entry_count": sum(1 for entry in entries if entry["status"] == "OPEN"),
+            "partially_closed_journal_entry_count": len(partially_closed),
+            "partially_closed_realized_pl": str(sum((_decimal(entry["total_realized_pl"], "Realized P/L") for entry in partially_closed), Decimal("0")).quantize(Decimal("0.01"))),
             "journaled_realized_pl": str(sum((_decimal(entry["total_realized_pl"], "Realized P/L") for entry in closed), Decimal("0")).quantize(Decimal("0.01"))),
             "current_ledger_sell_order_count": len(sell_orders),
             "journaled_current_sell_order_count": len(linked_sells),
