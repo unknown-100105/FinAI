@@ -105,7 +105,7 @@ The initial table above was a pre-execution checklist. The following is the curr
 | Frontend | React/TypeScript workspaces incl. Trading Intelligence and Options Lab | Production build passed | Options Lab linked in navigation and overview | Browser interaction and Windows runtime smoke |
 | Technical strategy screen | Trend, momentum, mean-reversion, breakout; NO_TRADE data/cost/risk gates | Core backend tests passed | /api/v1/trading-intelligence/analyze | Calibrated confidence, multi-timeframe confirmation and live feeds |
 | OHLC backtesting | Four strategy rules, next-open fills, costs/slippage, ATR risk, walk-forward and shared-cash multi-asset research | Full regression and Core Validation passed | Single, walk-forward, sensitivity and portfolio APIs/UI | Survivorship/point-in-time universe, market impact, borrow, taxes, corporate actions and independent validation |
-| Options | Same-expiry European BSM, Greeks, multi-leg expiry payoff and breakeven grid | Reference-value, parity, Greek-sign, payoff and API tests included in 657-pass suite | /options/analyze, strategy catalog and React Options Lab | Calendar/diagonal term structure, American exercise, IV surface, exchange lot rules, margin, assignment and settlement |
+| Options | European BSM, same-expiry payoff and limited two-expiry calendar/diagonal nearest-expiry mark-to-model | Reference-value, parity, Greek-sign, payoff and API tests; new per-leg expiry cases added | /options/analyze, strategy catalog and React Options Lab | American exercise, IV-surface evolution/skew, exchange lot rules, margin, assignment, taxes and settlement |
 | Paper trading | SQLite ledger, backup/restore, risk and concentration guards | Restore, ledger, drawdown and exposure tests pass | UI and API | Scheduled/live marks and broker integration; live execution stays disabled |
 | RAG / provenance | FTS5, optional FAISS, RRF, query-time evidence identity and freshness metadata | Keyless RAG and provenance workflows passed | Chat and Knowledge Search | External source authenticity and broader corpus recall |
 | STAIR / “stair” | Resolved as STAIR — Structure Aware Information Retriever; schema and small lexical context ablation | Isolated schema/retrieval tests and tiny fixture benchmark pass | Research namespace only | Paper-faithful training/decoding and SearchTome reproduction |
@@ -116,7 +116,7 @@ The initial table above was a pre-execution checklist. The following is the curr
 
 ### Options tranche — Dec 2
 
-A dedicated Options Lab now supersedes the earlier statement that no options payoff/Greeks work exists. It is deliberately limited to user-input European Black-Scholes-Merton and same-expiry expiry-payoff analysis. The general OHLC signal scanner still returns NO_TRADE for OPTIONS because its technical indicators do not replace contract analytics. Calendar/diagonal strategies remain deferred.
+A dedicated Options Lab now supersedes the earlier statement that no options payoff/Greeks work exists. It uses user-input European Black-Scholes-Merton assumptions for same-expiry strategies and a limited two-expiry calendar/diagonal nearest-expiry mark-to-model scenario. The general OHLC signal scanner still returns NO_TRADE for OPTIONS because its technical indicators do not replace contract analytics. American exercise, IV-surface evolution, margin, assignment and settlement remain outstanding.
 
 Exact-head CI:
 - Full Python Regression: https://github.com/unknown-100105/FinAI/actions/runs/46833685084 — 657 passed, 3 warnings.
@@ -133,7 +133,7 @@ The warnings are dependency deprecations. CI does not establish Windows runtime,
 Implementation commit: `48056d585d2182cf9d2c0dd92c688b3ffff91a01`.
 
 - Added `GET /api/v1/trading-intelligence/catalog` as a keyless, static capability registry. Eight market families distinguish directly tradable instruments from index benchmarks and enumerate metadata prerequisites.
-- Registered long-term, position, swing, intraday, scalping, trend, momentum, mean-reversion, breakout, pairs/statistical arbitrage, cross-exchange, calendar/basis/funding, market-neutral, hedging, event-driven, IPO/new-listing, multi-leg options and deferred calendar/diagonal options.
+- Registered long-term, position, swing, intraday, scalping, trend, momentum, mean-reversion, breakout, pairs/statistical arbitrage, cross-exchange, calendar/basis/funding, market-neutral, hedging, event-driven, IPO/new-listing, multi-leg options including limited European calendar/diagonal scenarios.
 - Registry status values separate implemented rules, limited implementations, research-only candidates, provider-dependent capabilities and deferred features. Strategy/style/market references and risk disclosures are contract-tested.
 - Trading Intelligence UI now supports market and style filters and shows prerequisites, horizons and risk disclosures.
 - EPO remains undefined; it is not treated as a proprietary instrument. Equities, IPO/new listings and options remain separate categories.
@@ -146,4 +146,11 @@ Implementation commit: `48056d585d2182cf9d2c0dd92c688b3ffff91a01`.
 
 ### Remaining boundaries
 
-The registry is metadata, not an active feed or signal for every listed strategy. Cross-exchange/basis arbitrage and event/IPO analysis need validated providers; scalping remains research-only; futures require contract multiplier, margin, expiry and settlement models; calendar/diagonal options require multi-expiry volatility and exercise semantics. Live brokerage remains disabled. Windows runtime, real-feed and external provider verification remain outstanding. This tranche does not establish profitability or production readiness.
+The registry is metadata, not an active feed or signal for every listed strategy. Cross-exchange/basis arbitrage and event/IPO analysis need validated providers; scalping remains research-only; futures require contract multiplier, margin, expiry and settlement models; calendar/diagonal options remain limited by constant per-leg IV and European-only assumptions; full volatility-surface and exercise/settlement semantics remain outstanding. Live brokerage remains disabled. Windows runtime, real-feed and external provider verification remain outstanding. This tranche does not establish profitability or production readiness.
+
+
+## Dec 2 addendum — European calendar and diagonal options
+
+The Options Lab now accepts a bounded per-leg `days_to_expiry` override. It recognizes a conventional long-later/short-nearer calendar (same strike) or diagonal (different strikes), prices each European leg with its own expiry, and reports the P/L curve at the nearest expiry. Longer-dated legs are marked with remaining-time BSM value using the user-supplied IV held constant; nearer legs are settled at intrinsic value in the scenario.
+
+This is deliberately limited: at most two distinct expiries, European exercise only, no path-dependent volatility/skew evolution, early assignment, margin, taxes, lot rules, liquidity or settlement. It is not a broker payoff/margin calculator and not evidence of strategy profitability. Regression coverage is included in the options suite; exact-head CI is recorded separately after GitHub Actions completes.
