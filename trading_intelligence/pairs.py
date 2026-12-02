@@ -465,6 +465,9 @@ def analyze_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> di
     elif recommendation == "SHORT_SPREAD":
         leg_directions = {"leg_a": "SHORT", "leg_b": "LONG"}
 
+    warnings.append("HAC_WALD_IS_A_SINGLE_PRE_SPECIFIED_MIDPOINT_TEST")
+    if parameter_stability_test["status"] == "NO_BREAK_EVIDENCE":
+        warnings.append("NO_BREAK_EVIDENCE_DOES_NOT_PROVE_PARAMETER_STABILITY")
     z_changes = [abs(right - left) for left, right in zip(holdout_z, holdout_z[1:])]
     holdout_mean = mean(holdout_z)
     holdout_std = stdev(holdout_z) if len(holdout_z) > 1 else 0.0
@@ -549,7 +552,8 @@ def analyze_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> di
             "residual ADF gate. A p-value below 0.05 is sample evidence against the no-cointegration "
             "null, not proof of a stable or profitable economic relationship. The test is bivariate, "
             "single-pair and unadjusted for pair-universe multiple testing; Johansen is not performed. "
-            "The split-window beta drift is a sensitivity check, not a formal structural-break test. "
+            "The fixed-midpoint HAC Wald test is an approximate one-break parameter-stability test, not a search over unknown break dates; "
+            "a p-value above 0.05 does not prove stability. The split-window beta drift remains a separate sensitivity check. "
             "The AR(1) half-life and convergence proxy are sample-dependent diagnostics, not expected returns. Borrow, locate, margin, funding, taxes, market impact, legging risk, "
             "venue rules and execution are not modeled. No orders are created."
         ),

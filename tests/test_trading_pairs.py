@@ -78,6 +78,7 @@ def test_pairs_ols_uses_frozen_calibration_and_holdout():
     stability_test = result["model"]["parameter_stability_test"]
     assert stability_test["status"] == "NO_BREAK_EVIDENCE"
     assert stability_test["p_value"] >= stability_test["significance_level"]
+    assert "NO_BREAK_EVIDENCE_DOES_NOT_PROVE_PARAMETER_STABILITY" in result["warnings"]
     assert stability_test["break_timestamp"] == payload["leg_a"]["bars"][40]["timestamp"]
     assert result["candidate_direction"] == "SHORT_SPREAD"
     assert result["recommendation"] == "SHORT_SPREAD"

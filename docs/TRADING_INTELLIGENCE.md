@@ -341,3 +341,6 @@ Pairs diagnostics now include a calibration-only joint Wald test of equal interc
 A p-value below 0.05 adds `HEDGE_RATIO_BREAK_EVIDENCE` and forces `NO_TRADE`, including in the paired holdout backtest. An unavailable or invalid test also fails closed. The existing 25%/50% split-window beta-drift thresholds remain a separate sensitivity warning/gate; they are not p-values.
 
 **Assumptions and limits:** this is one pre-specified midpoint test, not a search for an unknown break date. HAC covariance is a small-sample approximation and does not guarantee correct inference under non-stationary regressors, omitted factors, heavy tails or severe regime changes. It is not a Chow test with classical iid errors, CUSUM, Bai–Perron multiple-break procedure or a proof that no break exists when p is above 0.05. No breakpoint selection, p-value calibration, market-power study or profitability evidence is claimed. Pairs remains research-only.
+
+
+The discovery table now shows the fixed-midpoint HAC Wald p-value and gate beside the Engle–Granger/BY family result. A `NO_BREAK_EVIDENCE` result is explicitly not treated as proof of stable parameters; the engine exposes that limitation in its warning list and disclaimer.

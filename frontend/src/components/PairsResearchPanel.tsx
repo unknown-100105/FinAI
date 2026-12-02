@@ -193,13 +193,15 @@ export default function PairsResearchPanel() {
         <p>{discovery.universe_manifest.pair_count} normalized unordered pairs · evaluated {new Date(discovery.analysis_as_of).toLocaleString()} · pre-registration not verified</p>
       </div>
       <div className="pairs-trade-table-wrap"><table className="pairs-trade-table">
-        <thead><tr><th>Pair</th><th>Raw p</th><th>BH q</th><th>BY q</th><th>BY gate</th><th>Recommendation</th></tr></thead>
+        <thead><tr><th>Pair</th><th>Raw p</th><th>BH q</th><th>BY q</th><th>BY gate</th><th>HAC break p</th><th>HAC gate</th><th>Recommendation</th></tr></thead>
         <tbody>{discovery.results.map(item => <tr key={item.symbols.leg_a + "/" + item.symbols.leg_b}>
           <td>{item.symbols.leg_a} / {item.symbols.leg_b}</td>
           <td>{fmt(item.multiple_testing.raw_p_value, 5)}</td>
           <td>{fmt(item.multiple_testing.bh_adjusted_p_value, 5)}</td>
           <td>{fmt(item.multiple_testing.by_adjusted_p_value, 5)}</td>
           <td>{item.multiple_testing.status === "APPLIED" ? (item.multiple_testing.fdr_significant ? "PASS" : "FAIL") : "UNAVAILABLE"}</td>
+          <td>{fmt(item.model.parameter_stability_test.p_value, 6)}</td>
+          <td>{item.model.parameter_stability_test.status.replace(/_/g, " ")}</td>
           <td>{item.recommendation.replace("_", " ")}</td>
         </tr>)}</tbody>
       </table></div>
