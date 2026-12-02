@@ -248,3 +248,26 @@ No production-readiness claim is made. The PR remains draft and unmerged; main r
 - [Research Schema / STAIR](https://github.com/unknown-100105/FinAI/actions/runs/46882742379), [Concept Bottleneck](https://github.com/unknown-100105/FinAI/actions/runs/46882742365), and [Knowledge Substrate](https://github.com/unknown-100105/FinAI/actions/runs/46882742630): all passed.
 
 The subsequent documentation-evidence commit is documentation-only; the verified implementation commit remains the direct parent.
+
+
+## Dec 2 addendum — Persistent trading alerts
+
+**Implemented / tested / integrated / CI-verified on code head `2930a4c7a8a4478030b804ada5d7db98e55e5176`:**
+
+- Persistent SQLite threshold rules and immutable trigger-event history in the local paper database, without changing the paper ledger schema or backup format.
+- API supports rule creation/listing, explicit timestamped mark evaluation, re-arming and cancellation. Mark batches reject stale timestamps atomically.
+- React Trading Intelligence workspace exposes alert creation, user-mark evaluation, status, re-arm/cancel actions and recent trigger history.
+- Six alert regression tests cover threshold crossing, initial condition already met, re-arm semantics, cancellation, timezone/monotonic checks, batch atomicity, strict input validation and the active-rule cap.
+
+| Feature | Implemented | Tested | Integrated | Verified | Outstanding boundary |
+|---|---|---|---|---|---|
+| Persistent price-threshold alert rules | Yes | Yes | Trading Intelligence API + React workspace + local SQLite | Exact-head CI passed | User marks only; no polling/feed |
+| Trigger history and one-shot re-arm lifecycle | Yes | Yes | Same alert workspace | Exact-head CI passed | No push/email/SMS delivery or scheduler |
+
+### Exact-head CI — code head `2930a4c7a8a4478030b804ada5d7db98e55e5176`
+
+- [Core Validation](https://github.com/unknown-100105/FinAI/actions/runs/46894070298): backend/keyless **471 passed, 2 warnings**; hybrid RAG **40 passed**; frontend production build and Windows launcher parse passed.
+- [Full Python Regression](https://github.com/unknown-100105/FinAI/actions/runs/46894070275): **692 passed, 3 warnings in 10.67 s**.
+- [Research Schema](https://github.com/unknown-100105/FinAI/actions/runs/46894070120), [Concept Bottleneck](https://github.com/unknown-100105/FinAI/actions/runs/46894070083), and [Knowledge Substrate](https://github.com/unknown-100105/FinAI/actions/runs/46894070135): passed.
+
+The first core attempt failed only because one test asserted the textual representation of a numeric mark; the test was corrected to compare numeric value. The exact code head above passed all five workflows. Alerts remain local, user-marked rules—not live exchange notifications, broker controls or trade execution. PR #27 remains draft/open/unmerged; `main` is untouched.
