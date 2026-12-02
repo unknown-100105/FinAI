@@ -81,7 +81,7 @@ export default function PairsResearchPanel() {
       ...payload,
       short_borrow_available: borrowAssumed,
       annual_borrow_rate_bps: borrowRate,
-      stop_z: 4,
+      stop_z: Math.max(4, payload.entry_z + 0.5),
       max_holding_bars: 30,
       initial_equity: 100000,
     };
@@ -98,6 +98,7 @@ export default function PairsResearchPanel() {
   async function runAnalysis() {
     setError("");
     setResult(null);
+    setBacktest(null);
     let payload: TradingPairsAnalysisPayload;
     try {
       const parsed: unknown = JSON.parse(payloadText);
