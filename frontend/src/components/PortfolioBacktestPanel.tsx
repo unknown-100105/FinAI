@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Database, Layers, Play } from "lucide-react";
-import { api, type TradingBacktestStrategy, type TradingCandle, type TradingPortfolioBacktestResponse, type TradingPortfolioInstrumentInput } from "../api/client";
+import { api, type TradingBacktestStrategy, type TradingCandle, type TradingSharedCashPortfolioBacktestResponse, type TradingPortfolioInstrumentInput } from "../api/client";
 
 function demoBars(count: number, slope: number, phase: number, base: number, start: number, interval: number): TradingCandle[] {
   const rows: TradingCandle[] = [];
@@ -32,11 +32,12 @@ export default function PortfolioBacktestPanel() {
   const [capital, setCapital] = useState("100000");
   const [risk, setRisk] = useState("1");
   const [positionCap, setPositionCap] = useState("20");
+  const [portfolioExposureCap, setPortfolioExposureCap] = useState("80");
   const [fees, setFees] = useState("10");
   const [slippage, setSlippage] = useState("15");
   const [json, setJson] = useState("");
   const [synthetic, setSynthetic] = useState(false);
-  const [result, setResult] = useState<TradingPortfolioBacktestResponse | null>(null);
+  const [result, setResult] = useState<TradingSharedCashPortfolioBacktestResponse | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -80,6 +81,7 @@ export default function PortfolioBacktestPanel() {
         initial_capital: Number(capital),
         risk_percent: Number(risk),
         max_position_percent: Number(positionCap),
+        max_portfolio_exposure_percent: Number(portfolioExposureCap),
         transaction_cost_bps: Number(fees),
         slippage_bps: Number(slippage),
         instruments,
@@ -103,9 +105,9 @@ export default function PortfolioBacktestPanel() {
   return <section className="panel ti-backtest-results">
     <div className="panel-title-row">
       <div><p className="eyebrow">MULTI-ASSET PORTFOLIO RESEARCH</p><h2>Portfolio backtesting</h2></div>
-      <span className="mode-tag"><Layers size={14} /> Fixed equal-capital sleeves</span>
+      <span className="mode-tag"><Layers size={14} /> Shared cash · long only</span>
     </div>
-    <p className="disclaimer-text">Run one strategy across 2–8 synchronized instruments. Capital is split into equal fixed sleeves; this is not a shared-cash or dynamic rebalancing simulator.</p>
+    <p className="disclaimer-text">Run one strategy across 2–8 synchronized instruments using one cash balance. New entries share the aggregate stop-risk budget and are pro-rated against cash and total exposure limits. Short signals are blocked; derivatives are excluded.</p>
     <form className="ti-form" onSubmit={run}>
       <div className="ti-form-grid">
         <label className="field"><span>Strategy</span><select value={strategy} onChange={event => setStrategy(event.target.value as TradingBacktestStrategy)}>
@@ -115,8 +117,9 @@ export default function PortfolioBacktestPanel() {
           {["1m", "5m", "15m", "1h", "4h", "1d", "1w", "1mo"].map(value => <option key={value}>{value}</option>)}
         </select></label>
         <label className="field"><span>Initial portfolio capital (₹)</span><input type="number" min="0.02" step="0.01" value={capital} onChange={event => setCapital(event.target.value)} /></label>
-        <label className="field"><span>Risk per sleeve (%)</span><input type="number" min="0.01" max="2" step="0.01" value={risk} onChange={event => setRisk(event.target.value)} /></label>
-        <label className="field"><span>Max position per sleeve (%)</span><input type="number" min="0.01" max="100" step="0.01" value={positionCap} onChange={event => setPositionCap(event.target.value)} /></label>
+        <label className="field"><span>Portfolio risk budget (%)</span><input type="number" min="0.01" max="2" step="0.01" value={risk} onChange={event => setRisk(event.target.value)} /></label>
+        <label className="field"><span>Max position per symbol (%)</span><input type="number" min="0.01" max="100" step="0.01" value={positionCap} onChange={event => setPositionCap(event.target.value)} /></label>
+        <label className="field"><span>Max portfolio gross exposure (%)</span><input type="number" min="0.01" max="100" step="0.01" value={portfolioExposureCap} onChange={event => setPortfolioExposureCap(event.target.value)} /></label>
         <label className="field"><span>Fees round trip (bps)</span><input type="number" min="0" max="5000" step="0.1" value={fees} onChange={event => setFees(event.target.value)} /></label>
         <label className="field"><span>Slippage round trip (bps)</span><input type="number" min="0" max="5000" step="0.1" value={slippage} onChange={event => setSlippage(event.target.value)} /></label>
       </div>
@@ -143,6 +146,8 @@ export default function PortfolioBacktestPanel() {
           ["Win rate", format(result.metrics.win_rate_percent) + "%"],
           ["Profit factor", format(result.metrics.profit_factor)],
           ["Execution costs", currency(result.metrics.total_costs)],
+          ["Max gross exposure", format(result.metrics.max_exposure_percent) + "%"],
+          ["Blocked short signals", format(result.metrics.blocked_short_signals, 0)],
         ].map(([label, value]) => <div className="result-tile" key={label}><span>{label}</span><strong>{value}</strong></div>)}
       </div>
       <div className="ti-backtest-chart">
@@ -150,13 +155,13 @@ export default function PortfolioBacktestPanel() {
         <svg viewBox="0 0 640 180" role="img" aria-label="Aggregated portfolio equity curve"><polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" /></svg>
         <div className="ti-chart-labels"><span>{currency(minimum)}</span><span>{currency(maximum)}</span></div>
       </div>
-      <div className="table-wrap"><table><thead><tr><th>Instrument</th><th>Class</th><th>Allocation</th><th>Ending equity</th><th>Trades</th><th>Net P/L</th><th>Return</th><th>Max DD</th></tr></thead>
-        <tbody>{result.per_instrument.map(item => <tr key={item.symbol}><td>{item.symbol}</td><td>{item.asset_class}</td><td>{format(item.allocation_percent)}%</td><td>{currency(item.ending_equity)}</td><td>{format(item.metrics.total_trades, 0)}</td><td>{currency(item.metrics.net_pnl)}</td><td>{format(item.metrics.total_return_percent)}%</td><td>{format(item.metrics.max_drawdown_percent)}%</td></tr>)}</tbody>
+      <div className="table-wrap"><table><thead><tr><th>Instrument</th><th>Class</th><th>Peak deployed</th><th>Peak exposure</th><th>Trades</th><th>Realized P/L</th><th>Win rate</th><th>Costs</th></tr></thead>
+        <tbody>{result.per_instrument.map(item => <tr key={item.symbol}><td>{item.symbol}</td><td>{item.asset_class}</td><td>{currency(item.peak_deployed_notional)}</td><td>{format(item.max_exposure_percent)}%</td><td>{format(item.trade_count, 0)}</td><td>{currency(item.realized_net_pnl)}</td><td>{format(item.win_rate_percent)}%</td><td>{currency(item.total_costs)}</td></tr>)}</tbody>
       </table></div>
       <div className="table-wrap"><table><thead><tr><th>Symbol</th><th>Side</th><th>Entry</th><th>Exit</th><th>Net P/L</th><th>Reason</th></tr></thead>
         <tbody>{result.trades.slice(-12).reverse().map((trade, index) => <tr key={trade.symbol + "-" + trade.entry_timestamp + "-" + index}><td>{trade.symbol}</td><td>{trade.side}</td><td>{trade.entry_timestamp.slice(0, 10)}</td><td>{trade.exit_timestamp.slice(0, 10)}</td><td>{currency(trade.net_pnl)}</td><td>{trade.exit_reason}</td></tr>)}</tbody>
       </table>{result.trades.length === 0 && <p className="muted">No trades were generated for these settings.</p>}</div>
-      <p className="disclaimer-text">{result.methodology} {result.disclaimer}</p>
+      <p className="disclaimer-text">{result.methodology} {result.disclaimer} Blocked entries: {result.metrics.blocked_entries_count}; blocked short signals: {result.metrics.blocked_short_signals}. Correlation-aware allocation and sector/issuer concentration controls are not included.</p>
     </>}
   </section>;
 }

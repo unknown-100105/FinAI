@@ -1,0 +1,386 @@
+"""Shared-cash, long-only multi-instrument portfolio backtests."""
+from __future__ import annotations
+
+from math import floor, isfinite
+from statistics import mean
+from typing import Any, Mapping
+
+from trading_intelligence.backtest import _atr, _exit_signal, _signal, _timestamp, STRATEGIES
+
+MAX_INSTRUMENTS = 8
+MAX_BARS_PER_INSTRUMENT = 2000
+MAX_TOTAL_BARS = 8000
+SUPPORTED_ASSET_CLASSES = {"EQUITY", "ETF", "INDEX", "COMMODITY", "FX", "CRYPTO"}
+
+
+def _r(value: float, digits: int = 4) -> float:
+    return round(float(value), digits)
+
+
+def _quantity(value: float) -> float:
+    return floor(max(0.0, value) * 1_000_000) / 1_000_000
+
+
+def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
+    """Simulate several cash instruments against one unlevered cash account."""
+    instruments = payload.get("instruments")
+    if not isinstance(instruments, list) or not 2 <= len(instruments) <= MAX_INSTRUMENTS:
+        raise ValueError("Provide between 2 and 8 portfolio instruments.")
+    strategy = str(payload.get("strategy", ""))
+    if strategy not in STRATEGIES:
+        raise ValueError("Unsupported strategy.")
+
+    capital = round(float(payload.get("initial_capital", 100000)), 2)
+    risk_pct = float(payload.get("risk_percent", 1))
+    symbol_cap_pct = float(payload.get("max_position_percent", 20))
+    portfolio_cap_pct = float(payload.get("max_portfolio_exposure_percent", 100))
+    fees_bps = float(payload.get("transaction_cost_bps", 10))
+    slippage_bps = float(payload.get("slippage_bps", 15))
+    if not all(isfinite(x) for x in (capital, risk_pct, symbol_cap_pct, portfolio_cap_pct, fees_bps, slippage_bps)):
+        raise ValueError("Portfolio backtest settings must be finite numeric values.")
+    if not 0 < capital <= 1e12:
+        raise ValueError("Initial capital must be between 0 and 1e12.")
+    if not 0 < risk_pct <= 2:
+        raise ValueError("Risk percent must be greater than 0 and at most 2.")
+    if not 0 < symbol_cap_pct <= 100:
+        raise ValueError("Maximum position percent must be between 0 and 100.")
+    if not 0 < portfolio_cap_pct <= 100:
+        raise ValueError("Maximum portfolio exposure percent must be greater than 0 and at most 100.")
+    if not 0 <= fees_bps <= 5000 or not 0 <= slippage_bps <= 5000:
+        raise ValueError("Fees and slippage must be between 0 and 5000 basis points.")
+
+    records: dict[str, dict[str, Any]] = {}
+    total_bars = 0
+    for n, item in enumerate(instruments, 1):
+        if not isinstance(item, Mapping):
+            raise ValueError("Instrument %d must be an object." % n)
+        symbol = str(item.get("symbol", "")).strip().upper()
+        if not symbol or len(symbol) > 24:
+            raise ValueError("Instrument %d: symbol must contain 1–24 characters." % n)
+        if symbol in records:
+            raise ValueError("Portfolio instrument symbols must be unique (case-insensitive).")
+        asset_class = str(item.get("asset_class", "EQUITY")).upper()
+        if asset_class not in SUPPORTED_ASSET_CLASSES:
+            raise ValueError("%s: %s is not supported; futures and options require contract-specific engines." % (symbol, asset_class))
+        raw_bars = item.get("bars")
+        if not isinstance(raw_bars, list) or not 50 <= len(raw_bars) <= MAX_BARS_PER_INSTRUMENT:
+            raise ValueError("%s: provide between 50 and %d candles." % (symbol, MAX_BARS_PER_INSTRUMENT))
+        total_bars += len(raw_bars)
+        bars: list[dict[str, float]] = []
+        stamps = []
+        for index, raw in enumerate(raw_bars):
+            if not isinstance(raw, Mapping):
+                raise ValueError("%s candle %d must be an object." % (symbol, index + 1))
+            row: dict[str, float] = {}
+            for key in ("open", "high", "low", "close", "volume"):
+                try:
+                    value = float(raw[key])
+                except (KeyError, TypeError, ValueError):
+                    raise ValueError("%s candle %d: %s must be numeric." % (symbol, index + 1, key)) from None
+                if not isfinite(value):
+                    raise ValueError("%s candle %d: %s must be finite." % (symbol, index + 1, key))
+                if (key == "volume" and value < 0) or (key != "volume" and value <= 0):
+                    raise ValueError("%s candle %d: invalid %s." % (symbol, index + 1, key))
+                row[key] = value
+            if row["high"] < max(row["open"], row["close"]) or row["low"] > min(row["open"], row["close"]) or row["high"] < row["low"]:
+                raise ValueError("%s candle %d: OHLC range is inconsistent." % (symbol, index + 1))
+            bars.append(row)
+            stamps.append(_timestamp(raw.get("timestamp"), index))
+        if any(stamps[i] <= stamps[i - 1] for i in range(1, len(stamps))):
+            raise ValueError("%s candle timestamps must be unique and strictly chronological." % symbol)
+        records[symbol] = {
+            "symbol": symbol, "asset_class": asset_class, "bars": bars, "stamps": stamps,
+            "closes": [bar["close"] for bar in bars],
+            "stats": {"gross_pnl": 0.0, "net_pnl": 0.0, "costs": 0.0, "trades": 0,
+                      "wins": 0, "losses": 0, "peak_notional": 0.0, "max_exposure_pct": 0.0},
+        }
+    if total_bars > MAX_TOTAL_BARS:
+        raise ValueError("Portfolio backtest accepts at most %d total candles." % MAX_TOTAL_BARS)
+
+    symbols = sorted(records)
+    timeline = records[symbols[0]]["stamps"]
+    for symbol in symbols[1:]:
+        if records[symbol]["stamps"] != timeline:
+            raise ValueError("%s: all instruments must have identical chronological timestamps." % symbol)
+
+    fee_side = fees_bps / 20000.0
+    slip_side = slippage_bps / 20000.0
+    cash = capital
+    positions: dict[str, dict[str, Any]] = {}
+    pending_entries: dict[str, dict[str, Any]] = {}
+    pending_exits: set[str] = set()
+    trades: list[dict[str, Any]] = []
+    blocked: list[dict[str, Any]] = []
+    blocked_count = blocked_shorts = 0
+    total_costs = 0.0
+    curve: list[dict[str, Any]] = []
+    exposure_samples: list[float] = []
+    cash_samples: list[float] = []
+    max_open_positions = 0
+
+    def marked_equity(prices: Mapping[str, float]) -> float:
+        return cash + sum(p["quantity"] * prices[s] for s, p in positions.items())
+
+    def gross_exposure(prices: Mapping[str, float]) -> float:
+        return sum(p["quantity"] * prices[s] for s, p in positions.items())
+
+    def open_risk() -> float:
+        return sum(p["quantity"] * p["stop_distance"] for p in positions.values())
+
+    def close_position(symbol: str, index: int, raw_exit: float, reason: str) -> None:
+        nonlocal cash, total_costs
+        p = positions.get(symbol)
+        if p is None:
+            return
+        fill = raw_exit * (1.0 - slip_side)
+        qty = p["quantity"]
+        gross = (fill - p["entry_price"]) * qty
+        exit_fee = fill * qty * fee_side
+        exit_slippage = abs(fill - raw_exit) * qty
+        cash += fill * qty - exit_fee
+        costs = p["entry_fee"] + exit_fee + p["entry_slippage"] + exit_slippage
+        total_costs += exit_fee + exit_slippage
+        net = gross - p["entry_fee"] - exit_fee
+        trade = {
+            "symbol": symbol, "asset_class": records[symbol]["asset_class"], "side": "LONG",
+            "entry_timestamp": p["entry_timestamp"], "exit_timestamp": timeline[index].isoformat(),
+            "entry_price": _r(p["entry_price"], 6), "exit_price": _r(fill, 6), "quantity": _r(qty, 6),
+            "entry_equity": _r(p["entry_equity"], 2), "entry_notional": _r(p["entry_notional"], 2),
+            "position_cap_notional": _r(p["symbol_cap"], 2), "risk_budget": _r(p["risk_budget"], 2),
+            "risk_distance": _r(p["stop_distance"], 6), "entry_slippage": _r(p["entry_slippage"], 2),
+            "exit_slippage": _r(exit_slippage, 2), "trade_costs": _r(costs, 2),
+            "gross_pnl": _r(gross, 2), "entry_fee": _r(p["entry_fee"], 2), "exit_fee": _r(exit_fee, 2),
+            "net_pnl": _r(net, 2),
+            "return_percent_on_entry_notional": _r(net / p["entry_notional"] * 100.0 if p["entry_notional"] else 0.0),
+            "holding_bars": max(1, index - p["entry_index"] + 1), "exit_reason": reason,
+        }
+        trades.append(trade)
+        stats = records[symbol]["stats"]
+        stats["gross_pnl"] += gross
+        stats["net_pnl"] += net
+        stats["costs"] += costs
+        stats["trades"] += 1
+        if net > 0:
+            stats["wins"] += 1
+        elif net < 0:
+            stats["losses"] += 1
+        del positions[symbol]
+
+    for index, timestamp in enumerate(timeline):
+        open_prices = {s: records[s]["bars"][index]["open"] for s in symbols}
+        for symbol in sorted(pending_exits):
+            close_position(symbol, index, open_prices[symbol], "STRATEGY_EXIT")
+        pending_exits.clear()
+
+        due, pending_entries = pending_entries, {}
+        candidates = []
+        for symbol in symbols:
+            signal = due.get(symbol)
+            if signal is None:
+                continue
+            if signal["side"] < 0:
+                blocked_shorts += 1
+                blocked_count += 1
+                if len(blocked) < 100:
+                    blocked.append({"symbol": symbol, "signal_timestamp": signal["signal_timestamp"],
+                                    "execution_timestamp": timestamp.isoformat(), "side": "SHORT",
+                                    "reason": "SHORT_NOT_SUPPORTED_BY_LONG_ONLY_SHARED_CASH_ENGINE"})
+                continue
+            entry = open_prices[symbol] * (1.0 + slip_side)
+            distance = min(2.0 * signal["atr"], entry)
+            if distance > 0:
+                candidates.append((symbol, signal, entry, distance))
+
+        if candidates:
+            equity_open = max(0.0, marked_equity(open_prices))
+            exposure_open = gross_exposure(open_prices)
+            risk_remaining = max(0.0, equity_open * risk_pct / 100.0 - open_risk())
+            risk_each = risk_remaining / len(candidates)
+            plans = []
+            for symbol, signal, entry, distance in candidates:
+                symbol_cap = equity_open * symbol_cap_pct / 100.0
+                desired_qty = min(risk_each / distance, symbol_cap / entry)
+                plans.append({"symbol": symbol, "signal": signal, "entry": entry, "distance": distance,
+                              "symbol_cap": symbol_cap, "qty": desired_qty, "notional": desired_qty * entry,
+                              "risk_budget": risk_each})
+            desired_notional = sum(p["notional"] for p in plans)
+            desired_debit = sum(p["notional"] * (1.0 + fee_side) for p in plans)
+            exposure_left = max(0.0, equity_open * portfolio_cap_pct / 100.0 - exposure_open)
+            factors = [1.0]
+            if desired_notional > 0:
+                factors.append(exposure_left / desired_notional)
+            if desired_debit > 0:
+                factors.append(max(0.0, cash) / desired_debit)
+            scale = max(0.0, min(factors))
+            for plan in plans:
+                symbol = plan["symbol"]
+                qty = _quantity(plan["qty"] * scale)
+                if qty <= 0:
+                    blocked_count += 1
+                    if len(blocked) < 100:
+                        blocked.append({"symbol": symbol, "signal_timestamp": plan["signal"]["signal_timestamp"],
+                                        "execution_timestamp": timestamp.isoformat(), "side": "LONG",
+                                        "reason": "RISK_BUDGET_CASH_OR_EXPOSURE_CAP"})
+                    continue
+                entry = plan["entry"]
+                notional = qty * entry
+                entry_fee = notional * fee_side
+                entry_slippage = abs(entry - open_prices[symbol]) * qty
+                debit = notional + entry_fee
+                if debit > cash + 1e-7:
+                    blocked_count += 1
+                    if len(blocked) < 100:
+                        blocked.append({"symbol": symbol, "signal_timestamp": plan["signal"]["signal_timestamp"],
+                                        "execution_timestamp": timestamp.isoformat(), "side": "LONG",
+                                        "reason": "INSUFFICIENT_SHARED_CASH"})
+                    continue
+                cash -= debit
+                total_costs += entry_fee + entry_slippage
+                positions[symbol] = {
+                    "entry_price": entry, "quantity": qty, "stop": entry - plan["distance"],
+                    "target": entry + 3.0 * plan["signal"]["atr"], "stop_distance": plan["distance"],
+                    "entry_timestamp": timestamp.isoformat(), "entry_index": index, "entry_fee": entry_fee,
+                    "entry_slippage": entry_slippage, "entry_equity": equity_open,
+                    "entry_notional": notional, "symbol_cap": plan["symbol_cap"],
+                    "risk_budget": plan["risk_budget"],
+                }
+                records[symbol]["stats"]["peak_notional"] = max(
+                    records[symbol]["stats"]["peak_notional"], notional
+                )
+
+        for symbol in sorted(list(positions)):
+            bar = records[symbol]["bars"][index]
+            p = positions[symbol]
+            if bar["low"] <= p["stop"]:
+                close_position(symbol, index, bar["open"] if bar["open"] <= p["stop"] else p["stop"], "STOP")
+            elif bar["high"] >= p["target"]:
+                close_position(symbol, index, p["target"], "TARGET")
+
+        close_prices = {s: records[s]["bars"][index]["close"] for s in symbols}
+        for symbol in symbols:
+            if symbol in positions:
+                if _exit_signal(strategy, 1, records[symbol]["bars"], records[symbol]["closes"], index):
+                    pending_exits.add(symbol)
+            elif index < len(timeline) - 1:
+                side = _signal(strategy, records[symbol]["bars"], records[symbol]["closes"], index)
+                atr = _atr(records[symbol]["bars"][:index + 1])
+                if side and atr and atr > 0:
+                    pending_entries[symbol] = {"side": side, "atr": atr, "signal_timestamp": timestamp.isoformat()}
+
+        equity = marked_equity(close_prices)
+        exposure = gross_exposure(close_prices)
+        exposure_pct = exposure / equity * 100.0 if equity > 0 else 0.0
+        cash_pct = cash / equity * 100.0 if equity > 0 else 0.0
+        exposure_samples.append(exposure_pct)
+        cash_samples.append(cash_pct)
+        max_open_positions = max(max_open_positions, len(positions))
+        for symbol, position in positions.items():
+            market_value = position["quantity"] * close_prices[symbol]
+            stats = records[symbol]["stats"]
+            stats["peak_notional"] = max(stats["peak_notional"], market_value)
+            stats["max_exposure_pct"] = max(stats["max_exposure_pct"], market_value / equity * 100.0 if equity > 0 else 0.0)
+        curve.append({"timestamp": timestamp.isoformat(), "equity": _r(equity, 2),
+                      "cash_balance": _r(cash, 2), "gross_exposure": _r(exposure, 2),
+                      "gross_exposure_percent": _r(exposure_pct), "open_positions": len(positions),
+                      "open_risk_amount": _r(open_risk(), 2),
+                      "risk_budget_amount": _r(max(0.0, equity * risk_pct / 100.0), 2)})
+
+    last_index = len(timeline) - 1
+    for symbol in sorted(list(positions)):
+        close_position(symbol, last_index, records[symbol]["bars"][last_index]["close"], "END_OF_DATA")
+    curve[-1].update({"equity": _r(cash, 2), "cash_balance": _r(cash, 2),
+                      "gross_exposure": 0.0, "gross_exposure_percent": 0.0,
+                      "open_positions": 0, "open_risk_amount": 0.0})
+
+    trades.sort(key=lambda t: (t["entry_timestamp"], t["symbol"], t["exit_timestamp"]))
+    net_pnl = cash - capital
+    gross_profit = sum(t["gross_pnl"] for t in trades if t["gross_pnl"] > 0)
+    gross_loss = sum(t["gross_pnl"] for t in trades if t["gross_pnl"] < 0)
+    wins = sum(1 for t in trades if t["net_pnl"] > 0)
+    losses = sum(1 for t in trades if t["net_pnl"] < 0)
+    count = len(trades)
+    peak = capital
+    max_dd = 0.0
+    for point in curve:
+        peak = max(peak, point["equity"])
+        if peak > 0:
+            max_dd = max(max_dd, (peak - point["equity"]) / peak * 100.0)
+
+    benchmark_end = 0.0
+    for symbol in symbols:
+        record = records[symbol]
+        allocation = capital / len(symbols)
+        entry = record["bars"][0]["open"] * (1.0 + slip_side)
+        qty = _quantity(allocation / (entry * (1.0 + fee_side)))
+        entry_fee = qty * entry * fee_side
+        exit_price = record["bars"][-1]["close"] * (1.0 - slip_side)
+        exit_fee = qty * exit_price * fee_side
+        benchmark_end += allocation - qty * entry - entry_fee + qty * exit_price - exit_fee
+
+    per_instrument = []
+    for symbol in symbols:
+        stats = records[symbol]["stats"]
+        symbol_trades = [t for t in trades if t["symbol"] == symbol]
+        gp = sum(t["gross_pnl"] for t in symbol_trades if t["gross_pnl"] > 0)
+        gl = sum(t["gross_pnl"] for t in symbol_trades if t["gross_pnl"] < 0)
+        per_instrument.append({
+            "symbol": symbol, "asset_class": records[symbol]["asset_class"],
+            "peak_deployed_notional": _r(stats["peak_notional"], 2),
+            "max_exposure_percent": _r(stats["max_exposure_pct"]),
+            "realized_net_pnl": _r(stats["net_pnl"], 2), "gross_pnl": _r(stats["gross_pnl"], 2),
+            "trade_count": stats["trades"], "winning_trades": stats["wins"], "losing_trades": stats["losses"],
+            "win_rate_percent": _r(stats["wins"] / stats["trades"] * 100.0 if stats["trades"] else 0.0),
+            "profit_factor": _r(gp / abs(gl)) if gl < 0 else None,
+            "total_costs": _r(stats["costs"], 2), "ending_position_value": 0.0,
+        })
+
+    metrics = {
+        "total_trades": count, "winning_trades": wins, "losing_trades": losses,
+        "win_rate_percent": _r(wins / count * 100.0 if count else 0.0),
+        "net_pnl": _r(net_pnl, 2), "total_return_percent": _r(net_pnl / capital * 100.0),
+        "gross_profit": _r(gross_profit, 2), "gross_loss": _r(gross_loss, 2),
+        "profit_factor": _r(gross_profit / abs(gross_loss)) if gross_loss < 0 else None,
+        "expectancy_per_trade": _r(net_pnl / count, 2) if count else 0.0,
+        "max_drawdown_percent": _r(max_dd), "total_costs": _r(total_costs, 2),
+        "average_exposure_percent": _r(mean(exposure_samples)),
+        "max_exposure_percent": _r(max(exposure_samples)),
+        "average_cash_percent": _r(mean(cash_samples)),
+        "max_open_positions": max_open_positions, "blocked_short_signals": blocked_shorts,
+        "blocked_entries_count": blocked_count,
+        "equal_weight_buy_hold_return_percent": _r((benchmark_end - capital) / capital * 100.0),
+    }
+    return {
+        "status": "SHARED_CASH_PORTFOLIO_BACKTEST_RESEARCH", "strategy": strategy,
+        "timeframe": payload.get("timeframe", "1d"),
+        "data_source": "SYNTHETIC_DEMO" if payload.get("source") == "synthetic_demo" else "USER_PROVIDED",
+        "instrument_count": len(instruments), "bar_count_per_instrument": len(timeline),
+        "total_input_bars": total_bars, "initial_capital": _r(capital, 2),
+        "ending_equity": _r(cash, 2), "cash_balance": _r(cash, 2),
+        "risk_percent": _r(risk_pct), "max_position_percent": _r(symbol_cap_pct),
+        "max_portfolio_exposure_percent": _r(portfolio_cap_pct),
+        "per_instrument": per_instrument, "metrics": metrics, "trades": trades,
+        "blocked_entries": blocked, "equity_curve": curve,
+        "allocation_method": "SHARED_CASH_LONG_ONLY",
+        "methodology": (
+            "One shared cash balance is used across instruments. Existing open stop-distance risk is deducted "
+            "from the aggregate portfolio risk budget; the remainder is split equally among simultaneous long "
+            "signals. Candidate quantities are scaled pro-rata to available cash and the portfolio gross-exposure "
+            "cap. A separate per-symbol notional cap is applied. No leverage or short selling is used."
+        ),
+        "assumptions": [
+            "All instruments use the same strategy, timeframe and identical UTC-normalized timestamp grid.",
+            "Signals are evaluated at candle close and entered no earlier than the next candle open.",
+            "The aggregate stop-distance risk budget is shared by all open positions; simultaneous new long entries split the remaining budget equally.",
+            "max_position_percent is a per-symbol notional cap; max_portfolio_exposure_percent caps aggregate gross long exposure.",
+            "The account is unlevered and long-only. Short signals are blocked and counted rather than borrowing or assuming margin.",
+            "Stops and targets include the entry candle; if both are touched, stop is assumed first. Gap-through stops use the open.",
+            "Fees and slippage apply on both sides. Fractional quantity is floored to six decimals to avoid overspending shared cash.",
+            "Stop gaps can exceed modeled risk. Borrow, margin, funding, taxes, dividends, corporate actions, liquidity and market impact are not modeled.",
+            "Futures and options are excluded until contract multipliers, expiry, settlement, margin and payoff rules are implemented.",
+        ],
+        "disclaimer": (
+            "This is a long-only shared-cash research simulation on supplied historical candles, not a live execution "
+            "or margin simulator and not a validated portfolio strategy. Stop gaps, liquidity, corporate actions, "
+            "data quality and omitted costs can materially change results. It is not a forecast or investment recommendation."
+        ),
+    }

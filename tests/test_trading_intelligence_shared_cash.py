@@ -1,0 +1,141 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app.trading_intelligence_api import router as trading_intelligence_router
+from trading_intelligence.shared_cash_portfolio import run_shared_cash_portfolio_backtest
+
+isolated_app = FastAPI()
+isolated_app.include_router(trading_intelligence_router)
+client = TestClient(isolated_app)
+
+
+def bars(n=100, slope=0.8, start=None):
+    origin = start or datetime(2026, 1, 1, tzinfo=timezone.utc)
+    result, previous = [], 100.0
+    for index in range(n):
+        close = 100 + slope * index + 0.2 * ((index % 5) - 2)
+        opening = previous
+        result.append({
+            "open": opening, "high": max(opening, close) + 0.5,
+            "low": min(opening, close) - 0.5, "close": close,
+            "volume": 1000 + index,
+            "timestamp": (origin + timedelta(days=index)).isoformat(),
+        })
+        previous = close
+    return result
+
+
+def payload(**changes):
+    data = {
+        "timeframe": "1d", "source": "user_provided", "strategy": "momentum",
+        "initial_capital": 100000, "risk_percent": 2, "max_position_percent": 100,
+        "max_portfolio_exposure_percent": 10, "transaction_cost_bps": 10, "slippage_bps": 15,
+        "instruments": [
+            {"symbol": "ALPHA", "asset_class": "EQUITY", "bars": bars(slope=0.8)},
+            {"symbol": "BETA", "asset_class": "ETF", "bars": bars(slope=0.7)},
+        ],
+    }
+    data.update(changes)
+    return data
+
+
+def test_shared_cash_backtest_is_deterministic_and_uses_one_account():
+    request = payload()
+    result = run_shared_cash_portfolio_backtest(request)
+    assert result == run_shared_cash_portfolio_backtest(request)
+    assert result["status"] == "SHARED_CASH_PORTFOLIO_BACKTEST_RESEARCH"
+    assert result["allocation_method"] == "SHARED_CASH_LONG_ONLY"
+    assert result["initial_capital"] == 100000
+    assert result["ending_equity"] == result["cash_balance"]
+    assert result["metrics"]["net_pnl"] == pytest.approx(result["ending_equity"] - 100000, abs=0.01)
+    assert len(result["equity_curve"]) == 100
+    assert result["equity_curve"][0]["equity"] == 100000
+    assert all(trade["side"] == "LONG" for trade in result["trades"])
+
+
+def test_shared_cash_respects_pro_rata_exposure_and_cash_constraints():
+    result = run_shared_cash_portfolio_backtest(payload())
+    assert result["trades"]
+    # Entry-time cap is 10%; mark-to-market may drift between bars.
+    assert result["metrics"]["max_exposure_percent"] <= 10.6
+    assert all(point["cash_balance"] >= -0.01 for point in result["equity_curve"])
+    assert all(point["gross_exposure_percent"] <= 10.6 for point in result["equity_curve"])
+
+
+def test_simultaneous_entries_share_aggregate_stop_risk_budget():
+    result = run_shared_cash_portfolio_backtest(payload(max_portfolio_exposure_percent=100))
+    entries = {}
+    for trade in result["trades"]:
+        entries.setdefault(trade["entry_timestamp"], []).append(trade)
+    simultaneous = [group for group in entries.values() if len(group) > 1]
+    assert simultaneous
+    for group in simultaneous:
+        assert sum(trade["risk_budget"] for trade in group) <= 2000.01
+
+
+def test_short_signals_are_blocked_instead_of_using_unmodeled_margin():
+    result = run_shared_cash_portfolio_backtest(payload(instruments=[
+        {"symbol": "DOWN1", "asset_class": "EQUITY", "bars": bars(slope=-0.8)},
+        {"symbol": "DOWN2", "asset_class": "ETF", "bars": bars(slope=-0.7)},
+    ]))
+    assert result["metrics"]["blocked_short_signals"] > 0
+    assert result["trades"] == []
+    assert all(item["side"] == "SHORT" for item in result["blocked_entries"])
+
+
+def test_shared_cash_rejects_misaligned_timestamps_and_duplicate_symbols():
+    misaligned = bars()
+    misaligned[-1]["timestamp"] = (datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(days=101)).isoformat()
+    with pytest.raises(ValueError, match="identical chronological timestamps"):
+        run_shared_cash_portfolio_backtest(payload(instruments=[
+            {"symbol": "A", "asset_class": "EQUITY", "bars": bars()},
+            {"symbol": "B", "asset_class": "ETF", "bars": misaligned},
+        ]))
+    with pytest.raises(ValueError, match="unique"):
+        run_shared_cash_portfolio_backtest(payload(instruments=[
+            {"symbol": "same", "asset_class": "EQUITY", "bars": bars()},
+            {"symbol": "SAME", "asset_class": "ETF", "bars": bars()},
+        ]))
+
+
+def test_shared_cash_rejects_derivatives_and_invalid_exposure_limits():
+    with pytest.raises(ValueError, match="contract-specific"):
+        run_shared_cash_portfolio_backtest(payload(instruments=[
+            {"symbol": "A", "asset_class": "EQUITY", "bars": bars()},
+            {"symbol": "OPT", "asset_class": "OPTIONS", "bars": bars()},
+        ]))
+    with pytest.raises(ValueError, match="portfolio exposure"):
+        run_shared_cash_portfolio_backtest(payload(max_portfolio_exposure_percent=101))
+    with pytest.raises(ValueError, match="portfolio exposure"):
+        run_shared_cash_portfolio_backtest(payload(max_portfolio_exposure_percent=0))
+
+
+def test_shared_cash_reports_per_instrument_attribution_and_costs():
+    result = run_shared_cash_portfolio_backtest(payload())
+    assert len(result["per_instrument"]) == 2
+    assert sum(item["realized_net_pnl"] for item in result["per_instrument"]) == pytest.approx(
+        result["metrics"]["net_pnl"], abs=0.02
+    )
+    assert result["metrics"]["total_costs"] >= 0
+    assert result["metrics"]["equal_weight_buy_hold_return_percent"] is not None
+
+
+def test_shared_cash_api_and_strict_request_schema():
+    request = payload()
+    response = client.post("/api/v1/trading-intelligence/shared-cash-backtest", json=request)
+    assert response.status_code == 200, response.text
+    assert response.json()["allocation_method"] == "SHARED_CASH_LONG_ONLY"
+    assert response.json()["metrics"]["max_exposure_percent"] <= 10.6
+    request["provider_api_key"] = "must not be accepted"
+    assert client.post("/api/v1/trading-intelligence/shared-cash-backtest", json=request).status_code == 422
+
+
+def test_shared_cash_api_validates_portfolio_exposure_limit():
+    response = client.post(
+        "/api/v1/trading-intelligence/shared-cash-backtest",
+        json=payload(max_portfolio_exposure_percent=101),
+    )
+    assert response.status_code == 422

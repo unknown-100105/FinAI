@@ -8,6 +8,7 @@ from trading_intelligence.backtest import run_backtest
 from trading_intelligence.walk_forward import run_walk_forward
 from trading_intelligence.sensitivity import run_execution_sensitivity
 from trading_intelligence.portfolio_backtest import run_portfolio_backtest
+from trading_intelligence.shared_cash_portfolio import run_shared_cash_portfolio_backtest
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
 class Candle(BaseModel):
  model_config={"extra":"forbid"}
@@ -77,6 +78,9 @@ class PortfolioBacktestRequest(BaseModel):
  slippage_bps:FiniteFloat=Field(ge=0,le=5000)
  instruments:list[PortfolioBacktestInstrument]=Field(min_length=2,max_length=8)
 
+class SharedCashPortfolioBacktestRequest(PortfolioBacktestRequest):
+ max_portfolio_exposure_percent:FiniteFloat=Field(default=100,gt=0,le=100)
+
 @router.get("/status")
 def status():
  return {"status":"KEYLESS_ANALYSIS_READY","live_market_data":False,"broker_execution":False,"provider_configured":False,"data_required":"User-supplied or clearly labeled synthetic OHLCV candles","supported_asset_classes":["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"],"options_analysis":"NO_TRADE until contract metadata and analytics are implemented"}
@@ -104,4 +108,9 @@ def execution_sensitivity(payload:ExecutionSensitivityRequest):
 @router.post("/portfolio-backtest")
 def portfolio_backtest(payload:PortfolioBacktestRequest):
  try:return run_portfolio_backtest(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+
+@router.post("/shared-cash-backtest")
+def shared_cash_portfolio_backtest(payload:SharedCashPortfolioBacktestRequest):
+ try:return run_shared_cash_portfolio_backtest(payload.model_dump())
  except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None

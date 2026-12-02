@@ -59,3 +59,17 @@ Limitations: no walk-forward/holdout, portfolio-level exposure, borrow/funding, 
 - The React Trading Intelligence workspace includes a three-instrument synthetic demonstration, JSON import, configuration controls, aggregate equity curve, per-instrument results and recent trade attribution.
 
 **Important boundary:** this is an equal-sleeve portfolio aggregation, not a shared-cash engine. Sleeves do not transfer cash, rebalance, model cross-asset correlation or enforce sector/concentration limits. Short P/L is simulated without borrow, collateral, margin or liquidation. Futures/options remain excluded. The result is research-only and must not be interpreted as a validated multi-asset execution strategy.
+
+
+## Shared-cash multi-asset portfolio backtesting
+
+- Added \`POST /api/v1/trading-intelligence/shared-cash-backtest\`. The earlier \`portfolio-backtest\` endpoint remains available as an equal-fixed-sleeve baseline.
+- All instruments share one cash balance. Signals are formed at candle close and filled no earlier than the next candle open.
+- Existing open stop-distance risk is deducted from the aggregate portfolio risk budget; the remainder is split equally across simultaneous long candidates.
+- Candidate quantities are scaled pro-rata against available cash and aggregate gross-exposure capacity. \`max_position_percent\` is a per-symbol notional cap; the new \`max_portfolio_exposure_percent\` caps total gross long exposure.
+- The first shared-cash mode is intentionally long-only and unlevered. Short signals are blocked and counted rather than assuming borrow or margin. Results include cash, gross exposure, open stop risk, blocked entries and per-symbol realized attribution.
+- Positions are liquidated at the final close. Stop gaps can exceed the modeled risk budget. No margin, borrow, funding, taxes, corporate actions, dividends, liquidity or market-impact model is claimed.
+- The React Portfolio Backtesting workspace now uses the shared-cash endpoint and exposes the portfolio exposure cap. The equal-sleeve endpoint remains available for baseline comparison.
+- Core CI includes deterministic tests for shared cash, simultaneous-entry risk sharing, pro-rata exposure/cash constraints, short-signal rejection, strict schema, timestamp alignment and per-symbol attribution.
+
+**Interpretation boundary:** this is a deterministic long-only research simulator using supplied OHLCV. It is not a broker simulator, derivatives engine, margin model, or evidence of future performance. Correlation-aware allocation and sector/issuer concentration controls remain outstanding.
