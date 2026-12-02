@@ -52,6 +52,37 @@ export default function TradingScannerPanel() {
   const [result,setResult] = useState<TradingScannerResponse|null>(null);
   const [error,setError] = useState("");
   const [busy,setBusy] = useState(false);
+  const [paperLoading,setPaperLoading] = useState(false);
+  const [paperAccountStatus,setPaperAccountStatus] = useState("");
+
+  async function loadPaperAccountRisk() {
+    setError("");
+    setPaperLoading(true);
+    try {
+      const [portfolio,control] = await Promise.all([api.paperPortfolio(),api.paperControl()]);
+      const exposures:TradingScannerExposureInput[] = portfolio.positions.map(position => ({
+        symbol:position.symbol,
+        market_value:Number(position.market_value),
+        sector:position.sector ?? null,
+        issuer:position.issuer ?? null
+      }));
+      setEquity(portfolio.equity);
+      setExistingExposuresJson(JSON.stringify(exposures,null,2));
+      setMaxSectorExposure(control.concentration_limits.max_sector_exposure_percent);
+      setMaxIssuerExposure(control.concentration_limits.max_issuer_exposure_percent);
+      setCurrentDrawdown(control.drawdown_guard.current_drawdown_percent);
+      setMaxDrawdown(control.drawdown_guard.enabled ? control.drawdown_guard.max_drawdown_percent : "0");
+      setKillSwitch(!control.enabled || control.drawdown_guard.status==="TRIGGERED");
+      setPaperAccountStatus(
+        `Loaded ${exposures.length} open paper positions. Price source: ${portfolio.price_source}. ${control.drawdown_guard.valuation_note}`
+      );
+      setResult(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load the local paper-account risk state.");
+    } finally {
+      setPaperLoading(false);
+    }
+  }
 
   function loadSample() {
     setJson(JSON.stringify(demoUniverse(),null,2));
@@ -126,7 +157,8 @@ export default function TradingScannerPanel() {
       <textarea rows={4} value={existingExposuresJson} onChange={e=>{setExistingExposuresJson(e.target.value);setResult(null);}} placeholder={'[{"symbol":"HOLDING","market_value":15000,"sector":"Energy","issuer":"Example Ltd"}]'} spellCheck={false}/>
       <small>When a sector or issuer cap is below 100%, supply this array (use [] for an explicitly empty portfolio) and classify every holding and candidate. Missing exposure or labels fail closed.</small>
     </label>
-    <div className="tis-actions"><button type="button" onClick={loadSample}>Load synthetic universe</button><button type="button" onClick={runScan} disabled={busy}>{busy?"Scanning…":"Run multi-market scan"}</button></div>
+    <div className="tis-actions"><button type="button" onClick={loadSample}>Load synthetic universe</button><button type="button" onClick={loadPaperAccountRisk} disabled={paperLoading}>{paperLoading?"Loading paper account…":"Load paper-account risk"}</button><button type="button" onClick={runScan} disabled={busy}>{busy?"Scanning…":"Run multi-market scan"}</button></div>
+    {paperAccountStatus&&<p className="disclaimer-text">{paperAccountStatus} This snapshot is local paper-ledger data, not a live mark or broker position.</p>}
     {error&&<p className="error-text">{error}</p>}
     {result&&<>
       <div className="tis-summary">

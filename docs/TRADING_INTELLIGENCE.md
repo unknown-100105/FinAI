@@ -198,3 +198,8 @@ The multi-market scanner now accepts caller-supplied current gross exposures, ca
 - Core regression covers kill switch, threshold boundary, missing drawdown, missing holdings, incomplete classifications, candidate classification and concentration rejection.
 
 **Boundary:** This is a deterministic pre-trade research gate over user-supplied snapshots, not a broker-side kill switch, live portfolio integration, automatic liquidation, or guarantee that exposures remain within limits after prices move.
+
+
+### Scanner → local paper-account snapshot integration
+
+The scanner workspace now has a **Load paper-account risk** action. It reads the existing local paper portfolio and control endpoints, then fills account equity, open-position gross market values and their user-supplied sector/issuer labels, configured concentration caps, drawdown state and the kill-switch input. A paused paper account or triggered drawdown guard loads as a blocked scanner state. The user can still edit the snapshot before scanning. Paper marks remain simulated or user-supplied; this does not connect to a broker or a live portfolio.
