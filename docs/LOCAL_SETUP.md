@@ -591,8 +591,7 @@ conflict and user-entered round-trip costs can block with NO_TRADE.
 
 This is not a quote feed or broker. Scores are not calibrated probabilities, the
 movement proxy is not a forward expected return, and no orders are created.
-Options payoffs/Greeks, pairs and live arbitrage, event-driven feeds, and
-scalping execution remain unavailable or research-only. See
+Options analytics remain limited to the documented European model; live arbitrage, event-driven feeds and scalping execution remain unavailable or research-only. Pairs now have a separate OLS calibration/holdout diagnostic, but the strategy remains research-only and no formal cointegration test or paired backtest is provided. See
 [Trading Intelligence notes](TRADING_INTELLIGENCE.md).
 
 
@@ -607,11 +606,18 @@ conflict and user-entered round-trip costs can block with NO_TRADE.
 
 This is not a quote feed or broker. Scores are not calibrated probabilities, the
 movement proxy is not a forward expected return, and no orders are created.
-Options payoffs/Greeks, pairs and live arbitrage, event-driven feeds, and
-scalping execution remain unavailable or research-only. See
+Options analytics remain limited to the documented European model; live arbitrage, event-driven feeds and scalping execution remain unavailable or research-only. Pairs now have a separate OLS calibration/holdout diagnostic, but the strategy remains research-only and no formal cointegration test or paired backtest is provided. See
 [Trading Intelligence notes](TRADING_INTELLIGENCE.md).
 
 
+
+## Pairs research API
+
+The Trading Intelligence workspace includes a two-leg OLS residual diagnostic. The endpoint is:
+
+POST /api/v1/trading-intelligence/pairs/analyze
+
+Supply leg_a and leg_b, each with a symbol and 60–500 timezone-aware OHLCV candles sharing exactly the same timestamps, plus asset_class, timeframe, calibration_bars, entry_z, exit_z, transaction_cost_bps and slippage_bps. The default UI example is explicitly synthetic. Fees and slippage are per-leg round-trip basis points. The endpoint uses a fixed calibration/holdout split and returns NO_TRADE when its data, mean-reversion, hedge-ratio or cost gates fail. It does not prove cointegration, backtest paired orders, or execute trades.
 
 ## Persistent paper-account drawdown guard
 
