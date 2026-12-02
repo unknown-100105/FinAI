@@ -8,3 +8,5 @@ def test_new_finai_api_routes_are_registered():
     assert "/api/v1/market/analyst" in paths
     assert "/api/v1/crypto/arbitrage/scan-all" in paths
     assert "/api/v1/system/status" in paths
+    assert "/api/v1/trading-intelligence/alerts" in paths
+    assert "/api/v1/trading-intelligence/alerts/evaluate" in paths
