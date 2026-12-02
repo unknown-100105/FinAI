@@ -161,6 +161,7 @@ export default function PairsResearchPanel() {
       </div>
       <div className="pairs-metrics">
         <div><span>OLS hedge ratio β</span><strong>{fmt(result.calibration.hedge_ratio_beta, 5)}</strong></div>
+        <div><span>Calibration beta drift</span><strong>{fmt(result.calibration.beta_stability.relative_drift_percent, 1)}% · {result.calibration.beta_stability.status}</strong></div>
         <div><span>Current spread z-score</span><strong>{fmt(result.holdout.current_spread_zscore, 4)}</strong></div>
         <div><span>AR(1) half-life</span><strong>{fmt(result.calibration.half_life_bars, 2)} bars</strong></div>
         <div><span>Convergence proxy</span><strong>{fmt(result.cost_assumptions.convergence_proxy_bps_per_gross_pair_notional, 2)} bps</strong></div>
@@ -173,6 +174,8 @@ export default function PairsResearchPanel() {
         <p>Indicative notional hedge ratio B:A = {fmt(result.signal.notional_hedge_ratio_leg_b_to_leg_a, 5)}. Share ratio B:A = {fmt(result.signal.share_quantity_ratio_leg_b_to_leg_a, 5)}. No quantities or orders are generated.</p>
       </div>}
       <div className="pairs-holdout">
+        <strong>Calibration stability · split-window sensitivity, not a formal break test</strong>
+        <span>First-half β {fmt(result.calibration.beta_stability.first_window_beta, 5)} · second-half β {fmt(result.calibration.beta_stability.second_window_beta, 5)} · caution above {fmt(result.calibration.beta_stability.caution_threshold_percent, 0)}% drift; NO_TRADE above {fmt(result.calibration.beta_stability.no_trade_threshold_percent, 0)}%</span>
         <strong>Frozen holdout diagnostics</strong>
         <span>Calibration ended {new Date(result.calibration.end).toLocaleString()} · holdout ended {new Date(result.holdout.end).toLocaleString()}</span>
         <span>Mean holdout z-score {fmt(result.holdout.mean_spread_zscore, 4)} · holdout z-score σ {fmt(result.holdout.spread_zscore_standard_deviation, 4)}</span>
