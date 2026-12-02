@@ -857,7 +857,22 @@ def paper_place_order(payload: PaperOrderRequest) -> dict[str, Any]:
         raise HTTPException(status_code=423, detail=str(exc)) from exc
     except LedgerError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"status": "FILLED_SIMULATED", "order": order, "portfolio": get_paper_ledger().portfolio()}
+    if order.get("idempotency_replayed"):
+        alert_evaluation: dict[str, Any] = {"status": "SKIPPED_IDEMPOTENT_REPLAY", "evaluated_count": 0, "triggered_count": 0, "triggered": []}
+    else:
+        try:
+            from trading_intelligence.alerts import TradingAlertStore, TradingAlertError
+            alert_evaluation = TradingAlertStore(get_paper_ledger().db_path).evaluate_mark({
+                "symbol": order["symbol"], "price": order["price"],
+                "observed_at": order["created_at"], "source": "paper_fill",
+            })
+        except TradingAlertError as exc:
+            # The ledger fill is already committed; an alert conflict must not undo it.
+            alert_evaluation = {"status": "SKIPPED", "reason": "MARK_REJECTED", "message": str(exc)}
+        except Exception as exc:
+            # Alert storage is auxiliary and must never block a valid paper fill.
+            alert_evaluation = {"status": "UNAVAILABLE", "reason": type(exc).__name__}
+    return {"status": "FILLED_SIMULATED", "order": order, "portfolio": get_paper_ledger().portfolio(), "alert_evaluation": alert_evaluation}
 
 
 @app.post("/api/v1/paper-trading/reset")

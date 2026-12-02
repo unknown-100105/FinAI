@@ -239,17 +239,17 @@ def trading_alerts(limit:int=Query(default=100,ge=1,le=200)):
   "status":"READY",
   "alerts":store.list_alerts(limit),
   "events":store.list_events(limit),
-  "data_source":"USER_MARKS_ONLY",
+  "data_source":"USER_MARKS_AND_PAPER_FILLS",
   "live_market_data":False,
   "broker_execution":False,
-  "disclaimer":"Rules persist locally and are evaluated only against explicit timestamped marks submitted by the user. No quote polling, push delivery or order execution is provided."
+  "disclaimer":"Rules persist locally and are evaluated against explicit timestamped user/synthetic marks or a newly committed simulated paper fill for the same symbol. No quote polling, push delivery or broker execution is provided."
  }
 
 @router.post("/alerts")
 def create_trading_alert(payload:TradingAlertCreateRequest):
  try:
   entry=_trading_alert_store().create(payload.model_dump())
-  return {"status":"CREATED","alert":entry,"disclaimer":"The alert is stored locally. It will not evaluate until a user-supplied mark is submitted."}
+  return {"status":"CREATED","alert":entry,"disclaimer":"The alert is stored locally. It evaluates when you submit a timestamped mark or a new simulated paper fill is recorded for this symbol."}
  except TradingAlertError as exc:
   _alert_error(exc)
 

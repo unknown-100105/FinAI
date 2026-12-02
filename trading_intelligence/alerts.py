@@ -115,13 +115,31 @@ class TradingAlertStore:
                     threshold TEXT NOT NULL,
                     price TEXT NOT NULL,
                     observed_at TEXT NOT NULL,
-                    source TEXT NOT NULL CHECK (source IN ('user_provided', 'synthetic_demo')),
+                    source TEXT NOT NULL CHECK (source IN ('user_provided', 'synthetic_demo', 'paper_fill')),
                     trigger_reason TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS trading_alert_events_time
                     ON trading_alert_events(observed_at DESC, event_id DESC);
                 """
             )
+            # Migrate the original two-source CHECK without losing saved events.
+            event_schema = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='trading_alert_events'").fetchone()
+            if event_schema is not None and "paper_fill" not in (event_schema["sql"] or ""):
+                con.execute("ALTER TABLE trading_alert_events RENAME TO trading_alert_events_legacy")
+                con.execute("""CREATE TABLE trading_alert_events (
+                    event_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    alert_id INTEGER NOT NULL REFERENCES trading_alerts(alert_id),
+                    symbol TEXT NOT NULL, condition TEXT NOT NULL, threshold TEXT NOT NULL,
+                    price TEXT NOT NULL, observed_at TEXT NOT NULL,
+                    source TEXT NOT NULL CHECK (source IN ('user_provided', 'synthetic_demo', 'paper_fill')),
+                    trigger_reason TEXT NOT NULL
+                )""")
+                con.execute("""INSERT INTO trading_alert_events
+                    (event_id, alert_id, symbol, condition, threshold, price, observed_at, source, trigger_reason)
+                    SELECT event_id, alert_id, symbol, condition, threshold, price, observed_at, source, trigger_reason
+                    FROM trading_alert_events_legacy""")
+                con.execute("DROP TABLE trading_alert_events_legacy")
+                con.execute("CREATE INDEX IF NOT EXISTS trading_alert_events_time ON trading_alert_events(observed_at DESC, event_id DESC)")
 
     @staticmethod
     def _alert(row: sqlite3.Row) -> dict[str, Any]:
@@ -180,8 +198,8 @@ class TradingAlertStore:
         price = _price(payload.get("price"), "Mark price")
         observed_at = _timestamp(payload.get("observed_at"))
         source = payload.get("source")
-        if source not in {"user_provided", "synthetic_demo"}:
-            raise TradingAlertError("Source must be user_provided or synthetic_demo.")
+        if source not in {"user_provided", "synthetic_demo", "paper_fill"}:
+            raise TradingAlertError("Source must be user_provided, synthetic_demo or paper_fill.")
 
         triggered: list[dict[str, Any]] = []
         evaluated = 0
@@ -252,7 +270,11 @@ class TradingAlertStore:
             "evaluated_count": evaluated,
             "triggered_count": len(triggered),
             "triggered": triggered,
-            "disclaimer": "Only active rules for this symbol were evaluated. FinAI did not fetch a quote, send a push notification or place an order.",
+            "disclaimer": (
+                "A PAPER_FILL mark comes only from a newly committed local simulated order. Other marks are explicitly user-provided or synthetic. FinAI did not fetch a quote, send a push notification or place a broker order."
+                if source == "paper_fill"
+                else "Only active rules for this symbol were evaluated. FinAI did not fetch a quote, send a push notification or place an order."
+            ),
         }
 
     def rearm(self, alert_id: int) -> dict[str, Any]:
