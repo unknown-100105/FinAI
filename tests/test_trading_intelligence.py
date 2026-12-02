@@ -114,6 +114,8 @@ def test_market_strategy_catalog_covers_supported_and_deferred_domains():
 
     for style in styles.values():
         assert set(style["strategy_ids"]).issubset(strategies)
+    for strategy in strategies.values():
+        assert set(strategy["styles"]).issubset(styles)
 
     assert "Undefined" in catalog["unresolved_terms"]["EPO"]
     assert catalog["execution_policy"]["live_brokerage_enabled"] is False
