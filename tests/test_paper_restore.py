@@ -19,7 +19,7 @@ def test_v2_restore_preserves_idempotency_and_legacy_v1_remains_supported(tmp_pa
     source = PaperTradingLedger(tmp_path / "idempotent-source.db", starting_cash=1000)
     first = source.place_order("ABC", "BUY", 2, 10, client_order_id="restore-key-01")
     snapshot = source.export_snapshot()
-    assert snapshot["schema_version"] == 2
+    assert snapshot["schema_version"] == 3
     target = PaperTradingLedger(tmp_path / "idempotent-target.db", starting_cash=2000)
     target.restore_snapshot(snapshot)
     before = target.portfolio()
@@ -158,3 +158,50 @@ def test_restore_rejects_positions_not_derived_from_order_history(tmp_path):
     snapshot["account"]["total_unrealized_pl"] = "74.70"
     with pytest.raises(BackupValidationError, match="Position"):
         validate_backup(snapshot)
+
+
+
+def test_v3_backup_round_trip_preserves_instrument_metadata_and_caps(tmp_path):
+    source = PaperTradingLedger(tmp_path / "metadata-source.db", starting_cash=10000)
+    source.configure_concentration_limits(55, 30)
+    source.place_order("ABC", "BUY", 2, 100, sector="Technology", issuer="ABC Holdings")
+    snapshot = source.export_snapshot()
+    assert snapshot["schema_version"] == 3
+    assert snapshot["instrument_metadata"] == [
+        {"symbol": "ABC", "sector": "Technology", "issuer": "ABC Holdings"}
+    ]
+    target = PaperTradingLedger(tmp_path / "metadata-target.db", starting_cash=20000)
+    target.restore_snapshot(snapshot)
+    position = target.portfolio()["positions"][0]
+    assert position["sector"] == "Technology"
+    assert position["issuer"] == "ABC Holdings"
+    limits = target.control_status()["concentration_limits"]
+    assert limits["max_sector_exposure_percent"] == "55.00"
+    assert limits["max_issuer_exposure_percent"] == "30.00"
+
+
+def test_v3_backup_rejects_blank_or_untraded_classification_metadata(tmp_path):
+    source = PaperTradingLedger(tmp_path / "bad-metadata-source.db", starting_cash=10000)
+    source.place_order("ABC", "BUY", 1, 100, sector="Technology")
+    snapshot = source.export_snapshot()
+    snapshot["instrument_metadata"][0]["sector"] = " "
+    with pytest.raises(BackupValidationError, match="normalized printable text"):
+        validate_backup(snapshot)
+    snapshot = source.export_snapshot()
+    snapshot["instrument_metadata"].append({"symbol": "ZZZ", "sector": "Technology", "issuer": None})
+    with pytest.raises(BackupValidationError, match="absent from order history"):
+        validate_backup(snapshot)
+
+
+def test_legacy_v2_backup_remains_importable_without_concentration_metadata(tmp_path):
+    source = PaperTradingLedger(tmp_path / "legacy-v2-source.db", starting_cash=10000)
+    source.place_order("ABC", "BUY", 1, 100, client_order_id="legacy-v2-order")
+    snapshot = source.export_snapshot()
+    snapshot["schema_version"] = 2
+    snapshot.pop("instrument_metadata")
+    snapshot.pop("concentration_limits")
+    target = PaperTradingLedger(tmp_path / "legacy-v2-target.db", starting_cash=20000)
+    restored = target.restore_snapshot(snapshot)
+    assert restored["status"] == "RESTORED"
+    assert target.portfolio()["positions"][0]["symbol"] == "ABC"
+    assert target.control_status()["concentration_limits"]["max_sector_exposure_percent"] == "100.00"
