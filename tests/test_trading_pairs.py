@@ -119,6 +119,18 @@ def test_pairs_require_exact_timestamp_alignment():
         analyze_pairs(payload)
 
 
+def test_pairs_irregular_intervals_abstain():
+    now = datetime.now(timezone.utc)
+    payload = pair_payload(now=now)
+    for leg in (payload["leg_a"], payload["leg_b"]):
+        for row in leg["bars"][50:]:
+            row["timestamp"] = (datetime.fromisoformat(row["timestamp"]) + timedelta(days=4)).isoformat()
+    result = analyze_pairs(payload, now=now + timedelta(days=4))
+    assert result["data_quality"]["time_gap_count"] >= 1
+    assert result["recommendation"] == "NO_TRADE"
+    assert "IRREGULAR_TIME_INTERVALS" in result["no_trade_reasons"]
+
+
 def test_pairs_reject_naive_timestamps_and_non_chronological_data():
     payload = pair_payload()
     payload["leg_a"]["bars"][0]["timestamp"] = "2026-01-01T00:00:00"
