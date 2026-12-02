@@ -73,6 +73,13 @@ def test_portfolio_backtest_uses_equal_fixed_capital_sleeves():
     assert sum(item["allocation_percent"] for item in result["per_instrument"]) == pytest.approx(100.0)
 
 
+
+def test_portfolio_backtest_normalizes_initial_capital_to_cents():
+    result = run_portfolio_backtest(payload(initial_capital=100000.001))
+    assert result["initial_capital"] == 100000.0
+    assert sum(item["allocated_capital"] for item in result["per_instrument"]) == 100000.0
+
+
 def test_portfolio_backtest_rejects_timestamp_misalignment():
     misaligned = bars()
     misaligned[-1]["timestamp"] = (datetime(2026, 1, 1, tzinfo=timezone.utc) + timedelta(days=81)).isoformat()
