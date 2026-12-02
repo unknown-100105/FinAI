@@ -220,3 +220,15 @@ Boundaries:
 - Attribution follows the ledger's average-cost realized P/L and user-selected order grouping. If multiple strategies are traded in the same symbol concurrently, manual grouping can misattribute results.
 - The journal backup is separate from the paper-account backup. Both should be exported for a complete local handoff.
 - Metrics are descriptive, not calibrated strategy edge, tax-lot accounting or broker reconciliation.
+
+
+### Journal CI evidence (implementation head 3da9444)
+
+The journal/API/UI implementation was verified on code head \`3da9444d88c0acff92dcdaf81e87e2e6dceba6df\`:
+- Core Validation: [run 46882742558](https://github.com/unknown-100105/FinAI/actions/runs/46882742558) — backend 465 passed, hybrid RAG 40 passed, frontend production build passed, Windows launcher parse passed.
+- Full Python Regression: [run 46882742639](https://github.com/unknown-100105/FinAI/actions/runs/46882742639) — 686 passed, 3 warnings in 11.97 s.
+- Research Schema / STAIR: [run 46882742379](https://github.com/unknown-100105/FinAI/actions/runs/46882742379) passed.
+- Concept Bottleneck: [run 46882742365](https://github.com/unknown-100105/FinAI/actions/runs/46882742365) passed.
+- Knowledge Substrate: [run 46882742630](https://github.com/unknown-100105/FinAI/actions/runs/46882742630) passed.
+
+The next commit only refreshes this documentation evidence; it does not alter journal/runtime code.

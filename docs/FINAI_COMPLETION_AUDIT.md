@@ -230,7 +230,7 @@ No production-readiness claim is made. The PR remains draft and unmerged; main r
 
 ## Dec 2 addendum — Paper-trade journal and attribution
 
-**Implemented / tested / integrated (pending exact-head CI):**
+**Implemented / tested / integrated / CI-verified on code head `3da9444d88c0acff92dcdaf81e87e2e6dceba6df`:**
 - Persistent SQLite journal for paper fills, with immutable linked-order snapshots.
 - Strategy/setup/thesis/entry and exit reason/emotional state/lesson/rating/tags fields.
 - Open-to-partially-closed-to-closed review lifecycle by attaching later SELL fills.
@@ -239,3 +239,12 @@ No production-readiness claim is made. The PR remains draft and unmerged; main r
 - Separate journal export endpoint; paper-account export remains a separate file.
 
 **Outstanding boundaries:** only local paper fills; manual order grouping can misattribute multiple strategies in the same symbol; average-cost accounting is not tax-lot accounting; no broker sync, live prices or predictive performance validation.
+
+
+### Exact implementation CI evidence — code head 3da9444
+
+- [Core Validation](https://github.com/unknown-100105/FinAI/actions/runs/46882742558): backend/keyless 465 passed; hybrid RAG 40 passed; TypeScript/Vite build passed; Windows launcher parse passed.
+- [Full Python Regression](https://github.com/unknown-100105/FinAI/actions/runs/46882742639): 686 passed, 3 warnings in 11.97 s.
+- [Research Schema / STAIR](https://github.com/unknown-100105/FinAI/actions/runs/46882742379), [Concept Bottleneck](https://github.com/unknown-100105/FinAI/actions/runs/46882742365), and [Knowledge Substrate](https://github.com/unknown-100105/FinAI/actions/runs/46882742630): all passed.
+
+The subsequent documentation-evidence commit is documentation-only; the verified implementation commit remains the direct parent.
