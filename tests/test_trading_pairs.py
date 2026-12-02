@@ -482,7 +482,7 @@ def test_hac_wald_unavailable_fails_closed(monkeypatch):
     import builtins
     original_import = builtins.__import__
     def fail_statsmodels_api(name, *args, **kwargs):
-        if name == "statsmodels.api":
+        if name == "statsmodels.regression.linear_model":
             raise ImportError("simulated optional import failure")
         return original_import(name, *args, **kwargs)
     monkeypatch.setattr(builtins, "__import__", fail_statsmodels_api)
@@ -498,7 +498,7 @@ def test_hac_wald_unavailable_blocks_paired_backtest(monkeypatch):
     import builtins
     original_import = builtins.__import__
     def fail_statsmodels_api(name, *args, **kwargs):
-        if name == "statsmodels.api":
+        if name == "statsmodels.regression.linear_model":
             raise ImportError("simulated optional import failure")
         return original_import(name, *args, **kwargs)
     monkeypatch.setattr(builtins, "__import__", fail_statsmodels_api)

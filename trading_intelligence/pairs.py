@@ -164,7 +164,7 @@ def _fixed_split_hac_wald_test(y: Sequence[float], x: Sequence[float]) -> dict[s
         "covariance": "NEWEY_WEST_HAC",
         "null_hypothesis": "INTERCEPT_AND_SLOPE_EQUAL_ACROSS_FIXED_CALIBRATION_HALVES",
         "lag_selection": "floor(4*(n/100)^(2/9)), bounded to 1..n//4",
-        "implementation": "statsmodels.OLS.wald_test",
+        "implementation": "statsmodels.regression.linear_model.OLS.wald_test",
         "package_version": None,
     }
     if len(y) != sample_bars or sample_bars < MIN_CALIBRATION_BARS:
@@ -172,7 +172,7 @@ def _fixed_split_hac_wald_test(y: Sequence[float], x: Sequence[float]) -> dict[s
         return result
     try:
         import statsmodels
-        import statsmodels.api as sm
+        from statsmodels.regression.linear_model import OLS
     except Exception as exc:
         result.update({"status": "UNAVAILABLE", "error_type": type(exc).__name__})
         return result
@@ -189,7 +189,7 @@ def _fixed_split_hac_wald_test(y: Sequence[float], x: Sequence[float]) -> dict[s
             sample_bars // 4,
             max(1, int(4.0 * (sample_bars / 100.0) ** (2.0 / 9.0))),
         )
-        fitted = sm.OLS(list(y), design).fit(
+        fitted = OLS(list(y), design).fit(
             cov_type="HAC",
             cov_kwds={"maxlags": maxlags},
         )
