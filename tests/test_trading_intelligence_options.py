@@ -185,3 +185,45 @@ def test_api_rejects_out_of_range_per_leg_expiry(expiry):
 def test_unknown_fields_are_rejected():
     payload=base();payload["unexpected"]=True
     assert client.post("/api/v1/trading-intelligence/options/analyze",json=payload).status_code==422
+
+
+def test_long_call_payoff_is_monotone_over_terminal_spot_grid():
+    result=analyze_options_strategy(base())
+    pnl=[point["profit_loss"] for point in result["expiry_payoff_curve"]]
+    assert all(right>=left for left,right in zip(pnl,pnl[1:]))
+
+
+def test_long_put_payoff_is_nonincreasing_over_terminal_spot_grid():
+    payload=base(legs=[{"instrument_type":"OPTION","side":"LONG","quantity":1,"multiplier":1,
+        "option_type":"PUT","strike":100,"implied_volatility_percent":20}])
+    result=analyze_options_strategy(payload)
+    pnl=[point["profit_loss"] for point in result["expiry_payoff_curve"]]
+    assert all(right<=left for left,right in zip(pnl,pnl[1:]))
+
+
+def test_contract_multiplier_scales_payoff_and_greeks_linearly():
+    one=analyze_options_strategy(base())
+    two=analyze_options_strategy(base(legs=[{"instrument_type":"OPTION","side":"LONG","quantity":1,"multiplier":2,
+        "option_type":"CALL","strike":100,"implied_volatility_percent":20}]))
+    assert two["aggregate_greeks"]["delta"]==pytest.approx(2*one["aggregate_greeks"]["delta"])
+    assert two["aggregate_greeks"]["gamma"]==pytest.approx(2*one["aggregate_greeks"]["gamma"])
+    assert two["expiry_payoff_curve"][80]["profit_loss"]==pytest.approx(2*one["expiry_payoff_curve"][80]["profit_loss"])
+
+
+def test_fees_reduce_long_option_payoff_by_quantity_times_multiplier():
+    free=analyze_options_strategy(base())
+    charged=analyze_options_strategy(base(fee_per_unit=2))
+    assert charged["estimated_fees"]==2
+    assert charged["expiry_payoff_curve"][80]["profit_loss"]==pytest.approx(
+        free["expiry_payoff_curve"][80]["profit_loss"]-2
+    )
+
+
+def test_unbounded_short_call_is_explicitly_not_given_global_loss_claim():
+    payload=base(legs=[{"instrument_type":"OPTION","side":"SHORT","quantity":1,"multiplier":1,
+        "option_type":"CALL","strike":100,"implied_volatility_percent":20}])
+    result=analyze_options_strategy(payload)
+    assert result["strategy_classification"]=="short_call"
+    warning=result["display_range_summary"]["warning"].lower()
+    assert "not global" in warning
+    assert "margin requirements" in warning
