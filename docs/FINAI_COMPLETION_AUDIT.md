@@ -197,13 +197,32 @@ Added a keyless batch scanner at POST /api/v1/trading-intelligence/scan and inte
 - Implemented: bounded 2–10 instrument universe; individual OHLC quality/freshness checks; optional higher-timeframe direction confirmation; deterministic cross-sectional ranking; positive-correlation concentration gate on aligned caller-supplied returns; shared risk and notional allocation; explicit NO_TRADE and portfolio-block reasons.
 - Tests: scanner API contract, higher-timeframe conflict and timeframe ordering, duplicate symbols, correlation rejection, active-position limits, shared risk/notional budget, stale data, strict schema and provider/live-execution disclaimers.
 - Integrated: Trading Intelligence navigation panel, typed frontend client, synthetic demo universe and user-supplied JSON workflow.
-- Not implemented: live/event/news feeds, current holdings/exposure ingestion into this scanner, calibrated ranking/confidence, covariance optimization, sector/issuer scanner caps, broker execution, taxes, borrow, market impact and live order-book/latency simulation.
+- Not implemented: live/event/news feeds, calibrated ranking/confidence, covariance optimization, broker execution, taxes, borrow, market impact and live order-book/latency simulation. Sector/issuer scanner caps and local paper-account snapshot loading were added in the follow-up below.
 - Correlation is only computed for at least 20 aligned return observations. Unavailable pairs are marked NOT_COMPARABLE; no values are inferred. Scores are heuristic, not probabilities or expected returns.
 
-The scanner does not replace the shared-cash portfolio backtest or persistent paper-account risk controls. It does not create orders. Exact-head verification for code commit 41e826dbf63f6aebd59be49b0f70428838a962d7:
+The scanner does not replace the shared-cash portfolio backtest or mutate the persistent paper ledger. It can now load the local paper-account risk snapshot; it does not create orders. Exact-head verification for code commit 41e826dbf63f6aebd59be49b0f70428838a962d7:
 - [Core Validation](https://github.com/unknown-100105/FinAI/actions/runs/46864312942): passed — backend **449 passed, 2 warnings**; RAG contract suite, TypeScript check, Vite production build and Windows launcher parse passed.
 - [Full Python Regression](https://github.com/unknown-100105/FinAI/actions/runs/46864312787): **670 passed, 3 warnings in 11.55 s**.
 - [Research Schema](https://github.com/unknown-100105/FinAI/actions/runs/46864326093), [Concept Bottleneck](https://github.com/unknown-100105/FinAI/actions/runs/46864326129), and [Knowledge Substrate](https://github.com/unknown-100105/FinAI/actions/runs/46864326274): passed.
 - The additional PR-triggered Core Validation at [this run](https://github.com/unknown-100105/FinAI/actions/runs/46864326165) also passed.
 
 The full-suite warnings are existing dependency/compatibility warnings; passing CI validates software contracts and builds, not profitability, live feeds, broker safeguards or Windows runtime behavior.
+
+
+## Dec 2 addendum — Scanner portfolio risk and paper-account integration
+
+Implementation head: `a224d0c63e92cbcc46900aa177dd49dfbe2c91c7` (risk engine/API/tests in `8e73ca0d11cdf9c64d52fe09e4d97e0d4e20460a`; paper snapshot UI integration in the head above).
+
+- **Implemented:** caller-supplied current gross exposure snapshots, sector/issuer exposure caps applied to existing plus proposed notional, explicit portfolio kill switch and maximum-drawdown gate. Unknown current exposure, incomplete existing classifications or missing candidate classifications fail closed when the corresponding cap is active.
+- **Integrated:** the React scanner's Load paper-account risk action reads the existing paper portfolio/control APIs and pre-fills equity, open positions, labels, concentration limits, drawdown and paused/triggered state. The snapshot remains editable and its paper/simulated price source is displayed.
+- **Tested:** regression covers global kill switch, drawdown threshold and missing drawdown state, sector and issuer cap rejection, unknown existing holdings, incomplete labels and missing candidate classification. Existing paper-ledger APIs remain the source of local paper-account state.
+- **Verified:** exact-head [Core Validation](https://github.com/unknown-100105/FinAI/actions/runs/46872712169) passed — backend/keyless **455 passed, 2 warnings**, hybrid RAG **40 passed**, TypeScript/Vite production build and Windows launcher parse passed. Exact-head [Full Python Regression](https://github.com/unknown-100105/FinAI/actions/runs/46872712086) passed — **676 passed, 3 warnings in 7.33 s**. [Research Schema](https://github.com/unknown-100105/FinAI/actions/runs/46872720887), [Concept Bottleneck](https://github.com/unknown-100105/FinAI/actions/runs/46872720811), and [Knowledge Substrate](https://github.com/unknown-100105/FinAI/actions/runs/46872720798) passed.
+- **Outstanding:** this snapshot uses simulated fills and/or user-supplied marks, not live prices. It is not an exchange/broker position sync or broker-side kill switch; no automatic liquidation is attempted. Event/news feeds, calibrated signal confidence, covariance optimization, real-time market data and brokerage execution remain external/deferred.
+
+| Feature | Implemented | Tested | Integrated | Verified | External limitation |
+|---|---|---|---|---|---|
+| Scanner sector/issuer concentration gate | Yes | Yes | Scanner API/UI | Exact-head CI passed | User labels and gross values must be accurate |
+| Scanner drawdown/kill-switch gate | Yes | Yes | Scanner API/UI | Exact-head CI passed | Caller or local paper snapshot; not broker-side enforcement |
+| Local paper-account snapshot loader | Yes | API/build contracts | Trading Scanner workspace | Exact-head frontend/core CI passed | Paper/simulated marks only; no live brokerage sync |
+
+No production-readiness claim is made. The PR remains draft and unmerged; main remains unchanged.
