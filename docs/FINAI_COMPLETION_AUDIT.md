@@ -174,3 +174,17 @@ Exact-head GitHub Actions evidence:
 The first core run on the preceding commit caught one stale registry test that still expected calendar/diagonal to be deferred. The implementation and registry were retained; the contract assertion was corrected to `implemented_limited`, then all five workflows passed on the exact head above.
 
 Remaining options boundaries: no American early exercise/assignment, calibrated IV surface or skew dynamics, path simulation, dynamic hedging, margin, exchange lot validation, taxes, liquidity/market impact or settlement model. The nearest-expiry curve is a conditional model scenario, not a full strategy valuation or evidence of profitability. No live quotes or broker execution are connected.
+
+
+## Dec 2 addendum — Responsive Trading Intelligence build cleanup
+
+Implementation head: `1f2915f2136c01c344ba0439fa7d565819b9f16b`.
+
+The frontend build had emitted an esbuild CSS syntax warning from an unmatched parenthesis in the Trading Intelligence tablet breakpoint. Fixed the `.ti-form-grid` `repeat(2,minmax(0,1fr))` declaration. The exact-head frontend build now completes without the prior CSS syntax warning.
+
+Exact-head verification:
+- [Core Validation](https://github.com/unknown-100105/FinAI/actions/runs/46853133645): passed — backend **443 passed, 2 warnings**; RAG **40 passed**; TypeScript check and Vite production build passed without CSS syntax warnings; Windows launcher parse passed.
+- [Full Python Regression](https://github.com/unknown-100105/FinAI/actions/runs/46853133687): **664 passed, 3 warnings in 8.02 s**.
+- [Research Schema](https://github.com/unknown-100105/FinAI/actions/runs/46853133654), [Concept Bottleneck](https://github.com/unknown-100105/FinAI/actions/runs/46853133665), and [Knowledge Substrate](https://github.com/unknown-100105/FinAI/actions/runs/46853133738): passed.
+
+The two backend warnings are the existing Starlette anyio alias deprecation and pytest collection warning; full regression also reports the existing PEFT/Transformers compatibility warning. No Windows runtime or external-provider verification is implied.
