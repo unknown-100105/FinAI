@@ -6,6 +6,7 @@ A rule is evaluated only when a caller explicitly submits a timestamped mark.
 from __future__ import annotations
 
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -84,7 +85,7 @@ class TradingAlertStore:
         return con
 
     def _initialize(self) -> None:
-        with self._connect() as con:
+        with closing(self._connect()) as con, con:
             con.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS trading_alerts (
