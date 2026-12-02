@@ -70,6 +70,29 @@ class PaperTradingLedger:
             raise LedgerError(f"{label} must be at least 0.01.")
         return rounded if rounded > 0 else None
 
+    @staticmethod
+    def _normalize_percent_limit(value: Any, label: str) -> Decimal:
+        raw = _decimal(value, label)
+        if raw < 0 or raw > 100:
+            raise LedgerError(f"{label} must be between 0 and 100 percent.")
+        rounded = _money(raw)
+        if raw > 0 and rounded == 0:
+            raise LedgerError(f"{label} must be at least 0.01 percent.")
+        return rounded
+
+    @staticmethod
+    def _normalize_classification_label(value: Any, label: str) -> str | None:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise LedgerError(f"{label} must be text.")
+        cleaned = " ".join(value.split())
+        if not cleaned:
+            return None
+        if len(cleaned) > 80 or any(ord(ch) < 32 for ch in cleaned):
+            raise LedgerError(f"{label} must be at most 80 printable characters.")
+        return cleaned
+
     def _connect(self) -> sqlite3.Connection:
         con = sqlite3.connect(str(self.db_path), timeout=10)
         con.row_factory = sqlite3.Row
@@ -122,6 +145,19 @@ class PaperTradingLedger:
                     last_marked_at TEXT,
                     last_mark_source TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS paper_instrument_metadata (
+                    symbol TEXT PRIMARY KEY,
+                    sector TEXT,
+                    issuer TEXT,
+                    classification_source TEXT NOT NULL DEFAULT 'USER_SUPPLIED',
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS paper_concentration_limits (
+                    limit_id INTEGER PRIMARY KEY CHECK (limit_id = 1),
+                    max_sector_exposure_percent TEXT NOT NULL,
+                    max_issuer_exposure_percent TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
             """)
             order_columns = {row["name"] for row in con.execute("PRAGMA table_info(paper_orders)")}
             for column, definition in (("client_order_id", "TEXT"), ("request_hash", "TEXT"), ("fee_rate", "TEXT"), ("cash_balance_after", "TEXT")):
@@ -150,6 +186,12 @@ class PaperTradingLedger:
                     triggered_at, last_marked_at, last_mark_source)
                    VALUES (1, '0', ?, ?, '0.00', NULL, NULL, 'INITIAL')""",
                 (str(self.starting_cash), str(self.starting_cash)),
+            )
+            con.execute(
+                """INSERT OR IGNORE INTO paper_concentration_limits
+                   (limit_id, max_sector_exposure_percent, max_issuer_exposure_percent, updated_at)
+                   VALUES (1, '100.00', '100.00', ?)""",
+                (datetime.now(timezone.utc).isoformat(),),
             )
 
     def _update_drawdown_state(
@@ -212,6 +254,249 @@ class PaperTradingLedger:
             "last_mark_source": last_mark_source,
         }
 
+    def concentration_status(self) -> dict[str, Any]:
+        """Return persisted sector/issuer caps and current marked exposure coverage."""
+        con = self._connect()
+        try:
+            limits = con.execute(
+                "SELECT max_sector_exposure_percent, max_issuer_exposure_percent FROM paper_concentration_limits WHERE limit_id=1"
+            ).fetchone()
+            account = con.execute("SELECT cash_balance FROM paper_account WHERE account_id=1").fetchone()
+            rows = con.execute(
+                """SELECT p.symbol, p.quantity, p.last_simulated_price, m.sector, m.issuer
+                   FROM paper_positions p
+                   LEFT JOIN paper_instrument_metadata m ON m.symbol=p.symbol
+                   WHERE CAST(p.quantity AS REAL)>0 ORDER BY p.symbol"""
+            ).fetchall()
+        finally:
+            con.close()
+        if limits is None or account is None:
+            raise LedgerError("Paper concentration controls are not initialized.")
+        sector_cap = _money(Decimal(limits["max_sector_exposure_percent"]))
+        issuer_cap = _money(Decimal(limits["max_issuer_exposure_percent"]))
+        sector_active = Decimal("0") < sector_cap < Decimal("100")
+        issuer_active = Decimal("0") < issuer_cap < Decimal("100")
+        cash = _money(Decimal(account["cash_balance"]))
+        market_value = Decimal("0.00")
+        sectors: dict[str, Decimal] = {}
+        issuers: dict[str, Decimal] = {}
+        unclassified_sector = 0
+        unclassified_issuer = 0
+        for row in rows:
+            value = _money(Decimal(row["quantity"]) * Decimal(row["last_simulated_price"]))
+            market_value += value
+            if row["sector"]:
+                sectors[row["sector"]] = sectors.get(row["sector"], Decimal("0.00")) + value
+            else:
+                unclassified_sector += 1
+            if row["issuer"]:
+                issuers[row["issuer"]] = issuers.get(row["issuer"], Decimal("0.00")) + value
+            else:
+                unclassified_issuer += 1
+        equity = _money(cash + market_value)
+        sector_percentages = {
+            key: _money(value / equity * Decimal("100")) if equity > 0 else Decimal("0.00")
+            for key, value in sorted(sectors.items())
+        }
+        issuer_percentages = {
+            key: _money(value / equity * Decimal("100")) if equity > 0 else Decimal("0.00")
+            for key, value in sorted(issuers.items())
+        }
+        breaches = []
+        if sector_active:
+            breaches.extend(
+                {"dimension": "SECTOR", "label": key, "exposure_percent": str(value), "limit_percent": str(sector_cap)}
+                for key, value in sector_percentages.items() if value > sector_cap
+            )
+        if issuer_active:
+            breaches.extend(
+                {"dimension": "ISSUER", "label": key, "exposure_percent": str(value), "limit_percent": str(issuer_cap)}
+                for key, value in issuer_percentages.items() if value > issuer_cap
+            )
+        return {
+            "max_sector_exposure_percent": str(sector_cap),
+            "max_issuer_exposure_percent": str(issuer_cap),
+            "sector_limit_enabled": sector_active,
+            "issuer_limit_enabled": issuer_active,
+            "open_positions": len(rows),
+            "classified_sector_positions": len(rows) - unclassified_sector,
+            "classified_issuer_positions": len(rows) - unclassified_issuer,
+            "unclassified_sector_positions": unclassified_sector,
+            "unclassified_issuer_positions": unclassified_issuer,
+            "classification_required_for_new_buys": sector_active or issuer_active,
+            "current_sector_exposure_percent": {key: str(value) for key, value in sector_percentages.items()},
+            "current_issuer_exposure_percent": {key: str(value) for key, value in issuer_percentages.items()},
+            "max_observed_sector_exposure_percent": str(max(sector_percentages.values(), default=Decimal("0.00"))),
+            "max_observed_issuer_exposure_percent": str(max(issuer_percentages.values(), default=Decimal("0.00"))),
+            "existing_breaches": breaches,
+            "currency": "INR",
+            "classification_source": "USER_SUPPLIED",
+            "valuation_note": "Exposure uses the ledger's last simulated fill or user-supplied mark; classifications are manually supplied and not externally verified.",
+        }
+
+    def configure_concentration_limits(
+        self, max_sector_exposure_percent: Any, max_issuer_exposure_percent: Any
+    ) -> dict[str, Any]:
+        """Persist 0–100% caps; zero disables a dimension and 100 is effectively uncapped."""
+        sector_cap = self._normalize_percent_limit(max_sector_exposure_percent, "Maximum sector exposure")
+        issuer_cap = self._normalize_percent_limit(max_issuer_exposure_percent, "Maximum issuer exposure")
+        now = datetime.now(timezone.utc).isoformat()
+        con = self._connect()
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            con.execute(
+                """UPDATE paper_concentration_limits
+                   SET max_sector_exposure_percent=?, max_issuer_exposure_percent=?, updated_at=?
+                   WHERE limit_id=1""",
+                (str(sector_cap), str(issuer_cap), now),
+            )
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
+        return self.control_status()
+
+    def set_instrument_metadata(self, symbol: str, *, sector: Any = None, issuer: Any = None) -> dict[str, Any]:
+        """Attach user-supplied sector/issuer labels to a previously traded symbol."""
+        normalized_symbol = str(symbol).strip().upper()
+        if not normalized_symbol or len(normalized_symbol) > 16 or any(
+            not (ch.isalnum() or ch in ".-_") for ch in normalized_symbol
+        ):
+            raise LedgerError("Symbol must be 1–16 letters, digits, dots, hyphens or underscores.")
+        clean_sector = self._normalize_classification_label(sector, "Sector")
+        clean_issuer = self._normalize_classification_label(issuer, "Issuer")
+        if clean_sector is None and clean_issuer is None:
+            raise LedgerError("Provide a sector, an issuer, or both.")
+        now = datetime.now(timezone.utc).isoformat()
+        con = self._connect()
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            known = con.execute("SELECT 1 FROM paper_orders WHERE symbol=? LIMIT 1", (normalized_symbol,)).fetchone()
+            if known is None:
+                raise LedgerError("Place a paper order for this symbol before adding its classification.")
+            existing = con.execute(
+                "SELECT sector, issuer FROM paper_instrument_metadata WHERE symbol=?", (normalized_symbol,)
+            ).fetchone()
+            position = con.execute(
+                "SELECT quantity FROM paper_positions WHERE symbol=?", (normalized_symbol,)
+            ).fetchone()
+            is_open = position is not None and Decimal(position["quantity"]) > 0
+            if is_open and existing is not None:
+                if clean_sector is not None and existing["sector"] is not None and clean_sector != existing["sector"]:
+                    raise LedgerError("Cannot change an open position's sector classification; close it first.")
+                if clean_issuer is not None and existing["issuer"] is not None and clean_issuer != existing["issuer"]:
+                    raise LedgerError("Cannot change an open position's issuer classification; close it first.")
+            con.execute(
+                """INSERT INTO paper_instrument_metadata(symbol, sector, issuer, classification_source, updated_at)
+                   VALUES(?, ?, ?, 'USER_SUPPLIED', ?)
+                   ON CONFLICT(symbol) DO UPDATE SET
+                     sector=COALESCE(excluded.sector, paper_instrument_metadata.sector),
+                     issuer=COALESCE(excluded.issuer, paper_instrument_metadata.issuer),
+                     classification_source='USER_SUPPLIED', updated_at=excluded.updated_at""",
+                (normalized_symbol, clean_sector, clean_issuer, now),
+            )
+            saved = con.execute(
+                "SELECT sector, issuer FROM paper_instrument_metadata WHERE symbol=?", (normalized_symbol,)
+            ).fetchone()
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
+        return {
+            "status": "UPDATED",
+            "symbol": normalized_symbol,
+            "sector": saved["sector"],
+            "issuer": saved["issuer"],
+            "risk_controls": self.concentration_status(),
+            "disclaimer": "Classification is user-supplied metadata, not an exchange-verified industry or legal-entity mapping.",
+        }
+
+    def _enforce_concentration_limits(
+        self,
+        con: sqlite3.Connection,
+        *,
+        symbol: str,
+        quantity: Decimal,
+        price: Decimal,
+        gross: Decimal,
+        fees: Decimal,
+        cash: Decimal,
+        held_quantity: Decimal,
+        sector: str | None,
+        issuer: str | None,
+    ) -> None:
+        limits = con.execute(
+            "SELECT max_sector_exposure_percent, max_issuer_exposure_percent FROM paper_concentration_limits WHERE limit_id=1"
+        ).fetchone()
+        if limits is None:
+            raise LedgerError("Paper concentration controls are not initialized.")
+        sector_cap = _money(Decimal(limits["max_sector_exposure_percent"]))
+        issuer_cap = _money(Decimal(limits["max_issuer_exposure_percent"]))
+        sector_active = Decimal("0") < sector_cap < Decimal("100")
+        issuer_active = Decimal("0") < issuer_cap < Decimal("100")
+        if not sector_active and not issuer_active:
+            return
+        rows = con.execute(
+            """SELECT p.symbol, p.quantity, p.last_simulated_price, m.sector, m.issuer
+               FROM paper_positions p
+               LEFT JOIN paper_instrument_metadata m ON m.symbol=p.symbol
+               WHERE CAST(p.quantity AS REAL)>0 ORDER BY p.symbol"""
+        ).fetchall()
+        if sector_active and sector is None:
+            raise LedgerError("Sector classification is required before a BUY while the sector exposure cap is active.")
+        if issuer_active and issuer is None:
+            raise LedgerError("Issuer classification is required before a BUY while the issuer exposure cap is active.")
+        market_value = Decimal("0.00")
+        sector_values: dict[str, Decimal] = {}
+        issuer_values: dict[str, Decimal] = {}
+        target_seen = False
+        for row in rows:
+            current_symbol = row["symbol"]
+            current_sector = sector if current_symbol == symbol else row["sector"]
+            current_issuer = issuer if current_symbol == symbol else row["issuer"]
+            if sector_active and not current_sector:
+                raise LedgerError(f"Classify every open position's sector before placing BUY orders; {current_symbol} is unclassified.")
+            if issuer_active and not current_issuer:
+                raise LedgerError(f"Classify every open position's issuer before placing BUY orders; {current_symbol} is unclassified.")
+            if current_symbol == symbol:
+                value = _money((held_quantity + quantity) * price)
+                target_seen = True
+            else:
+                value = _money(Decimal(row["quantity"]) * Decimal(row["last_simulated_price"]))
+            market_value += value
+            if current_sector:
+                sector_values[current_sector] = sector_values.get(current_sector, Decimal("0.00")) + value
+            if current_issuer:
+                issuer_values[current_issuer] = issuer_values.get(current_issuer, Decimal("0.00")) + value
+        if not target_seen:
+            value = _money(quantity * price)
+            market_value += value
+            if sector:
+                sector_values[sector] = sector_values.get(sector, Decimal("0.00")) + value
+            if issuer:
+                issuer_values[issuer] = issuer_values.get(issuer, Decimal("0.00")) + value
+        projected_equity = _money(cash - gross - fees + market_value)
+        if projected_equity <= 0:
+            raise LedgerError("Projected paper-account equity must remain positive.")
+        if sector_active:
+            for group, value in sector_values.items():
+                exposure = value / projected_equity * Decimal("100")
+                if exposure > sector_cap:
+                    raise LedgerError(
+                        f"Projected sector exposure for {group} is {exposure:.2f}%, above the configured {sector_cap:.2f}% cap."
+                    )
+        if issuer_active:
+            for group, value in issuer_values.items():
+                exposure = value / projected_equity * Decimal("100")
+                if exposure > issuer_cap:
+                    raise LedgerError(
+                        f"Projected issuer exposure for {group} is {exposure:.2f}%, above the configured {issuer_cap:.2f}% cap."
+                    )
+
     def control_status(self) -> dict[str, Any]:
         """Return persisted order-entry limits and portfolio drawdown guard state."""
         con = self._connect()
@@ -233,6 +518,7 @@ class PaperTradingLedger:
             "max_position_notional_currency": "INR",
             "position_limit_enabled": self.max_position_notional is not None,
         }
+        concentration = self.concentration_status()
         enabled = bool(row["enabled"]) if row is not None else True
         risk_reducing_sells = bool(row["risk_reducing_sells"]) if row is not None else False
         threshold = _money(Decimal(guard["max_drawdown_percent"])) if guard is not None else Decimal("0")
@@ -264,6 +550,7 @@ class PaperTradingLedger:
             "updated_at": row["updated_at"] if row is not None else None,
             "risk_reducing_sells": risk_reducing_sells,
             "drawdown_guard": drawdown_guard,
+            "concentration_limits": concentration,
             **limit_info,
         }
 
@@ -427,13 +714,21 @@ class PaperTradingLedger:
             con.close()
         return self.control_status()
 
-    def place_order(self, symbol: str, side: str, quantity: Any, price: Any, fee_rate: Any = Decimal("0.001"), *, client_order_id: str | None = None) -> dict[str, Any]:
+    def place_order(
+        self, symbol: str, side: str, quantity: Any, price: Any,
+        fee_rate: Any = Decimal("0.001"), *, client_order_id: str | None = None,
+        sector: Any = None, issuer: Any = None,
+    ) -> dict[str, Any]:
         symbol = str(symbol).strip().upper()
         if not symbol or len(symbol) > 16 or any(not (ch.isalnum() or ch in ".-_") for ch in symbol):
             raise LedgerError("Symbol must be 1–16 letters, digits, dots, hyphens or underscores.")
         side = str(side).strip().upper()
         if side not in {"BUY", "SELL"}:
             raise LedgerError("Side must be BUY or SELL.")
+        incoming_sector = self._normalize_classification_label(sector, "Sector")
+        incoming_issuer = self._normalize_classification_label(issuer, "Issuer")
+        if side == "SELL" and (incoming_sector is not None or incoming_issuer is not None):
+            raise LedgerError("Supply sector/issuer metadata with a BUY or use the instrument metadata endpoint.")
         qty = _qty(_decimal(quantity, "Quantity"))
         unit_price = _money(_decimal(price, "Price"))
         rate = _decimal(fee_rate, "Fee rate")
@@ -495,6 +790,17 @@ class PaperTradingLedger:
             position = con.execute("SELECT quantity, average_cost FROM paper_positions WHERE symbol=?", (symbol,)).fetchone()
             held_qty = _qty(Decimal(position["quantity"])) if position else Decimal("0")
             avg_cost = Decimal(position["average_cost"]) if position else Decimal("0")
+            stored_metadata = con.execute(
+                "SELECT sector, issuer FROM paper_instrument_metadata WHERE symbol=?", (symbol,)
+            ).fetchone()
+            stored_sector = stored_metadata["sector"] if stored_metadata is not None else None
+            stored_issuer = stored_metadata["issuer"] if stored_metadata is not None else None
+            if incoming_sector is not None and stored_sector is not None and incoming_sector != stored_sector:
+                raise LedgerError("The symbol already has a different sector classification; use the metadata endpoint when the position is flat.")
+            if incoming_issuer is not None and stored_issuer is not None and incoming_issuer != stored_issuer:
+                raise LedgerError("The symbol already has a different issuer classification; use the metadata endpoint when the position is flat.")
+            effective_sector = incoming_sector or stored_sector
+            effective_issuer = incoming_issuer or stored_issuer
 
             if side == "BUY" and self.max_position_notional is not None:
                 projected_position_value = _money((held_qty + qty) * unit_price)
@@ -506,6 +812,21 @@ class PaperTradingLedger:
                     )
 
             if side == "BUY":
+                self._enforce_concentration_limits(
+                    con, symbol=symbol, quantity=qty, price=unit_price,
+                    gross=gross, fees=fees, cash=cash, held_quantity=held_qty,
+                    sector=effective_sector, issuer=effective_issuer,
+                )
+                if effective_sector is not None or effective_issuer is not None:
+                    con.execute(
+                        """INSERT INTO paper_instrument_metadata(symbol, sector, issuer, classification_source, updated_at)
+                           VALUES(?, ?, ?, 'USER_SUPPLIED', ?)
+                           ON CONFLICT(symbol) DO UPDATE SET
+                             sector=COALESCE(excluded.sector, paper_instrument_metadata.sector),
+                             issuer=COALESCE(excluded.issuer, paper_instrument_metadata.issuer),
+                             classification_source='USER_SUPPLIED', updated_at=excluded.updated_at""",
+                        (symbol, effective_sector, effective_issuer, now),
+                    )
                 total_debit = _money(gross + fees)
                 if total_debit > cash:
                     raise LedgerError(f"Insufficient simulated cash. Required {_money(total_debit)}, available {_money(cash)}.")
@@ -552,6 +873,8 @@ class PaperTradingLedger:
                 "realized_pl": str(realized_pl),
                 "cash_balance": str(cash),
                 "client_order_id": client_order_id,
+                "sector": effective_sector,
+                "issuer": effective_issuer,
                 "status": "FILLED_SIMULATED",
                 "idempotency_replayed": False,
             }
@@ -576,7 +899,7 @@ class PaperTradingLedger:
             unrealized = _money(market_value - cost_basis)
             total_market_value += market_value
             total_cost_basis += cost_basis
-            positions.append({
+            position = {
                 "symbol": row["symbol"],
                 "quantity": str(qty),
                 "average_cost": str(average_cost),
@@ -584,7 +907,12 @@ class PaperTradingLedger:
                 "market_value": str(market_value),
                 "cost_basis": str(cost_basis),
                 "unrealized_pl": str(unrealized),
-            })
+            }
+            if "sector" in row.keys() and row["sector"] is not None:
+                position["sector"] = row["sector"]
+            if "issuer" in row.keys() and row["issuer"] is not None:
+                position["issuer"] = row["issuer"]
+            positions.append(position)
         total_market_value = _money(total_market_value)
         total_cost_basis = _money(total_cost_basis)
         return {
@@ -606,8 +934,9 @@ class PaperTradingLedger:
                 raise LedgerError("Paper account is not initialized.")
             cash = _money(Decimal(account["cash_balance"]))
             rows = con.execute(
-                "SELECT symbol,quantity,average_cost,last_simulated_price FROM paper_positions "
-                "WHERE CAST(quantity AS REAL)>0 ORDER BY symbol"
+                """SELECT p.symbol,p.quantity,p.average_cost,p.last_simulated_price,m.sector,m.issuer
+                   FROM paper_positions p LEFT JOIN paper_instrument_metadata m ON m.symbol=p.symbol
+                   WHERE CAST(p.quantity AS REAL)>0 ORDER BY p.symbol"""
             ).fetchall()
             guard = con.execute("SELECT last_mark_source FROM paper_drawdown_guard WHERE guard_id=1").fetchone()
         snapshot = self._portfolio_snapshot(cash, rows)
@@ -646,8 +975,9 @@ class PaperTradingLedger:
             cash = _money(Decimal(account["cash_balance"]))
             starting_cash = _money(Decimal(account["starting_cash"]))
             position_rows = con.execute(
-                "SELECT symbol,quantity,average_cost,last_simulated_price FROM paper_positions "
-                "WHERE CAST(quantity AS REAL)>0 ORDER BY symbol"
+                """SELECT p.symbol,p.quantity,p.average_cost,p.last_simulated_price,m.sector,m.issuer
+                   FROM paper_positions p LEFT JOIN paper_instrument_metadata m ON m.symbol=p.symbol
+                   WHERE CAST(p.quantity AS REAL)>0 ORDER BY p.symbol"""
             ).fetchall()
             order_rows = con.execute(
                 "SELECT order_id,created_at,symbol,side,quantity,price,gross_value,fees,realized_pl "
@@ -779,16 +1109,33 @@ class PaperTradingLedger:
             cash = _money(Decimal(account["cash_balance"]))
             starting_cash = _money(Decimal(account["starting_cash"]))
             position_rows = con.execute(
-                "SELECT symbol,quantity,average_cost,last_simulated_price FROM paper_positions "
-                "WHERE CAST(quantity AS REAL)>0 ORDER BY symbol"
+                """SELECT p.symbol,p.quantity,p.average_cost,p.last_simulated_price,m.sector,m.issuer
+                   FROM paper_positions p LEFT JOIN paper_instrument_metadata m ON m.symbol=p.symbol
+                   WHERE CAST(p.quantity AS REAL)>0 ORDER BY p.symbol"""
             ).fetchall()
             order_rows = con.execute(
                 "SELECT order_id, created_at, symbol, side, quantity, price, gross_value, fees, realized_pl, "
                 "client_order_id, request_hash, fee_rate, cash_balance_after "
                 "FROM paper_orders ORDER BY order_id ASC"
             ).fetchall()
+            metadata_rows = con.execute(
+                "SELECT symbol, sector, issuer FROM paper_instrument_metadata ORDER BY symbol"
+            ).fetchall()
+            concentration_row = con.execute(
+                "SELECT max_sector_exposure_percent, max_issuer_exposure_percent FROM paper_concentration_limits WHERE limit_id=1"
+            ).fetchone()
             account_snapshot = self._portfolio_snapshot(cash, position_rows)
+            metadata_by_symbol = {row["symbol"]: row for row in metadata_rows}
+            for position in account_snapshot["positions"]:
+                metadata = metadata_by_symbol.get(position["symbol"])
+                position["sector"] = metadata["sector"] if metadata is not None else None
+                position["issuer"] = metadata["issuer"] if metadata is not None else None
             order_history = [dict(row) for row in order_rows]
+            instrument_metadata = [dict(row) for row in metadata_rows]
+            concentration_limits = {
+                "max_sector_exposure_percent": concentration_row["max_sector_exposure_percent"],
+                "max_issuer_exposure_percent": concentration_row["max_issuer_exposure_percent"],
+            }
             con.commit()
         except Exception:
             con.rollback()
@@ -797,11 +1144,13 @@ class PaperTradingLedger:
             con.close()
         return {
             "format": "finai.paper-trading-backup",
-            "schema_version": 2,
+            "schema_version": 3,
             "exported_at_utc": datetime.now(timezone.utc).isoformat(),
             "account": {**account_snapshot, "starting_cash": str(starting_cash)},
             "order_history": order_history,
             "order_count": len(order_history),
+            "instrument_metadata": instrument_metadata,
+            "concentration_limits": concentration_limits,
             "notes": [
                 "Paper-trading simulation only; no real funds or broker activity.",
                 "Prices are simulated order inputs, not live market quotes.",
@@ -817,12 +1166,28 @@ class PaperTradingLedger:
             con.execute("BEGIN IMMEDIATE")
             con.execute("DELETE FROM paper_orders")
             con.execute("DELETE FROM paper_positions")
+            con.execute("DELETE FROM paper_instrument_metadata")
             con.execute("UPDATE paper_account SET cash_balance=?, starting_cash=? WHERE account_id=1",
                         (str(validated["cash_balance"]), str(validated["starting_cash"])))
             for position in validated["positions"]:
                 con.execute(
                     "INSERT INTO paper_positions(symbol, quantity, average_cost, last_simulated_price) VALUES(?,?,?,?)",
                     (position["symbol"], position["quantity"], position["average_cost"], position["last_simulated_price"]),
+                )
+            if validated["schema_version"] == 3:
+                now = datetime.now(timezone.utc).isoformat()
+                for metadata in validated["instrument_metadata"]:
+                    con.execute(
+                        """INSERT INTO paper_instrument_metadata(symbol, sector, issuer, classification_source, updated_at)
+                           VALUES(?, ?, ?, 'RESTORED_BACKUP', ?)""",
+                        (metadata["symbol"], metadata["sector"], metadata["issuer"], now),
+                    )
+                limits = validated["concentration_limits"]
+                con.execute(
+                    """UPDATE paper_concentration_limits
+                       SET max_sector_exposure_percent=?, max_issuer_exposure_percent=?, updated_at=?
+                       WHERE limit_id=1""",
+                    (limits["max_sector_exposure_percent"], limits["max_issuer_exposure_percent"], now),
                 )
             con.execute("DELETE FROM sqlite_sequence WHERE name='paper_orders'")
             for order in validated["orders"]:
@@ -852,6 +1217,7 @@ class PaperTradingLedger:
             con.execute("BEGIN IMMEDIATE")
             con.execute("DELETE FROM paper_orders")
             con.execute("DELETE FROM paper_positions")
+            con.execute("DELETE FROM paper_instrument_metadata")
             account = con.execute("SELECT starting_cash FROM paper_account WHERE account_id=1").fetchone()
             if account is None:
                 raise LedgerError("Paper account is not initialized.")
