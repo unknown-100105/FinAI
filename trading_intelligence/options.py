@@ -47,8 +47,29 @@ def _pdf(value: float) -> float:
 
 def black_scholes(spot: float, strike: float, years: float, rate: float,
                   dividend: float, volatility: float, option_type: str) -> dict[str, float | None]:
-    """European BSM value; vega and rho are per one percentage point."""
-    if years <= 0:
+    """European BSM value; vega and rho are per one percentage point.
+
+    Validate here as well as at the API boundary: research scripts and other
+    Python callers use this function directly and must not obtain plausible
+    values from invalid inputs.
+    """
+    spot = _finite(spot, "Spot")
+    strike = _finite(strike, "Strike")
+    years = _finite(years, "Years to expiry")
+    rate = _finite(rate, "Risk-free rate")
+    dividend = _finite(dividend, "Dividend yield")
+    volatility = _finite(volatility, "Volatility")
+    if option_type not in {"CALL", "PUT"}:
+        raise ValueError("Option type must be CALL or PUT.")
+    if spot <= 0 or strike <= 0:
+        raise ValueError("Spot and strike must be positive.")
+    if not 0 <= years <= 10:
+        raise ValueError("Years to expiry must be between 0 and 10.")
+    if not -0.20 <= rate <= 0.50 or not -0.20 <= dividend <= 0.50:
+        raise ValueError("Risk-free rate and dividend yield must be between -20% and 50%.")
+    if not 0 < volatility <= 5:
+        raise ValueError("Volatility must be greater than 0 and at most 500%.")
+    if years == 0:
         intrinsic = max(spot-strike, 0.0) if option_type == "CALL" else max(strike-spot, 0.0)
         return {"price":intrinsic,"delta":None,"gamma":None,"vega_per_vol_point":None,
                 "theta_per_day":None,"rho_per_rate_point":None}
