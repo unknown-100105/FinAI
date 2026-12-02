@@ -265,3 +265,12 @@ An initial core run caught a test-only numeric string formatting assumption (`24
 - The Paper Trading workspace reports triggered alert counts after a fill; the Alerts workspace identifies `PAPER_FILL` in event provenance.
 
 **Boundary:** this is fill-driven local simulation integration, not a quote feed. Alerts still do not poll markets, evaluate stops between fills, send push/email/SMS notifications, or place broker orders. Paper fill prices are entered simulation values and must never be presented as live market marks.
+
+
+## Paper-account mark-to-market alert integration
+
+- A successful complete-set `/api/v1/paper-trading/mark-to-market` request now evaluates price rules for each marked open symbol using the ledger's persisted mark timestamp and `user_provided` provenance.
+- The portfolio mark transaction remains atomic. Alert evaluation is best-effort per symbol after that commit; a stale alert baseline or unavailable alert store is returned as `SKIPPED`/`UNAVAILABLE` and does not roll back portfolio marks.
+- The Portfolio risk-control UI reports the number of alert triggers and any per-symbol evaluation skips. Together with paper-fill evaluation, this connects both local simulated fills and explicit portfolio marks to the same persistent threshold rules.
+
+**Boundary:** marks remain manually entered prices, not live data. No scheduler, quote polling, notification delivery or brokerage execution is added.

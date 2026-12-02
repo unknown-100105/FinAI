@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, ShieldCheck } from "lucide-react";
-import { api, type PaperPortfolio, type PaperTradingControl } from "../api/client";
+import { api, type PaperMarkToMarketResponse, type PaperPortfolio, type PaperTradingControl } from "../api/client";
 
 type Props = { control: PaperTradingControl | null; portfolio: PaperPortfolio | null; busy: boolean; onUpdated: () => Promise<void> };
 
@@ -29,10 +29,13 @@ export default function PaperRiskControls({ control, portfolio, busy, onUpdated 
       portfolio.positions.map(position => [position.symbol, Number(position.last_simulated_price)])), null, 2));
   }, [portfolio?.positions]);
 
-  async function run(action: () => Promise<unknown>, success: string) {
+  async function run(action: () => Promise<unknown>, success: string | ((result: unknown) => string)) {
     setError(""); setNotice(""); setWorking(true);
-    try { await action(); await onUpdated(); setNotice(success); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "Paper risk control request failed."); }
+    try {
+      const result = await action();
+      await onUpdated();
+      setNotice(typeof success === "function" ? success(result) : success);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Paper risk control request failed."); }
     finally { setWorking(false); }
   }
   function saveMetadata() {
@@ -56,7 +59,15 @@ export default function PaperRiskControls({ control, portfolio, busy, onUpdated 
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       setError("Marks must be a JSON object such as {\"ABC\": 95.5}."); return;
     }
-    void run(() => api.paperMarkToMarket(parsed as Record<string, number>), "User-supplied marks applied and portfolio drawdown recalculated.");
+    void run(
+      () => api.paperMarkToMarket(parsed as Record<string, number>),
+      result => {
+        const marked = result as PaperMarkToMarketResponse;
+        const triggeredCount = marked.alert_evaluations.reduce((sum, item) => sum + item.triggered_count, 0);
+        const skippedCount = marked.alert_evaluations.filter(item => item.status !== "EVALUATED").length;
+        return "User-supplied marks applied and drawdown recalculated. " + triggeredCount + " alert(s) triggered" + (skippedCount ? "; " + skippedCount + " alert evaluation(s) skipped." : ".");
+      }
+    );
   }
   const triggered = guard?.status === "TRIGGERED";
   const canAcknowledge = Boolean(triggered && guard?.open_positions === 0);

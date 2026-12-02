@@ -445,6 +445,14 @@ export type PaperFillAlertEvaluation = {
   symbol?:string;source?:"PAPER_FILL";evaluated_count?:number;triggered_count?:number;
   triggered?:TradingAlertEvent[];reason?:string;message?:string;disclaimer?:string;
 };
+export type PaperMarkAlertEvaluation = {
+  symbol:string;status:"EVALUATED"|"SKIPPED"|"UNAVAILABLE";triggered_count:number;
+  triggered:TradingAlertEvent[];message?:string;reason?:string;
+};
+export type PaperMarkToMarketResponse = {
+  status:"MARKED";portfolio:PaperPortfolio;risk_controls:PaperDrawdownGuard;
+  alert_evaluations:PaperMarkAlertEvaluation[];disclaimer:string;
+};
 
 export const api = {
   systemCapabilities: () => request<SystemCapabilities>("/api/v1/system/capabilities"),
@@ -487,7 +495,7 @@ export const api = {
   paperConfigureDrawdownGuard: (max_drawdown_percent:number) => request<PaperTradingControl>("/api/v1/paper-trading/risk/drawdown-guard", {max_drawdown_percent}),
   paperConfigureConcentrationLimits: (max_sector_exposure_percent:number,max_issuer_exposure_percent:number) => request<PaperTradingControl>("/api/v1/paper-trading/risk/concentration-limits", {max_sector_exposure_percent,max_issuer_exposure_percent}),
   paperSetInstrumentMetadata: (payload:{symbol:string;sector?:string;issuer?:string}) => request<{status:string;symbol:string;sector:string|null;issuer:string|null;risk_controls:PaperConcentrationLimits;disclaimer:string}>("/api/v1/paper-trading/instruments/metadata", payload),
-  paperMarkToMarket: (prices:Record<string,number>) => request<{status:string;portfolio:PaperPortfolio;risk_controls:PaperDrawdownGuard;disclaimer:string}>("/api/v1/paper-trading/mark-to-market", {prices}),
+  paperMarkToMarket: (prices:Record<string,number>) => request<PaperMarkToMarketResponse>("/api/v1/paper-trading/mark-to-market", {prices}),
   paperAcknowledgeDrawdownGuard: (confirm:boolean) => request<PaperTradingControl>("/api/v1/paper-trading/risk/acknowledge", {confirm}),
   paperOrders: (limit = 200) => request<{orders: PaperOrder[]}>("/api/v1/paper-trading/orders?limit=" + limit),
   paperStatistics: () => request<PaperStatistics>("/api/v1/paper-trading/summary"),

@@ -800,9 +800,41 @@ def paper_instrument_metadata_set(payload: PaperInstrumentMetadataRequest) -> di
 @app.post("/api/v1/paper-trading/mark-to-market")
 def paper_mark_to_market(payload: PaperMarkToMarketRequest) -> dict[str, Any]:
     try:
-        return get_paper_ledger().mark_to_market(payload.prices)
+        result = get_paper_ledger().mark_to_market(payload.prices)
     except LedgerError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+
+    # The ledger mark is already committed atomically. Evaluate matching alerts
+    # per symbol as an auxiliary best-effort action; alert conflicts never undo marks.
+    alert_evaluations: list[dict[str, Any]] = []
+    if payload.prices:
+        observed_at = result.get("risk_controls", {}).get("last_marked_at")
+        try:
+            from trading_intelligence.alerts import TradingAlertStore, TradingAlertError
+            store = TradingAlertStore(get_paper_ledger().db_path)
+            for raw_symbol, price in payload.prices.items():
+                symbol = str(raw_symbol).strip().upper()
+                try:
+                    evaluated = store.evaluate_mark({
+                        "symbol": symbol, "price": price, "observed_at": observed_at,
+                        "source": "user_provided",
+                    })
+                    alert_evaluations.append({
+                        "symbol": symbol, "status": "EVALUATED",
+                        "triggered_count": evaluated["triggered_count"],
+                        "triggered": evaluated["triggered"],
+                    })
+                except TradingAlertError as exc:
+                    alert_evaluations.append({
+                        "symbol": symbol, "status": "SKIPPED", "triggered_count": 0,
+                        "triggered": [], "message": str(exc),
+                    })
+        except Exception as exc:
+            alert_evaluations = [{
+                "symbol": str(symbol).strip().upper(), "status": "UNAVAILABLE",
+                "triggered_count": 0, "triggered": [], "reason": type(exc).__name__,
+            } for symbol in payload.prices]
+    return {**result, "alert_evaluations": alert_evaluations}
 
 
 @app.post("/api/v1/paper-trading/risk/acknowledge")

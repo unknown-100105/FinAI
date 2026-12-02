@@ -110,3 +110,33 @@ def test_new_paper_fill_evaluates_matching_alert_once_and_ignores_idempotent_rep
     events = client.get("/api/v1/trading-intelligence/alerts").json()["events"]
     assert len(events) == 1
     assert events[0]["source"] == "paper_fill"
+
+
+
+def test_paper_mark_to_market_evaluates_matching_alerts_for_every_mark(tmp_path, monkeypatch):
+    db_path = tmp_path / "paper-mark-alerts.sqlite3"
+    monkeypatch.setenv("FINAI_PAPER_DB", str(db_path))
+    ledger = PaperTradingLedger(db_path, 100000)
+    ledger.place_order("NIFTY", "BUY", 1, 90)
+    ledger.place_order("BANKNIFTY", "BUY", 1, 50)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+
+    for symbol, threshold in (("NIFTY", 100), ("BANKNIFTY", 60)):
+        created = client.post("/api/v1/trading-intelligence/alerts", json={
+            "symbol": symbol, "condition": "AT_OR_ABOVE", "threshold": threshold,
+        })
+        assert created.status_code == 200, created.text
+
+    response = client.post("/api/v1/paper-trading/mark-to-market", json={
+        "prices": {"NIFTY": 101, "BANKNIFTY": 61},
+    })
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "MARKED"
+    assert body["risk_controls"]["last_marked_at"]
+    assert {item["symbol"] for item in body["alert_evaluations"]} == {"NIFTY", "BANKNIFTY"}
+    assert all(item["status"] == "EVALUATED" and item["triggered_count"] == 1 for item in body["alert_evaluations"])
+    events = client.get("/api/v1/trading-intelligence/alerts").json()["events"]
+    assert len(events) == 2
+    assert {event["source"] for event in events} == {"user_provided"}
+    assert {event["observed_at"] for event in events} == {body["risk_controls"]["last_marked_at"]}
