@@ -23,6 +23,7 @@ export default function TradingIntelligencePanel(){
  const [walkForward,setWalkForward]=useState<TradingWalkForwardResponse|null>(null),[walkForwardError,setWalkForwardError]=useState(""),[walkForwardBusy,setWalkForwardBusy]=useState(false),[walkFolds,setWalkFolds]=useState("3"),[warmupBars,setWarmupBars]=useState("50");
  const [sensitivity,setSensitivity]=useState<TradingExecutionSensitivityResponse|null>(null),[sensitivityError,setSensitivityError]=useState(""),[sensitivityBusy,setSensitivityBusy]=useState(false);
  useEffect(()=>{api.tradingStrategies().then(r=>setCatalog(r.strategies)).catch(()=>setCatalog([]));},[]);
+ useEffect(()=>{setSensitivity(null);setSensitivityError("");},[symbol,asset,timeframe,equity,risk,cap,fees,slippage,json,backtestStrategy]);
  function loadDemo(){setJson(JSON.stringify(demoCandles(timeframe),null,2));setSynthetic(true);setResult(null);setBacktest(null);setBacktestError("");setWalkForward(null);setWalkForwardError("");setSensitivity(null);setSensitivityError("");setError("");}
  async function submit(e:FormEvent){e.preventDefault();setError("");setResult(null);let bars:TradingCandle[];
   try{const parsed:unknown=JSON.parse(json);if(!Array.isArray(parsed))throw new Error("Candle data must be a JSON array.");bars=parsed as TradingCandle[];}
