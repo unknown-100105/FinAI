@@ -6,6 +6,7 @@ from pydantic import BaseModel,Field,FiniteFloat
 from trading_intelligence.engine import STRATEGIES,analyze_market
 from trading_intelligence.backtest import run_backtest
 from trading_intelligence.walk_forward import run_walk_forward
+from trading_intelligence.sensitivity import run_execution_sensitivity
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
 class Candle(BaseModel):
  model_config={"extra":"forbid"}
@@ -46,6 +47,17 @@ class WalkForwardRequest(BacktestRequest):
  folds:int=Field(default=3,ge=2,le=5)
  warmup_bars:int=Field(default=50,ge=50,le=500)
 
+class SensitivityScenario(BaseModel):
+ model_config={"extra":"forbid"}
+ name:str=Field(min_length=1,max_length=40)
+ risk_percent:FiniteFloat|None=Field(default=None,gt=0,le=2)
+ max_position_percent:FiniteFloat|None=Field(default=None,gt=0,le=100)
+ transaction_cost_bps:FiniteFloat|None=Field(default=None,ge=0,le=5000)
+ slippage_bps:FiniteFloat|None=Field(default=None,ge=0,le=5000)
+
+class ExecutionSensitivityRequest(BacktestRequest):
+ scenarios:list[SensitivityScenario]=Field(min_length=1,max_length=6)
+
 @router.get("/status")
 def status():
  return {"status":"KEYLESS_ANALYSIS_READY","live_market_data":False,"broker_execution":False,"provider_configured":False,"data_required":"User-supplied or clearly labeled synthetic OHLCV candles","supported_asset_classes":["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"],"options_analysis":"NO_TRADE until contract metadata and analytics are implemented"}
@@ -63,4 +75,9 @@ def backtest(payload:BacktestRequest):
 @router.post("/walk-forward")
 def walk_forward(payload:WalkForwardRequest):
  try:return run_walk_forward(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+
+@router.post("/execution-sensitivity")
+def execution_sensitivity(payload:ExecutionSensitivityRequest):
+ try:return run_execution_sensitivity(payload.model_dump())
  except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
