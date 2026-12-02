@@ -89,3 +89,102 @@ def test_control_api_rejects_unknown_fields_and_invalid_reason(tmp_path, monkeyp
     assert too_long.status_code == 422
     with pytest.raises(LedgerError, match="reason"):
         ledger.set_trading_enabled(False, reason="line 1\nline 2")
+
+
+
+def test_drawdown_guard_marks_all_positions_and_persists_trigger(tmp_path):
+    path = tmp_path / "drawdown-guard.sqlite3"
+    ledger = PaperTradingLedger(path, starting_cash=1000)
+    ledger.configure_drawdown_guard(10)
+    ledger.place_order("ABC", "BUY", 5, 100)
+    marked = ledger.mark_to_market({"ABC": 80})
+    assert marked["status"] == "MARKED"
+    assert marked["risk_controls"]["status"] == "TRIGGERED"
+    assert float(marked["risk_controls"]["current_drawdown_percent"]) >= 10
+    status = ledger.control_status()
+    assert status["enabled"] is False
+    assert status["risk_reducing_sells"] is True
+    assert status["drawdown_guard"]["last_mark_source"] == "USER_SUPPLIED_PRICES"
+    reopened = PaperTradingLedger(path)
+    assert reopened.control_status()["drawdown_guard"]["status"] == "TRIGGERED"
+    with pytest.raises(PaperTradingPausedError, match="drawdown guard"):
+        reopened.set_trading_enabled(True)
+    with pytest.raises(PaperTradingPausedError, match="paused"):
+        reopened.place_order("ABC", "BUY", 1, 80)
+    sell = reopened.place_order("ABC", "SELL", 5, 80)
+    assert sell["status"] == "FILLED_SIMULATED"
+    assert reopened.portfolio()["positions"] == []
+
+
+def test_drawdown_guard_requires_flat_account_before_acknowledgement(tmp_path):
+    ledger = PaperTradingLedger(tmp_path / "drawdown-ack.sqlite3", starting_cash=1000)
+    ledger.configure_drawdown_guard(10)
+    ledger.place_order("ABC", "BUY", 5, 100)
+    ledger.mark_to_market({"ABC": 80})
+    with pytest.raises(LedgerError, match="Close all open"):
+        ledger.acknowledge_drawdown_guard(confirm=True)
+    ledger.place_order("ABC", "SELL", 5, 80)
+    resumed = ledger.acknowledge_drawdown_guard(confirm=True)
+    assert resumed["enabled"] is True
+    assert resumed["drawdown_guard"]["status"] == "ARMED"
+    assert resumed["drawdown_guard"]["triggered_at"] is None
+    assert resumed["drawdown_guard"]["current_drawdown_percent"] == "0.00"
+
+
+def test_drawdown_guard_rejects_partial_unknown_and_invalid_marks(tmp_path):
+    ledger = PaperTradingLedger(tmp_path / "drawdown-marks.sqlite3", starting_cash=1000)
+    ledger.place_order("ABC", "BUY", 1, 100)
+    ledger.place_order("XYZ", "BUY", 1, 100)
+    with pytest.raises(LedgerError, match="complete mark set"):
+        ledger.mark_to_market({"ABC": 90})
+    with pytest.raises(LedgerError, match="complete mark set"):
+        ledger.mark_to_market({"ABC": 90, "XYZ": 90, "UNKNOWN": 1})
+    with pytest.raises(LedgerError, match="greater than zero"):
+        ledger.mark_to_market({"ABC": 90, "XYZ": 0})
+    assert ledger.drawdown_guard_status()["status"] == "DISABLED"
+
+
+def test_manual_pause_still_blocks_risk_reducing_sells(tmp_path):
+    ledger = PaperTradingLedger(tmp_path / "manual-pause-sell.sqlite3", starting_cash=1000)
+    ledger.place_order("ABC", "BUY", 1, 100)
+    ledger.set_trading_enabled(False, reason="Manual pause")
+    with pytest.raises(PaperTradingPausedError):
+        ledger.place_order("ABC", "SELL", 1, 100)
+
+
+def test_paper_drawdown_api_configures_marks_and_requires_confirmation(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "drawdown-api.sqlite3", starting_cash=1000)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+    client = TestClient(main.app)
+    configured = client.post("/api/v1/paper-trading/risk/drawdown-guard", json={"max_drawdown_percent": 10})
+    assert configured.status_code == 200
+    assert configured.json()["drawdown_guard"]["status"] == "ARMED"
+    assert client.post("/api/v1/paper-trading/orders", json={"symbol": "ABC", "side": "BUY", "quantity": 5, "price": 100}).status_code == 200
+    missing = client.post("/api/v1/paper-trading/mark-to-market", json={"prices": {}})
+    assert missing.status_code == 422
+    marked = client.post("/api/v1/paper-trading/mark-to-market", json={"prices": {"ABC": 80}})
+    assert marked.status_code == 200
+    assert marked.json()["risk_controls"]["status"] == "TRIGGERED"
+    assert client.post("/api/v1/paper-trading/risk/acknowledge", json={"confirm": False}).status_code == 400
+    assert client.post("/api/v1/paper-trading/risk/acknowledge", json={"confirm": True}).status_code == 409
+    sell = client.post("/api/v1/paper-trading/orders", json={"symbol": "ABC", "side": "SELL", "quantity": 5, "price": 80})
+    assert sell.status_code == 200
+    acknowledged = client.post("/api/v1/paper-trading/risk/acknowledge", json={"confirm": True})
+    assert acknowledged.status_code == 200
+    assert acknowledged.json()["drawdown_guard"]["status"] == "ARMED"
+
+
+def test_drawdown_guard_api_rejects_invalid_threshold_and_unknown_fields(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "drawdown-validation.sqlite3")
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+    client = TestClient(main.app)
+    invalid = client.post("/api/v1/paper-trading/risk/drawdown-guard", json={"max_drawdown_percent": 100.01})
+    assert invalid.status_code == 422
+    extra = client.post("/api/v1/paper-trading/risk/drawdown-guard", json={"max_drawdown_percent": 5, "provider_key": "forbidden"})
+    assert extra.status_code == 422
+
+
+def test_drawdown_guard_rejects_sub_cent_threshold(tmp_path):
+    ledger = PaperTradingLedger(tmp_path / "drawdown-subcent.sqlite3", starting_cash=1000)
+    with pytest.raises(LedgerError, match="at least 0.01"):
+        ledger.configure_drawdown_guard("0.001")
