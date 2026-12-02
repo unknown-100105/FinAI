@@ -54,6 +54,7 @@ def test_shared_cash_backtest_is_deterministic_and_uses_one_account():
     assert len(result["equity_curve"]) == 100
     assert result["equity_curve"][0]["equity"] == 100000
     assert all(trade["side"] == "LONG" for trade in result["trades"])
+    assert all(trade["risk_budget"] == pytest.approx(trade["quantity"] * trade["risk_distance"], abs=0.02) for trade in result["trades"])
 
 
 def test_shared_cash_respects_pro_rata_exposure_and_cash_constraints():

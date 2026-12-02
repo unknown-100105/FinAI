@@ -63,10 +63,10 @@ Limitations: no walk-forward/holdout, portfolio-level exposure, borrow/funding, 
 
 ## Shared-cash multi-asset portfolio backtesting
 
-- Added \`POST /api/v1/trading-intelligence/shared-cash-backtest\`. The earlier \`portfolio-backtest\` endpoint remains available as an equal-fixed-sleeve baseline.
+- Added `POST /api/v1/trading-intelligence/shared-cash-backtest`. The earlier `portfolio-backtest` endpoint remains available as an equal-fixed-sleeve baseline.
 - All instruments share one cash balance. Signals are formed at candle close and filled no earlier than the next candle open.
-- Existing open stop-distance risk is deducted from the aggregate portfolio risk budget; the remainder is split equally across simultaneous long candidates.
-- Candidate quantities are scaled pro-rata against available cash and aggregate gross-exposure capacity. \`max_position_percent\` is a per-symbol notional cap; the new \`max_portfolio_exposure_percent\` caps total gross long exposure.
+- Existing open stop-distance risk is deducted from the aggregate portfolio risk budget; the remainder is split equally across simultaneous long candidates. Each completed trade reports the actual quantity × stop-distance risk after cash/exposure pro-rating, not the larger pre-scaling allowance.
+- Candidate quantities are scaled pro-rata against available cash and aggregate gross-exposure capacity. Peak exposure diagnostics include next-open fills before same-candle stop/target exits as well as close marks. `max_position_percent` is a per-symbol notional cap; the new `max_portfolio_exposure_percent` caps total gross long exposure.
 - The first shared-cash mode is intentionally long-only and unlevered. Short signals are blocked and counted rather than assuming borrow or margin. Results include cash, gross exposure, open stop risk, blocked entries and per-symbol realized attribution.
 - Positions are liquidated at the final close. Stop gaps can exceed the modeled risk budget. No margin, borrow, funding, taxes, corporate actions, dividends, liquidity or market-impact model is claimed.
 - The React Portfolio Backtesting workspace now uses the shared-cash endpoint and exposes the portfolio exposure cap. The equal-sleeve endpoint remains available for baseline comparison.
