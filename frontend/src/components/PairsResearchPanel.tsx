@@ -237,7 +237,7 @@ export default function PairsResearchPanel() {
         <strong>Calibration sensitivity · split-window beta drift</strong>
         <span>First-half β {fmt(result.calibration.beta_stability.first_window_beta, 5)} · second-half β {fmt(result.calibration.beta_stability.second_window_beta, 5)} · caution above {fmt(result.calibration.beta_stability.caution_threshold_percent, 0)}% drift; NO_TRADE above {fmt(result.calibration.beta_stability.no_trade_threshold_percent, 0)}%</span>
         <strong>Parameter stability · fixed-midpoint HAC Wald</strong>
-        <span>χ² {fmt(result.model.parameter_stability_test.statistic, 4)} · p {fmt(result.model.parameter_stability_test.p_value, 6)} · {result.model.parameter_stability_test.status.replaceAll("_", " ")} · Newey–West max lag {fmt(result.model.parameter_stability_test.maxlags, 0)} · split at {new Date(result.model.parameter_stability_test.break_timestamp).toLocaleString()}</span>
+        <span>χ² {fmt(result.model.parameter_stability_test.statistic, 4)} · p {fmt(result.model.parameter_stability_test.p_value, 6)} · {result.model.parameter_stability_test.status.replace(/_/g, " ")} · Newey–West max lag {fmt(result.model.parameter_stability_test.maxlags, 0)} · split at {new Date(result.model.parameter_stability_test.break_timestamp).toLocaleString()}</span>
         <strong>Frozen holdout diagnostics</strong>
         <span>Calibration ended {new Date(result.calibration.end).toLocaleString()} · holdout ended {new Date(result.holdout.end).toLocaleString()}</span>
         <span>Mean holdout z-score {fmt(result.holdout.mean_spread_zscore, 4)} · holdout z-score σ {fmt(result.holdout.spread_zscore_standard_deviation, 4)}</span>
