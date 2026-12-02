@@ -202,9 +202,9 @@ def pairs_backtest_payload(**changes):
     previous = payload["leg_a"]["bars"][79]["close"]
     for index, row_b in enumerate(payload["leg_b"]["bars"][80:], start=80):
         if 84 <= index <= 87:
-            residual = 0.0022
+            residual = 0.0040
         elif 96 <= index <= 99:
-            residual = -0.0022
+            residual = -0.0040
         else:
             residual = 0.0
         close_b = row_b["close"]
