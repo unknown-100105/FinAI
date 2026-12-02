@@ -1,4 +1,4 @@
-"""Same-expiry European option strategy analytics with explicit model boundaries."""
+"""European option strategy analytics with per-leg expiries and explicit model boundaries."""
 from __future__ import annotations
 from math import erf, exp, isfinite, log, pi, sqrt
 from typing import Any, Mapping, Sequence
@@ -20,8 +20,8 @@ OPTIONS_STRATEGY_CATALOG = [
     {"id":"iron_condor","name":"Iron condor","status":"supported","legs":"4 same-expiry options with long outer wings"},
     {"id":"call_butterfly","name":"Call butterfly","status":"supported","legs":"1 long lower call, 2 short middle calls, 1 long upper call"},
     {"id":"put_butterfly","name":"Put butterfly","status":"supported","legs":"1 long lower put, 2 short middle puts, 1 long upper put"},
-    {"id":"calendar_spread","name":"Calendar spread","status":"deferred","legs":"Requires separate expiries and term structure"},
-    {"id":"diagonal_spread","name":"Diagonal spread","status":"deferred","legs":"Requires separate expiries and term structure"},
+    {"id":"calendar_spread","name":"Calendar spread","status":"supported_limited","legs":"Long later-expiry and short nearer-expiry option at the same strike; European mark-to-model at nearer expiry"},
+    {"id":"diagonal_spread","name":"Diagonal spread","status":"supported_limited","legs":"Long later-expiry and short nearer-expiry same-type options at different strikes; European mark-to-model at nearer expiry"},
     {"id":"ratio_backspread","name":"Ratio backspread","status":"custom_legs","legs":"Generic same-expiry legs; template-specific risk review required"},
     {"id":"custom_multi_leg","name":"Custom multi-leg","status":"supported","legs":"1–8 same-expiry option/underlying legs"},
 ]
@@ -76,6 +76,14 @@ def black_scholes(spot: float, strike: float, years: float, rate: float,
 def _classify(legs: Sequence[Mapping[str, Any]]) -> str:
     options=[x for x in legs if x["instrument_type"]=="OPTION"]
     underlying=[x for x in legs if x["instrument_type"]=="UNDERLYING"]
+    if not underlying and len(options)==2:
+        left,right=options
+        if (left["option_type"]==right["option_type"] and left["side"]!=right["side"]
+            and left["days_to_expiry"]!=right["days_to_expiry"]):
+            long_leg=left if left["side"]=="LONG" else right
+            short_leg=left if left["side"]=="SHORT" else right
+            if long_leg["days_to_expiry"]>short_leg["days_to_expiry"]:
+                return "calendar_spread" if long_leg["strike"]==short_leg["strike"] else "diagonal_spread"
     if underlying:
         long_units=sum(x["quantity"]*x["multiplier"] for x in underlying if x["side"]=="LONG")
         short_units=sum(x["quantity"]*x["multiplier"] for x in underlying if x["side"]=="SHORT")
@@ -159,10 +167,20 @@ def analyze_options_strategy(payload: Mapping[str, Any]) -> dict[str, Any]:
             if option_type not in {"CALL","PUT"} or strike<=0 or not 0<volatility<=500:
                 raise ValueError(f"Leg {index}: option type, positive strike and 0–500% implied volatility are required.")
             if premium is not None and (premium<0 or premium>1e12): raise ValueError(f"Leg {index}: market premium must be between 0 and 1e12.")
-            leg.update({"option_type":option_type,"strike":strike,"implied_volatility_percent":volatility,"market_premium":premium})
-        elif any(raw.get(key) is not None for key in ("option_type","strike","implied_volatility_percent","market_premium")):
+            leg_days=days if raw.get("days_to_expiry") is None else _finite(raw.get("days_to_expiry"),f"Leg {index} days to expiry")
+            if leg_days<0 or leg_days>3650:
+                raise ValueError(f"Leg {index}: days to expiry must be between 0 and 3650.")
+            leg.update({"option_type":option_type,"strike":strike,"implied_volatility_percent":volatility,
+                        "market_premium":premium,"days_to_expiry":leg_days})
+        elif any(raw.get(key) is not None for key in ("option_type","strike","implied_volatility_percent","market_premium","days_to_expiry")):
             raise ValueError(f"Leg {index}: underlying legs do not accept option fields.")
         legs.append(leg)
+
+    option_expiries=sorted({float(x["days_to_expiry"]) for x in legs if x["instrument_type"]=="OPTION"})
+    if len(option_expiries)>2:
+        raise ValueError("At most two distinct option expiries are supported in one analysis.")
+    valuation_horizon_days=min(option_expiries) if option_expiries else days
+    multi_expiry=len(option_expiries)>1
 
     cashflow=0.0
     total_fees=0.0
@@ -177,39 +195,48 @@ def analyze_options_strategy(payload: Mapping[str, Any]) -> dict[str, Any]:
             model={"price":spot,"delta":1.0,"gamma":0.0,"vega_per_vol_point":0.0,"theta_per_day":0.0,"rho_per_rate_point":0.0}
             greeks["delta"]+=sign*units
         else:
-            model=black_scholes(spot,leg["strike"],years,rate,dividend,leg["implied_volatility_percent"]/100,leg["option_type"])
+            model=black_scholes(spot,leg["strike"],leg["days_to_expiry"]/365,rate,dividend,leg["implied_volatility_percent"]/100,leg["option_type"])
             entry=model["price"] if leg["market_premium"] is None else leg["market_premium"]
             for key in greeks:
                 if model[key] is not None: greeks[key]+=sign*units*float(model[key])
+        leg["entry_premium"]=float(entry)
         cashflow-=sign*units*float(entry)
         leg_results.append({"leg":index,"instrument_type":leg["instrument_type"],"side":leg["side"],
             "quantity":leg["quantity"],"multiplier":leg["multiplier"],"option_type":leg.get("option_type"),
             "strike":leg.get("strike"),"implied_volatility_percent":leg.get("implied_volatility_percent"),
+            "days_to_expiry":leg.get("days_to_expiry"),
             "entry_premium":round(float(entry),8),"theoretical_value":round(float(model["price"]),8),
             "model_minus_entry":round(float(model["price"])-float(entry),8),
             "greeks_per_leg":{key:None if model[key] is None else round(float(model[key])*sign*units,8) for key in greeks}})
-    greeks_output={key:None for key in greeks} if days==0 else {key:round(value,8) for key,value in greeks.items()}
-    greek_note="Greeks are undefined at expiry in this implementation." if days==0 else "Signed aggregate Greeks include quantity and multiplier; vega/rho are per percentage point."
+    greeks_undefined=any(x["instrument_type"]=="OPTION" and x["days_to_expiry"]==0 for x in legs)
+    greeks_output={key:None for key in greeks} if greeks_undefined else {key:round(value,8) for key,value in greeks.items()}
+    greek_note=("At least one option leg is already at expiry, so aggregate Greeks are withheld."
+                if greeks_undefined else
+                "Signed aggregate Greeks use each leg's own expiry and include quantity and multiplier; vega/rho are per percentage point.")
     total_fee=total_fees
-    def expiry_pnl(terminal:float)->float:
+    def horizon_pnl(terminal:float)->float:
         result=-total_fee
         for leg in legs:
             sign=1.0 if leg["side"]=="LONG" else -1.0
             units=leg["quantity"]*leg["multiplier"]
             if leg["instrument_type"]=="UNDERLYING":
-                result+=sign*units*(terminal-spot)
+                scenario_value=terminal
             else:
-                intrinsic=max(terminal-leg["strike"],0) if leg["option_type"]=="CALL" else max(leg["strike"]-terminal,0)
-                model=black_scholes(spot,leg["strike"],years,rate,dividend,leg["implied_volatility_percent"]/100,leg["option_type"])
-                entry=model["price"] if leg["market_premium"] is None else leg["market_premium"]
-                result+=sign*units*(intrinsic-float(entry))
+                remaining_days=max(0.0,leg["days_to_expiry"]-valuation_horizon_days)
+                if remaining_days==0:
+                    scenario_value=(max(terminal-leg["strike"],0) if leg["option_type"]=="CALL"
+                                    else max(leg["strike"]-terminal,0))
+                else:
+                    scenario_value=float(black_scholes(max(terminal,1e-12),leg["strike"],remaining_days/365,
+                        rate,dividend,leg["implied_volatility_percent"]/100,leg["option_type"])["price"])
+            result+=sign*units*(scenario_value-leg["entry_premium"])
         return result
     low=max(0.0,spot*(1-range_pct/100))
     high=spot*(1+range_pct/100)
     curve=[]
     for i in range(steps):
         terminal=low+(high-low)*i/(steps-1)
-        curve.append({"terminal_spot":round(terminal,8),"profit_loss":round(expiry_pnl(terminal),8)})
+        curve.append({"terminal_spot":round(terminal,8),"profit_loss":round(horizon_pnl(terminal),8)})
     breakevens=[]
     for left,right in zip(curve,curve[1:]):
         x1,y1=left["terminal_spot"],left["profit_loss"]
@@ -223,7 +250,11 @@ def analyze_options_strategy(payload: Mapping[str, Any]) -> dict[str, Any]:
     signed_initial_cashflow=cashflow
     return {
         "status":"ANALYZED","symbol":symbol,"strategy_classification":_classify(legs),
-        "expiry_days":days,"underlying_spot":spot,"pricing_model":"BLACK_SCHOLES_MERTON_EUROPEAN",
+        "expiry_days":days,"valuation_horizon_days":valuation_horizon_days,
+        "payoff_curve_kind":"AT_NEAREST_EXPIRY" if multi_expiry else "AT_EXPIRY",
+        "payoff_curve_note":("P/L is marked at the nearest option expiry. Later-expiry European legs are repriced with remaining time using their individual, unchanged user-supplied IV."
+                             if multi_expiry else "P/L is intrinsic expiry value less entry premium and configured fees."),
+        "underlying_spot":spot,"pricing_model":"BLACK_SCHOLES_MERTON_EUROPEAN",
         "theoretical_value_source":"Model value; supplied market premium is used for entry cashflow only.",
         "net_initial_cashflow":round(signed_initial_cashflow-total_fee,8),
         "net_debit":round(max(0,-signed_initial_cashflow),8),"net_credit":round(max(0,signed_initial_cashflow),8),
@@ -236,13 +267,13 @@ def analyze_options_strategy(payload: Mapping[str, Any]) -> dict[str, Any]:
             "worst_terminal_spot_in_display_range":curve[values.index(worst)]["terminal_spot"],
             "warning":"Extrema apply only inside the displayed spot range; they are not global maximum profit/loss or margin requirements."},
         "assumptions":[
-            "European Black-Scholes-Merton pricing with continuous dividend yield.",
-            "All option legs share one expiry; calendar and diagonal term structures are not modeled.",
+            "European Black-Scholes-Merton pricing with continuous dividend yield; American early exercise is not modeled.",
+            "Each option leg uses its own days_to_expiry; omitted leg values inherit the shared expiry input.",
+            "Single-expiry payoff uses intrinsic value at expiry. Multi-expiry payoff is marked at the nearest expiry; later legs are repriced with remaining time and unchanged per-leg user IV.",
+            "The multi-expiry scenario is a one-horizon mark-to-model sensitivity, not a path simulation; volatility surface evolution, skew, jumps and interim hedging are not modeled.",
             "Supplied market premiums, when present, determine entry cashflow; otherwise theoretical prices are used.",
-            "Expiry payoff is intrinsic value less entry premium and configured per-unit fees.",
-            "Greeks are theoretical local sensitivities, not forecasts or broker risk values.",
-            "Contract multiplier is user-supplied; exchange lot size, margin, exercise, assignment, taxes and settlement are not verified.",
-            "Volatility is user input; no implied-volatility surface or skew is inferred."
+            "Greeks are theoretical local sensitivities at the initial spot, not forecasts or broker risk values.",
+            "Contract multiplier is user-supplied; exchange lot size, margin, exercise, assignment, taxes and settlement are not verified."
         ],
         "live_quotes":False,"broker_execution":False,
         "disclaimer":"Educational scenario analysis only. Verify contract specifications, exercise style, lot size, expiry, margin, liquidity, fees, taxes and settlement with the relevant exchange/broker before any real decision."
