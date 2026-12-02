@@ -42,7 +42,7 @@ def discover_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> d
         raise ValueError("false_discovery_rate must be finite, above 0 and no greater than 0.20.")
 
     seen_pairs: set[tuple[str, str]] = set()
-    universe_metadata: set[tuple[str, str, str]] = set()
+    universe_metadata: set[tuple[str, str, str, int]] = set()
     for index, pair in enumerate(pairs):
         if not isinstance(pair, Mapping):
             raise ValueError(f"Pair {index + 1} must be an object.")
@@ -61,9 +61,10 @@ def discover_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> d
             str(pair.get("asset_class", "EQUITY")).upper(),
             str(pair.get("timeframe", "1d")),
             str(pair.get("source", "user_provided")),
+            int(pair.get("calibration_bars", 80)),
         ))
     if len(universe_metadata) != 1:
-        raise ValueError("All pairs in a discovery request must share asset_class, timeframe and source.")
+        raise ValueError("All pairs in a discovery request must share asset_class, timeframe, source and calibration_bars.")
     metadata = next(iter(universe_metadata))
     pair_ids = [list(pair) for pair in sorted(seen_pairs)]
     membership_payload = {
@@ -130,19 +131,20 @@ def discover_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> d
             "status": "UNAVAILABLE",
             "method": "BENJAMINI_YEKUTIELI",
             "comparison_method": "BENJAMINI_HOCHBERG",
-            "family_size": tested_count,
+            "family_size": len(results),
             "false_discovery_rate": q_level,
             "raw_p_value": result["model"]["cointegration"].get("p_value"),
             "bh_adjusted_p_value": None,
             "by_adjusted_p_value": None,
             "fdr_significant": False,
-            "reason": "INSUFFICIENT_VALID_HYPOTHESES_FOR_FDR",
+            "reason": "INCOMPLETE_OR_INSUFFICIENT_VALID_HYPOTHESES_FOR_FDR",
         }
         result["multiple_testing"] = multiple_testing
         result["model"]["multiple_testing"] = multiple_testing
         result["model"]["cointegration"]["multiple_testing"] = multiple_testing
 
-    if tested_count >= MIN_DISCOVERY_PAIRS:
+    family_complete = tested_count == len(results)
+    if family_complete and tested_count >= MIN_DISCOVERY_PAIRS:
         bh_adjusted = adjust_p_values(raw_p_values, "BENJAMINI_HOCHBERG")
         by_adjusted = adjust_p_values(raw_p_values, "BENJAMINI_YEKUTIELI")
         for family_index, result_index in enumerate(tested_positions):
@@ -152,7 +154,7 @@ def discover_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> d
                 "status": "APPLIED",
                 "method": "BENJAMINI_YEKUTIELI",
                 "comparison_method": "BENJAMINI_HOCHBERG",
-                "family_size": tested_count,
+                "family_size": len(results),
                 "false_discovery_rate": q_level,
                 "raw_p_value": raw_p_values[family_index],
                 "bh_adjusted_p_value": bh_adjusted[family_index],
@@ -166,7 +168,7 @@ def discover_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> d
                 _force_no_trade(result, "COINTEGRATION_FDR_NOT_SIGNIFICANT")
     else:
         for result in results:
-            _force_no_trade(result, "INSUFFICIENT_VALID_HYPOTHESES_FOR_FDR")
+            _force_no_trade(result, "INCOMPLETE_OR_INSUFFICIENT_VALID_HYPOTHESES_FOR_FDR")
 
     candidates = sum(1 for result in results if result["recommendation"] != "NO_TRADE")
     fdr_significant_count = sum(1 for result in results if result["multiple_testing"]["fdr_significant"])
@@ -195,6 +197,7 @@ def discover_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> d
             ),
         },
         "input_pair_count": len(pairs),
+        "family_complete": family_complete,
         "tested_hypothesis_count": tested_count,
         "raw_five_percent_rejections": raw_significant_count,
         "fdr_significant_count": fdr_significant_count,

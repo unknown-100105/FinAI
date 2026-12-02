@@ -124,7 +124,28 @@ def test_discovery_fails_closed_when_fewer_than_two_valid_tests(monkeypatch):
     assert result["tested_hypothesis_count"] == 1
     assert result["candidate_count"] == 0
     assert result["results"][0]["recommendation"] == "NO_TRADE"
-    assert "INSUFFICIENT_VALID_HYPOTHESES_FOR_FDR" in result["results"][0]["no_trade_reasons"]
+    assert result["family_complete"] is False
+    assert "INCOMPLETE_OR_INSUFFICIENT_VALID_HYPOTHESES_FOR_FDR" in result["results"][0]["no_trade_reasons"]
+
+
+def test_discovery_fails_closed_for_partial_family_even_with_two_valid_p_values(monkeypatch):
+    monkeypatch.setattr("trading_intelligence.pairs_discovery.analyze_pairs", fake_analysis)
+    result = discover_pairs({
+        "pairs": [pair_stub("A", "B", 0.001), pair_stub("C", "D", 0.01), pair_stub("E", "F", None)],
+    })
+    assert result["tested_hypothesis_count"] == 2
+    assert result["family_complete"] is False
+    assert result["candidate_count"] == 0
+    assert all(item["multiple_testing"]["status"] == "UNAVAILABLE" for item in result["results"])
+    assert all(item["recommendation"] == "NO_TRADE" for item in result["results"])
+
+
+def test_discovery_requires_matching_calibration_window(monkeypatch):
+    monkeypatch.setattr("trading_intelligence.pairs_discovery.analyze_pairs", fake_analysis)
+    pairs = [pair_stub("A", "B"), pair_stub("C", "D")]
+    pairs[1]["calibration_bars"] = 100
+    with pytest.raises(ValueError, match="calibration_bars"):
+        discover_pairs({"pairs": pairs})
 
 
 def test_discovery_rejects_reversed_duplicate_pairs(monkeypatch):

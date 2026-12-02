@@ -180,6 +180,7 @@ export default function PairsResearchPanel() {
       </div>
       <div className="pairs-metrics">
         <div><span>Input pairs</span><strong>{discovery.input_pair_count}</strong></div>
+        <div><span>Test family</span><strong>{discovery.family_complete ? "Complete" : "Incomplete"}</strong></div>
         <div><span>Valid p-values</span><strong>{discovery.tested_hypothesis_count}</strong></div>
         <div><span>Raw p &lt; 0.05</span><strong>{discovery.raw_five_percent_rejections}</strong></div>
         <div><span>BY FDR significant</span><strong>{discovery.fdr_significant_count}</strong></div>

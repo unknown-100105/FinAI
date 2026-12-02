@@ -375,7 +375,7 @@ export type TradingPairsDiscoveryResponse = {
   status:"DISCOVERED"|"NO_TRADE";strategy_id:"pairs_statistical_arbitrage";
   correction_method:"BENJAMINI_YEKUTIELI";comparison_method:"BENJAMINI_HOCHBERG";
   false_discovery_rate:number;asset_class:string;timeframe:string;data_source:"USER_PROVIDED"|"SYNTHETIC_DEMO";
-  input_pair_count:number;tested_hypothesis_count:number;raw_five_percent_rejections:number;
+  input_pair_count:number;family_complete:boolean;tested_hypothesis_count:number;raw_five_percent_rejections:number;
   fdr_significant_count:number;candidate_count:number;
   universe_manifest:{
     schema:"FINAI_PAIRS_UNIVERSE_V1";membership_sha256:string;request_sha256:string;
