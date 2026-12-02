@@ -1,0 +1,122 @@
+# FinAI AI/model and technology decision matrix
+
+**Status date:** 2026-12-02  
+**Scope:** Reference catalog and decision record. The 32 categories below are a checklist, not a requirement to install or implement every model. FinAI should select the smallest effective set for a validated use case.
+
+## Decision principles
+
+1. Deterministic finance arithmetic, risk limits, accounting and policy checks must not depend on an LLM.
+2. Trading/strategy models and AI models are different layers. A strategy such as trend following or mean reversion is not an AI model; an ARIMA, GARCH, random forest or neural network is a model used to estimate or classify something.
+3. Do not select a model by popularity or leaderboard alone. Freeze task-specific data and leakage-safe splits, compare against a simple baseline, report failures and abstention, and integrate only when it improves the relevant task.
+4. Never fabricate performance numbers. Where no reproducible benchmark exists, record **not measured**.
+5. The 620+ model inventory is a catalog for discovery and routing, not a set of models to load together.
+6. Hosted inference is optional until a platform-operated service, budget, privacy terms and reliability policy are explicitly available. No paid account, paid resource or billing is authorized.
+7. The ₹0 path must remain useful without hosted inference or live market data: deterministic calculators, local SQLite paper ledger, synthetic fixtures, and keyless retrieval/research. Real-time market feeds and remote inference cannot be promised lifetime-free.
+
+## Current technology decisions
+
+| Subsystem | Current choice | Alternatives considered | Why this choice | Evidence / limitations |
+|---|---|---|---|---|
+| API and research orchestration | Python + FastAPI | Rust, Go, Java, Node | Existing API and finance/research ecosystem; fast iteration and direct Python model interoperability | CI exercises backend contracts; no cross-language throughput benchmark yet |
+| User interface | React + TypeScript | Vue, Svelte, server-rendered templates | Existing workspace and typed API contracts; broad chart/UI ecosystem | Production build passes in CI; no browser accessibility/performance audit yet |
+| Local paper-account persistence | SQLite | PostgreSQL, MySQL, document stores | Zero-service setup, transactional local ledger, easy Windows clone-and-run | SQLite persistence, restart and backup tests run in CI; multi-user concurrent hosted operation is not established |
+| Retrieval | FTS5 + optional FAISS + hybrid/RRF | BM25-only, dense-only, external vector DB | Local/keyless lexical baseline plus optional semantic retrieval; no required paid service | Retrieval tests/fixtures run in CI; domain-wide recall and freshness are not yet established |
+| Finance and paper risk calculations | Decimal-backed deterministic Python engines | LLM arithmetic, floating-point-only helpers, remote calculation API | Reproducible, inspectable, keyless; risk gates must be deterministic | Unit/API regression evidence exists; independent financial reference validation remains a release task |
+| Performance-sensitive core | Rust **deferred** | Python, C++, Go | No measured bottleneck currently justifies FFI, build-chain and Windows packaging cost | No Rust production component yet. Benchmark Python first; adopt Rust only for a measured, safety-critical or latency-critical boundary |
+| Hosted inference | Optional remote provider adapters; managed multi-provider service **not yet end-to-end verified** | Single-provider hard dependency, local large model runtime | User requires cloud-first weights/secrets and no large local downloads; deterministic functions must survive provider outage | No platform-operated inference capacity is provisioned. Keyless hosted inference needs an operator/provider arrangement and may cost money |
+| Market data | Caller-supplied candles and synthetic fixtures | Paid exchange/vendor feeds, public/free endpoints | No keys or recurring spend required for tests and research | Not live quotes. Free endpoints may have limits, region restrictions, delays or terms that change |
+| Packaging | Windows PowerShell launcher + Python/Node setup | Docker-only, WSL-only, managed cloud | Windows 11 is the primary hands-on target; avoid mandatory WSL or containers | Launcher parsing passes CI; actual Windows runtime remains unverified by the user |
+
+## Model selection profiles — intended default behavior
+
+| Profile | Intended behavior | Availability status |
+|---|---|---|
+| **Recommended / Best for Me** (default target) | Deterministic engines for arithmetic, risk and policy; Python CPU research and local retrieval; optional remote specialist inference only when a healthy, authorized provider is configured. No large local model downloads. | Policy rationale documented; complete task router, live resource telemetry and user override surface remain outstanding |
+| Fast / Low-resource | Deterministic rules, bounded FTS5 retrieval, small payloads, no model escalation | Can be approximated by existing keyless paths; named profile UI not complete |
+| High-accuracy / Research | Compare validated statistical/ML candidates and optionally use remote specialist reasoning; preserve holdout and uncertainty reports | Research-only; candidate model comparisons and remote provider availability remain outstanding |
+| Offline-only | Deterministic calculations, SQLite, fixtures, local lexical retrieval; all hosted inference and live feeds marked unavailable | Core keyless paths exist; end-to-end offline acceptance on a clean Windows machine remains outstanding |
+
+The previously supplied development machine constraints are Windows 11, Intel i5-12450HX, 16 GB RAM and RTX 4060 Laptop GPU with 8 GB VRAM. The cloud-first requirement takes precedence for large AI inference: these resources are for development, UI, CPU research and optional small experiments, not a requirement to download model weights. Any optional local experiment must profile peak RAM/VRAM and fall back to CPU or abstain. No measured memory or latency claims are published here.
+
+## 32-category model/intelligence reference catalog
+
+| # | Category | FinAI applicability and decision | Status |
+|---:|---|---|---|
+| 1 | Language & Reasoning | Multilingual finance explanation, query understanding and narrative synthesis; must be grounded in deterministic outputs and retrieved evidence | Partial: routing/RAG and optional LLM pathways; multilingual quality and provider-backed reasoning not fully verified |
+| 2 | Transformer architectures | Candidate family for hosted language/sequence tasks; not a default dependency | Catalog only; no finance-specific transformer benchmark |
+| 3 | Classical ML | Random forest, SVM, gradient-boosted trees for suitability, anomaly and signal classification only with leakage-safe labels | Not integrated; dataset and benchmark required |
+| 4 | Deep Learning | CNN/RNN/LSTM/GRU/temporal nets only where a time-series task beats statistical baselines | Not integrated as a validated finance predictor |
+| 5 | Sequential & Time-Series | Trend, volatility, regime and sequential forecasting are relevant | Partial: deterministic indicators and historical candle screens; no validated forecasting model |
+| 6 | Statistical Forecasting | ARIMA/SARIMA, regression and related baselines should be compared before heavier models | Not integrated/benchmarked |
+| 7 | Graph & Network | Exposure relationships, portfolio concentration and dependency networks | Research-only graph/stress prototypes; no production dynamic graph model |
+| 8 | Causal AI | Counterfactual systemic-risk and causal path explanations | Research-only; no validated causal discovery or production SCM |
+| 9 | Bayesian & Probabilistic | Uncertainty, posterior estimates and scenario distributions may support risk reporting | Not integrated as a calibrated production model |
+| 10 | Reinforcement Learning | Strategy-policy experiments only in offline simulation with hard risk constraints | Deferred; no live or paper execution authority |
+| 11 | Multi-Agent | Specialist orchestration may help separate data, risk, retrieval and explanation roles | Architecture candidate; no autonomous trading agents |
+| 12 | Anomaly & Fraud | Transaction anomalies and account/security signals are relevant to finance | Deterministic security/policy checks exist; learned anomaly model not integrated |
+| 13 | Clustering & Unsupervised | Regime grouping and exposure segmentation | Not integrated/benchmarked |
+| 14 | Dimensionality Reduction & Representation | Embedding compression and feature representation | Embeddings are used by retrieval; no separate dimensionality-reduction model selected |
+| 15 | Generative AI | Optional language generation for explanations and document assistance | Optional provider-dependent path; image/video generation is not a FinAI requirement |
+| 16 | Computer Vision | No current market/account use case requiring image recognition | Out of scope unless a concrete document/image workflow is approved |
+| 17 | Speech & Audio | No current voice trading or speech-analysis requirement | Out of scope |
+| 18 | Multimodal | Could combine text, tables and financial documents when a verified workflow requires it | Not a core dependency; image/audio modalities deferred |
+| 19 | Embedding & Retrieval | Search financial knowledge and retrieve evidence | Partial: FTS5/FAISS/hybrid/RRF paths and fixtures; full corpus quality/freshness verification outstanding |
+| 20 | Memory & Knowledge | Persist user-approved finance context, evidence and temporal facts | Partial: local SQLite/paper data and isolated provenance research; production memory governance/claim propagation incomplete |
+| 21 | Optimization & Search | Portfolio allocation, constrained sizing and search over strategy candidates | Partial: deterministic portfolio/risk constraints and research rebalancing; no validated global optimizer |
+| 22 | Robotics & Control | No physical actuator or robot control use case | Not applicable |
+| 23 | Symbolic & Logic | Policy, authority, validation, hard trading guardrails | Partial: deterministic validation and risk gates; full policy/security audit outstanding |
+| 24 | Decision Intelligence | Strategy suitability, abstention, explanation and minimum-sufficient model routing | Partial: technical screening and NO_TRADE gates; calibrated suitability and task-based model routing outstanding |
+| 25 | Game Theory | Market interaction and adversarial strategy research may be exploratory | Deferred; no current release requirement |
+| 26 | Digital Twin & Simulation | Historical backtests and paper trading | Partial: single/multi-asset research simulation and persistent paper ledger; no full operational digital twin |
+| 27 | Financial & Quantitative | Financial calculations, indicators, position sizing, backtests and risk | Core priority: deterministic engines and research backtests exist; costs, contracts, taxes and market impact remain incomplete |
+| 28 | Biological-Inspired | No validated finance use case justifies evolutionary/swarm/neural biology-inspired complexity | Not applicable for v1 |
+| 29 | Self-Learning & Adaptive | Adaptive thresholds or online learning would require drift, feedback and safety controls | Deferred; no online self-modifying trading model |
+| 30 | AI Architecture & Intelligence Frameworks | Task routing, provider abstraction, model registry, verification and fallback | Partial: router/orchestrator and device policy; managed multi-provider health/failover not fully verified |
+| 31 | Non-model Intelligence Engines | Rules, deterministic finance, SQL, calculators, retrieval and state machines | Core and preferred for arithmetic, risk, policy and offline paths |
+| 32 | Meta-intelligence | Automated model invention/selection across arbitrary tasks | Out of scope until a bounded, measurable use case exists |
+
+## Candidate model families and evaluation gates
+
+| Candidate | Appropriate task | Baseline to beat | Required metrics before integration |
+|---|---|---|---|
+| ARIMA/SARIMA | Univariate forecasting where stationarity/seasonality assumptions fit | Last-value, seasonal-naive, drift | Rolling-origin MAE/RMSE/MASE, interval coverage, p50/p95 latency, CPU/RAM |
+| GARCH-family | Conditional volatility estimation | Rolling standard deviation / EWMA | QLIKE, realized-volatility error, VaR coverage, stability by regime |
+| Regression/Bayesian | Factor or uncertainty estimation | OLS/simple shrinkage | Out-of-sample error, calibration/coverage, coefficient stability, leakage checks |
+| Random forest / XGBoost / LightGBM / CatBoost / SVM | Classification/ranking with tabular features | Logistic/linear model and deterministic rules | PR-AUC, calibration, turnover-adjusted utility, walk-forward stability, CPU/RAM, license review |
+| LSTM/GRU/Transformer/temporal nets | Sequence tasks only if enough data and a clear baseline advantage | Statistical forecast and tree model | OOS task metric, calibration, latency, peak RAM/VRAM, seed variance, reproducible weights |
+| Graph/GNN and SCM | Exposure propagation or causal counterfactual research | Static correlation and deterministic stress graph | Held-out edge/claim accuracy, intervention tests, sensitivity, uncertainty and failure analysis |
+| Monte Carlo / Bayesian | Scenario distributions and uncertainty | Deterministic stress grid | Coverage, convergence, seed variance, tail stability, runtime |
+| LP/MILP/convex optimization | Allocation under explicit constraints | Equal-weight / current heuristic | Constraint violations, objective value, turnover, solver time, stability |
+| RL | Simulated strategy policies | Fixed-rule strategies | Strict walk-forward, reward decomposition, drawdown, turnover, seed robustness, no live authority |
+
+No candidate above is claimed integrated merely because it is listed. Dependencies such as XGBoost, LightGBM, CatBoost, PyTorch, OR-Tools or CVXPY must be justified by an actual module, license/security review and measured footprint before being added to the base installation.
+
+## STAIR / “stair” clarification
+
+Repository context resolves the typed term **“stair”** to **STAIR — Structure Aware Information Retriever**, referenced in Kumar et al., arXiv:2609.03874. The isolated `research/stair` package contains:
+- immutable ToC/leaf schema and structural validation;
+- a CPU/keyless BM25-style lexical baseline with title-only and ancestor+excerpt modes;
+- a tiny six-query hand-authored Recall@1/Recall@3/MRR fixture benchmark.
+
+This is **not** a paper-faithful reproduction. Synthetic-query generation, ToC-conditioned generative leaf selection, constrained decoding, suitable training data and SearchTome evaluation remain deferred. The fixture is not evidence of generalized retrieval improvement. A separate “STAI” acronym has not been established and must not be silently substituted for STAIR.
+
+## Instrument acronym handling
+
+“EPO” is not defined by the current repository evidence. Do not invent a proprietary instrument. Keep cash equities, IPO/new listings and options as separate taxonomy entries; implement contract-specific option/futures logic only with verified strike, expiry, multiplier, Greeks, margin, settlement and market-data metadata.
+
+## Required decision record for every selected technology
+
+Each adopted model/library/provider/language must record:
+- task and measurable problem;
+- baseline and alternatives rejected;
+- dataset provenance, time split and leakage controls;
+- task accuracy, calibration/uncertainty and abstention;
+- p50/p95 latency and throughput under stated conditions;
+- peak CPU/RAM/VRAM and fallback behavior;
+- reliability, timeout/retry/circuit-breaker behavior and monitoring;
+- licensing, security, privacy, interoperability and maintenance burden;
+- permanent-free versus trial tier, quotas, region limits and recurring cost;
+- offline/keyless path, limitations and rollback;
+- exact commit, commands, CI run and benchmark artifact.
+
+**Current evidence rule:** CI pass rates are software-contract evidence, not evidence that a trading strategy or predictive model is profitable, calibrated or production-safe.
