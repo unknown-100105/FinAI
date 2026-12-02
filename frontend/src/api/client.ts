@@ -67,6 +67,37 @@ export type PaperStatistics = {
   per_symbol: PaperSymbolStatistics[];
 };
 
+export type PaperJournalOrderSnapshot = {
+  order_id:number;created_at:string;symbol:string;side:"BUY"|"SELL";quantity:string;price:string;
+  gross_value:string;fees:string;realized_pl:string
+};
+export type PaperJournalEntry = {
+  journal_id:number;symbol:string;strategy_id:string;setup:string;thesis:string;entry_reason:string;
+  exit_reason:string;emotional_state:string;lesson:string;rating:number|null;tags:string[];
+  created_at:string;updated_at:string;status:"OPEN"|"PARTIALLY_CLOSED"|"CLOSED"|"REVIEW_REQUIRED";
+  order_ids:number[];orders:PaperJournalOrderSnapshot[];buy_order_count:number;sell_order_count:number;
+  buy_quantity:string;sell_quantity:string;open_quantity:string;average_entry_price:string;
+  average_exit_price:string;total_realized_pl:string;total_fees:string;gross_turnover:string
+};
+export type PaperJournalResponse = {entries:PaperJournalEntry[];disclaimer:string};
+export type PaperJournalGroup = {
+  label:string;trade_count:number;winning_trades:number;losing_trades:number;breakeven_trades:number;
+  win_rate_percent:string;total_realized_pl:string;average_realized_pl:string;gross_profit:string;
+  gross_loss:string;profit_factor:string|null;total_fees:string;gross_turnover:string
+};
+export type PaperJournalAttribution = {
+  status:"ANALYZED";journaled_trade_count:number;open_journal_entry_count:number;
+  journaled_realized_pl:string;current_ledger_sell_order_count:number;journaled_current_sell_order_count:number;
+  unlinked_sell_order_count:number;unlinked_realized_pl:string;journal_coverage_percent:string;
+  by_strategy:PaperJournalGroup[];by_setup:PaperJournalGroup[];by_exit_reason:PaperJournalGroup[];
+  by_tag:PaperJournalGroup[];disclaimer:string
+};
+export type PaperJournalPayload = {
+  order_ids:number[];strategy_id:string;setup?:string;thesis?:string;entry_reason?:string;
+  exit_reason?:string;emotional_state?:string;lesson?:string;rating?:number|null;tags?:string[]
+};
+export type PaperJournalUpdatePayload = Partial<Omit<PaperJournalPayload,"order_ids">> & {order_ids?:number[]};
+
 export type BudgetCategory = {
   key: string;
   label: string;
@@ -424,8 +455,13 @@ export const api = {
   paperSetInstrumentMetadata: (payload:{symbol:string;sector?:string;issuer?:string}) => request<{status:string;symbol:string;sector:string|null;issuer:string|null;risk_controls:PaperConcentrationLimits;disclaimer:string}>("/api/v1/paper-trading/instruments/metadata", payload),
   paperMarkToMarket: (prices:Record<string,number>) => request<{status:string;portfolio:PaperPortfolio;risk_controls:PaperDrawdownGuard;disclaimer:string}>("/api/v1/paper-trading/mark-to-market", {prices}),
   paperAcknowledgeDrawdownGuard: (confirm:boolean) => request<PaperTradingControl>("/api/v1/paper-trading/risk/acknowledge", {confirm}),
-  paperOrders: () => request<{orders: PaperOrder[]}>("/api/v1/paper-trading/orders"),
+  paperOrders: (limit = 200) => request<{orders: PaperOrder[]}>("/api/v1/paper-trading/orders?limit=" + limit),
   paperStatistics: () => request<PaperStatistics>("/api/v1/paper-trading/summary"),
+  paperJournal: (limit = 100) => request<PaperJournalResponse>("/api/v1/paper-trading/journal?limit=" + limit),
+  paperJournalCreate: (payload:PaperJournalPayload) => request<{status:string;entry:PaperJournalEntry}>("/api/v1/paper-trading/journal",payload),
+  paperJournalUpdate: (journalId:number,payload:PaperJournalUpdatePayload) => request<{status:string;entry:PaperJournalEntry}>("/api/v1/paper-trading/journal/" + journalId + "/update",payload),
+  paperAttribution: () => request<PaperJournalAttribution>("/api/v1/paper-trading/attribution"),
+  paperJournalExportUrl: () => API_BASE + "/api/v1/paper-trading/journal/export",
   paperOrder: (payload: {symbol: string; side: "BUY"|"SELL"; quantity: number; price: number; client_order_id?: string; sector?:string; issuer?:string}) => request<{status: string; order: PaperOrder & {idempotency_replayed?:boolean;sector?:string|null;issuer?:string|null}; portfolio: PaperPortfolio}>("/api/v1/paper-trading/orders", payload),
   paperReset: (confirm: boolean) => request<{status: string; cash_balance: string; message: string}>("/api/v1/paper-trading/reset", {confirm}),
   paperExportUrl: () => `${API_BASE}/api/v1/paper-trading/export`,

@@ -13,6 +13,7 @@ import PortfolioRebalancePlanner from "./components/PortfolioRebalancePlanner";
 import TradingIntelligencePanel from "./components/TradingIntelligencePanel";
 import OptionsLab from "./components/OptionsLab";
 import PaperRiskControls from "./components/PaperRiskControls";
+import PaperJournalPanel from "./components/PaperJournalPanel";
 import { api, type PaperOrder, type PaperPortfolio, type PaperStatistics, type PaperTradingControl, type KnowledgeDocumentTemporal } from "./api/client";
 
 type Tab = "overview" | "chat" | "knowledge" | "calculators" | "budget" | "portfolio" | "paper" | "study" | "trading" | "options";
@@ -69,7 +70,7 @@ export default function App() {
   }, [tab]);
 
   async function refreshPaper() {
-    const [account, orderList, stats, control] = await Promise.all([api.paperPortfolio(), api.paperOrders(), api.paperStatistics(), api.paperControl()]);
+    const [account, orderList, stats, control] = await Promise.all([api.paperPortfolio(), api.paperOrders(200), api.paperStatistics(), api.paperControl()]);
     setPaperPortfolio(account);
     setPaperOrders(orderList.orders);
     setPaperStatistics(stats);
@@ -387,6 +388,7 @@ function PaperTrading({portfolio,statistics,control,onToggleControl,onRefresh,or
       <div className="panel-title-row"><h3>Per-symbol totals</h3></div>
       {statistics.per_symbol.length?<div className="table-wrap"><table><thead><tr><th>Symbol</th><th>Orders</th><th>Open qty</th><th>Buy value</th><th>Sell value</th><th>Fees</th><th>Realized P/L</th></tr></thead><tbody>{statistics.per_symbol.map(item=><tr key={item.symbol}><td>{item.symbol}</td><td>{item.order_count}</td><td>{item.open_quantity}</td><td>{currency(Number(item.gross_buy_value))}</td><td>{currency(Number(item.gross_sell_value))}</td><td>{currency(Number(item.fees))}</td><td>{currency(Number(item.realized_pl))}</td></tr>)}</tbody></table></div>:<div className="empty-state"><Activity size={22}/><p>No completed simulation activity</p></div>}
     </div>}
+    <PaperJournalPanel orders={orders} />
     <div className="panel paper-orders-panel"><div className="panel-title-row"><h2>Order history</h2><div style={{display:"flex",alignItems:"center",gap:10}}><span className="muted">Latest {orders.length} fills</span><a className="secondary-button" style={{padding:"6px 9px",textDecoration:"none"}} href={api.paperExportUrl()} download="finai-paper-trading-backup.json">Export backup</a><label className="secondary-button" style={{padding:"6px 9px",cursor:busy?"not-allowed":"pointer"}}><Upload size={14}/> Restore backup<input type="file" accept=".json,application/json" hidden disabled={busy} onChange={event=>{const file=event.currentTarget.files?.[0];if(file)onImportBackup(file);event.currentTarget.value="";}}/></label></div></div>{orders.length? <div className="table-wrap"><table><thead><tr><th>Order</th><th>Symbol</th><th>Side</th><th>Quantity</th><th>Fill</th><th>Fees</th><th>Realized P/L</th></tr></thead><tbody>{orders.map(order=><tr key={order.order_id}><td>#{order.order_id}</td><td>{order.symbol}</td><td><span className={order.side==="BUY"?"side-buy":"side-sell"}>{order.side}</span></td><td>{order.quantity}</td><td>{currency(Number(order.price))}</td><td>{currency(Number(order.fees))}</td><td>{currency(Number(order.realized_pl))}</td></tr>)}</tbody></table></div>:<div className="empty-state"><Activity size={22}/><p>No orders yet</p><span>Your simulated order history will appear here.</span></div>}</div>
     <p className="disclaimer-text">{portfolio?.disclaimer??"Local-only paper trading simulation. No brokerage connection or real money."}</p>
   </section>;
