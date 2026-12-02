@@ -92,10 +92,57 @@ def test_market_premium_controls_entry_cashflow_only():
     assert result["legs"][0]["theoretical_value"]==pytest.approx(10.45058357)
     assert result["net_debit"]==600
 
-def test_calendar_and_diagonal_are_deferred():
-    items={x["id"]:x for x in OPTIONS_STRATEGY_CATALOG}
-    assert items["calendar_spread"]["status"]=="deferred"
-    assert items["diagonal_spread"]["status"]=="deferred"
+def test_calendar_spread_reprices_later_leg_at_nearest_expiry():
+    short_entry=black_scholes(100,100,30/365,.05,0,.20,"CALL")["price"]
+    long_entry=black_scholes(100,100,60/365,.05,0,.22,"CALL")["price"]
+    long_remaining=black_scholes(100,100,30/365,.05,0,.22,"CALL")["price"]
+    legs=[
+        {"instrument_type":"OPTION","side":"SHORT","quantity":1,"multiplier":1,"option_type":"CALL",
+         "strike":100,"implied_volatility_percent":20,"days_to_expiry":30},
+        {"instrument_type":"OPTION","side":"LONG","quantity":1,"multiplier":1,"option_type":"CALL",
+         "strike":100,"implied_volatility_percent":22,"days_to_expiry":60},
+    ]
+    result=analyze_options_strategy(base(legs=legs))
+    assert result["strategy_classification"]=="calendar_spread"
+    assert result["payoff_curve_kind"]=="AT_NEAREST_EXPIRY"
+    assert result["valuation_horizon_days"]==30
+    assert result["legs"][1]["days_to_expiry"]==60
+    assert result["expiry_payoff_curve"][50]["terminal_spot"]==100
+    assert result["expiry_payoff_curve"][50]["profit_loss"]==pytest.approx(
+        short_entry-long_entry+long_remaining,abs=1e-6
+    )
+    assert "remaining time" in result["payoff_curve_note"]
+
+
+def test_diagonal_spread_requires_later_long_leg_and_different_strike():
+    legs=[
+        {"instrument_type":"OPTION","side":"SHORT","quantity":1,"multiplier":1,"option_type":"CALL",
+         "strike":100,"implied_volatility_percent":20,"days_to_expiry":20},
+        {"instrument_type":"OPTION","side":"LONG","quantity":1,"multiplier":1,"option_type":"CALL",
+         "strike":105,"implied_volatility_percent":24,"days_to_expiry":50},
+    ]
+    result=analyze_options_strategy(base(legs=legs))
+    assert result["strategy_classification"]=="diagonal_spread"
+    assert result["payoff_curve_kind"]=="AT_NEAREST_EXPIRY"
+    assert result["valuation_horizon_days"]==20
+
+
+def test_single_expiry_legacy_payload_keeps_intrinsic_payoff():
+    result=analyze_options_strategy(base())
+    assert result["payoff_curve_kind"]=="AT_EXPIRY"
+    assert result["valuation_horizon_days"]==365
+    assert result["expiry_payoff_curve"][50]["terminal_spot"]==100
+    assert result["expiry_payoff_curve"][50]["profit_loss"]==pytest.approx(-10.45058357,abs=1e-6)
+
+
+def test_more_than_two_distinct_option_expiries_are_rejected():
+    legs=[
+        {"instrument_type":"OPTION","side":"LONG","quantity":1,"multiplier":1,"option_type":"CALL","strike":90,"implied_volatility_percent":20,"days_to_expiry":10},
+        {"instrument_type":"OPTION","side":"SHORT","quantity":1,"multiplier":1,"option_type":"CALL","strike":100,"implied_volatility_percent":20,"days_to_expiry":20},
+        {"instrument_type":"OPTION","side":"LONG","quantity":1,"multiplier":1,"option_type":"CALL","strike":110,"implied_volatility_percent":20,"days_to_expiry":30},
+    ]
+    with pytest.raises(ValueError,match="At most two distinct option expiries"):
+        analyze_options_strategy(base(legs=legs))
 
 def test_api_analysis_and_catalog():
     response=client.post("/api/v1/trading-intelligence/options/analyze",json=base())
@@ -105,6 +152,7 @@ def test_api_analysis_and_catalog():
     catalog=client.get("/api/v1/trading-intelligence/options/strategies")
     assert catalog.status_code==200
     assert {x["id"]:x for x in catalog.json()["strategies"]}["long_straddle"]["status"]=="supported"
+    assert {x["id"]:x for x in catalog.json()["strategies"]}["calendar_spread"]["status"]=="supported_limited"
 
 @pytest.mark.parametrize("change",[
     {"spot":0},{"days_to_expiry":-1},{"risk_free_rate_percent":60},{"display_range_percent":5},{"curve_points":5},
@@ -113,6 +161,26 @@ def test_api_analysis_and_catalog():
 def test_invalid_inputs_are_rejected(change):
     response=client.post("/api/v1/trading-intelligence/options/analyze",json=base(**change))
     assert response.status_code==422
+
+def test_api_accepts_per_leg_expiry_and_returns_nearest_horizon():
+    payload=base(legs=[
+        {"instrument_type":"OPTION","side":"SHORT","quantity":1,"multiplier":1,"option_type":"PUT",
+         "strike":100,"implied_volatility_percent":20,"days_to_expiry":15},
+        {"instrument_type":"OPTION","side":"LONG","quantity":1,"multiplier":1,"option_type":"PUT",
+         "strike":100,"implied_volatility_percent":22,"days_to_expiry":45},
+    ])
+    response=client.post("/api/v1/trading-intelligence/options/analyze",json=payload)
+    assert response.status_code==200,response.text
+    assert response.json()["strategy_classification"]=="calendar_spread"
+    assert response.json()["valuation_horizon_days"]==15
+
+
+@pytest.mark.parametrize("expiry",[-1,3651])
+def test_api_rejects_out_of_range_per_leg_expiry(expiry):
+    payload=base(legs=[{"instrument_type":"OPTION","side":"LONG","quantity":1,"multiplier":1,
+        "option_type":"CALL","strike":100,"implied_volatility_percent":20,"days_to_expiry":expiry}])
+    assert client.post("/api/v1/trading-intelligence/options/analyze",json=payload).status_code==422
+
 
 def test_unknown_fields_are_rejected():
     payload=base();payload["unexpected"]=True
