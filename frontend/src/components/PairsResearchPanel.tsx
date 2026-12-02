@@ -128,11 +128,11 @@ export default function PairsResearchPanel() {
         <h2>Pairs research lab</h2>
         <p className="muted">OLS log-price hedge ratio, residual z-score and AR(1) half-life. Research diagnostics only.</p>
       </div>
-      <span className="mode-tag">No orders · No cointegration claim</span>
+      <span className="mode-tag">Research only · No orders</span>
     </div>
     <div className="pairs-warning" role="note">
       <AlertTriangle size={16}/>
-      <span>Fit parameters use only the calibration window; the later holdout is scored without refitting. This does not perform a formal cointegration test or model borrow, margin, funding, taxes, liquidity or legging risk.</span>
+      <span>Engle–Granger is tested on calibration bars only; the holdout is not refit. A single-pair p-value is not proof of a stable or profitable relationship, and no pair-universe multiple-testing correction is applied. Borrow, margin, funding, taxes, liquidity and legging risk are not modeled.</span>
     </div>
     <label className="field pairs-json">
       <span>Pair payload JSON · two synchronized instruments · 60–500 candles each</span>
