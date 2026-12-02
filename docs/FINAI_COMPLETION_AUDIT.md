@@ -352,3 +352,18 @@ Verified code/UI head: 63528680599221118ce2c7c380d86610287ff47a.
 The paired backtest adds seven regression tests. All are included in backend and full-suite runs. The three full-suite warnings remain dependency/pytest-collection deprecations; no new dependency was added. A separate duplicate full-regression run for the same code head was still in progress when this audit entry was written; the completed full-regression run linked above already passed on the exact same SHA.
 
 This verifies the code contract and production frontend build only. It does not validate cointegration, profitability, borrow availability, simultaneous fills, margin, venue-specific execution, real market feeds, brokerage safety or Windows runtime behavior. PR #27 remains draft/open/unmerged; main remains untouched.
+
+## Dec 2 late addendum — pairs hedge-ratio stability guard
+
+Implemented on the completion branch after the paired backtest tranche:
+
+- Added a calibration-only split-window OLS beta stability sensitivity in trading_intelligence/pairs.py. It compares first-half and second-half calibration betas; holdout observations are not used.
+- Drift <=25% is STABLE, >25–50% is CAUTION, >50% or sign/zero crossing is UNSTABLE. If either half cannot support OLS, the result is UNAVAILABLE.
+- UNSTABLE/UNAVAILABLE produces explicit NO_TRADE in the diagnostic and blocks the paired holdout simulator. CAUTION remains a visible warning.
+- Added two regression tests: injected calibration slope shift blocks the diagnostic, and the same unstable calibration blocks the backtest even when short borrow is assumed available.
+- Updated the React Pairs Research Lab typed response and display to expose both half-window betas, drift and thresholds.
+- No new dependencies, data providers, brokerage integration or orders.
+
+**Interpretation boundary:** this is a split-window coefficient sensitivity check, not a formal Chow/CUSUM/Bai–Perron structural-break test, not an Engle–Granger/ADF/Johansen cointegration test, and not evidence of a profitable or stable economic relationship. The 25%/50% thresholds are engineering guardrails and require independent calibration.
+
+Exact-head CI is pending until the current branch push workflows complete. The pairs strategy remains research_only.
