@@ -10,6 +10,7 @@ from trading_intelligence.sensitivity import run_execution_sensitivity
 from trading_intelligence.portfolio_backtest import run_portfolio_backtest
 from trading_intelligence.shared_cash_portfolio import run_shared_cash_portfolio_backtest
 from trading_intelligence.options import OPTIONS_STRATEGY_CATALOG, analyze_options_strategy
+from trading_intelligence.catalog import build_catalog
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
 class Candle(BaseModel):
  model_config={"extra":"forbid"}
@@ -124,6 +125,10 @@ def options_analyze(payload:OptionsAnalysisRequest):
 @router.get("/status")
 def status():
  return {"status":"KEYLESS_ANALYSIS_READY","live_market_data":False,"broker_execution":False,"provider_configured":False,"data_required":"User-supplied or clearly labeled synthetic OHLCV candles","supported_asset_classes":["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"],"options_analysis":"same-expiry European Black-Scholes-Merton and expiry payoff scenarios; no live quotes, margin, assignment or settlement"}
+@router.get("/catalog")
+def trading_catalog():
+ return build_catalog()
+
 @router.get("/strategies")
 def strategies():
  return {"strategies":STRATEGIES}
