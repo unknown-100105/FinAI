@@ -141,15 +141,15 @@ in portable account backups.
 - This is a local paper-account safeguard, not a broker-side limit, market-data service or guarantee of liquidation. See `docs/LOCAL_SETUP.md` for request examples and `docs/AI_MODEL_TECHNOLOGY_MATRIX.md` for the wider model/technology scope.
 
 
-## Same-expiry options analytics tranche (Dec 2, 2026)
+## European options analytics — same- and multi-expiry (Dec 2, 2026)
 
 - Added \`POST /api/v1/trading-intelligence/options/analyze\` for one-to-eight option and underlying legs, plus a supported/deferred strategy catalog in the options workspace.
-- The deterministic Black-Scholes-Merton implementation supports European calls/puts with continuous dividend yield, user-supplied volatility and optional market premium. It reports theoretical per-leg values, signed portfolio Greeks (delta, gamma, vega per vol point, theta per day and rho per rate point), entry cashflow/fees, expiry payoff curve and grid-interpolated breakeven estimates.
+- The deterministic Black-Scholes-Merton implementation supports European calls/puts with continuous dividend yield, user-supplied volatility and optional market premium. Each option leg may override the shared days-to-expiry input. It reports per-leg theoretical values, signed portfolio Greeks using each leg’s own expiry, entry cashflow/fees and a spot-scenario P/L curve.
 - Recognizes long calls/puts, covered calls, protective puts, collars, same-expiry vertical spreads, straddles/strangles, iron condors and 1:-2:1 butterflies from the submitted legs. Generic combinations remain available as custom legs.
-- Calendar/diagonal spreads are explicitly deferred because separate expiries, term structure and roll/early-exercise effects are not modeled. Ratio backspreads are custom legs and require independent risk review.
+- Calendar and diagonal spreads are now recognized when a short nearer-expiry European option is paired with a long later-expiry option of the same type; equal strikes classify as calendar and different strikes as diagonal. The payoff curve is marked at the nearest expiry: expired legs use intrinsic value and later legs are repriced with remaining time using each leg’s unchanged user-supplied IV. At most two distinct expiries are accepted. This is a one-horizon mark-to-model scenario, not a path simulation or volatility-surface model. Ratio backspreads remain custom legs and require independent risk review.
 - Added a dedicated Options Lab UI with leg editor, theoretical Greeks, model-vs-entry audit and expiry payoff curve.
 - Core CI includes the options API/engine tests; the full Python regression workflow discovers the new tests.
-- Calculations are keyless and use only user inputs. No market data, IV surface, exchange lot metadata, broker quote, margin, assignment, taxes or settlement integration is implied. Display-range extrema are not global max-profit/loss or margin requirements.
+- Calculations are keyless and use only user inputs. No market data, calibrated IV surface/skew, exchange lot metadata, broker quote, margin, American early exercise, assignment, taxes or settlement integration is implied. Later-expiry repricing holds each leg’s IV constant at the supplied value. Display-range extrema are not global max-profit/loss or margin requirements.
 
 
 
