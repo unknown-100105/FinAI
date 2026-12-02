@@ -296,3 +296,16 @@ POST /api/v1/trading-intelligence/pairs/backtest adds a single-pair, research-on
 The simulation requires an explicit short_borrow_available: true assumption before it will open either spread direction. A user-supplied annualized borrow-rate assumption is charged against the short leg's notional and actual elapsed timestamps. Fees and slippage are charged on entry and exit as basis points of gross pair notional. It reports closed trades, gross/net P&L, fees, slippage, borrow, win rate, net profit factor, marked drawdown, exposure and an equity curve. The fixed-beta pair is traded one at a time with a notional equal to current research equity.
 
 **Important limits:** this is not a cointegration test or a production-grade execution model. It assumes both legs fill simultaneously at the next open, uses a fixed hedge ratio and calibration normalization, has no intrabar fills, margin/collateral, short locate verification, taxes, dividends, corporate actions, market impact, venue rules or legging risk. Borrow availability is a user assumption only. The backtest does not create orders and does not validate profitability. Pairs remains research_only.
+
+## Pairs calibration hedge-ratio stability gate — Dec 2, 2026
+
+The pairs diagnostic now fits two additional OLS coefficients on the first and second chronological halves of the calibration window. The later holdout is not used in this sensitivity check. Symmetric relative beta drift is measured against the mean absolute split-window beta:
+
+- Up to 25%: STABLE.
+- Above 25% through 50%: CAUTION warning; the diagnostic may continue if its other gates pass.
+- Above 50%, or a beta sign/zero crossing: UNSTABLE and explicit NO_TRADE.
+- If either half cannot support OLS: UNAVAILABLE and fail-closed NO_TRADE.
+
+The response includes both split-window coefficients, drift, thresholds and status. The paired holdout backtest consumes the same gate and opens no simulated trades when it is unstable or unavailable. The React Pairs Research Lab displays the split coefficients and thresholds.
+
+**Method boundary:** this is a lightweight coefficient-stability sensitivity check, not a Chow test, CUSUM, Bai–Perron procedure, Engle–Granger/ADF/Johansen test, cointegration p-value, or proof of a structural break. The 25%/50% cutoffs are transparent engineering guardrails, not statistically calibrated critical values. They require independent out-of-sample calibration before any strategy suitability claim. No dependencies, market feeds or orders are added.
