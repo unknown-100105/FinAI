@@ -331,6 +331,26 @@ export type ChatResponse = APIResponse & {
 };
 export type TradingAssetClass = "EQUITY"|"ETF"|"INDEX"|"COMMODITY"|"FX"|"CRYPTO"|"FUTURES"|"OPTIONS";
 export type TradingCandle = {open:number;high:number;low:number;close:number;volume:number;timestamp?:string|null};
+export type TradingPairsAnalysisPayload = {
+  leg_a:{symbol:string;bars:TradingCandle[]};leg_b:{symbol:string;bars:TradingCandle[]};
+  asset_class:"EQUITY"|"ETF"|"INDEX"|"COMMODITY"|"FX"|"CRYPTO";
+  timeframe:string;source:"user_provided"|"synthetic_demo";calibration_bars:number;
+  entry_z:number;exit_z:number;transaction_cost_bps:number;slippage_bps:number;
+};
+export type TradingPairsAnalysisResponse = {
+  status:"RESEARCH_DIAGNOSTIC"|"NO_TRADE";strategy_id:"pairs_statistical_arbitrage";
+  recommendation:"LONG_SPREAD"|"SHORT_SPREAD"|"NO_TRADE";
+  candidate_direction:"LONG_SPREAD"|"SHORT_SPREAD"|null;
+  symbols:{leg_a:string;leg_b:string};asset_class:string;timeframe:string;
+  data_source:"USER_PROVIDED"|"SYNTHETIC_DEMO";live_market_data:false;broker_execution:false;orders_created:false;
+  model:{id:string;family:string;parameters_fitted_on:string;formal_cointegration_test:"NOT_PERFORMED";p_value:null};
+  calibration:{bars:number;start:string;end:string;alpha:number;hedge_ratio_beta:number;spread_mean:number;spread_standard_deviation:number;ar1_phi:number|null;half_life_bars:number|null};
+  holdout:{bars:number;start:string;end:string;parameters_refit:false;current_spread_zscore:number;mean_spread_zscore:number;spread_zscore_standard_deviation:number;threshold_excursions:number;mean_absolute_zscore_change_per_bar:number};
+  data_quality:{status:"FRESH"|"STALE"|"FUTURE";timestamps_aligned:true;bar_count:number;age_seconds:number;freshness_threshold_seconds:number;time_gap_count:number;warnings:string[]};
+  signal:{entry_z_threshold:number;exit_z_threshold:number;exit_zone_reached:boolean;candidate_direction:"LONG_SPREAD"|"SHORT_SPREAD"|null;leg_directions:{leg_a:"LONG"|"SHORT";leg_b:"LONG"|"SHORT"}|null;notional_hedge_ratio_leg_b_to_leg_a:number|null;share_quantity_ratio_leg_b_to_leg_a:number|null;signal_semantics:string};
+  cost_assumptions:{transaction_cost_bps_per_leg_round_trip:number;slippage_bps_per_leg_round_trip:number;estimated_pair_round_trip_cost_bps:number;convergence_proxy_bps_per_gross_pair_notional:number;proxy_is_forward_forecast:false;requires_cost_buffer_multiple:number};
+  no_trade_reasons:string[];warnings:string[];disclaimer:string;
+};
 export type TradingStrategyInfo = {
   id:string;name:string;status:string;description:string;requirements?:string[];
   category?:string;styles?:string[];asset_classes?:TradingAssetClass[];horizons?:string[];prerequisites?:string[];risk_disclosure?:string;
@@ -464,6 +484,7 @@ export const api = {
   tradingAlertRearm: (alertId:number) => request<{status:string;alert:TradingAlert;disclaimer:string}>("/api/v1/trading-intelligence/alerts/"+alertId+"/rearm",{}),
   tradingAlertCancel: (alertId:number) => request<{status:string;alert:TradingAlert}>("/api/v1/trading-intelligence/alerts/"+alertId+"/cancel",{}),
   tradingOptionsAnalyze:(payload:{symbol:string;spot:number;days_to_expiry:number;risk_free_rate_percent:number;dividend_yield_percent:number;display_range_percent:number;curve_points:number;fee_per_unit:number;legs:TradingOptionLegInput[]})=>request<TradingOptionAnalysisResponse>("/api/v1/trading-intelligence/options/analyze",payload),
+  tradingPairsAnalyze: (payload:TradingPairsAnalysisPayload) => request<TradingPairsAnalysisResponse>("/api/v1/trading-intelligence/pairs/analyze", payload),
   tradingScan: (payload: {source:"user_provided"|"synthetic_demo";account_equity:number;risk_percent:number;max_position_percent:number;transaction_cost_bps:number;slippage_bps:number;max_active_positions:number;max_pairwise_correlation:number;max_sector_exposure_percent:number;max_issuer_exposure_percent:number;current_drawdown_percent:number|null;max_drawdown_percent:number;kill_switch_active:boolean;existing_exposures:TradingScannerExposureInput[]|null;instruments:TradingScannerInstrumentInput[]}) => request<TradingScannerResponse>("/api/v1/trading-intelligence/scan", payload),
   tradingAnalyze: (payload: {symbol:string;asset_class:TradingAssetClass;timeframe:string;source:"user_provided"|"synthetic_demo";account_equity:number;risk_percent:number;max_position_percent:number;transaction_cost_bps:number;slippage_bps:number;bars:TradingCandle[]}) => request<TradingIntelligenceResponse>("/api/v1/trading-intelligence/analyze", payload),
   tradingBacktest: (payload: {symbol:string;asset_class:TradingAssetClass;timeframe:string;source:"user_provided"|"synthetic_demo";strategy:TradingBacktestStrategy;initial_capital:number;risk_percent:number;max_position_percent:number;transaction_cost_bps:number;slippage_bps:number;bars:TradingCandle[]}) => request<TradingBacktestResponse>("/api/v1/trading-intelligence/backtest", payload),
