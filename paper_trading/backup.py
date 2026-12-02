@@ -59,7 +59,7 @@ def validate_backup(data: Any) -> dict[str, Any]:
     if not isinstance(data, dict) or data.get("format") != "finai.paper-trading-backup":
         raise BackupValidationError("Unrecognized backup format.")
     version = data.get("schema_version")
-    if type(version) is not int or version not in (1, 2):
+    if type(version) is not int or version not in (1, 2, 3):
         raise BackupValidationError("Unsupported backup schema version.")
     account = data.get("account")
     if not isinstance(account, dict) or account.get("mode") != "PAPER_TRADING":
@@ -72,6 +72,42 @@ def validate_backup(data: Any) -> dict[str, Any]:
         raise BackupValidationError(f"Order history is limited to {MAX_ORDERS}.")
     if type(data.get("order_count")) is not int or data["order_count"] != len(orders):
         raise BackupValidationError("Order count mismatch.")
+    clean_instrument_metadata: list[dict[str, Any]] = []
+    metadata_by_symbol: dict[str, dict[str, Any]] = {}
+    clean_concentration_limits: dict[str, str] | None = None
+    if version == 3:
+        raw_metadata = data.get("instrument_metadata")
+        if not isinstance(raw_metadata, list) or len(raw_metadata) > MAX_ORDERS:
+            raise BackupValidationError("Instrument metadata must be a list of at most 50000 records.")
+        for raw_metadata_item in raw_metadata:
+            if not isinstance(raw_metadata_item, dict):
+                raise BackupValidationError("Instrument metadata entry must be an object.")
+            symbol = raw_metadata_item.get("symbol")
+            if not isinstance(symbol, str) or not SYMBOL_RE.fullmatch(symbol) or symbol != symbol.upper():
+                raise BackupValidationError("Instrument metadata symbol invalid.")
+            if symbol in metadata_by_symbol:
+                raise BackupValidationError("Instrument metadata symbols must be unique.")
+            labels = {}
+            for field in ("sector", "issuer"):
+                value = raw_metadata_item.get(field)
+                if value is not None:
+                    if not isinstance(value, str) or not value or value != " ".join(value.split()) or len(value) > 80 or any(ord(ch) < 32 for ch in value):
+                        raise BackupValidationError(f"Instrument metadata {field} must be normalized printable text up to 80 characters.")
+                labels[field] = value
+            if labels["sector"] is None and labels["issuer"] is None:
+                raise BackupValidationError("Instrument metadata must include a sector, issuer, or both.")
+            clean_item = {"symbol": symbol, **labels}
+            metadata_by_symbol[symbol] = clean_item
+            clean_instrument_metadata.append(clean_item)
+        raw_limits = data.get("concentration_limits")
+        if not isinstance(raw_limits, dict):
+            raise BackupValidationError("Concentration limits are required for schema version 3.")
+        clean_concentration_limits = {}
+        for field in ("max_sector_exposure_percent", "max_issuer_exposure_percent"):
+            value = _decimal(raw_limits.get(field), field)
+            if value < 0 or value > 100 or value != _money(value):
+                raise BackupValidationError(f"{field} must be between 0 and 100 and cent-rounded.")
+            clean_concentration_limits[field] = str(_money(value))
     last_id, last_dt, flow = 0, None, Decimal("0.00")
     clean_orders = []
     seen_client_ids: set[str] = set()
@@ -106,7 +142,7 @@ def validate_backup(data: Any) -> dict[str, Any]:
         if fee < 0 or fee != _money(fee) or fee > _money(gross * Decimal("0.02")) or realized != _money(realized):
             raise BackupValidationError(f"Order {oid} fee or realized P/L invalid.")
         metadata: dict[str, Any] = {}
-        if version == 2:
+        if version >= 2:
             client_order_id = raw.get("client_order_id")
             request_hash = raw.get("request_hash")
             fee_rate_raw = raw.get("fee_rate")
@@ -137,6 +173,10 @@ def validate_backup(data: Any) -> dict[str, Any]:
             "quantity": str(qty), "price": str(price), "gross_value": str(gross),
             "fees": str(fee), "realized_pl": str(realized), **metadata})
         flow += (gross - fee) if side == "SELL" else -(gross + fee)
+    if version == 3:
+        order_symbols = {order["symbol"] for order in clean_orders}
+        if not set(metadata_by_symbol).issubset(order_symbols):
+            raise BackupValidationError("Instrument metadata contains a symbol absent from order history.")
     starting_cash = _money(cash - flow)
     if starting_cash <= 0:
         raise BackupValidationError("Inferred starting cash must be positive.")
@@ -183,8 +223,13 @@ def validate_backup(data: Any) -> dict[str, Any]:
         mv, cb = _money(qty * last), _money(qty * avg)
         upl = _money(mv - cb)
         market, basis, unreal = market + mv, basis + cb, unreal + upl
-        clean_positions.append({"symbol": symbol, "quantity": str(qty), "average_cost": str(avg),
-            "last_simulated_price": str(last), "market_value": str(mv), "cost_basis": str(cb), "unrealized_pl": str(upl)})
+        position = {"symbol": symbol, "quantity": str(qty), "average_cost": str(avg),
+            "last_simulated_price": str(last), "market_value": str(mv), "cost_basis": str(cb), "unrealized_pl": str(upl)}
+        if version == 3:
+            classification = metadata_by_symbol.get(symbol, {"sector": None, "issuer": None})
+            position["sector"] = classification["sector"]
+            position["issuer"] = classification["issuer"]
+        clean_positions.append(position)
     supplied = account.get("positions")
     if not isinstance(supplied, list) or len(supplied) != len(clean_positions):
         raise BackupValidationError("Position count does not reconcile with order history.")
@@ -195,9 +240,21 @@ def validate_backup(data: Any) -> dict[str, Any]:
         for field in fields:
             if _decimal(actual.get(field), f"{derived['symbol']} {field}") != Decimal(derived[field]):
                 raise BackupValidationError(f"Position {derived['symbol']} {field} does not reconcile.")
+        if version == 3:
+            for field in ("sector", "issuer"):
+                if actual.get(field) != derived[field]:
+                    raise BackupValidationError(f"Position {derived['symbol']} {field} does not reconcile with instrument metadata.")
     expected = {"total_market_value": _money(market), "equity": _money(cash + market),
         "total_cost_basis": _money(basis), "total_unrealized_pl": _money(unreal)}
     for key, value in expected.items():
         if _decimal(account.get(key), key) != value:
             raise BackupValidationError(f"Account {key} does not reconcile with replayed trades.")
-    return {"schema_version": version, "starting_cash": starting_cash, "cash_balance": cash, "positions": clean_positions, "orders": clean_orders}
+    return {
+        "schema_version": version,
+        "starting_cash": starting_cash,
+        "cash_balance": cash,
+        "positions": clean_positions,
+        "orders": clean_orders,
+        "instrument_metadata": clean_instrument_metadata,
+        "concentration_limits": clean_concentration_limits,
+    }
