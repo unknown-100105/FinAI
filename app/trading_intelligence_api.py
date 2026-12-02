@@ -13,6 +13,7 @@ from trading_intelligence.shared_cash_portfolio import run_shared_cash_portfolio
 from trading_intelligence.options import OPTIONS_STRATEGY_CATALOG, analyze_options_strategy
 from trading_intelligence.catalog import build_catalog
 from trading_intelligence.scanner import scan_markets
+from trading_intelligence.pairs import analyze_pairs
 from trading_intelligence.alerts import TradingAlertStore, TradingAlertError, TradingAlertNotFoundError, TradingAlertConflictError
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
 class Candle(BaseModel):
@@ -71,6 +72,24 @@ class ScannerRequest(BaseModel):
  kill_switch_active:bool=False
  existing_exposures:list[ScannerExposure]|None=Field(default=None,max_length=100)
  instruments:list[ScannerInstrument]=Field(min_length=2,max_length=10)
+
+class PairsLegRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ bars:list[Candle]=Field(min_length=60,max_length=500)
+
+class PairsAnalysisRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ leg_a:PairsLegRequest
+ leg_b:PairsLegRequest
+ asset_class:Literal["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO"]="EQUITY"
+ timeframe:Literal["1m","5m","15m","1h","4h","1d","1w","1mo"]="1d"
+ source:Literal["user_provided","synthetic_demo"]="user_provided"
+ calibration_bars:int=Field(default=80,ge=40,le=400,strict=True)
+ entry_z:FiniteFloat=Field(default=2.0,ge=1.5,le=4.0)
+ exit_z:FiniteFloat=Field(default=0.5,ge=0,le=1.5)
+ transaction_cost_bps:FiniteFloat=Field(default=5.0,ge=0,le=5000)
+ slippage_bps:FiniteFloat=Field(default=5.0,ge=0,le=5000)
 
 class BacktestRequest(BaseModel):
  model_config={"extra":"forbid"}
@@ -175,6 +194,11 @@ def strategies():
 @router.post("/scan")
 def scan(payload:ScannerRequest):
  try:return scan_markets(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+
+@router.post("/pairs/analyze")
+def pairs_analyze(payload:PairsAnalysisRequest):
+ try:return analyze_pairs(payload.model_dump())
  except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
 
 @router.post("/analyze")
