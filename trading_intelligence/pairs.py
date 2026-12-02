@@ -173,6 +173,7 @@ def analyze_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> di
     )
     if gaps:
         warnings.append("SYNCHRONIZED_SERIES_CONTAINS_TIME_GAPS")
+        reasons.append("IRREGULAR_TIME_INTERVALS")
     if source == "synthetic_demo":
         warnings.append("SYNTHETIC_DATA_IS_NOT_MARKET_EVIDENCE")
 
