@@ -52,6 +52,6 @@ export default function PaperRiskControls({ control, portfolio, busy, onUpdated 
       {canAcknowledge && <button type="button" className="primary-button" disabled={working || busy} onClick={()=>{if(window.confirm("Acknowledge the triggered drawdown guard, reset its high-water mark to current cash equity and resume paper BUY orders?")) void run(()=>api.paperAcknowledgeDrawdownGuard(true),"Drawdown guard acknowledged. Paper order entry is active again.");}}> <CheckCircle2 size={15}/> Acknowledge and resume</button>}
     </div>
     {error && <div className="error-banner" role="alert">{error}</div>}{notice && <p className="muted" role="status">{notice}</p>}
-    <p className="disclaimer-text">{guard?.valuation_note ?? "Marks are manual simulation inputs."} No automatic quote feed is connected. This persistent guard blocks new paper BUYs; it does not guarantee liquidation or protect a live brokerage account.</p>
+    <p className="disclaimer-text">Last valuation source: {guard?.last_mark_source ?? "INITIAL"} · {guard?.last_marked_at ?? "not marked"}. {guard?.valuation_note ?? "Marks are manual simulation inputs."} No automatic quote feed is connected. This persistent guard blocks new paper BUYs; it does not guarantee liquidation or protect a live brokerage account.</p>
   </div>;
 }
