@@ -34,6 +34,10 @@ export default function PortfolioBacktestPanel() {
   const [positionCap, setPositionCap] = useState("20");
   const [portfolioExposureCap, setPortfolioExposureCap] = useState("80");
   const [drawdownGuard, setDrawdownGuard] = useState("10");
+  const [sectorCap, setSectorCap] = useState("35");
+  const [issuerCap, setIssuerCap] = useState("15");
+  const [correlationPenalty, setCorrelationPenalty] = useState("0.5");
+  const [correlationLookback, setCorrelationLookback] = useState("60");
   const [fees, setFees] = useState("10");
   const [slippage, setSlippage] = useState("15");
   const [json, setJson] = useState("");
@@ -50,9 +54,9 @@ export default function PortfolioBacktestPanel() {
     const interval = intervals[timeframe] || 86400000;
     const start = Date.now() - 99 * interval;
     const instruments: TradingPortfolioInstrumentInput[] = [
-      { symbol: "NIFTY-DEMO", asset_class: "INDEX", bars: demoBars(100, 0.22, 0, 22000, start, interval) },
-      { symbol: "BANKNIFTY-DEMO", asset_class: "INDEX", bars: demoBars(100, 0.30, 1.2, 47000, start, interval) },
-      { symbol: "GOLD-DEMO", asset_class: "COMMODITY", bars: demoBars(100, 0.12, 2.1, 6200, start, interval) },
+      { symbol: "NIFTY-DEMO", asset_class: "INDEX", sector: "BROAD_MARKET", bars: demoBars(100, 0.22, 0, 22000, start, interval) },
+      { symbol: "BANKNIFTY-DEMO", asset_class: "INDEX", sector: "FINANCIALS", bars: demoBars(100, 0.30, 1.2, 47000, start, interval) },
+      { symbol: "GOLD-DEMO", asset_class: "COMMODITY", sector: "PRECIOUS_METALS", bars: demoBars(100, 0.12, 2.1, 6200, start, interval) },
     ];
     setJson(JSON.stringify(instruments, null, 2));
     setSynthetic(true);
@@ -84,6 +88,10 @@ export default function PortfolioBacktestPanel() {
         max_position_percent: Number(positionCap),
         max_portfolio_exposure_percent: Number(portfolioExposureCap),
         max_drawdown_percent: Number(drawdownGuard),
+        max_sector_exposure_percent: Number(sectorCap),
+        max_issuer_exposure_percent: Number(issuerCap),
+        correlation_penalty: Number(correlationPenalty),
+        correlation_lookback_bars: Number(correlationLookback),
         transaction_cost_bps: Number(fees),
         slippage_bps: Number(slippage),
         instruments,
@@ -123,6 +131,10 @@ export default function PortfolioBacktestPanel() {
         <label className="field"><span>Max position per symbol (%)</span><input type="number" min="0.01" max="100" step="0.01" value={positionCap} onChange={event => setPositionCap(event.target.value)} /></label>
         <label className="field"><span>Max portfolio gross exposure (%)</span><input type="number" min="0.01" max="100" step="0.01" value={portfolioExposureCap} onChange={event => setPortfolioExposureCap(event.target.value)} /></label>
         <label className="field"><span>Portfolio drawdown kill switch (%) · 0 disables</span><input type="number" min="0" max="100" step="0.1" value={drawdownGuard} onChange={event => setDrawdownGuard(event.target.value)} /></label>
+        <label className="field"><span>Maximum sector exposure (%)</span><input type="number" min="0.01" max="100" step="0.1" value={sectorCap} onChange={event => setSectorCap(event.target.value)} /></label>
+        <label className="field"><span>Maximum issuer exposure (%)</span><input type="number" min="0.01" max="100" step="0.1" value={issuerCap} onChange={event => setIssuerCap(event.target.value)} /></label>
+        <label className="field"><span>Positive-correlation risk penalty (0–1)</span><input type="number" min="0" max="1" step="0.05" value={correlationPenalty} onChange={event => setCorrelationPenalty(event.target.value)} /></label>
+        <label className="field"><span>Correlation lookback (returns)</span><input type="number" min="20" max="252" step="1" value={correlationLookback} onChange={event => setCorrelationLookback(event.target.value)} /></label>
         <label className="field"><span>Fees round trip (bps)</span><input type="number" min="0" max="5000" step="0.1" value={fees} onChange={event => setFees(event.target.value)} /></label>
         <label className="field"><span>Slippage round trip (bps)</span><input type="number" min="0" max="5000" step="0.1" value={slippage} onChange={event => setSlippage(event.target.value)} /></label>
       </div>
@@ -130,7 +142,7 @@ export default function PortfolioBacktestPanel() {
         <button type="button" className="secondary-button" onClick={loadDemo}><Database size={15} /> Load 3-asset synthetic demo</button>
         <span>{json.trim() ? json.trim().length.toLocaleString() + " JSON characters" : "No portfolio data loaded"}</span>
       </div>
-      <label className="field ti-bars"><span>Portfolio instruments JSON (each item: symbol, asset_class, bars)</span>
+      <label className="field ti-bars"><span>Portfolio instruments JSON (symbol, asset_class, optional sector/issuer, bars)</span>
         <textarea value={json} onChange={event => { setJson(event.target.value); setSynthetic(false); setResult(null); }} rows={12} placeholder='[{"symbol":"ABC","asset_class":"EQUITY","bars":[...]}]' />
       </label>
       <div className="ti-candle-actions">
@@ -152,6 +164,9 @@ export default function PortfolioBacktestPanel() {
           ["Max gross exposure", format(result.metrics.max_exposure_percent) + "%"],
           ["Blocked short signals", format(result.metrics.blocked_short_signals, 0)],
           ["Max concentration HHI", format(result.metrics.max_concentration_hhi, 4)],
+          ["Max sector exposure", format(result.metrics.max_sector_exposure_percent) + "%"],
+          ["Max issuer exposure", format(result.metrics.max_issuer_exposure_percent) + "%"],
+          ["Correlation penalty", format(result.correlation_allocation.penalty, 2)],
           ["Drawdown guard", result.risk_controls.status],
         ].map(([label, value]) => <div className="result-tile" key={label}><span>{label}</span><strong>{value}</strong></div>)}
       </div>
@@ -168,13 +183,18 @@ export default function PortfolioBacktestPanel() {
         </table>
         <p className="disclaimer-text">{result.correlation_methodology}</p>
       </div>
-      <div className="table-wrap"><table><thead><tr><th>Instrument</th><th>Class</th><th>Peak deployed</th><th>Peak exposure</th><th>Trades</th><th>Realized P/L</th><th>Win rate</th><th>Costs</th></tr></thead>
-        <tbody>{result.per_instrument.map(item => <tr key={item.symbol}><td>{item.symbol}</td><td>{item.asset_class}</td><td>{currency(item.peak_deployed_notional)}</td><td>{format(item.max_exposure_percent)}%</td><td>{format(item.trade_count, 0)}</td><td>{currency(item.realized_net_pnl)}</td><td>{format(item.win_rate_percent)}%</td><td>{currency(item.total_costs)}</td></tr>)}</tbody>
+      <div className="table-wrap"><table><thead><tr><th>Instrument</th><th>Class</th><th>Sector</th><th>Issuer</th><th>Peak deployed</th><th>Peak exposure</th><th>Trades</th><th>Realized P/L</th><th>Win rate</th><th>Costs</th></tr></thead>
+        <tbody>{result.per_instrument.map(item => <tr key={item.symbol}><td>{item.symbol}</td><td>{item.asset_class}</td><td>{item.sector ?? "Unclassified"}</td><td>{item.issuer ?? "Unknown"}</td><td>{currency(item.peak_deployed_notional)}</td><td>{format(item.max_exposure_percent)}%</td><td>{format(item.trade_count, 0)}</td><td>{currency(item.realized_net_pnl)}</td><td>{format(item.win_rate_percent)}%</td><td>{currency(item.total_costs)}</td></tr>)}</tbody>
       </table></div>
       <div className="table-wrap"><table><thead><tr><th>Symbol</th><th>Side</th><th>Entry</th><th>Exit</th><th>Net P/L</th><th>Reason</th></tr></thead>
         <tbody>{result.trades.slice(-12).reverse().map((trade, index) => <tr key={trade.symbol + "-" + trade.entry_timestamp + "-" + index}><td>{trade.symbol}</td><td>{trade.side}</td><td>{trade.entry_timestamp.slice(0, 10)}</td><td>{trade.exit_timestamp.slice(0, 10)}</td><td>{currency(trade.net_pnl)}</td><td>{trade.exit_reason}</td></tr>)}</tbody>
       </table>{result.trades.length === 0 && <p className="muted">No trades were generated for these settings.</p>}</div>
-      <p className="disclaimer-text">{result.methodology} {result.disclaimer} Blocked entries: {result.metrics.blocked_entries_count}; blocked short signals: {result.metrics.blocked_short_signals}. Correlation-aware allocation and sector/issuer concentration controls are not included.</p>
+      <div className="table-wrap">
+        <div className="panel-title-row"><h3>Concentration controls</h3><span className="muted">Explicit metadata only</span></div>
+        <p className="disclaimer-text">Sector cap {format(result.concentration_limits.max_sector_exposure_percent)}% · issuer cap {format(result.concentration_limits.max_issuer_exposure_percent)}%. Metadata coverage: {result.concentration_limits.sector_metadata_coverage}/{result.instrument_count} sectors and {result.concentration_limits.issuer_metadata_coverage}/{result.instrument_count} issuers. {result.concentration_limits.metadata_note}</p>
+        <p className="disclaimer-text">Correlation-aware sizing: {result.correlation_allocation.enabled ? "enabled" : "disabled"} · penalty {format(result.correlation_allocation.penalty, 2)} · {result.correlation_allocation.lookback_bars} return observations. {result.correlation_allocation.method}</p>
+      </div>
+      <p className="disclaimer-text">{result.methodology} {result.disclaimer} Blocked entries: {result.metrics.blocked_entries_count}; blocked short signals: {result.metrics.blocked_short_signals}.</p>
     </>}
   </section>;
 }

@@ -64,6 +64,8 @@ class PortfolioBacktestInstrument(BaseModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
  asset_class:Literal["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO"]="EQUITY"
+ sector:str|None=Field(default=None,max_length=64,strict=True)
+ issuer:str|None=Field(default=None,max_length=64,strict=True)
  bars:list[Candle]=Field(min_length=50,max_length=2000)
 
 class PortfolioBacktestRequest(BaseModel):
@@ -81,6 +83,10 @@ class PortfolioBacktestRequest(BaseModel):
 class SharedCashPortfolioBacktestRequest(PortfolioBacktestRequest):
  max_portfolio_exposure_percent:FiniteFloat=Field(default=100,gt=0,le=100)
  max_drawdown_percent:FiniteFloat=Field(default=0,ge=0,le=100)
+ max_sector_exposure_percent:FiniteFloat=Field(default=100,gt=0,le=100)
+ max_issuer_exposure_percent:FiniteFloat=Field(default=100,gt=0,le=100)
+ correlation_penalty:FiniteFloat=Field(default=0.5,ge=0,le=1)
+ correlation_lookback_bars:int=Field(default=60,ge=20,le=252,strict=True)
 
 @router.get("/status")
 def status():

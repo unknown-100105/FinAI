@@ -115,3 +115,16 @@ A manual mark is not a live quote, and the guard is not a real-time broker kill
 switch or guaranteed liquidation mechanism. Manual pause remains stricter and
 blocks both sides. Guard settings are local SQLite state and are not included
 in portable account backups.
+
+
+
+## Sector/issuer concentration and correlation-aware shared-cash allocation
+
+- Shared-cash instruments may include optional sector and issuer metadata (up to 64 characters each). Values are normalized for grouping. Missing classifications are not inferred and do not participate in the corresponding group cap.
+- Added max_sector_exposure_percent and max_issuer_exposure_percent (API compatibility default 100%). At each next-open execution, the engine measures existing group exposure plus all simultaneous candidate orders, applies the group cap pro-rata within each sector/issuer, then applies aggregate cash and gross-exposure scaling. The separate per-symbol cap remains in force.
+- Added a positive-correlation risk penalty (0–1, default 0.5) and rolling lookback (20–252 return observations, default 60). Each candidate's initial equal stop-risk allowance is multiplied by 1 minus penalty times weighted-average-positive-correlation against currently held instruments and simultaneous candidates. Negative correlations are not rewarded. Correlations with fewer than 20 observations or zero variance are unavailable and ignored.
+- No look-ahead: at a fill on bar t open, rolling correlations use only close-to-close returns known by bar t-1 close. The current bar close and all future candles are excluded from sizing. The separately displayed full-sample correlation matrix remains retrospective and diagnostic only.
+- Responses include sector/issuer metadata coverage, configured limits, observed group maxima, per-instrument classifications and per-trade correlation/concentration scale factors. Equity-curve points include maximum marked sector and issuer exposure at each close.
+- The Portfolio Backtesting UI exposes the caps, correlation penalty and lookback; the synthetic demo supplies explicit sector labels. User JSON may add sector and issuer per instrument.
+
+**Interpretation boundary:** This is a transparent heuristic risk-budget shrinkage, not covariance optimization, a forecast of portfolio variance, or a guarantee of diversification. Correlation is unstable and sample-dependent. Caps can be enforced only for supplied and correct classification metadata; unknown classifications are deliberately not guessed. Group limits are evaluated at entry using next-open prices and may drift between marks. The simulator remains long-only, unlevered and research-only; it does not model taxes, corporate actions, borrow, derivatives, liquidity or market impact.
