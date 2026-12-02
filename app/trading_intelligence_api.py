@@ -17,6 +17,7 @@ from trading_intelligence.pairs import analyze_pairs
 from trading_intelligence.pairs_discovery import discover_pairs
 from trading_intelligence.pairs_backtest import run_pairs_backtest
 from trading_intelligence.alerts import TradingAlertStore, TradingAlertError, TradingAlertNotFoundError, TradingAlertConflictError
+from trading_intelligence.risk_budget import allocate_portfolio_risk
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
 class Candle(BaseModel):
  model_config={"extra":"forbid"}
@@ -185,6 +186,33 @@ class SharedCashPortfolioBacktestRequest(PortfolioBacktestRequest):
  max_issuer_exposure_percent:FiniteFloat=Field(default=100,gt=0,le=100)
  correlation_penalty:FiniteFloat=Field(default=0.5,ge=0,le=1)
  correlation_lookback_bars:int=Field(default=60,ge=20,le=252,strict=True)
+
+
+class RiskBudgetCandidate(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ entry_price:FiniteFloat=Field(gt=0,le=1e12)
+ stop_price:FiniteFloat=Field(gt=0,le=1e12)
+ expected_edge_bps:FiniteFloat=Field(ge=-10000,le=100000)
+ estimated_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
+ confidence:FiniteFloat=Field(default=0,ge=0,le=1)
+
+class PortfolioRiskBudgetRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ account_equity:FiniteFloat=Field(gt=0,le=1e12)
+ portfolio_risk_percent:FiniteFloat=Field(gt=0,le=10)
+ open_risk_amount:FiniteFloat=Field(default=0,ge=0,le=1e12)
+ max_position_percent:FiniteFloat=Field(default=20,gt=0,le=100)
+ current_drawdown_percent:FiniteFloat=Field(default=0,ge=0,le=100)
+ max_drawdown_percent:FiniteFloat=Field(default=20,ge=0,le=100)
+ kill_switch_active:bool=False
+ candidates:list[RiskBudgetCandidate]=Field(min_length=1,max_length=100)
+
+@router.post("/portfolio/risk-budget")
+def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
+ """Size research/paper candidates against one shared stop-risk budget."""
+ try:return allocate_portfolio_risk(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
 
 @router.get("/options/strategies")
 def option_strategies():
