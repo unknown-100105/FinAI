@@ -1,10 +1,13 @@
 from math import isclose, exp
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from app.main import app
+from app.trading_intelligence_api import router
 from trading_intelligence.options import OPTIONS_STRATEGY_CATALOG, analyze_options_strategy, black_scholes
 
-client=TestClient(app)
+test_app=FastAPI()
+test_app.include_router(router)
+client=TestClient(test_app)
 
 def base(**changes):
     payload={"symbol":"NIFTY","spot":100,"days_to_expiry":365,"risk_free_rate_percent":5,
