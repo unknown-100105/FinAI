@@ -366,4 +366,10 @@ Implemented on the completion branch after the paired backtest tranche:
 
 **Interpretation boundary:** this is a split-window coefficient sensitivity check, not a formal Chow/CUSUM/Bai–Perron structural-break test, not an Engle–Granger/ADF/Johansen cointegration test, and not evidence of a profitable or stable economic relationship. The 25%/50% thresholds are engineering guardrails and require independent calibration.
 
-Exact-head CI is pending until the current branch push workflows complete. The pairs strategy remains research_only.
+Exact-head push CI passed on implementation head 44abaac268dc74e4483f1980d8028aea3271f03d:
+- Core Validation: https://github.com/unknown-100105/FinAI/actions/runs/46933650440 — backend/keyless 494 passed, 2 warnings; hybrid RAG 40 passed; TypeScript/Vite production build and Windows launcher parser passed.
+- Full Python Regression: https://github.com/unknown-100105/FinAI/actions/runs/46933650438 — 715 passed, 3 warnings in 11.62 s.
+- Knowledge Substrate Research: https://github.com/unknown-100105/FinAI/actions/runs/46933650448 — passed.
+- The core run initially failed frontend dependency installation on an npm 404 for @babel/helper-globals 7.29.17. A Node 20-compatible 7.29.7 npm override was added; the exact implementation head above passed installation and the frontend production build.
+
+These are CI checks, not market validation. Research Schema and Concept Bottleneck are PR-event workflows and were not re-triggered by this contents-API push; their prior PR run on b34392d96841fde76e5e156b9b2a6e9045d795e9 passed, and this tranche does not change those research modules. The pairs strategy remains research_only.
