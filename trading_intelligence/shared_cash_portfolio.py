@@ -101,7 +101,7 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
     if not 0 <= drawdown_guard_pct <= 100:
         raise ValueError("Maximum drawdown guard must be between 0 and 100 percent.")
     if not 0 < sector_cap_pct <= 100 or not 0 < issuer_cap_pct <= 100:
-        raise ValueError("Sector and issuer exposure limits must be greater than 0 and at most 100 percent.")
+        raise ValueError("sector and issuer exposure limits must be greater than 0 and at most 100 percent.")
     if not 0 <= correlation_penalty <= 1:
         raise ValueError("Correlation penalty must be between 0 and 1.")
     if not 20 <= correlation_lookback <= 252:
@@ -453,21 +453,27 @@ def run_shared_cash_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, 
         # Capture exposure immediately after next-open fills, before intrabar exits.
         execution_equity = marked_equity(open_prices)
         if execution_equity > 0:
+            execution_sector_values: dict[str, float] = {}
+            execution_issuer_values: dict[str, float] = {}
             for held_symbol, position in positions.items():
                 value = position["quantity"] * open_prices[held_symbol]
                 held_record = records[held_symbol]
                 if held_record["sector"]:
                     group = held_record["sector"]
-                    max_sector_exposure_by_group[group] = max(
-                        max_sector_exposure_by_group.get(group, 0.0),
-                        value / execution_equity * 100.0
-                    )
+                    execution_sector_values[group] = execution_sector_values.get(group, 0.0) + value
                 if held_record["issuer"]:
                     group = held_record["issuer"]
-                    max_issuer_exposure_by_group[group] = max(
-                        max_issuer_exposure_by_group.get(group, 0.0),
-                        value / execution_equity * 100.0
-                    )
+                    execution_issuer_values[group] = execution_issuer_values.get(group, 0.0) + value
+            for group, value in execution_sector_values.items():
+                max_sector_exposure_by_group[group] = max(
+                    max_sector_exposure_by_group.get(group, 0.0),
+                    value / execution_equity * 100.0
+                )
+            for group, value in execution_issuer_values.items():
+                max_issuer_exposure_by_group[group] = max(
+                    max_issuer_exposure_by_group.get(group, 0.0),
+                    value / execution_equity * 100.0
+                )
         execution_exposure = gross_exposure(open_prices)
         execution_exposure_pct = execution_exposure / execution_equity * 100.0 if execution_equity > 0 else 0.0
         intrabar_max_exposure_pct = max(intrabar_max_exposure_pct, execution_exposure_pct)
