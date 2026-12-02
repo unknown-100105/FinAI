@@ -4,6 +4,7 @@ import { api, type TradingCandle, type TradingAssetClass, type TradingIntelligen
 import "./TradingIntelligencePanel.css";
 import PortfolioBacktestPanel from "./PortfolioBacktestPanel";
 import TradingScannerPanel from "./TradingScannerPanel";
+import PairsResearchPanel from "./PairsResearchPanel";
 import TradingAlertsPanel from "./TradingAlertsPanel";
 function demoCandles(timeframe="1d"):TradingCandle[]{
  const steps:Record<string,number>={"1m":60000,"5m":300000,"15m":900000,"1h":3600000,"4h":14400000,"1d":86400000,"1w":604800000,"1mo":2592000000};
@@ -83,6 +84,7 @@ export default function TradingIntelligencePanel(){
   <div className="page-heading ti-heading"><div><p className="eyebrow">KEYLESS · CANDLE-INPUT ANALYSIS</p><h1>Trading Intelligence</h1><p className="muted">Compare technical screens, inspect risk sizing and understand abstention. No live quotes or orders.</p></div><span className="mode-tag"><ShieldCheck size={14}/> Research only</span></div>
   <div className="ti-safety"><AlertTriangle size={16}/><div><strong>Not live market analysis</strong><span>Paste candles or load a synthetic example. Demo candles are labeled and never shown as live prices.</span></div></div>
   <TradingScannerPanel />
+  <PairsResearchPanel />
   <TradingAlertsPanel />
   <form className="ti-form panel" onSubmit={submit}>
    <div className="ti-form-grid">
