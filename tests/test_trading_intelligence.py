@@ -80,3 +80,42 @@ def test_futures_contract_size_and_margin_are_required():
  result=analyze_market(request(asset_class="FUTURES"))
  assert result["recommendation"]=="NO_TRADE"
  assert "FUTURES_CONTRACT_METADATA_REQUIRED" in result["no_trade_reasons"]
+
+
+def test_market_strategy_catalog_covers_supported_and_deferred_domains():
+    response = client.get("/api/v1/trading-intelligence/catalog")
+    assert response.status_code == 200
+    catalog = response.json()
+    markets = {item["id"]: item for item in catalog["market_taxonomy"]}
+    strategies = {item["id"]: item for item in catalog["strategies"]}
+    styles = {item["id"]: item for item in catalog["trading_styles"]}
+
+    assert set(markets) == {"EQUITY", "ETF", "INDEX", "COMMODITY", "FX", "CRYPTO", "FUTURES", "OPTIONS"}
+    assert markets["INDEX"]["tradable_directly"] is False
+    assert markets["FUTURES"]["contract_metadata_required"] is True
+    assert "margin" in " ".join(markets["OPTIONS"]["additional_metadata"]).lower()
+    assert "IPO_NEW_LISTING" in markets["EQUITY"]["instrument_types"]
+
+    for strategy in strategies.values():
+        assert strategy["status"] in catalog["status_definitions"]
+        assert strategy["asset_classes"]
+        assert set(strategy["asset_classes"]).issubset(markets)
+        assert strategy["prerequisites"] and strategy["risk_disclosure"]
+
+    assert strategies["trend_following"]["status"] == "implemented"
+    assert strategies["options_multileg"]["status"] == "implemented_limited"
+    assert strategies["scalping"]["status"] == "research_only"
+    assert strategies["pairs_statistical_arbitrage"]["status"] == "research_only"
+    assert strategies["cross_exchange_arbitrage"]["status"] == "provider_required"
+    assert strategies["basis_calendar_funding"]["status"] == "provider_required"
+    assert strategies["event_driven"]["status"] == "provider_required"
+    assert strategies["ipo_new_listing"]["status"] == "provider_required"
+    assert strategies["options_calendar_diagonal"]["status"] == "deferred"
+
+    for style in styles.values():
+        assert set(style["strategy_ids"]).issubset(strategies)
+
+    assert "Undefined" in catalog["unresolved_terms"]["EPO"]
+    assert catalog["execution_policy"]["live_brokerage_enabled"] is False
+    assert catalog["execution_policy"]["scalping_live_execution_enabled"] is False
+    assert catalog["execution_policy"]["arbitrage_realtime_enabled"] is False
