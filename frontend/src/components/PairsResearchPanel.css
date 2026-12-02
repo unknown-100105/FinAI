@@ -35,3 +35,10 @@
 .pairs-discovery{display:grid;gap:12px;border-top:1px solid var(--border,#d8dee8);padding-top:16px}
 .pairs-discovery .pairs-trade-table-wrap{overflow-x:auto}
 .pairs-discovery .pairs-trade-table td{font-variant-numeric:tabular-nums}
+
+
+.pairs-universe-manifest{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;border:1px solid var(--border,#d8dee8);border-radius:10px;padding:12px}
+.pairs-universe-manifest>div{display:grid;gap:4px;min-width:0}
+.pairs-universe-manifest span,.pairs-universe-manifest p{color:var(--muted,#687386);font-size:.8rem}
+.pairs-universe-manifest code{overflow-wrap:anywhere;font-size:.78rem}
+.pairs-universe-manifest p{grid-column:1/-1;margin:0}

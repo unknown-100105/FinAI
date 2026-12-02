@@ -377,6 +377,11 @@ export type TradingPairsDiscoveryResponse = {
   false_discovery_rate:number;asset_class:string;timeframe:string;data_source:"USER_PROVIDED"|"SYNTHETIC_DEMO";
   input_pair_count:number;tested_hypothesis_count:number;raw_five_percent_rejections:number;
   fdr_significant_count:number;candidate_count:number;
+  universe_manifest:{
+    schema:"FINAI_PAIRS_UNIVERSE_V1";membership_sha256:string;request_sha256:string;
+    pair_ids:[string,string][];pair_count:number;selection_provenance:"USER_SUPPLIED_UNVERIFIED";
+    pre_registration_verified:false;disclaimer:string;
+  };
   results:TradingPairsDiscoveryItem[];live_market_data:false;broker_execution:false;orders_created:false;
   warnings:string[];disclaimer:string;
 };

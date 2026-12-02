@@ -319,3 +319,13 @@ The response includes both split-window coefficients, drift, thresholds and stat
 The request rejects duplicate unordered pairs, mixed asset classes/timeframes/sources, invalid family sizes and invalid q-levels before analysis. If fewer than two valid p-values remain (for example, statsmodels is unavailable or a test is invalid), the family fails closed: no pair is emitted as a candidate. No partial results are committed or persisted.
 
 **Selection-bias boundary:** the tested pair universe must be specified before inspecting results. FDR adjustment cannot correct a universe assembled after repeatedly searching the same data, survivorship bias, non-stationarity, misspecified regressions, unmodeled common factors, or market/execution risks. This is a research screen only; no live data, orders, borrow verification, margin or profitability claim is provided.
+
+
+### Reproducible pair-universe manifest
+
+Batch discovery returns two SHA-256 identifiers:
+
+- `membership_sha256` hashes normalized unordered pair membership plus asset class, timeframe and source label. It is unchanged when pair order or leg orientation changes.
+- `request_sha256` hashes the normalized universe, FDR q-level and complete pair inputs. Pair-family order is normalized while each pair's leg orientation is preserved. The digest changes when candle data, parameters, orientation or q-level changes.
+
+The UI labels the provenance `USER_SUPPLIED_UNVERIFIED`. These digests identify submitted inputs; they do **not** prove pre-registration, point-in-time index membership, source authenticity or universe completeness. A genuine point-in-time universe still requires a trusted historical constituent source and independently recorded selection timestamp; neither is configured in this keyless tranche.

@@ -180,3 +180,48 @@ def test_pairs_discovery_api_rejects_extra_fields_and_duplicate_pairs():
     assert response.status_code == 422
     response = client.post("/api/v1/trading-intelligence/pairs/discover", json={"pairs": [first, second]})
     assert response.status_code == 422
+
+
+
+def test_discovery_manifest_is_stable_when_pair_family_order_changes(monkeypatch):
+    monkeypatch.setattr("trading_intelligence.pairs_discovery.analyze_pairs", fake_analysis)
+    first = discover_pairs({
+        "pairs": [pair_stub("A", "B", 0.001), pair_stub("C", "D", 0.02)],
+        "false_discovery_rate": 0.05,
+    })
+    reordered = discover_pairs({
+        "pairs": [pair_stub("C", "D", 0.02), pair_stub("A", "B", 0.001)],
+        "false_discovery_rate": 0.05,
+    })
+    assert first["universe_manifest"]["membership_sha256"] == reordered["universe_manifest"]["membership_sha256"]
+    assert first["universe_manifest"]["request_sha256"] == reordered["universe_manifest"]["request_sha256"]
+    assert first["universe_manifest"]["pair_ids"] == [["A", "B"], ["C", "D"]]
+
+
+def test_discovery_manifest_distinguishes_membership_from_analysis_inputs(monkeypatch):
+    monkeypatch.setattr("trading_intelligence.pairs_discovery.analyze_pairs", fake_analysis)
+    base = discover_pairs({"pairs": [pair_stub("A", "B", 0.001), pair_stub("C", "D", 0.02)]})
+    reversed_leg = discover_pairs({"pairs": [pair_stub("B", "A", 0.001), pair_stub("C", "D", 0.02)]})
+    changed_data = discover_pairs({"pairs": [pair_stub("A", "B", 0.003), pair_stub("C", "D", 0.02)]})
+    changed_q = discover_pairs({
+        "pairs": [pair_stub("A", "B", 0.001), pair_stub("C", "D", 0.02)],
+        "false_discovery_rate": 0.10,
+    })
+    changed_family = discover_pairs({"pairs": [pair_stub("A", "B", 0.001), pair_stub("E", "F", 0.02)]})
+    assert base["universe_manifest"]["membership_sha256"] == reversed_leg["universe_manifest"]["membership_sha256"]
+    assert base["universe_manifest"]["request_sha256"] != reversed_leg["universe_manifest"]["request_sha256"]
+    assert base["universe_manifest"]["membership_sha256"] == changed_data["universe_manifest"]["membership_sha256"]
+    assert base["universe_manifest"]["request_sha256"] != changed_data["universe_manifest"]["request_sha256"]
+    assert base["universe_manifest"]["request_sha256"] != changed_q["universe_manifest"]["request_sha256"]
+    assert base["universe_manifest"]["membership_sha256"] != changed_family["universe_manifest"]["membership_sha256"]
+
+
+def test_discovery_manifest_does_not_claim_pre_registration_or_source_authenticity(monkeypatch):
+    monkeypatch.setattr("trading_intelligence.pairs_discovery.analyze_pairs", fake_analysis)
+    result = discover_pairs({"pairs": [pair_stub("A", "B"), pair_stub("C", "D")]})
+    manifest = result["universe_manifest"]
+    assert manifest["schema"] == "FINAI_PAIRS_UNIVERSE_V1"
+    assert manifest["pair_count"] == 2
+    assert manifest["selection_provenance"] == "USER_SUPPLIED_UNVERIFIED"
+    assert manifest["pre_registration_verified"] is False
+    assert "do not prove" in manifest["disclaimer"]

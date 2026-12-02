@@ -186,6 +186,11 @@ export default function PairsResearchPanel() {
         <div><span>Eligible candidates</span><strong>{discovery.candidate_count}</strong></div>
         <div><span>Target FDR q</span><strong>{fmt(discovery.false_discovery_rate * 100, 1)}%</strong></div>
       </div>
+      <div className="pairs-universe-manifest">
+        <div><span>Membership digest</span><code title={discovery.universe_manifest.membership_sha256}>{discovery.universe_manifest.membership_sha256.slice(0, 18)}…</code></div>
+        <div><span>Request digest</span><code title={discovery.universe_manifest.request_sha256}>{discovery.universe_manifest.request_sha256.slice(0, 18)}…</code></div>
+        <p>{discovery.universe_manifest.pair_count} normalized unordered pairs · pre-registration not verified</p>
+      </div>
       <div className="pairs-trade-table-wrap"><table className="pairs-trade-table">
         <thead><tr><th>Pair</th><th>Raw p</th><th>BH q</th><th>BY q</th><th>BY gate</th><th>Recommendation</th></tr></thead>
         <tbody>{discovery.results.map(item => <tr key={item.symbols.leg_a + "/" + item.symbols.leg_b}>

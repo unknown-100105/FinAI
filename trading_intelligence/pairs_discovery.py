@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from datetime import datetime
+from hashlib import sha256
+import json
 from math import isfinite
 from typing import Any, Mapping
 
@@ -62,6 +64,47 @@ def discover_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> d
         ))
     if len(universe_metadata) != 1:
         raise ValueError("All pairs in a discovery request must share asset_class, timeframe and source.")
+    metadata = next(iter(universe_metadata))
+    pair_ids = [list(pair) for pair in sorted(seen_pairs)]
+    membership_payload = {
+        "schema": "FINAI_PAIRS_UNIVERSE_V1",
+        "asset_class": metadata[0],
+        "timeframe": metadata[1],
+        "source": metadata[2],
+        "pairs": pair_ids,
+    }
+    membership_bytes = json.dumps(
+        membership_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+    ).encode("utf-8")
+    membership_sha256 = sha256(membership_bytes).hexdigest()
+
+    # Pair-family ordering is normalized, but leg direction is retained because
+    # OLS(A ~ B) and OLS(B ~ A) are different model specifications.
+    canonical_pair_inputs = []
+    for pair in pairs:
+        canonical_pair = dict(pair)
+        canonical_pair["leg_a"] = dict(pair["leg_a"])
+        canonical_pair["leg_b"] = dict(pair["leg_b"])
+        canonical_pair_inputs.append(canonical_pair)
+    canonical_pair_inputs.sort(
+        key=lambda item: tuple(sorted((
+            str(item["leg_a"].get("symbol", "")).strip().upper(),
+            str(item["leg_b"].get("symbol", "")).strip().upper(),
+        )))
+    )
+    request_payload = {
+        **membership_payload,
+        "false_discovery_rate": q_level,
+        "pair_inputs": canonical_pair_inputs,
+    }
+    try:
+        request_bytes = json.dumps(
+            request_payload, sort_keys=True, separators=(",", ":"),
+            ensure_ascii=True, allow_nan=False,
+        ).encode("utf-8")
+    except (TypeError, ValueError):
+        raise ValueError("Pair discovery inputs must be finite JSON-compatible values.") from None
+    request_sha256 = sha256(request_bytes).hexdigest()
 
     results = [analyze_pairs(pair, now=now) for pair in pairs]
     tested_positions: list[int] = []
@@ -128,7 +171,6 @@ def discover_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> d
     candidates = sum(1 for result in results if result["recommendation"] != "NO_TRADE")
     fdr_significant_count = sum(1 for result in results if result["multiple_testing"]["fdr_significant"])
     raw_significant_count = sum(1 for value in raw_p_values if value < 0.05)
-    metadata = next(iter(universe_metadata))
     return {
         "status": "DISCOVERED" if candidates else "NO_TRADE",
         "strategy_id": "pairs_statistical_arbitrage",
@@ -138,6 +180,20 @@ def discover_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> d
         "asset_class": metadata[0],
         "timeframe": metadata[1],
         "data_source": "SYNTHETIC_DEMO" if metadata[2] == "synthetic_demo" else "USER_PROVIDED",
+        "universe_manifest": {
+            "schema": "FINAI_PAIRS_UNIVERSE_V1",
+            "membership_sha256": membership_sha256,
+            "request_sha256": request_sha256,
+            "pair_ids": pair_ids,
+            "pair_count": len(pair_ids),
+            "selection_provenance": "USER_SUPPLIED_UNVERIFIED",
+            "pre_registration_verified": False,
+            "disclaimer": (
+                "Digests identify normalized pair membership and the exact submitted analysis inputs. "
+                "They do not prove that the universe was registered before outcomes were inspected, "
+                "that historical membership is complete, or that the supplied source is authentic."
+            ),
+        },
         "input_pair_count": len(pairs),
         "tested_hypothesis_count": tested_count,
         "raw_five_percent_rejections": raw_significant_count,
