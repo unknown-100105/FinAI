@@ -109,7 +109,18 @@ class PaperTradingLedger:
                     control_id INTEGER PRIMARY KEY CHECK (control_id = 1),
                     enabled INTEGER NOT NULL CHECK (enabled IN (0, 1)),
                     reason TEXT,
+                    risk_reducing_sells INTEGER NOT NULL DEFAULT 0 CHECK (risk_reducing_sells IN (0, 1)),
                     updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS paper_drawdown_guard (
+                    guard_id INTEGER PRIMARY KEY CHECK (guard_id = 1),
+                    max_drawdown_percent TEXT NOT NULL,
+                    high_water_equity TEXT NOT NULL,
+                    current_equity TEXT NOT NULL,
+                    drawdown_percent TEXT NOT NULL,
+                    triggered_at TEXT,
+                    last_marked_at TEXT,
+                    last_mark_source TEXT NOT NULL
                 );
             """)
             order_columns = {row["name"] for row in con.execute("PRAGMA table_info(paper_orders)")}
@@ -126,18 +137,92 @@ class PaperTradingLedger:
                 "INSERT OR IGNORE INTO paper_account (account_id, cash_balance, starting_cash) VALUES (1, ?, ?)",
                 (str(self.starting_cash), str(self.starting_cash)),
             )
+            control_columns = {row["name"] for row in con.execute("PRAGMA table_info(paper_trading_control)")}
+            if "risk_reducing_sells" not in control_columns:
+                con.execute("ALTER TABLE paper_trading_control ADD COLUMN risk_reducing_sells INTEGER NOT NULL DEFAULT 0")
             con.execute(
-                "INSERT OR IGNORE INTO paper_trading_control (control_id, enabled, reason, updated_at) VALUES (1, 1, NULL, ?)",
+                "INSERT OR IGNORE INTO paper_trading_control (control_id, enabled, reason, risk_reducing_sells, updated_at) VALUES (1, 1, NULL, 0, ?)",
                 (datetime.now(timezone.utc).isoformat(),),
             )
+            con.execute(
+                """INSERT OR IGNORE INTO paper_drawdown_guard
+                   (guard_id, max_drawdown_percent, high_water_equity, current_equity, drawdown_percent,
+                    triggered_at, last_marked_at, last_mark_source)
+                   VALUES (1, '0', ?, ?, '0.00', NULL, NULL, 'INITIAL')""",
+                (str(self.starting_cash), str(self.starting_cash)),
+            )
+
+    def _update_drawdown_state(
+        self,
+        con: sqlite3.Connection,
+        now: str,
+        *,
+        mark_source: str | None = None,
+        update_mark_timestamp: bool = False,
+    ) -> dict[str, Any]:
+        """Revalue the local account and latch the entry guard when its loss limit is reached."""
+        account = con.execute("SELECT cash_balance FROM paper_account WHERE account_id=1").fetchone()
+        if account is None:
+            raise LedgerError("Paper account is not initialized.")
+        positions = con.execute(
+            "SELECT quantity, last_simulated_price FROM paper_positions WHERE CAST(quantity AS REAL)>0"
+        ).fetchall()
+        market_value = sum(
+            (_money(Decimal(row["quantity"]) * Decimal(row["last_simulated_price"])) for row in positions),
+            Decimal("0.00"),
+        )
+        current_equity = _money(Decimal(account["cash_balance"]) + market_value)
+        guard = con.execute("SELECT * FROM paper_drawdown_guard WHERE guard_id=1").fetchone()
+        if guard is None:
+            raise LedgerError("Paper drawdown guard is not initialized.")
+        high_water = max(_money(Decimal(guard["high_water_equity"])), current_equity)
+        drawdown = _money((high_water - current_equity) / high_water * Decimal("100")) if high_water > 0 else Decimal("0.00")
+        threshold = _money(Decimal(guard["max_drawdown_percent"]))
+        triggered_at = guard["triggered_at"]
+        if threshold > 0 and triggered_at is None and drawdown >= threshold:
+            triggered_at = now
+            reason = (
+                f"Portfolio drawdown guard triggered at {drawdown:.2f}% "
+                f"(configured limit {threshold:.2f}%). New BUY orders are blocked; "
+                "SELL orders may only reduce existing holdings."
+            )
+            con.execute(
+                """UPDATE paper_trading_control
+                   SET enabled=0, reason=?, risk_reducing_sells=1, updated_at=?
+                   WHERE control_id=1""",
+                (reason, now),
+            )
+        last_marked_at = now if update_mark_timestamp else guard["last_marked_at"]
+        last_mark_source = mark_source or guard["last_mark_source"]
+        con.execute(
+            """UPDATE paper_drawdown_guard
+               SET high_water_equity=?, current_equity=?, drawdown_percent=?, triggered_at=?,
+                   last_marked_at=?, last_mark_source=?
+               WHERE guard_id=1""",
+            (str(high_water), str(current_equity), str(drawdown), triggered_at, last_marked_at, last_mark_source),
+        )
+        return {
+            "status": "TRIGGERED" if triggered_at else ("ARMED" if threshold > 0 else "DISABLED"),
+            "max_drawdown_percent": str(threshold),
+            "high_water_equity": str(high_water),
+            "current_equity": str(current_equity),
+            "current_drawdown_percent": str(drawdown),
+            "triggered_at": triggered_at,
+            "last_marked_at": last_marked_at,
+            "last_mark_source": last_mark_source,
+        }
 
     def control_status(self) -> dict[str, Any]:
-        """Return the persisted order-entry control state for the simulator."""
+        """Return persisted order-entry limits and portfolio drawdown guard state."""
         con = self._connect()
         try:
             row = con.execute(
-                "SELECT enabled, reason, updated_at FROM paper_trading_control WHERE control_id=1"
+                "SELECT enabled, reason, risk_reducing_sells, updated_at FROM paper_trading_control WHERE control_id=1"
             ).fetchone()
+            guard = con.execute("SELECT * FROM paper_drawdown_guard WHERE guard_id=1").fetchone()
+            open_positions = con.execute(
+                "SELECT COUNT(*) AS count FROM paper_positions WHERE CAST(quantity AS REAL)>0"
+            ).fetchone()["count"]
         finally:
             con.close()
         limit_info = {
@@ -148,33 +233,190 @@ class PaperTradingLedger:
             "max_position_notional_currency": "INR",
             "position_limit_enabled": self.max_position_notional is not None,
         }
-        if row is None:
-            return {
-                "mode": "PAPER_TRADING", "enabled": True, "status": "ACTIVE",
-                "reason": None, "updated_at": None, **limit_info,
-            }
-        enabled = bool(row["enabled"])
+        enabled = bool(row["enabled"]) if row is not None else True
+        risk_reducing_sells = bool(row["risk_reducing_sells"]) if row is not None else False
+        threshold = _money(Decimal(guard["max_drawdown_percent"])) if guard is not None else Decimal("0")
+        triggered_at = guard["triggered_at"] if guard is not None else None
+        guard_status = "TRIGGERED" if triggered_at else ("ARMED" if threshold > 0 else "DISABLED")
+        drawdown_guard = {
+            "enabled": threshold > 0,
+            "status": guard_status,
+            "max_drawdown_percent": str(threshold),
+            "high_water_equity": guard["high_water_equity"] if guard is not None else None,
+            "current_equity": guard["current_equity"] if guard is not None else None,
+            "current_drawdown_percent": guard["drawdown_percent"] if guard is not None else "0.00",
+            "triggered_at": triggered_at,
+            "last_marked_at": guard["last_marked_at"] if guard is not None else None,
+            "last_mark_source": guard["last_mark_source"] if guard is not None else "UNAVAILABLE",
+            "open_positions": int(open_positions),
+            "allow_risk_reducing_sells": risk_reducing_sells,
+            "valuation_note": (
+                "User-supplied marks are required to revalue every open position. "
+                "Until then, values use the last simulated fill and are not live quotes."
+            ),
+        }
         return {
-            "mode": "PAPER_TRADING", "enabled": enabled,
+            "mode": "PAPER_TRADING",
+            "enabled": enabled,
             "status": "ACTIVE" if enabled else "PAUSED",
-            "reason": row["reason"], "updated_at": row["updated_at"], **limit_info,
+            "reason": row["reason"] if row is not None else None,
+            "updated_at": row["updated_at"] if row is not None else None,
+            "risk_reducing_sells": risk_reducing_sells,
+            "drawdown_guard": drawdown_guard,
+            **limit_info,
         }
 
+    def drawdown_guard_status(self) -> dict[str, Any]:
+        """Return only the persistent drawdown guard snapshot."""
+        return self.control_status()["drawdown_guard"]
+
     def set_trading_enabled(self, enabled: bool, *, reason: str = "") -> dict[str, Any]:
-        """Persist the local order-entry safety switch; pausing never needs confirmation."""
+        """Persist the local order-entry switch; a triggered drawdown lock needs acknowledgement."""
         if not isinstance(enabled, bool):
             raise LedgerError("enabled must be a boolean.")
         if not isinstance(reason, str) or len(reason) > 160 or any(ch in reason for ch in "\r\n"):
             raise LedgerError("reason must be text up to 160 characters without line breaks.")
         cleaned_reason = reason.strip()
-        stored_reason = None if enabled else (cleaned_reason or "Paused by user")
         updated_at = datetime.now(timezone.utc).isoformat()
         con = self._connect()
         try:
             con.execute("BEGIN IMMEDIATE")
+            guard = con.execute("SELECT triggered_at FROM paper_drawdown_guard WHERE guard_id=1").fetchone()
+            control = con.execute(
+                "SELECT risk_reducing_sells FROM paper_trading_control WHERE control_id=1"
+            ).fetchone()
+            if enabled and guard is not None and guard["triggered_at"] is not None:
+                raise PaperTradingPausedError(
+                    "Portfolio drawdown guard remains latched. Close all open positions and explicitly acknowledge the guard before resuming BUY orders."
+                )
+            if enabled:
+                stored_reason = None
+                risk_reducing_sells = 0
+            else:
+                stored_reason = cleaned_reason or "Paused by user"
+                risk_reducing_sells = (
+                    int(bool(control["risk_reducing_sells"]))
+                    if guard is not None and guard["triggered_at"] is not None and control is not None
+                    else 0
+                )
             con.execute(
-                "UPDATE paper_trading_control SET enabled=?, reason=?, updated_at=? WHERE control_id=1",
-                (1 if enabled else 0, stored_reason, updated_at),
+                """UPDATE paper_trading_control
+                   SET enabled=?, reason=?, risk_reducing_sells=?, updated_at=?
+                   WHERE control_id=1""",
+                (1 if enabled else 0, stored_reason, risk_reducing_sells, updated_at),
+            )
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
+        return self.control_status()
+
+    def configure_drawdown_guard(self, max_drawdown_percent: Any) -> dict[str, Any]:
+        """Set a 0–100% close-mark drawdown threshold; zero disables future triggering."""
+        raw_threshold = _decimal(max_drawdown_percent, "Maximum drawdown percent")
+        if raw_threshold < 0 or raw_threshold > 100:
+            raise LedgerError("Maximum drawdown percent must be between 0 and 100.")
+        threshold = _money(raw_threshold)
+        if raw_threshold > 0 and threshold == 0:
+            raise LedgerError("Maximum drawdown percent must be at least 0.01.")
+        now = datetime.now(timezone.utc).isoformat()
+        con = self._connect()
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            con.execute(
+                "UPDATE paper_drawdown_guard SET max_drawdown_percent=? WHERE guard_id=1",
+                (str(threshold),),
+            )
+            self._update_drawdown_state(con, now)
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
+        return self.control_status()
+
+    def mark_to_market(self, prices: dict[str, Any]) -> dict[str, Any]:
+        """Apply a complete user-supplied mark set and evaluate the persistent drawdown guard."""
+        if not isinstance(prices, dict) or len(prices) > 100:
+            raise LedgerError("Prices must be an object containing at most 100 open-position marks.")
+        normalized: dict[str, Decimal] = {}
+        for raw_symbol, raw_price in prices.items():
+            symbol = str(raw_symbol).strip().upper()
+            if not symbol or len(symbol) > 16 or any(not (ch.isalnum() or ch in ".-_") for ch in symbol):
+                raise LedgerError("Every mark must use a valid 1–16 character symbol.")
+            if symbol in normalized:
+                raise LedgerError("Mark symbols must be unique after normalization.")
+            price = _money(_decimal(raw_price, f"Mark price for {symbol}"))
+            if price <= 0 or price > Decimal("1000000000"):
+                raise LedgerError("Mark prices must be greater than zero and at most 1000000000.")
+            normalized[symbol] = price
+        now = datetime.now(timezone.utc).isoformat()
+        con = self._connect()
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            rows = con.execute(
+                "SELECT symbol FROM paper_positions WHERE CAST(quantity AS REAL)>0 ORDER BY symbol"
+            ).fetchall()
+            expected = {row["symbol"] for row in rows}
+            supplied = set(normalized)
+            missing = sorted(expected - supplied)
+            unknown = sorted(supplied - expected)
+            if missing or unknown:
+                details = []
+                if missing:
+                    details.append("missing marks: " + ", ".join(missing))
+                if unknown:
+                    details.append("unknown or closed symbols: " + ", ".join(unknown))
+                raise LedgerError("A complete mark set is required (" + "; ".join(details) + ").")
+            for symbol, price in normalized.items():
+                con.execute("UPDATE paper_positions SET last_simulated_price=? WHERE symbol=?", (str(price), symbol))
+            self._update_drawdown_state(con, now, mark_source="USER_SUPPLIED_PRICES", update_mark_timestamp=True)
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
+        return {
+            "status": "MARKED",
+            "portfolio": self.portfolio(),
+            "risk_controls": self.drawdown_guard_status(),
+            "disclaimer": "Marks are user-supplied simulation inputs, not live market prices or broker valuations.",
+        }
+
+    def acknowledge_drawdown_guard(self, *, confirm: bool = False) -> dict[str, Any]:
+        """Clear a triggered lock only after explicit confirmation and a flat paper account."""
+        if not confirm:
+            raise LedgerError("Explicit confirmation is required to acknowledge the drawdown guard.")
+        now = datetime.now(timezone.utc).isoformat()
+        con = self._connect()
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            guard = con.execute("SELECT triggered_at FROM paper_drawdown_guard WHERE guard_id=1").fetchone()
+            if guard is None or guard["triggered_at"] is None:
+                raise LedgerError("The drawdown guard is not triggered.")
+            count = con.execute("SELECT COUNT(*) AS count FROM paper_positions WHERE CAST(quantity AS REAL)>0").fetchone()["count"]
+            if count:
+                raise LedgerError("Close all open paper positions before acknowledging the drawdown guard.")
+            account = con.execute("SELECT cash_balance FROM paper_account WHERE account_id=1").fetchone()
+            if account is None:
+                raise LedgerError("Paper account is not initialized.")
+            equity = _money(Decimal(account["cash_balance"]))
+            con.execute(
+                """UPDATE paper_drawdown_guard
+                   SET high_water_equity=?, current_equity=?, drawdown_percent='0.00',
+                       triggered_at=NULL, last_marked_at=?, last_mark_source='ACKNOWLEDGED_AFTER_REVIEW'
+                   WHERE guard_id=1""",
+                (str(equity), str(equity), now),
+            )
+            con.execute(
+                """UPDATE paper_trading_control
+                   SET enabled=1, reason=NULL, risk_reducing_sells=0, updated_at=?
+                   WHERE control_id=1""",
+                (now,),
             )
             con.commit()
         except Exception:
@@ -233,11 +475,13 @@ class PaperTradingLedger:
                         "idempotency_replayed": True,
                     }
             control = con.execute(
-                "SELECT enabled, reason FROM paper_trading_control WHERE control_id=1"
+                "SELECT enabled, reason, risk_reducing_sells FROM paper_trading_control WHERE control_id=1"
             ).fetchone()
             if control is None or not bool(control["enabled"]):
-                pause_reason = (control["reason"] if control is not None else None) or "Resume order entry to place new orders."
-                raise PaperTradingPausedError(f"Paper trading is paused. {pause_reason}")
+                may_reduce_risk = side == "SELL" and control is not None and bool(control["risk_reducing_sells"])
+                if not may_reduce_risk:
+                    pause_reason = (control["reason"] if control is not None else None) or "Resume order entry to place new orders."
+                    raise PaperTradingPausedError(f"Paper trading is paused. {pause_reason}")
             if self.max_order_notional is not None and gross > self.max_order_notional:
                 raise LedgerError(
                     f"Order gross notional {gross:,.2f} INR exceeds configured per-order limit "
@@ -293,6 +537,7 @@ class PaperTradingLedger:
                  client_order_id, request_hash, stored_fee_rate, str(cash) if client_order_id is not None else None),
             )
             order_id = cursor.lastrowid
+            self._update_drawdown_state(con, now, mark_source="LAST_SIMULATED_FILL_ONLY", update_mark_timestamp=True)
             con.commit()
             return {
                 "order_id": order_id,
@@ -574,6 +819,10 @@ class PaperTradingLedger:
                      order["price"], order["gross_value"], order["fees"], order["realized_pl"],
                      order.get("client_order_id"), order.get("request_hash"), order.get("fee_rate"), order.get("cash_balance_after")),
                 )
+            self._update_drawdown_state(
+                con, datetime.now(timezone.utc).isoformat(),
+                mark_source="RESTORED_LAST_FILL_VALUES", update_mark_timestamp=True,
+            )
             con.commit()
         except Exception:
             con.rollback()
@@ -595,6 +844,15 @@ class PaperTradingLedger:
                 raise LedgerError("Paper account is not initialized.")
             starting_cash = _money(Decimal(account["starting_cash"]))
             con.execute("UPDATE paper_account SET cash_balance=? WHERE account_id=1", (str(starting_cash),))
+            now = datetime.now(timezone.utc).isoformat()
+            con.execute(
+                """UPDATE paper_drawdown_guard
+                   SET high_water_equity=?, current_equity=?, drawdown_percent='0.00',
+                       triggered_at=NULL, last_marked_at=?, last_mark_source='RESET'
+                   WHERE guard_id=1""",
+                (str(starting_cash), str(starting_cash), now),
+            )
+            con.execute("UPDATE paper_trading_control SET risk_reducing_sells=0 WHERE control_id=1")
             con.commit()
         self.starting_cash = starting_cash
         return {"status": "RESET", "cash_balance": str(starting_cash), "message": "Paper-trading simulation reset. No real funds were involved."}
