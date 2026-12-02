@@ -38,3 +38,14 @@ Limitations: no walk-forward/holdout, portfolio-level exposure, borrow/funding, 
 - Aggregate P/L and return explicitly use independent fold capital (initial capital multiplied by fold count); they are **not compounded portfolio returns**.
 - This is rolling-origin evaluation of fixed rules, not model training or parameter tuning. It is a research diagnostic and does not replace holdout testing, walk-forward optimization, robustness/parameter sensitivity, multi-asset exposure modeling, borrow/funding, taxes, corporate actions, liquidity impact or realistic execution validation.
 - Core Validation now includes `tests/test_trading_intelligence_walk_forward.py` for deterministic output, chronological boundaries, insufficient samples, parameter validation and API behavior.
+
+## Execution and risk sensitivity research
+
+- Added `POST /api/v1/trading-intelligence/execution-sensitivity` to compare one baseline backtest with 1–6 explicit scenario overrides.
+- Each scenario may change only risk per trade, maximum position percentage, transaction-cost basis points or slippage basis points. Signal rules, candles, strategy and starting capital remain fixed.
+- The response reports baseline/scenario metrics and deltas for net P/L, return percentage points, drawdown percentage points, costs and trade count. It does not rank scenarios or choose a best configuration.
+- The endpoint reuses the historical backtest engine and its OHLC, timestamp, chronology, finite-number, risk and cost validation. Each variant runs on identical candles.
+- Core CI includes deterministic engine and API tests for baseline parity, cost sensitivity, override bounds, duplicate names, unknown fields and response deltas.
+- The React workspace exposes a small predefined sensitivity suite: half-risk, higher fees/slippage, doubled slippage and half position cap. Results are labelled research diagnostics.
+
+**Interpretation boundary:** this tranche measures execution/risk assumption sensitivity only. It does not vary strategy entry/exit thresholds, perform hyperparameter optimization, establish statistical significance, or prove robustness. The same fixed strategy rules are evaluated on the same supplied sample, so these scenarios must not be treated as independent out-of-sample evidence.
