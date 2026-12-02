@@ -49,6 +49,11 @@ function syntheticPair(symbolA = "ALPHA", symbolB = "BETA", seedValue = 20261203
 
 const fmt = (value: number | null | undefined, digits = 3) =>
   value == null ? "—" : Number(value).toFixed(digits);
+const fmtP = (value: number | null | undefined, digits = 6) => {
+  if (value == null || !Number.isFinite(value)) return "—";
+  const threshold = 10 ** -digits;
+  return value < threshold ? `<${threshold.toFixed(digits)}` : value.toFixed(digits);
+};
 
 export default function PairsResearchPanel() {
   const [payloadText, setPayloadText] = useState(() => JSON.stringify(syntheticPair(), null, 2));
@@ -196,11 +201,11 @@ export default function PairsResearchPanel() {
         <thead><tr><th>Pair</th><th>Raw p</th><th>BH q</th><th>BY q</th><th>BY gate</th><th>HAC break p</th><th>HAC gate</th><th>Recommendation</th></tr></thead>
         <tbody>{discovery.results.map(item => <tr key={item.symbols.leg_a + "/" + item.symbols.leg_b}>
           <td>{item.symbols.leg_a} / {item.symbols.leg_b}</td>
-          <td>{fmt(item.multiple_testing.raw_p_value, 5)}</td>
-          <td>{fmt(item.multiple_testing.bh_adjusted_p_value, 5)}</td>
-          <td>{fmt(item.multiple_testing.by_adjusted_p_value, 5)}</td>
+          <td>{fmtP(item.multiple_testing.raw_p_value, 5)}</td>
+          <td>{fmtP(item.multiple_testing.bh_adjusted_p_value, 5)}</td>
+          <td>{fmtP(item.multiple_testing.by_adjusted_p_value, 5)}</td>
           <td>{item.multiple_testing.status === "APPLIED" ? (item.multiple_testing.fdr_significant ? "PASS" : "FAIL") : "UNAVAILABLE"}</td>
-          <td>{fmt(item.model.parameter_stability_test.p_value, 6)}</td>
+          <td>{fmtP(item.model.parameter_stability_test.p_value, 6)}</td>
           <td>{item.model.parameter_stability_test.status.replace(/_/g, " ")}</td>
           <td>{item.recommendation.replace("_", " ")}</td>
         </tr>)}</tbody>
@@ -220,7 +225,7 @@ export default function PairsResearchPanel() {
       </div>
       <div className="pairs-metrics">
         <div><span>OLS hedge ratio β</span><strong>{fmt(result.calibration.hedge_ratio_beta, 5)}</strong></div>
-        <div><span>Engle–Granger p-value</span><strong>{fmt(result.model.cointegration.p_value, 5)} · {result.model.cointegration.status}</strong></div>
+        <div><span>Engle–Granger p-value</span><strong>{fmtP(result.model.cointegration.p_value, 5)} · {result.model.cointegration.status}</strong></div>
         <div><span>Calibration beta drift</span><strong>{fmt(result.calibration.beta_stability.relative_drift_percent, 1)}% · {result.calibration.beta_stability.status}</strong></div>
         <div><span>Current spread z-score</span><strong>{fmt(result.holdout.current_spread_zscore, 4)}</strong></div>
         <div><span>AR(1) half-life</span><strong>{fmt(result.calibration.half_life_bars, 2)} bars</strong></div>
@@ -239,7 +244,7 @@ export default function PairsResearchPanel() {
         <strong>Calibration sensitivity · split-window beta drift</strong>
         <span>First-half β {fmt(result.calibration.beta_stability.first_window_beta, 5)} · second-half β {fmt(result.calibration.beta_stability.second_window_beta, 5)} · caution above {fmt(result.calibration.beta_stability.caution_threshold_percent, 0)}% drift; NO_TRADE above {fmt(result.calibration.beta_stability.no_trade_threshold_percent, 0)}%</span>
         <strong>Parameter stability · fixed-midpoint HAC Wald</strong>
-        <span>χ² {fmt(result.model.parameter_stability_test.statistic, 4)} · p {fmt(result.model.parameter_stability_test.p_value, 6)} · {result.model.parameter_stability_test.status.replace(/_/g, " ")} · Newey–West max lag {fmt(result.model.parameter_stability_test.maxlags, 0)} · split at {new Date(result.model.parameter_stability_test.break_timestamp).toLocaleString()}</span>
+        <span>χ² {fmt(result.model.parameter_stability_test.statistic, 4)} · p {fmtP(result.model.parameter_stability_test.p_value, 6)} · {result.model.parameter_stability_test.status.replace(/_/g, " ")} · Newey–West max lag {fmt(result.model.parameter_stability_test.maxlags, 0)} · split at {new Date(result.model.parameter_stability_test.break_timestamp).toLocaleString()}</span>
         <strong>Frozen holdout diagnostics</strong>
         <span>Calibration ended {new Date(result.calibration.end).toLocaleString()} · holdout ended {new Date(result.holdout.end).toLocaleString()}</span>
         <span>Mean holdout z-score {fmt(result.holdout.mean_spread_zscore, 4)} · holdout z-score σ {fmt(result.holdout.spread_zscore_standard_deviation, 4)}</span>
@@ -255,10 +260,10 @@ export default function PairsResearchPanel() {
         <span className="mode-tag">{backtest.status.replace("_", " ")}</span>
       </div>
       <div className="pairs-metrics">
-        <div><span>Engle–Granger p-value</span><strong>{fmt(backtest.model.cointegration.p_value, 5)} · {backtest.model.cointegration.status}</strong></div>
+        <div><span>Engle–Granger p-value</span><strong>{fmtP(backtest.model.cointegration.p_value, 5)} · {backtest.model.cointegration.status}</strong></div>
         <div><span>Net return</span><strong>{fmt(backtest.metrics.total_return_percent, 3)}%</strong></div>
         <div><span>Calibration beta drift</span><strong>{fmt(backtest.calibration.beta_stability.relative_drift_percent, 1)}% · {backtest.calibration.beta_stability.status}</strong></div>
-        <div><span>HAC break test</span><strong>{fmt(backtest.model.parameter_stability_test.p_value, 6)} · {backtest.model.parameter_stability_test.status.replace(/_/g, " ")}</strong></div>
+        <div><span>HAC break test</span><strong>{fmtP(backtest.model.parameter_stability_test.p_value, 6)} · {backtest.model.parameter_stability_test.status.replace(/_/g, " ")}</strong></div>
         <div><span>Net P/L</span><strong>{fmt(backtest.metrics.net_pnl, 2)}</strong></div>
         <div><span>Closed trades</span><strong>{backtest.metrics.trade_count}</strong></div>
         <div><span>Win rate</span><strong>{fmt(backtest.metrics.win_rate_percent, 1)}%</strong></div>

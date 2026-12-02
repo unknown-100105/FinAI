@@ -347,3 +347,6 @@ The discovery table now shows the fixed-midpoint HAC Wald p-value and gate besid
 
 
 The paired backtest now consumes the same HAC parameter-stability gate as the diagnostic endpoint. `BREAK_EVIDENCE`, `UNAVAILABLE` or `INVALID` prevents simulation entries, and the backtest response/UI includes the test result so the abstention is inspectable. The regression test isolates this gate by stubbing only the Engle–Granger result; the other backtest controls remain active.
+
+
+HAC p-values are returned at the underlying floating-point precision rather than rounded to eight decimal places. The API flags a numeric zero as `p_value_underflow`; the UI renders values below its display precision as `< threshold` rather than showing a misleading exact `0.000000`.

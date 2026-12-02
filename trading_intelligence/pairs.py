@@ -156,6 +156,7 @@ def _fixed_split_hac_wald_test(y: Sequence[float], x: Sequence[float]) -> dict[s
         "status": "UNAVAILABLE",
         "statistic": None,
         "p_value": None,
+        "p_value_underflow": False,
         "significance_level": 0.05,
         "sample_bars": sample_bars,
         "break_index": split,
@@ -211,7 +212,8 @@ def _fixed_split_hac_wald_test(y: Sequence[float], x: Sequence[float]) -> dict[s
         result.update({
             "status": "BREAK_EVIDENCE" if p_value < 0.05 else "NO_BREAK_EVIDENCE",
             "statistic": round(statistic, 8),
-            "p_value": round(p_value, 8),
+            "p_value": p_value,
+            "p_value_underflow": p_value == 0.0,
             "maxlags": maxlags,
         })
         return result

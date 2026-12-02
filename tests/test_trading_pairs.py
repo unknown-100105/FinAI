@@ -78,6 +78,7 @@ def test_pairs_ols_uses_frozen_calibration_and_holdout():
     stability_test = result["model"]["parameter_stability_test"]
     assert stability_test["status"] == "NO_BREAK_EVIDENCE"
     assert stability_test["p_value"] >= stability_test["significance_level"]
+    assert stability_test["p_value_underflow"] is False
     assert "NO_BREAK_EVIDENCE_DOES_NOT_PROVE_PARAMETER_STABILITY" in result["warnings"]
     assert stability_test["break_timestamp"] == payload["leg_a"]["bars"][40]["timestamp"]
     assert result["candidate_direction"] == "SHORT_SPREAD"
@@ -456,6 +457,7 @@ def test_hac_wald_detects_subthreshold_beta_break_missed_by_split_drift():
     assert test["method"] == "HAC_ROBUST_FIXED_MIDPOINT_WALD"
     assert test["status"] == "BREAK_EVIDENCE"
     assert test["p_value"] < 0.05
+    assert test["p_value_underflow"] == (test["p_value"] == 0.0)
     assert test["break_index"] == 40
     assert test["maxlags"] >= 1
     assert result["recommendation"] == "NO_TRADE"

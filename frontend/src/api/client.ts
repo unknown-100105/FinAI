@@ -356,7 +356,7 @@ export type TradingPairsAnalysisResponse = {
     cointegration:TradingPairsCointegrationResult;p_value:number|null;
     parameter_stability_test:{
       method:"HAC_ROBUST_FIXED_MIDPOINT_WALD";status:"BREAK_EVIDENCE"|"NO_BREAK_EVIDENCE"|"UNAVAILABLE"|"INVALID";
-      statistic:number|null;p_value:number|null;significance_level:number;sample_bars:number;break_index:number;
+      statistic:number|null;p_value:number|null;p_value_underflow:boolean;significance_level:number;sample_bars:number;break_index:number;
       break_timestamp:string;maxlags:number|null;covariance:"NEWEY_WEST_HAC";null_hypothesis:string;
       lag_selection:string;implementation:string;package_version:string|null;error_type?:string;
     };
