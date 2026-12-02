@@ -66,6 +66,8 @@ def test_pairs_ols_uses_frozen_calibration_and_holdout():
     assert result["holdout"]["bars"] == 40
     assert result["holdout"]["parameters_refit"] is False
     assert result["calibration"]["hedge_ratio_beta"] == pytest.approx(1.15, abs=0.15)
+    assert result["calibration"]["beta_stability"]["status"] == "STABLE"
+    assert result["calibration"]["beta_stability"]["formal_structural_break_test"] == "NOT_PERFORMED"
     assert result["candidate_direction"] == "SHORT_SPREAD"
     assert result["recommendation"] == "SHORT_SPREAD"
     assert result["signal"]["leg_directions"] == {"leg_a": "SHORT", "leg_b": "LONG"}
@@ -278,3 +280,41 @@ def test_pairs_backtest_api_is_strict_and_research_only():
     assert body["orders_created"] is False
     payload["unexpected_provider_key"] = "not accepted"
     assert client.post("/api/v1/trading-intelligence/pairs/backtest", json=payload).status_code == 422
+
+
+
+def _inject_calibration_beta_break(payload):
+    """Change only the second calibration half; leave the holdout untouched."""
+    for index in range(40, 80):
+        row_b = payload["leg_b"]["bars"][index]
+        row_a = payload["leg_a"]["bars"][index]
+        log_b = math.log(row_b["close"])
+        residual = 0.0008 * math.sin(index * 2.31)
+        close_a = math.exp(math.log(1.2) + 2.5 * log_b + residual)
+        row_a.update({
+            "open": close_a,
+            "high": close_a * 1.002,
+            "low": close_a * 0.998,
+            "close": close_a,
+        })
+    return payload
+
+
+def test_pairs_split_window_beta_drift_abstains_without_using_holdout():
+    payload = _inject_calibration_beta_break(pair_payload())
+    result = analyze_pairs(payload, now=datetime.now(timezone.utc))
+    stability = result["calibration"]["beta_stability"]
+    assert stability["status"] == "UNSTABLE"
+    assert stability["relative_drift_percent"] > 50
+    assert stability["formal_structural_break_test"] == "NOT_PERFORMED"
+    assert result["recommendation"] == "NO_TRADE"
+    assert "HEDGE_RATIO_UNSTABLE" in result["no_trade_reasons"]
+
+
+def test_pairs_backtest_blocks_unstable_calibration_even_with_borrow_assumed():
+    payload = _inject_calibration_beta_break(pairs_backtest_payload())
+    result = run_pairs_backtest(payload)
+    assert result["status"] == "NO_TRADES"
+    assert result["metrics"]["trade_count"] == 0
+    assert "HEDGE_RATIO_UNSTABLE" in result["no_trade_reasons"]
+    assert result["orders_created"] is False
