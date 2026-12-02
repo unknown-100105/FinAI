@@ -332,3 +332,12 @@ The UI labels the provenance `USER_SUPPLIED_UNVERIFIED`. These digests identify 
 
 
 Batch discovery now captures one timezone-aware UTC evaluation clock before analyzing any pair and passes that same instant to every pair test. The response exposes `analysis_as_of`; the value is included in `request_sha256` because freshness classification depends on the evaluation time. A fixed clock can be supplied to the engine for deterministic replays. The public API uses its server clock and returns it for audit.
+
+
+## Fixed-midpoint HAC parameter-stability test — Dec 3, 2026
+
+Pairs diagnostics now include a calibration-only joint Wald test of equal intercept and slope across the pre-specified midpoint of the calibration window. The regression uses a centered log-price regressor, a second-half indicator and their interaction. A joint two-restriction Wald test is evaluated with Newey–West HAC covariance; the lag count is `floor(4*(n/100)^(2/9))`, bounded to `1..n//4`. The response reports the chi-square statistic, p-value, sample size, split index/timestamp, HAC lag count, package version and null hypothesis.
+
+A p-value below 0.05 adds `HEDGE_RATIO_BREAK_EVIDENCE` and forces `NO_TRADE`, including in the paired holdout backtest. An unavailable or invalid test also fails closed. The existing 25%/50% split-window beta-drift thresholds remain a separate sensitivity warning/gate; they are not p-values.
+
+**Assumptions and limits:** this is one pre-specified midpoint test, not a search for an unknown break date. HAC covariance is a small-sample approximation and does not guarantee correct inference under non-stationary regressors, omitted factors, heavy tails or severe regime changes. It is not a Chow test with classical iid errors, CUSUM, Bai–Perron multiple-break procedure or a proof that no break exists when p is above 0.05. No breakpoint selection, p-value calibration, market-power study or profitability evidence is claimed. Pairs remains research-only.

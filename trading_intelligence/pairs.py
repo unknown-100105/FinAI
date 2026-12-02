@@ -111,7 +111,7 @@ def _beta_stability(x: Sequence[float], y: Sequence[float]) -> dict[str, Any]:
         "no_trade_threshold_percent": 50.0,
         "sign_changed": None,
         "status": "UNAVAILABLE",
-        "formal_structural_break_test": "NOT_PERFORMED",
+        "formal_structural_break_test": "HAC_ROBUST_FIXED_MIDPOINT_WALD",
     }
     if first_count < 20 or second_count < 20:
         return result
@@ -140,6 +140,85 @@ def _beta_stability(x: Sequence[float], y: Sequence[float]) -> dict[str, Any]:
         "status": status,
     })
     return result
+
+
+
+def _fixed_split_hac_wald_test(y: Sequence[float], x: Sequence[float]) -> dict[str, Any]:
+    """Test a pre-specified midpoint intercept/slope break with Newey-West HAC errors.
+
+    This is a one-break parameter-stability diagnostic on calibration data only.
+    It is not a search over break dates or a Bai-Perron/CUSUM procedure.
+    """
+    sample_bars = len(x)
+    split = sample_bars // 2
+    result: dict[str, Any] = {
+        "method": "HAC_ROBUST_FIXED_MIDPOINT_WALD",
+        "status": "UNAVAILABLE",
+        "statistic": None,
+        "p_value": None,
+        "significance_level": 0.05,
+        "sample_bars": sample_bars,
+        "break_index": split,
+        "break_timestamp": None,
+        "maxlags": None,
+        "covariance": "NEWEY_WEST_HAC",
+        "null_hypothesis": "INTERCEPT_AND_SLOPE_EQUAL_ACROSS_FIXED_CALIBRATION_HALVES",
+        "lag_selection": "floor(4*(n/100)^(2/9)), bounded to 1..n//4",
+        "implementation": "statsmodels.OLS.wald_test",
+        "package_version": None,
+    }
+    if len(y) != sample_bars or sample_bars < MIN_CALIBRATION_BARS:
+        result.update({"status": "INVALID", "error_type": "INSUFFICIENT_OR_MISMATCHED_SAMPLE"})
+        return result
+    try:
+        import statsmodels
+        import statsmodels.api as sm
+    except Exception as exc:
+        result.update({"status": "UNAVAILABLE", "error_type": type(exc).__name__})
+        return result
+    result["package_version"] = getattr(statsmodels, "__version__", None)
+    try:
+        x_mean = mean(x)
+        centered_x = [value - x_mean for value in x]
+        split_indicator = [1.0 if index >= split else 0.0 for index in range(sample_bars)]
+        design = [
+            [1.0, centered_x[index], split_indicator[index], split_indicator[index] * centered_x[index]]
+            for index in range(sample_bars)
+        ]
+        maxlags = min(
+            sample_bars // 4,
+            max(1, int(4.0 * (sample_bars / 100.0) ** (2.0 / 9.0))),
+        )
+        fitted = sm.OLS(list(y), design).fit(
+            cov_type="HAC",
+            cov_kwds={"maxlags": maxlags},
+        )
+        test = fitted.wald_test(
+            [[0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]],
+            use_f=False,
+            scalar=True,
+        )
+        statistic = float(test.statistic)
+        p_value = float(test.pvalue)
+        if (
+            not isfinite(statistic)
+            or statistic < 0.0
+            or not isfinite(p_value)
+            or not 0.0 <= p_value <= 1.0
+        ):
+            result.update({"status": "INVALID", "error_type": "NON_FINITE_TEST_OUTPUT"})
+            return result
+        result.update({
+            "status": "BREAK_EVIDENCE" if p_value < 0.05 else "NO_BREAK_EVIDENCE",
+            "statistic": round(statistic, 8),
+            "p_value": round(p_value, 8),
+            "maxlags": maxlags,
+        })
+        return result
+    except Exception as exc:
+        result.update({"status": "INVALID", "error_type": type(exc).__name__})
+        return result
+
 
 
 def _engle_granger_test(y: Sequence[float], x: Sequence[float]) -> dict[str, Any]:
@@ -315,6 +394,8 @@ def analyze_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> di
     alpha, beta = _ols(train_b, train_a)
     beta_stability = _beta_stability(train_b, train_a)
     cointegration = _engle_granger_test(train_a, train_b)
+    parameter_stability_test = _fixed_split_hac_wald_test(train_a, train_b)
+    parameter_stability_test["break_timestamp"] = stamps_a[calibration_bars // 2].isoformat()
     calibration_residuals = [
         value_a - alpha - beta * value_b
         for value_a, value_b in zip(train_a, train_b)
@@ -350,6 +431,15 @@ def analyze_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> di
         reasons.append("HEDGE_RATIO_UNSTABLE" if beta_stability["status"] == "UNSTABLE" else "HEDGE_RATIO_STABILITY_UNAVAILABLE")
     elif beta_stability["status"] == "CAUTION":
         warnings.append("HEDGE_RATIO_DRIFT_CAUTION")
+    if parameter_stability_test["status"] == "BREAK_EVIDENCE":
+        reasons.append("HEDGE_RATIO_BREAK_EVIDENCE")
+    elif parameter_stability_test["status"] in {"UNAVAILABLE", "INVALID"}:
+        stability_reason = (
+            "PARAMETER_STABILITY_TEST_UNAVAILABLE"
+            if parameter_stability_test["status"] == "UNAVAILABLE"
+            else "PARAMETER_STABILITY_TEST_INVALID"
+        )
+        reasons.append(stability_reason)
     if phi is None or abs(phi) >= 1:
         reasons.append("SPREAD_NOT_MEAN_REVERTING")
     elif half_life is not None and half_life > len(holdout_z):
@@ -399,6 +489,7 @@ def analyze_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> di
             "formal_cointegration_test": "ENGLE_GRANGER_RESIDUAL_ADF",
             "cointegration": cointegration,
             "p_value": cointegration["p_value"],
+            "parameter_stability_test": parameter_stability_test,
             "multivariate_johansen_test": "NOT_PERFORMED",
         },
         "calibration": {

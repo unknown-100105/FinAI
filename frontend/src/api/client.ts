@@ -351,8 +351,18 @@ export type TradingPairsAnalysisResponse = {
   candidate_direction:"LONG_SPREAD"|"SHORT_SPREAD"|null;
   symbols:{leg_a:string;leg_b:string};asset_class:string;timeframe:string;
   data_source:"USER_PROVIDED"|"SYNTHETIC_DEMO";live_market_data:false;broker_execution:false;orders_created:false;
-  model:{id:string;family:string;parameters_fitted_on:string;formal_cointegration_test:"ENGLE_GRANGER_RESIDUAL_ADF";cointegration:TradingPairsCointegrationResult;p_value:number|null;multivariate_johansen_test:"NOT_PERFORMED"};
-  calibration:{bars:number;start:string;end:string;alpha:number;hedge_ratio_beta:number;beta_stability:{method:string;first_window_bars:number;second_window_bars:number;first_window_beta:number|null;second_window_beta:number|null;relative_drift_percent:number|null;caution_threshold_percent:number;no_trade_threshold_percent:number;sign_changed:boolean|null;status:"STABLE"|"CAUTION"|"UNSTABLE"|"UNAVAILABLE";formal_structural_break_test:"NOT_PERFORMED"};spread_mean:number;spread_standard_deviation:number;ar1_phi:number|null;half_life_bars:number|null};
+  model:{
+    id:string;family:string;parameters_fitted_on:string;formal_cointegration_test:"ENGLE_GRANGER_RESIDUAL_ADF";
+    cointegration:TradingPairsCointegrationResult;p_value:number|null;
+    parameter_stability_test:{
+      method:"HAC_ROBUST_FIXED_MIDPOINT_WALD";status:"BREAK_EVIDENCE"|"NO_BREAK_EVIDENCE"|"UNAVAILABLE"|"INVALID";
+      statistic:number|null;p_value:number|null;significance_level:number;sample_bars:number;break_index:number;
+      break_timestamp:string;maxlags:number|null;covariance:"NEWEY_WEST_HAC";null_hypothesis:string;
+      lag_selection:string;implementation:string;package_version:string|null;error_type?:string;
+    };
+    multivariate_johansen_test:"NOT_PERFORMED";
+  };
+  calibration:{bars:number;start:string;end:string;alpha:number;hedge_ratio_beta:number;beta_stability:{method:string;first_window_bars:number;second_window_bars:number;first_window_beta:number|null;second_window_beta:number|null;relative_drift_percent:number|null;caution_threshold_percent:number;no_trade_threshold_percent:number;sign_changed:boolean|null;status:"STABLE"|"CAUTION"|"UNSTABLE"|"UNAVAILABLE";formal_structural_break_test:"HAC_ROBUST_FIXED_MIDPOINT_WALD"};spread_mean:number;spread_standard_deviation:number;ar1_phi:number|null;half_life_bars:number|null};
   holdout:{bars:number;start:string;end:string;parameters_refit:false;current_spread_zscore:number;mean_spread_zscore:number;spread_zscore_standard_deviation:number;threshold_excursions:number;mean_absolute_zscore_change_per_bar:number};
   data_quality:{status:"FRESH"|"STALE"|"FUTURE";timestamps_aligned:true;bar_count:number;age_seconds:number;freshness_threshold_seconds:number;time_gap_count:number;warnings:string[]};
   signal:{entry_z_threshold:number;exit_z_threshold:number;exit_zone_reached:boolean;candidate_direction:"LONG_SPREAD"|"SHORT_SPREAD"|null;leg_directions:{leg_a:"LONG"|"SHORT";leg_b:"LONG"|"SHORT"}|null;notional_hedge_ratio_leg_b_to_leg_a:number|null;share_quantity_ratio_leg_b_to_leg_a:number|null;signal_semantics:string};

@@ -74,7 +74,11 @@ def test_pairs_ols_uses_frozen_calibration_and_holdout():
     assert result["holdout"]["parameters_refit"] is False
     assert result["calibration"]["hedge_ratio_beta"] == pytest.approx(1.15, abs=0.15)
     assert result["calibration"]["beta_stability"]["status"] == "STABLE"
-    assert result["calibration"]["beta_stability"]["formal_structural_break_test"] == "NOT_PERFORMED"
+    assert result["calibration"]["beta_stability"]["formal_structural_break_test"] == "HAC_ROBUST_FIXED_MIDPOINT_WALD"
+    stability_test = result["model"]["parameter_stability_test"]
+    assert stability_test["status"] == "NO_BREAK_EVIDENCE"
+    assert stability_test["p_value"] >= stability_test["significance_level"]
+    assert stability_test["break_timestamp"] == result["calibration"]["start"] or stability_test["break_timestamp"]
     assert result["candidate_direction"] == "SHORT_SPREAD"
     assert result["recommendation"] == "SHORT_SPREAD"
     assert result["signal"]["leg_directions"] == {"leg_a": "SHORT", "leg_b": "LONG"}
@@ -317,7 +321,8 @@ def test_pairs_split_window_beta_drift_abstains_without_using_holdout():
     stability = result["calibration"]["beta_stability"]
     assert stability["status"] == "UNSTABLE"
     assert stability["relative_drift_percent"] > 50
-    assert stability["formal_structural_break_test"] == "NOT_PERFORMED"
+    assert stability["formal_structural_break_test"] == "HAC_ROBUST_FIXED_MIDPOINT_WALD"
+    assert result["model"]["parameter_stability_test"]["status"] == "BREAK_EVIDENCE"
     assert result["recommendation"] == "NO_TRADE"
     assert "HEDGE_RATIO_UNSTABLE" in result["no_trade_reasons"]
 
@@ -416,3 +421,63 @@ def test_pairs_backtest_blocks_non_cointegrated_pair_even_with_borrow_assumed():
     assert "COINTEGRATION_NOT_CONFIRMED" in result["no_trade_reasons"]
     assert result["orders_created"] is False
 
+
+
+def _inject_subthreshold_beta_break(payload):
+    """Inject a small second-half slope shift that the 25% drift heuristic misses."""
+    residual = 0.0
+    seed = 20261203
+    for index in range(80):
+        seed = (1664525 * seed + 1013904223) % (2**32)
+        innovation = (seed / (2**32) - 0.5) * 0.004
+        residual = 0.60 * residual + innovation
+        beta = 1.15
+        if index >= 40:
+            beta = 1.16
+            residual = 0.0008 * math.sin(index * 2.31)
+        row_b = payload["leg_b"]["bars"][index]
+        row_a = payload["leg_a"]["bars"][index]
+        close_b = row_b["close"]
+        close_a = math.exp(math.log(1.2) + beta * math.log(close_b) + residual)
+        row_a.update({
+            "open": close_a,
+            "high": close_a * 1.002,
+            "low": close_a * 0.998,
+            "close": close_a,
+        })
+    return payload
+
+
+def test_hac_wald_detects_subthreshold_beta_break_missed_by_split_drift():
+    result = analyze_pairs(_inject_subthreshold_beta_break(pair_payload()), now=datetime.now(timezone.utc))
+    assert result["calibration"]["beta_stability"]["status"] == "STABLE"
+    test = result["model"]["parameter_stability_test"]
+    assert test["method"] == "HAC_ROBUST_FIXED_MIDPOINT_WALD"
+    assert test["status"] == "BREAK_EVIDENCE"
+    assert test["p_value"] < 0.05
+    assert test["break_index"] == 40
+    assert test["maxlags"] >= 1
+    assert result["recommendation"] == "NO_TRADE"
+    assert "HEDGE_RATIO_BREAK_EVIDENCE" in result["no_trade_reasons"]
+
+
+def test_hac_wald_break_gate_blocks_paired_backtest():
+    result = run_pairs_backtest(_inject_subthreshold_beta_break(pairs_backtest_payload()))
+    assert result["status"] == "NO_TRADES"
+    assert result["metrics"]["trade_count"] == 0
+    assert "HEDGE_RATIO_BREAK_EVIDENCE" in result["no_trade_reasons"]
+    assert result["orders_created"] is False
+
+
+def test_hac_wald_unavailable_fails_closed(monkeypatch):
+    import builtins
+    original_import = builtins.__import__
+    def fail_statsmodels_api(name, *args, **kwargs):
+        if name == "statsmodels.api":
+            raise ImportError("simulated optional import failure")
+        return original_import(name, *args, **kwargs)
+    monkeypatch.setattr(builtins, "__import__", fail_statsmodels_api)
+    result = analyze_pairs(pair_payload(), now=datetime.now(timezone.utc))
+    assert result["model"]["parameter_stability_test"]["status"] == "UNAVAILABLE"
+    assert result["recommendation"] == "NO_TRADE"
+    assert "PARAMETER_STABILITY_TEST_UNAVAILABLE" in result["no_trade_reasons"]
