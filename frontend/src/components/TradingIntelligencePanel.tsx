@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, Database, Play, ShieldCheck } from "lucide-react";
-import { api, type TradingCandle, type TradingAssetClass, type TradingIntelligenceResponse, type TradingStrategyInfo, type TradingBacktestResponse, type TradingBacktestStrategy, type TradingWalkForwardResponse, type TradingExecutionSensitivityResponse } from "../api/client";
+import { api, type TradingCandle, type TradingAssetClass, type TradingIntelligenceResponse, type TradingStrategyInfo, type TradingMarketInfo, type TradingStyleInfo, type TradingBacktestResponse, type TradingBacktestStrategy, type TradingWalkForwardResponse, type TradingExecutionSensitivityResponse } from "../api/client";
 import "./TradingIntelligencePanel.css";
 import PortfolioBacktestPanel from "./PortfolioBacktestPanel";
 function demoCandles(timeframe="1d"):TradingCandle[]{
@@ -19,11 +19,11 @@ export default function TradingIntelligencePanel(){
  const [symbol,setSymbol]=useState("NIFTY"),[asset,setAsset]=useState<TradingAssetClass>("INDEX"),[timeframe,setTimeframe]=useState("1d");
  const [equity,setEquity]=useState("100000"),[risk,setRisk]=useState("1"),[cap,setCap]=useState("20"),[fees,setFees]=useState("10"),[slippage,setSlippage]=useState("15");
  const [json,setJson]=useState(""),[synthetic,setSynthetic]=useState(false),[result,setResult]=useState<TradingIntelligenceResponse|null>(null);
- const [catalog,setCatalog]=useState<TradingStrategyInfo[]>([]),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ const [catalog,setCatalog]=useState<TradingStrategyInfo[]>([]),[markets,setMarkets]=useState<TradingMarketInfo[]>([]),[styles,setStyles]=useState<TradingStyleInfo[]>([]),[statusDefinitions,setStatusDefinitions]=useState<Record<string,string>>({}),[catalogDisclaimer,setCatalogDisclaimer]=useState(""),[epoNote,setEpoNote]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const [backtestStrategy,setBacktestStrategy]=useState<TradingBacktestStrategy>("momentum"),[backtest,setBacktest]=useState<TradingBacktestResponse|null>(null),[backtestError,setBacktestError]=useState(""),[backtestBusy,setBacktestBusy]=useState(false);
  const [walkForward,setWalkForward]=useState<TradingWalkForwardResponse|null>(null),[walkForwardError,setWalkForwardError]=useState(""),[walkForwardBusy,setWalkForwardBusy]=useState(false),[walkFolds,setWalkFolds]=useState("3"),[warmupBars,setWarmupBars]=useState("50");
  const [sensitivity,setSensitivity]=useState<TradingExecutionSensitivityResponse|null>(null),[sensitivityError,setSensitivityError]=useState(""),[sensitivityBusy,setSensitivityBusy]=useState(false);
- useEffect(()=>{api.tradingStrategies().then(r=>setCatalog(r.strategies)).catch(()=>setCatalog([]));},[]);
+ useEffect(()=>{api.tradingCatalog().then(r=>{setCatalog(r.strategies);setMarkets(r.market_taxonomy);setStyles(r.trading_styles);setStatusDefinitions(r.status_definitions);setCatalogDisclaimer(r.disclaimer);setEpoNote(r.unresolved_terms.EPO||"");}).catch(()=>{api.tradingStrategies().then(r=>setCatalog(r.strategies)).catch(()=>setCatalog([]));});},[]);
  useEffect(()=>{setSensitivity(null);setSensitivityError("");},[symbol,asset,timeframe,equity,risk,cap,fees,slippage,json,backtestStrategy]);
  function loadDemo(){setJson(JSON.stringify(demoCandles(timeframe),null,2));setSynthetic(true);setResult(null);setBacktest(null);setBacktestError("");setWalkForward(null);setWalkForwardError("");setSensitivity(null);setSensitivityError("");setError("");}
  async function submit(e:FormEvent){e.preventDefault();setError("");setResult(null);let bars:TradingCandle[];
@@ -135,7 +135,14 @@ export default function TradingIntelligencePanel(){
    <p className="disclaimer-text">Fold P/L and aggregate return use separate starting capital per fold and are not compounded. {walkForward.disclaimer}</p>
   </div>}
   <PortfolioBacktestPanel />
-  <div className="panel ti-catalog"><h2>Strategy coverage</h2><div className="ti-strategy-grid">{catalog.map(s=><div className="ti-strategy-card" key={s.id}><strong>{s.name}</strong><span className={"ti-status "+s.status.replace(/_/g,"-")}>{s.status.replace(/_/g," ")}</span><p>{s.description}</p><small>Needs: {s.requirements.join(", ")}</small></div>)}</div></div>
-  <div className="panel ti-roadmap"><h2>Not implemented in this screen</h2><p>Options payoff/Greeks, paired trading, live arbitrage, event/news analysis and scalping execution require contract metadata, synchronized feeds, calibrated models and validation. They are not represented as available here.</p></div>
+  <div className="panel ti-catalog">
+   <div className="panel-title-row"><div><p className="eyebrow">MARKET UNIVERSE · REGISTRY v1.0</p><h2>Instrument and market coverage</h2></div><span className="mode-tag">Metadata-gated</span></div>
+   <div className="ti-strategy-grid">{markets.map(m=><div className="ti-strategy-card" key={m.id}><strong>{m.label}</strong><span className={"ti-status "+(m.contract_metadata_required?"provider-required":"implemented")}>{m.id}</span><p>{m.notes}</p><small>Instruments: {m.instrument_types.join(", ")}</small><small>Required metadata: {m.additional_metadata.join(", ")}</small>{!m.tradable_directly&&<small>Benchmark only: use a verified tradable wrapper.</small>}</div>)}</div>
+   <div className="panel-title-row" style={{marginTop:24}}><div><p className="eyebrow">DISCOVERY REGISTRY</p><h2>Strategy and style coverage</h2></div><span className="muted">{catalog.length} registered strategies · {styles.length} styles</span></div>
+   <div className="ti-strategy-grid">{catalog.map(s=><div className="ti-strategy-card" key={s.id}><strong>{s.name}</strong><span className={"ti-status "+s.status.replace(/_/g,"-")}>{s.status.replace(/_/g," ")}</span><p>{s.description}</p><small>Styles: {(s.styles||[]).join(", ")||"Not classified"}</small><small>Markets: {(s.asset_classes||[]).join(", ")||"Not classified"} · Horizons: {(s.horizons||[]).join(", ")||"Not specified"}</small><small>Prerequisites: {(s.prerequisites||s.requirements||[]).join("; ")}</small><details><summary>Risk disclosure and status meaning</summary><p>{s.risk_disclosure||"Legacy strategy metadata; consult the endpoint before relying on this status."}</p><p>{statusDefinitions[s.status]||"Status definition unavailable."}</p></details></div>)}</div>
+   {epoNote&&<p className="disclaimer-text"><strong>EPO terminology:</strong> {epoNote}</p>}
+   <p className="disclaimer-text">{catalogDisclaimer}</p>
+  </div>
+  <div className="panel ti-roadmap"><h2>Unavailable until prerequisites are met</h2><p>Scalping is research/simulation only. Paired/statistical arbitrage, cross-exchange and calendar/basis/funding strategies need validated paired or synchronized venue data, executable quotes and full costs. Event-driven and IPO analysis need source-verified calendars/news. Futures need contract multipliers, margin, expiry and settlement. Calendar/diagonal options need multi-expiry volatility surfaces. Live brokerage execution remains disabled.</p></div>
  </section>;
 }
