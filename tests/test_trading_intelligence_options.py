@@ -24,6 +24,24 @@ def test_black_scholes_reference_values_and_put_call_parity():
     assert isclose(put["price"],5.57352602,rel_tol=1e-7)
     assert isclose(call["price"]-put["price"],100-100*exp(-.05),rel_tol=1e-7)
 
+
+@pytest.mark.parametrize("args", [
+    (0, 100, 1, .05, 0, .2, "CALL"),
+    (100, 0, 1, .05, 0, .2, "CALL"),
+    (100, 100, -1, .05, 0, .2, "CALL"),
+    (100, 100, 1, .05, 0, 0, "CALL"),
+    (100, 100, 1, .05, 0, float("nan"), "CALL"),
+    (100, 100, 1, .05, 0, .2, "BINARY"),
+])
+def test_black_scholes_rejects_invalid_direct_inputs(args):
+    with pytest.raises(ValueError):
+        black_scholes(*args)
+
+
+def test_black_scholes_expiry_intrinsic_rejects_unknown_option_type():
+    with pytest.raises(ValueError, match="CALL or PUT"):
+        black_scholes(100, 100, 0, .05, 0, .2, "OTHER")
+
 def test_long_call_greeks_and_breakeven():
     result=analyze_options_strategy(base())
     assert result["strategy_classification"]=="long_call"
