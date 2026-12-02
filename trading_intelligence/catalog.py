@@ -151,7 +151,7 @@ STRATEGY_CATALOG = [
         "id": "pairs_statistical_arbitrage", "name": "Pairs / statistical arbitrage", "category": "relative_value",
         "styles": ["PAIRS", "STATISTICAL_ARBITRAGE"], "asset_classes": ["EQUITY", "ETF", "FX", "CRYPTO"],
         "horizons": ["15m", "1h", "4h", "1d"], "status": "research_only",
-        "description": "A separate OLS log-price residual and AR(1) half-life diagnostic is available on fixed calibration/holdout windows; formal cointegration testing and paired backtesting remain deferred.",
+        "description": "A separate OLS log-price residual and AR(1) half-life diagnostic plus fixed-calibration paired holdout backtest are available; formal cointegration testing and execution realism remain deferred.",
         "prerequisites": ["synchronized paired history", "point-in-time pair universe", "hedge-ratio and stationarity tests", "borrow/venue costs"],
         "risk_disclosure": "Correlation is not cointegration; structural breaks and legging risk can remove apparent spreads.",
     },
