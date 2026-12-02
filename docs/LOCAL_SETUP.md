@@ -691,3 +691,12 @@ no classification metadata, so classify restored open positions before enabling
 caps below 100. Concentration calculations use the last simulated fill or
 user-supplied mark, not live quotes. This is a local paper-account control, not a
 broker-side risk engine.
+
+
+### Paired statistical-arbitrage backtest
+
+The Pairs Research Lab now includes Run paired holdout backtest. It uses the same synchronized 60–500-candle JSON payload as the pairs diagnostic. A separate checkbox must explicitly assume short borrow availability; the annualized borrow rate is a research input, not a locate or broker quote. Signals are evaluated at candle close and filled at the next open. The endpoint is:
+
+POST /api/v1/trading-intelligence/pairs/backtest
+
+Run python -m pytest -q tests/test_trading_pairs.py to verify the pair diagnostic and paired backtest contracts. The simulator is research-only and does not create orders.
