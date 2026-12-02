@@ -251,6 +251,13 @@ TRADING_STYLE_CATALOG = [
     {"id": "EVENT_DRIVEN", "label": "Event-driven", "status": "provider_required", "strategy_ids": ["event_driven"]},
     {"id": "IPO_NEW_LISTING", "label": "IPO / new listings", "status": "provider_required", "strategy_ids": ["ipo_new_listing"]},
     {"id": "OPTIONS_MULTI_LEG", "label": "Options multi-leg", "status": "implemented_limited", "strategy_ids": ["options_multileg", "options_calendar_diagonal"]},
+    {"id": "TREND", "label": "Trend following", "status": "implemented", "strategy_ids": ["trend_following", "futures_directional"]},
+    {"id": "MOMENTUM", "label": "Momentum", "status": "implemented", "strategy_ids": ["momentum", "futures_directional"]},
+    {"id": "MEAN_REVERSION", "label": "Mean reversion", "status": "implemented", "strategy_ids": ["mean_reversion"]},
+    {"id": "BREAKOUT", "label": "Breakout", "status": "implemented", "strategy_ids": ["breakout", "futures_directional"]},
+    {"id": "STATISTICAL_ARBITRAGE", "label": "Statistical arbitrage", "status": "research_only", "strategy_ids": ["pairs_statistical_arbitrage"]},
+    {"id": "BASIS", "label": "Basis trading", "status": "provider_required", "strategy_ids": ["basis_calendar_funding"]},
+    {"id": "FUNDING", "label": "Funding-rate arbitrage", "status": "provider_required", "strategy_ids": ["basis_calendar_funding"]},
 ]
 
 STATUS_DEFINITIONS = {
