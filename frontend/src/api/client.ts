@@ -417,10 +417,38 @@ export type TradingSharedCashPortfolioBacktestResponse = {
 };
 
 
+export type TradingAlertCondition = "AT_OR_ABOVE"|"AT_OR_BELOW";
+export type TradingAlertStatus = "ACTIVE"|"TRIGGERED"|"CANCELLED";
+export type TradingAlert = {
+  alert_id:number;symbol:string;condition:TradingAlertCondition;threshold:string;label:string;
+  status:TradingAlertStatus;created_at:string;updated_at:string;last_price:string|null;
+  last_observed_at:string|null;last_source:"user_provided"|"synthetic_demo"|null;
+  triggered_at:string|null;trigger_price:string|null;trigger_source:"user_provided"|"synthetic_demo"|null;
+  trigger_reason:"INITIAL_MARK_ALREADY_MET"|"THRESHOLD_CROSSED"|null;
+};
+export type TradingAlertEvent = {
+  event_id:number;alert_id:number;symbol:string;condition:TradingAlertCondition;threshold:string;
+  price:string;observed_at:string;source:"user_provided"|"synthetic_demo";
+  trigger_reason:"INITIAL_MARK_ALREADY_MET"|"THRESHOLD_CROSSED";
+};
+export type TradingAlertsResponse = {
+  status:"READY";alerts:TradingAlert[];events:TradingAlertEvent[];
+  data_source:"USER_MARKS_ONLY";live_market_data:false;broker_execution:false;disclaimer:string;
+};
+export type TradingAlertEvaluation = {
+  status:"EVALUATED";symbol:string;price:string;source:"USER_PROVIDED"|"SYNTHETIC_DEMO";
+  observed_at:string;evaluated_count:number;triggered_count:number;triggered:TradingAlertEvent[];disclaimer:string;
+};
+
 export const api = {
   systemCapabilities: () => request<SystemCapabilities>("/api/v1/system/capabilities"),
   tradingStrategies: () => request<{strategies:TradingStrategyInfo[]}>("/api/v1/trading-intelligence/strategies"),
   tradingCatalog: () => request<TradingCatalogResponse>("/api/v1/trading-intelligence/catalog"),
+  tradingAlerts: (limit=100) => request<TradingAlertsResponse>("/api/v1/trading-intelligence/alerts?limit="+limit),
+  tradingAlertCreate: (payload:{symbol:string;condition:TradingAlertCondition;threshold:number;label?:string}) => request<{status:string;alert:TradingAlert;disclaimer:string}>("/api/v1/trading-intelligence/alerts",payload),
+  tradingAlertEvaluate: (payload:{symbol:string;price:number;observed_at:string;source:"user_provided"|"synthetic_demo"}) => request<TradingAlertEvaluation>("/api/v1/trading-intelligence/alerts/evaluate",payload),
+  tradingAlertRearm: (alertId:number) => request<{status:string;alert:TradingAlert;disclaimer:string}>("/api/v1/trading-intelligence/alerts/"+alertId+"/rearm",{}),
+  tradingAlertCancel: (alertId:number) => request<{status:string;alert:TradingAlert}>("/api/v1/trading-intelligence/alerts/"+alertId+"/cancel",{}),
   tradingOptionsAnalyze:(payload:{symbol:string;spot:number;days_to_expiry:number;risk_free_rate_percent:number;dividend_yield_percent:number;display_range_percent:number;curve_points:number;fee_per_unit:number;legs:TradingOptionLegInput[]})=>request<TradingOptionAnalysisResponse>("/api/v1/trading-intelligence/options/analyze",payload),
   tradingScan: (payload: {source:"user_provided"|"synthetic_demo";account_equity:number;risk_percent:number;max_position_percent:number;transaction_cost_bps:number;slippage_bps:number;max_active_positions:number;max_pairwise_correlation:number;max_sector_exposure_percent:number;max_issuer_exposure_percent:number;current_drawdown_percent:number|null;max_drawdown_percent:number;kill_switch_active:boolean;existing_exposures:TradingScannerExposureInput[]|null;instruments:TradingScannerInstrumentInput[]}) => request<TradingScannerResponse>("/api/v1/trading-intelligence/scan", payload),
   tradingAnalyze: (payload: {symbol:string;asset_class:TradingAssetClass;timeframe:string;source:"user_provided"|"synthetic_demo";account_equity:number;risk_percent:number;max_position_percent:number;transaction_cost_bps:number;slippage_bps:number;bars:TradingCandle[]}) => request<TradingIntelligenceResponse>("/api/v1/trading-intelligence/analyze", payload),
