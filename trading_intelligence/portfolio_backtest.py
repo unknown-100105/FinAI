@@ -44,7 +44,7 @@ def run_portfolio_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
     if strategy not in STRATEGIES:
         raise ValueError("Unsupported strategy.")
 
-    capital = float(payload.get("initial_capital", 100000))
+    capital = round(float(payload.get("initial_capital", 100000)), 2)
     risk = float(payload.get("risk_percent", 1))
     cap = float(payload.get("max_position_percent", 20))
     fees = float(payload.get("transaction_cost_bps", 10))
