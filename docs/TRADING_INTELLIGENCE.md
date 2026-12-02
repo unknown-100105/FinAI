@@ -154,3 +154,18 @@ in portable account backups.
 
 
 The general technical-signal scanner still abstains on OPTIONS candles because OHLC-only directional rules do not model option contracts. The separate Options Lab is now marked implemented_limited in the strategy registry: European same-expiry valuation/payoff is available, while contract validation, margin, assignment and settlement remain external.
+
+
+## Dec 2 — Explicit market and strategy registry
+
+Added keyless `GET /api/v1/trading-intelligence/catalog` and the typed Trading Intelligence UI registry.
+
+- Separates eight asset/market families: listed equities, ETFs, index benchmarks, commodities, FX, crypto, futures and options. Each entry distinguishes directly tradable instruments from benchmark/index levels and lists the metadata needed before sizing or execution.
+- Registers long-term, position, swing, intraday, scalping, trend, momentum, mean-reversion, breakout, pairs/statistical arbitrage, cross-exchange, calendar/basis/funding, market-neutral, hedging, event-driven, IPO/new-listing and multi-leg options coverage.
+- Every strategy has supported asset classes, horizons, implementation status, prerequisites and a risk disclosure. Status definitions distinguish implemented rules, limited workflows, research-only candidates, provider-dependent capabilities and deferred work.
+- The UI now shows market instrument types, contract/data prerequisites, strategy status, styles, horizons and risk disclosures. The endpoint is static metadata; it does not create a signal or imply a provider is connected.
+- `EPO` remains undefined and is explicitly not treated as a proprietary instrument acronym. Equity, IPO/new listing and options remain separate categories.
+
+Safety boundary: live brokerage execution, real-time arbitrage and scalping execution are explicitly false/disabled in the registry. Cross-venue and event-driven entries require synchronized/source-verified providers. Futures sizing remains blocked without contract multipliers, tick value, margin, expiry and settlement. Calendar/diagonal options remain deferred until multi-expiry volatility and assignment semantics exist.
+
+Core regression adds contract tests for all eight market families, strategy/style referential integrity, risk disclosure coverage and disabled execution flags. This registry is a coverage map, not evidence of profitability, suitability or production readiness.
