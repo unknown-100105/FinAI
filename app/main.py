@@ -177,6 +177,8 @@ class PaperOrderRequest(BaseModel):
     price: Decimal = Field(gt=0, le=Decimal("1000000000"))
     fee_rate: Decimal = Field(default=Decimal("0.001"), ge=0, le=Decimal("0.02"))
     client_order_id: Optional[str] = Field(default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
+    sector: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    issuer: Optional[str] = Field(default=None, min_length=1, max_length=80)
 
 
 class PaperResetRequest(BaseModel):
@@ -193,6 +195,19 @@ class PaperControlRequest(BaseModel):
 class PaperDrawdownGuardRequest(BaseModel):
     model_config = {"extra": "forbid"}
     max_drawdown_percent: FiniteFloat = Field(ge=0, le=100)
+
+class PaperConcentrationLimitsRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    max_sector_exposure_percent: FiniteFloat = Field(ge=0, le=100)
+    max_issuer_exposure_percent: FiniteFloat = Field(ge=0, le=100)
+
+
+class PaperInstrumentMetadataRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    symbol: str = Field(min_length=1, max_length=16)
+    sector: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    issuer: Optional[str] = Field(default=None, min_length=1, max_length=80)
+
 
 
 class PaperMarkToMarketRequest(BaseModel):
@@ -675,6 +690,27 @@ def paper_drawdown_guard_configure(payload: PaperDrawdownGuardRequest) -> dict[s
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
+@app.post("/api/v1/paper-trading/risk/concentration-limits")
+def paper_concentration_limits_configure(payload: PaperConcentrationLimitsRequest) -> dict[str, Any]:
+    try:
+        return get_paper_ledger().configure_concentration_limits(
+            payload.max_sector_exposure_percent,
+            payload.max_issuer_exposure_percent,
+        )
+    except LedgerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@app.post("/api/v1/paper-trading/instruments/metadata")
+def paper_instrument_metadata_set(payload: PaperInstrumentMetadataRequest) -> dict[str, Any]:
+    try:
+        return get_paper_ledger().set_instrument_metadata(
+            payload.symbol, sector=payload.sector, issuer=payload.issuer
+        )
+    except LedgerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
 @app.post("/api/v1/paper-trading/mark-to-market")
 def paper_mark_to_market(payload: PaperMarkToMarketRequest) -> dict[str, Any]:
     try:
@@ -726,6 +762,8 @@ def paper_place_order(payload: PaperOrderRequest) -> dict[str, Any]:
             price=payload.price,
             fee_rate=payload.fee_rate,
             client_order_id=payload.client_order_id,
+            sector=payload.sector,
+            issuer=payload.issuer,
         )
     except IdempotencyConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
