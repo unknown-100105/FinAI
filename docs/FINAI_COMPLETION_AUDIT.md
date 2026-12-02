@@ -92,3 +92,37 @@ Scope clarification: repository research context resolves the user's typed “st
 The 32-category model reference and decision status are recorded in `docs/AI_MODEL_TECHNOLOGY_MATRIX.md`. Python/FastAPI, React/TypeScript and SQLite are current choices. Rust is explicitly deferred until a measured performance or safety boundary justifies the FFI/build cost. Hosted inference remains optional and no platform-operated free inference capacity is provisioned. The ₹0 path uses deterministic engines, fixtures, local SQLite and keyless retrieval; live data and hosted inference cannot be promised lifetime-free.
 
 Outstanding: Windows runtime smoke test by the user; live market-data/provider verification; managed multi-provider inference health/failover and cost/privacy operations; authoritative sector/issuer classification; strategy model benchmarks and calibration; options/futures accounting; tax, borrow, funding, corporate-action and market-impact models; persistent paper-account mark scheduling; brokerage execution safeguards (still disabled); and full cross-feature completion/verification. Do not label the application production-ready from CI alone.
+
+
+## Dec 2 current status snapshot — supersedes the initial audit matrix
+
+The initial table above was a pre-execution checklist. The following is the current evidence-based snapshot on implementation head 3042dd927a054d3225119a732b66ee6fb4ecd845 (the next commit may change the branch SHA):
+
+| Area | Implemented | Tested / CI evidence | Integrated | External verification still outstanding |
+|---|---|---|---|---|
+| Branch / PR integrity | Dedicated completion branch; PR #27 targets main | GitHub branch and PR metadata inspected | Draft PR updated; issue #26 updated | Review/merge intentionally not performed |
+| Python regression | Backend, research and deterministic subsystems | 657 passed, 3 warnings on exact head | Core modules and API tests | Dependency deprecations remain |
+| Frontend | React/TypeScript workspaces incl. Trading Intelligence and Options Lab | Production build passed | Options Lab linked in navigation and overview | Browser interaction and Windows runtime smoke |
+| Technical strategy screen | Trend, momentum, mean-reversion, breakout; NO_TRADE data/cost/risk gates | Core backend tests passed | /api/v1/trading-intelligence/analyze | Calibrated confidence, multi-timeframe confirmation and live feeds |
+| OHLC backtesting | Four strategy rules, next-open fills, costs/slippage, ATR risk, walk-forward and shared-cash multi-asset research | Full regression and Core Validation passed | Single, walk-forward, sensitivity and portfolio APIs/UI | Survivorship/point-in-time universe, market impact, borrow, taxes, corporate actions and independent validation |
+| Options | Same-expiry European BSM, Greeks, multi-leg expiry payoff and breakeven grid | Reference-value, parity, Greek-sign, payoff and API tests included in 657-pass suite | /options/analyze, strategy catalog and React Options Lab | Calendar/diagonal term structure, American exercise, IV surface, exchange lot rules, margin, assignment and settlement |
+| Paper trading | SQLite ledger, backup/restore, risk and concentration guards | Restore, ledger, drawdown and exposure tests pass | UI and API | Scheduled/live marks and broker integration; live execution stays disabled |
+| RAG / provenance | FTS5, optional FAISS, RRF, query-time evidence identity and freshness metadata | Keyless RAG and provenance workflows passed | Chat and Knowledge Search | External source authenticity and broader corpus recall |
+| STAIR / “stair” | Resolved as STAIR — Structure Aware Information Retriever; schema and small lexical context ablation | Isolated schema/retrieval tests and tiny fixture benchmark pass | Research namespace only | Paper-faithful training/decoding and SearchTome reproduction |
+| Causal / systemic risk | Feature-flagged user-DAG and cyclic sensitivity research prototypes | Research tests/benchmarks pass | Opt-in research APIs | No discovered/calibrated causal graph or validated systemic-risk model |
+| Model / technology decisions | 32-category reference catalog and selection rationale in docs/AI_MODEL_TECHNOLOGY_MATRIX.md | Decision records and fixture tests where applicable | Python, TypeScript, SQLite; optional model paths | Strategy model calibration/benchmarks and managed provider operations |
+| Security / operations | Input validation, body limits, rate limiting, local-only data boundaries | Contract tests pass | Core APIs | Full threat-model/security review, auth/isolation, monitoring/recovery drill |
+| Live providers / deployment | Optional provider boundaries and keyless fallbacks | Mock/keyless CI only | No provider key required for core | Real feeds, hosted inference capacity, brokerage credentials and Windows runtime remain unverified |
+
+### Options tranche — Dec 2
+
+A dedicated Options Lab now supersedes the earlier statement that no options payoff/Greeks work exists. It is deliberately limited to user-input European Black-Scholes-Merton and same-expiry expiry-payoff analysis. The general OHLC signal scanner still returns NO_TRADE for OPTIONS because its technical indicators do not replace contract analytics. Calendar/diagonal strategies remain deferred.
+
+Exact-head CI:
+- Full Python Regression: https://github.com/unknown-100105/FinAI/actions/runs/46833685084 — 657 passed, 3 warnings.
+- Core Validation: https://github.com/unknown-100105/FinAI/actions/runs/46833685037 — backend 436 passed; RAG, frontend production build and Windows launcher parsing passed.
+- Research Schema: https://github.com/unknown-100105/FinAI/actions/runs/46833685141 — passed.
+- Concept Bottleneck: https://github.com/unknown-100105/FinAI/actions/runs/46833685132 — passed.
+- Knowledge Substrate: https://github.com/unknown-100105/FinAI/actions/runs/46833685018 — passed.
+
+The warnings are dependency deprecations. CI does not establish Windows runtime, live market-data, brokerage, hosted inference or production readiness.
