@@ -1,0 +1,315 @@
+"""Leakage-aware, research-only pairs spread diagnostics.
+
+This module deliberately does not claim cointegration, profitability or
+execution readiness. OLS parameters are fitted only on the calibration window;
+the later holdout window is evaluated with those frozen parameters.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+from math import isfinite, log
+from statistics import mean, stdev
+from typing import Any, Mapping, Sequence
+
+from trading_intelligence.engine import TIMEFRAMES
+
+MIN_PAIR_BARS = 60
+MIN_CALIBRATION_BARS = 40
+MIN_HOLDOUT_BARS = 20
+MAX_PAIR_BARS = 500
+SUPPORTED_ASSET_CLASSES = {"EQUITY", "ETF", "INDEX", "COMMODITY", "FX", "CRYPTO"}
+
+
+def _timestamp(value: Any, label: str, index: int) -> datetime:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{label} candle {index + 1} requires a timezone-aware timestamp.")
+    try:
+        parsed = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        raise ValueError(f"{label} candle {index + 1} timestamp must be valid ISO-8601.") from None
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError(f"{label} candle {index + 1} timestamp must include a UTC offset.")
+    return parsed.astimezone(timezone.utc)
+
+
+def _leg_series(leg: Mapping[str, Any], label: str) -> tuple[str, list[datetime], list[float]]:
+    symbol = str(leg.get("symbol", "")).strip().upper()
+    if not symbol or len(symbol) > 24:
+        raise ValueError(f"{label} symbol must contain 1–24 characters.")
+    bars = leg.get("bars") or []
+    if not MIN_PAIR_BARS <= len(bars) <= MAX_PAIR_BARS:
+        raise ValueError(
+            f"{label} requires {MIN_PAIR_BARS}–{MAX_PAIR_BARS} chronological candles."
+        )
+    stamps: list[datetime] = []
+    closes: list[float] = []
+    previous: datetime | None = None
+    for index, bar in enumerate(bars):
+        if not isinstance(bar, Mapping):
+            raise ValueError(f"{label} candle {index + 1} must be an object.")
+        values: dict[str, float] = {}
+        for field in ("open", "high", "low", "close", "volume"):
+            try:
+                value = float(bar[field])
+            except (KeyError, TypeError, ValueError):
+                raise ValueError(f"{label} candle {index + 1} {field} must be numeric.") from None
+            if not isfinite(value):
+                raise ValueError(f"{label} candle {index + 1} {field} must be finite.")
+            if field == "volume":
+                if value < 0:
+                    raise ValueError(f"{label} candle {index + 1} volume cannot be negative.")
+            elif value <= 0:
+                raise ValueError(f"{label} candle {index + 1} prices must be positive.")
+            values[field] = value
+        if (
+            values["high"] < max(values["open"], values["close"])
+            or values["low"] > min(values["open"], values["close"])
+            or values["high"] < values["low"]
+        ):
+            raise ValueError(f"{label} candle {index + 1} has an inconsistent OHLC range.")
+        stamp = _timestamp(bar.get("timestamp"), label, index)
+        if previous is not None and stamp <= previous:
+            raise ValueError(f"{label} timestamps must be unique and strictly chronological.")
+        stamps.append(stamp)
+        closes.append(values["close"])
+        previous = stamp
+    return symbol, stamps, closes
+
+
+def _ols(x: Sequence[float], y: Sequence[float]) -> tuple[float, float]:
+    if len(x) != len(y) or len(x) < 3:
+        raise ValueError("OLS calibration requires paired observations.")
+    x_mean, y_mean = mean(x), mean(y)
+    denominator = sum((value - x_mean) ** 2 for value in x)
+    if denominator <= 1e-12:
+        raise ValueError("The calibration leg has insufficient price variation for OLS.")
+    beta = sum((left - x_mean) * (right - y_mean) for left, right in zip(x, y)) / denominator
+    alpha = y_mean - beta * x_mean
+    if not isfinite(alpha) or not isfinite(beta):
+        raise ValueError("OLS calibration produced a non-finite parameter.")
+    return alpha, beta
+
+
+def _ar1_half_life(residuals: Sequence[float]) -> tuple[float | None, float | None]:
+    """Estimate AR(1) persistence with an intercept; return phi and half-life."""
+    if len(residuals) < 4:
+        return None, None
+    lag = list(residuals[:-1])
+    following = list(residuals[1:])
+    lag_mean, next_mean = mean(lag), mean(following)
+    denominator = sum((value - lag_mean) ** 2 for value in lag)
+    if denominator <= 1e-12:
+        return None, None
+    phi = sum(
+        (left - lag_mean) * (right - next_mean)
+        for left, right in zip(lag, following)
+    ) / denominator
+    if not isfinite(phi) or abs(phi) >= 1:
+        return phi if isfinite(phi) else None, None
+    if abs(phi) <= 1e-9:
+        return phi, 0.0
+    return phi, -log(2.0) / log(abs(phi))
+
+
+def analyze_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> dict[str, Any]:
+    """Fit log-price OLS on a calibration window and score a frozen holdout."""
+    leg_a = payload.get("leg_a")
+    leg_b = payload.get("leg_b")
+    if not isinstance(leg_a, Mapping) or not isinstance(leg_b, Mapping):
+        raise ValueError("Both leg_a and leg_b objects are required.")
+    symbol_a, stamps_a, closes_a = _leg_series(leg_a, "leg_a")
+    symbol_b, stamps_b, closes_b = _leg_series(leg_b, "leg_b")
+    if symbol_a == symbol_b:
+        raise ValueError("Pairs research requires two different symbols.")
+    if len(stamps_a) != len(stamps_b) or stamps_a != stamps_b:
+        raise ValueError("Pair candles must have identical UTC timestamps and bar counts.")
+
+    timeframe = str(payload.get("timeframe", "1d"))
+    if timeframe not in TIMEFRAMES:
+        raise ValueError("Unsupported timeframe.")
+    interval_seconds, stale_limit_seconds = TIMEFRAMES[timeframe]
+    asset_class = str(payload.get("asset_class", "EQUITY")).upper()
+    if asset_class not in SUPPORTED_ASSET_CLASSES:
+        raise ValueError("Pairs research currently supports cash-like asset classes only.")
+    source = str(payload.get("source", "user_provided"))
+    if source not in {"user_provided", "synthetic_demo"}:
+        raise ValueError("Unsupported data source label.")
+
+    calibration_bars = int(payload.get("calibration_bars", 80))
+    entry_z = float(payload.get("entry_z", 2.0))
+    exit_z = float(payload.get("exit_z", 0.5))
+    fees_bps = float(payload.get("transaction_cost_bps", 5.0))
+    slippage_bps = float(payload.get("slippage_bps", 5.0))
+    if not MIN_CALIBRATION_BARS <= calibration_bars <= 400:
+        raise ValueError("calibration_bars must be between 40 and 400.")
+    if len(closes_a) - calibration_bars < MIN_HOLDOUT_BARS:
+        raise ValueError("At least 20 holdout candles must remain after calibration.")
+    if not 1.5 <= entry_z <= 4.0:
+        raise ValueError("entry_z must be between 1.5 and 4.0.")
+    if not 0 <= exit_z <= 1.5 or exit_z >= entry_z:
+        raise ValueError("exit_z must be between 0 and 1.5 and below entry_z.")
+    if not all(isfinite(value) and 0 <= value <= 5000 for value in (fees_bps, slippage_bps)):
+        raise ValueError("Per-leg round-trip fees and slippage must be finite and between 0 and 5000 bps.")
+
+    clock = now or datetime.now(timezone.utc)
+    if clock.tzinfo is None or clock.utcoffset() is None:
+        raise ValueError("Analysis clock must be timezone-aware.")
+    clock = clock.astimezone(timezone.utc)
+    last_stamp = stamps_a[-1]
+    age_seconds = (clock - last_stamp).total_seconds()
+    freshness = "FRESH"
+    reasons: list[str] = []
+    warnings: list[str] = []
+    if age_seconds < -60:
+        freshness = "FUTURE"
+        reasons.append("FUTURE_DATA")
+    elif age_seconds > stale_limit_seconds:
+        freshness = "STALE"
+        reasons.append("STALE_DATA")
+
+    gaps = sum(
+        1 for previous, current in zip(stamps_a, stamps_a[1:])
+        if (current - previous).total_seconds() > interval_seconds * 4
+    )
+    if gaps:
+        warnings.append("SYNCHRONIZED_SERIES_CONTAINS_TIME_GAPS")
+    if source == "synthetic_demo":
+        warnings.append("SYNTHETIC_DATA_IS_NOT_MARKET_EVIDENCE")
+
+    log_a = [log(value) for value in closes_a]
+    log_b = [log(value) for value in closes_b]
+    train_a = log_a[:calibration_bars]
+    train_b = log_b[:calibration_bars]
+    alpha, beta = _ols(train_b, train_a)
+    calibration_residuals = [
+        value_a - alpha - beta * value_b
+        for value_a, value_b in zip(train_a, train_b)
+    ]
+    spread_mean = mean(calibration_residuals)
+    spread_std = stdev(calibration_residuals)
+    if not isfinite(spread_std) or spread_std <= 1e-8:
+        raise ValueError("Calibration spread variance is too small for a stable z-score.")
+    phi, half_life = _ar1_half_life(calibration_residuals)
+
+    holdout_residuals = [
+        value_a - alpha - beta * value_b
+        for value_a, value_b in zip(log_a[calibration_bars:], log_b[calibration_bars:])
+    ]
+    holdout_z = [(value - spread_mean) / spread_std for value in holdout_residuals]
+    current_z = holdout_z[-1]
+    candidate_direction = (
+        "LONG_SPREAD" if current_z <= -entry_z
+        else "SHORT_SPREAD" if current_z >= entry_z
+        else None
+    )
+
+    if beta <= 0:
+        reasons.append("HEDGE_RATIO_NOT_POSITIVE")
+    if phi is None or abs(phi) >= 1:
+        reasons.append("SPREAD_NOT_MEAN_REVERTING")
+    elif half_life is not None and half_life > len(holdout_z):
+        reasons.append("HALF_LIFE_EXCEEDS_HOLDOUT_WINDOW")
+    if candidate_direction is None:
+        reasons.append("SPREAD_ZSCORE_BELOW_ENTRY")
+    if phi is not None and phi < 0 and abs(phi) < 1:
+        warnings.append("OSCILLATORY_AR1_RESIDUAL_DYNAMICS")
+
+    # This is a first-order log-spread convergence proxy per gross pair notional,
+    # not a forward-return estimate. Both legs incur their own round-trip costs.
+    expected_convergence_bps = (
+        abs(current_z) * spread_std / (1.0 + abs(beta)) * 10000.0
+    )
+    pair_round_trip_cost_bps = 2.0 * (fees_bps + slippage_bps)
+    if candidate_direction and expected_convergence_bps <= pair_round_trip_cost_bps * 1.25:
+        reasons.append("COSTS_OVERWHELM_CONVERGENCE_PROXY")
+
+    recommendation = candidate_direction if not reasons else "NO_TRADE"
+    leg_directions = None
+    if recommendation == "LONG_SPREAD":
+        leg_directions = {"leg_a": "LONG", "leg_b": "SHORT"}
+    elif recommendation == "SHORT_SPREAD":
+        leg_directions = {"leg_a": "SHORT", "leg_b": "LONG"}
+
+    z_changes = [abs(right - left) for left, right in zip(holdout_z, holdout_z[1:])]
+    holdout_mean = mean(holdout_z)
+    holdout_std = stdev(holdout_z) if len(holdout_z) > 1 else 0.0
+    quantity_ratio = beta * closes_a[-1] / closes_b[-1] if beta > 0 else None
+
+    return {
+        "status": "RESEARCH_DIAGNOSTIC" if recommendation != "NO_TRADE" else "NO_TRADE",
+        "strategy_id": "pairs_statistical_arbitrage",
+        "recommendation": recommendation,
+        "candidate_direction": candidate_direction,
+        "symbols": {"leg_a": symbol_a, "leg_b": symbol_b},
+        "asset_class": asset_class,
+        "timeframe": timeframe,
+        "data_source": "SYNTHETIC_DEMO" if source == "synthetic_demo" else "USER_PROVIDED",
+        "live_market_data": False,
+        "broker_execution": False,
+        "orders_created": False,
+        "model": {
+            "id": "OLS_LOG_PRICE_SPREAD_AR1_DIAGNOSTIC_V1",
+            "family": "CLASSICAL_STATISTICAL_REGRESSION",
+            "parameters_fitted_on": "CALIBRATION_WINDOW_ONLY",
+            "formal_cointegration_test": "NOT_PERFORMED",
+            "p_value": None,
+        },
+        "calibration": {
+            "bars": calibration_bars,
+            "start": stamps_a[0].isoformat(),
+            "end": stamps_a[calibration_bars - 1].isoformat(),
+            "alpha": round(alpha, 10),
+            "hedge_ratio_beta": round(beta, 8),
+            "spread_mean": round(spread_mean, 10),
+            "spread_standard_deviation": round(spread_std, 10),
+            "ar1_phi": round(phi, 8) if phi is not None else None,
+            "half_life_bars": round(half_life, 4) if half_life is not None else None,
+        },
+        "holdout": {
+            "bars": len(holdout_z),
+            "start": stamps_a[calibration_bars].isoformat(),
+            "end": stamps_a[-1].isoformat(),
+            "parameters_refit": False,
+            "current_spread_zscore": round(current_z, 6),
+            "mean_spread_zscore": round(holdout_mean, 6),
+            "spread_zscore_standard_deviation": round(holdout_std, 6),
+            "threshold_excursions": sum(1 for value in holdout_z if abs(value) >= entry_z),
+            "mean_absolute_zscore_change_per_bar": round(mean(z_changes), 6) if z_changes else 0.0,
+        },
+        "data_quality": {
+            "status": freshness,
+            "timestamps_aligned": True,
+            "bar_count": len(stamps_a),
+            "age_seconds": round(age_seconds, 1),
+            "freshness_threshold_seconds": stale_limit_seconds,
+            "time_gap_count": gaps,
+            "warnings": warnings,
+        },
+        "signal": {
+            "entry_z_threshold": entry_z,
+            "exit_z_threshold": exit_z,
+            "exit_zone_reached": abs(current_z) <= exit_z,
+            "candidate_direction": candidate_direction,
+            "leg_directions": leg_directions,
+            "notional_hedge_ratio_leg_b_to_leg_a": round(beta, 8) if beta > 0 else None,
+            "share_quantity_ratio_leg_b_to_leg_a": round(quantity_ratio, 8) if quantity_ratio is not None else None,
+            "signal_semantics": "Residual z-score threshold screen; not a probability, forecast or order instruction.",
+        },
+        "cost_assumptions": {
+            "transaction_cost_bps_per_leg_round_trip": fees_bps,
+            "slippage_bps_per_leg_round_trip": slippage_bps,
+            "estimated_pair_round_trip_cost_bps": round(pair_round_trip_cost_bps, 6),
+            "convergence_proxy_bps_per_gross_pair_notional": round(expected_convergence_bps, 6),
+            "proxy_is_forward_forecast": False,
+            "requires_cost_buffer_multiple": 1.25,
+        },
+        "no_trade_reasons": list(dict.fromkeys(reasons)),
+        "warnings": warnings,
+        "disclaimer": (
+            "Research-only OLS residual diagnostic. It does not perform an Engle-Granger or other "
+            "formal cointegration test, discover a stable economic relationship, or backtest paired "
+            "orders. The AR(1) half-life and convergence proxy are sample-dependent diagnostics, not "
+            "expected returns. Borrow, locate, margin, funding, taxes, market impact, legging risk, "
+            "venue rules and execution are not modeled. No orders are created."
+        ),
+    }
