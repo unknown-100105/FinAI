@@ -1,9 +1,14 @@
 from datetime import datetime,timedelta,timezone
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from app.main import app
+from app.trading_intelligence_api import router as trading_intelligence_router
 from trading_intelligence.engine import MIN_HISTORY,analyze_market
 client=TestClient(app)
+scanner_app=FastAPI()
+scanner_app.include_router(trading_intelligence_router)
+scanner_client=TestClient(scanner_app)
 def bars(n=80,slope=.25,start=None):
  now=start or datetime.now(timezone.utc);result=[];prev=100.
  for i in range(n):
@@ -152,7 +157,7 @@ def test_multi_market_scanner_returns_ranked_candidates_and_keyless_context():
         _scanner_instrument("AAA", bars(slope=0.35)),
         _scanner_instrument("BBB", bars(slope=-0.35)),
     ], max_pairwise_correlation=0.99)
-    response = client.post("/api/v1/trading-intelligence/scan", json=payload)
+    response = scanner_client.post("/api/v1/trading-intelligence/scan", json=payload)
     assert response.status_code == 200, response.text
     result = response.json()
     assert result["live_data"] is False and result["broker_execution"] is False
@@ -169,7 +174,7 @@ def test_scanner_allocates_one_shared_risk_budget_across_selected_positions():
         _scanner_instrument("UP", bars(slope=0.35)),
         _scanner_instrument("DOWN", bars(slope=-0.35)),
     ], max_pairwise_correlation=0.99)
-    result = client.post("/api/v1/trading-intelligence/scan", json=payload).json()
+    result = scanner_client.post("/api/v1/trading-intelligence/scan", json=payload).json()
     selected = [item for item in result["candidates"] if item["portfolio_selection"]["status"] == "SELECTED"]
     assert len(selected) == result["summary"]["selected_count"]
     assert len(selected) >= 1
@@ -182,13 +187,14 @@ def test_scanner_blocks_duplicate_and_highly_correlated_symbols():
         _scanner_instrument("SAME", bars()),
         _scanner_instrument("same", bars()),
     ])
-    assert client.post("/api/v1/trading-intelligence/scan", json=duplicate).status_code == 422
+    assert scanner_client.post("/api/v1/trading-intelligence/scan", json=duplicate).status_code == 422
 
+    common_start = datetime.now(timezone.utc)
     correlated = _scanner_request([
-        _scanner_instrument("AAA", bars()),
-        _scanner_instrument("BBB", bars()),
+        _scanner_instrument("AAA", bars(start=common_start)),
+        _scanner_instrument("BBB", bars(start=common_start)),
     ], max_pairwise_correlation=0.80)
-    response = client.post("/api/v1/trading-intelligence/scan", json=correlated)
+    response = scanner_client.post("/api/v1/trading-intelligence/scan", json=correlated)
     assert response.status_code == 200, response.text
     result = response.json()
     assert result["summary"]["selected_count"] == 1
@@ -199,9 +205,10 @@ def test_scanner_blocks_duplicate_and_highly_correlated_symbols():
 
 def test_scanner_requires_higher_timeframe_directional_confirmation_when_requested():
     conflict = _scanner_request([
-        _scanner_instrument("AAA", bars(slope=0.35), "1d", "1w", bars(slope=-0.35))
+        _scanner_instrument("AAA", bars(slope=0.35), "1d", "1w", bars(slope=-0.35)),
+        _scanner_instrument("ZZZ", bars(slope=0))
     ])
-    response = client.post("/api/v1/trading-intelligence/scan", json=conflict)
+    response = scanner_client.post("/api/v1/trading-intelligence/scan", json=conflict)
     assert response.status_code == 200, response.text
     candidate = response.json()["candidates"][0]
     assert candidate["recommendation"] == "NO_TRADE"
@@ -209,9 +216,10 @@ def test_scanner_requires_higher_timeframe_directional_confirmation_when_request
     assert "HIGHER_TIMEFRAME_CONFLICT" in candidate["no_trade_reasons"]
 
     invalid = _scanner_request([
-        _scanner_instrument("AAA", bars(), "1d", "4h", bars())
+        _scanner_instrument("AAA", bars(), "1d", "4h", bars()),
+        _scanner_instrument("ZZZ", bars(slope=0))
     ])
-    assert client.post("/api/v1/trading-intelligence/scan", json=invalid).status_code == 422
+    assert scanner_client.post("/api/v1/trading-intelligence/scan", json=invalid).status_code == 422
 
 
 def test_scanner_enforces_active_position_limit_and_abstains_without_fresh_data():
@@ -219,7 +227,7 @@ def test_scanner_enforces_active_position_limit_and_abstains_without_fresh_data(
         _scanner_instrument("AAA", bars()),
         _scanner_instrument("BBB", bars(slope=-0.35)),
     ], max_active_positions=1, max_pairwise_correlation=1.0)
-    result = client.post("/api/v1/trading-intelligence/scan", json=limited).json()
+    result = scanner_client.post("/api/v1/trading-intelligence/scan", json=limited).json()
     assert result["summary"]["selected_count"] <= 1
 
     stale = bars(start=datetime.now(timezone.utc) - timedelta(days=30))
@@ -227,7 +235,7 @@ def test_scanner_enforces_active_position_limit_and_abstains_without_fresh_data(
         _scanner_instrument("OLD", stale),
         _scanner_instrument("FLAT", bars(slope=0)),
     ])
-    result = client.post("/api/v1/trading-intelligence/scan", json=no_trade).json()
+    result = scanner_client.post("/api/v1/trading-intelligence/scan", json=no_trade).json()
     old = next(item for item in result["candidates"] if item["symbol"] == "OLD")
     assert old["recommendation"] == "NO_TRADE"
     assert "STALE_DATA" in old["no_trade_reasons"]
@@ -239,9 +247,9 @@ def test_scanner_rejects_unknown_fields_and_invalid_confirmation_pair():
         _scanner_instrument("BBB", bars(slope=-0.35)),
     ])
     payload["unexpected"] = True
-    assert client.post("/api/v1/trading-intelligence/scan", json=payload).status_code == 422
+    assert scanner_client.post("/api/v1/trading-intelligence/scan", json=payload).status_code == 422
     invalid = _scanner_request([
         _scanner_instrument("AAA", bars(), "1d", "1w", None),
         _scanner_instrument("BBB", bars(slope=-0.35)),
     ])
-    assert client.post("/api/v1/trading-intelligence/scan", json=invalid).status_code == 422
+    assert scanner_client.post("/api/v1/trading-intelligence/scan", json=invalid).status_code == 422
