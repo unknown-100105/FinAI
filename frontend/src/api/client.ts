@@ -374,7 +374,7 @@ export type TradingPairsDiscoveryItem = TradingPairsAnalysisResponse & {
 export type TradingPairsDiscoveryResponse = {
   status:"DISCOVERED"|"NO_TRADE";strategy_id:"pairs_statistical_arbitrage";
   correction_method:"BENJAMINI_YEKUTIELI";comparison_method:"BENJAMINI_HOCHBERG";
-  false_discovery_rate:number;asset_class:string;timeframe:string;data_source:"USER_PROVIDED"|"SYNTHETIC_DEMO";
+  false_discovery_rate:number;analysis_as_of:string;asset_class:string;timeframe:string;data_source:"USER_PROVIDED"|"SYNTHETIC_DEMO";
   input_pair_count:number;family_complete:boolean;tested_hypothesis_count:number;raw_five_percent_rejections:number;
   fdr_significant_count:number;candidate_count:number;
   universe_manifest:{

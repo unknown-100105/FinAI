@@ -329,3 +329,6 @@ Batch discovery returns two SHA-256 identifiers:
 - `request_sha256` hashes the normalized universe, FDR q-level and complete pair inputs. Pair-family order is normalized while each pair's leg orientation is preserved. The digest changes when candle data, parameters, orientation or q-level changes.
 
 The UI labels the provenance `USER_SUPPLIED_UNVERIFIED`. These digests identify submitted inputs; they do **not** prove pre-registration, point-in-time index membership, source authenticity or universe completeness. A genuine point-in-time universe still requires a trusted historical constituent source and independently recorded selection timestamp; neither is configured in this keyless tranche.
+
+
+Batch discovery now captures one timezone-aware UTC evaluation clock before analyzing any pair and passes that same instant to every pair test. The response exposes `analysis_as_of`; the value is included in `request_sha256` because freshness classification depends on the evaluation time. A fixed clock can be supplied to the engine for deterministic replays. The public API uses its server clock and returns it for audit.

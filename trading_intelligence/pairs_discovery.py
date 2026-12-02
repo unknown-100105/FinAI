@@ -1,7 +1,7 @@
 """Research-only pair-universe screening with conservative FDR correction."""
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from hashlib import sha256
 import json
 from math import isfinite
@@ -66,6 +66,10 @@ def discover_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> d
     if len(universe_metadata) != 1:
         raise ValueError("All pairs in a discovery request must share asset_class, timeframe, source and calibration_bars.")
     metadata = next(iter(universe_metadata))
+    analysis_clock = now or datetime.now(timezone.utc)
+    if analysis_clock.tzinfo is None or analysis_clock.utcoffset() is None:
+        raise ValueError("Discovery analysis clock must be timezone-aware.")
+    analysis_clock = analysis_clock.astimezone(timezone.utc)
     pair_ids = [list(pair) for pair in sorted(seen_pairs)]
     membership_payload = {
         "schema": "FINAI_PAIRS_UNIVERSE_V1",
@@ -96,6 +100,7 @@ def discover_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> d
     request_payload = {
         **membership_payload,
         "false_discovery_rate": q_level,
+        "analysis_as_of": analysis_clock.isoformat(),
         "pair_inputs": canonical_pair_inputs,
     }
     try:
@@ -107,7 +112,7 @@ def discover_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> d
         raise ValueError("Pair discovery inputs must be finite JSON-compatible values.") from None
     request_sha256 = sha256(request_bytes).hexdigest()
 
-    results = [analyze_pairs(pair, now=now) for pair in pairs]
+    results = [analyze_pairs(pair, now=analysis_clock) for pair in pairs]
     tested_positions: list[int] = []
     raw_p_values: list[float] = []
     for index, result in enumerate(results):
@@ -179,6 +184,7 @@ def discover_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> d
         "correction_method": "BENJAMINI_YEKUTIELI",
         "comparison_method": "BENJAMINI_HOCHBERG",
         "false_discovery_rate": q_level,
+        "analysis_as_of": analysis_clock.isoformat(),
         "asset_class": metadata[0],
         "timeframe": metadata[1],
         "data_source": "SYNTHETIC_DEMO" if metadata[2] == "synthetic_demo" else "USER_PROVIDED",

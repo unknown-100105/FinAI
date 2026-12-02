@@ -206,14 +206,15 @@ def test_pairs_discovery_api_rejects_extra_fields_and_duplicate_pairs():
 
 def test_discovery_manifest_is_stable_when_pair_family_order_changes(monkeypatch):
     monkeypatch.setattr("trading_intelligence.pairs_discovery.analyze_pairs", fake_analysis)
+    fixed_now = datetime(2026, 12, 3, 0, 0, tzinfo=timezone.utc)
     first = discover_pairs({
         "pairs": [pair_stub("A", "B", 0.001), pair_stub("C", "D", 0.02)],
         "false_discovery_rate": 0.05,
-    })
+    }, now=fixed_now)
     reordered = discover_pairs({
         "pairs": [pair_stub("C", "D", 0.02), pair_stub("A", "B", 0.001)],
         "false_discovery_rate": 0.05,
-    })
+    }, now=fixed_now)
     assert first["universe_manifest"]["membership_sha256"] == reordered["universe_manifest"]["membership_sha256"]
     assert first["universe_manifest"]["request_sha256"] == reordered["universe_manifest"]["request_sha256"]
     assert first["universe_manifest"]["pair_ids"] == [["A", "B"], ["C", "D"]]
@@ -221,14 +222,15 @@ def test_discovery_manifest_is_stable_when_pair_family_order_changes(monkeypatch
 
 def test_discovery_manifest_distinguishes_membership_from_analysis_inputs(monkeypatch):
     monkeypatch.setattr("trading_intelligence.pairs_discovery.analyze_pairs", fake_analysis)
-    base = discover_pairs({"pairs": [pair_stub("A", "B", 0.001), pair_stub("C", "D", 0.02)]})
-    reversed_leg = discover_pairs({"pairs": [pair_stub("B", "A", 0.001), pair_stub("C", "D", 0.02)]})
-    changed_data = discover_pairs({"pairs": [pair_stub("A", "B", 0.003), pair_stub("C", "D", 0.02)]})
+    fixed_now = datetime(2026, 12, 3, 0, 0, tzinfo=timezone.utc)
+    base = discover_pairs({"pairs": [pair_stub("A", "B", 0.001), pair_stub("C", "D", 0.02)]}, now=fixed_now)
+    reversed_leg = discover_pairs({"pairs": [pair_stub("B", "A", 0.001), pair_stub("C", "D", 0.02)]}, now=fixed_now)
+    changed_data = discover_pairs({"pairs": [pair_stub("A", "B", 0.003), pair_stub("C", "D", 0.02)]}, now=fixed_now)
     changed_q = discover_pairs({
         "pairs": [pair_stub("A", "B", 0.001), pair_stub("C", "D", 0.02)],
         "false_discovery_rate": 0.10,
-    })
-    changed_family = discover_pairs({"pairs": [pair_stub("A", "B", 0.001), pair_stub("E", "F", 0.02)]})
+    }, now=fixed_now)
+    changed_family = discover_pairs({"pairs": [pair_stub("A", "B", 0.001), pair_stub("E", "F", 0.02)]}, now=fixed_now)
     assert base["universe_manifest"]["membership_sha256"] == reversed_leg["universe_manifest"]["membership_sha256"]
     assert base["universe_manifest"]["request_sha256"] != reversed_leg["universe_manifest"]["request_sha256"]
     assert base["universe_manifest"]["membership_sha256"] == changed_data["universe_manifest"]["membership_sha256"]
@@ -246,3 +248,35 @@ def test_discovery_manifest_does_not_claim_pre_registration_or_source_authentici
     assert manifest["selection_provenance"] == "USER_SUPPLIED_UNVERIFIED"
     assert manifest["pre_registration_verified"] is False
     assert "do not prove" in manifest["disclaimer"]
+
+
+
+def test_discovery_uses_one_shared_utc_evaluation_clock(monkeypatch):
+    observed = []
+    def capture(pair, now=None):
+        observed.append(now)
+        return fake_analysis(pair, now=now)
+    monkeypatch.setattr("trading_intelligence.pairs_discovery.analyze_pairs", capture)
+    supplied = datetime(2026, 12, 3, 5, 30, tzinfo=timezone(timedelta(hours=5, minutes=30)))
+    result = discover_pairs({"pairs": [pair_stub("A", "B"), pair_stub("C", "D")]}, now=supplied)
+    expected = datetime(2026, 12, 3, 0, 0, tzinfo=timezone.utc)
+    assert observed == [expected, expected]
+    assert result["analysis_as_of"] == "2026-12-03T00:00:00+00:00"
+
+
+def test_discovery_request_digest_includes_evaluation_clock(monkeypatch):
+    monkeypatch.setattr("trading_intelligence.pairs_discovery.analyze_pairs", fake_analysis)
+    payload = {"pairs": [pair_stub("A", "B", 0.001), pair_stub("C", "D", 0.02)]}
+    first = discover_pairs(payload, now=datetime(2026, 12, 3, 0, 0, tzinfo=timezone.utc))
+    later = discover_pairs(payload, now=datetime(2026, 12, 3, 0, 1, tzinfo=timezone.utc))
+    assert first["universe_manifest"]["membership_sha256"] == later["universe_manifest"]["membership_sha256"]
+    assert first["universe_manifest"]["request_sha256"] != later["universe_manifest"]["request_sha256"]
+
+
+def test_discovery_rejects_naive_evaluation_clock(monkeypatch):
+    monkeypatch.setattr("trading_intelligence.pairs_discovery.analyze_pairs", fake_analysis)
+    with pytest.raises(ValueError, match="timezone-aware"):
+        discover_pairs(
+            {"pairs": [pair_stub("A", "B"), pair_stub("C", "D")]},
+            now=datetime(2026, 12, 3, 0, 0),
+        )
