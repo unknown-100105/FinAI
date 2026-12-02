@@ -700,3 +700,5 @@ The Pairs Research Lab now includes Run paired holdout backtest. It uses the sam
 POST /api/v1/trading-intelligence/pairs/backtest
 
 The core install includes statsmodels for the calibration-only Engle–Granger residual ADF gate. Run python -m pytest -q tests/test_trading_pairs.py to verify the pair diagnostic and paired backtest contracts. A p-value below 0.05 is required for any candidate; the simulator remains research-only and does not create orders.
+
+The pairs analyzer requires the pinned statsmodels dependency from `requirements.txt`. If it is missing or its numerical test fails, FinAI returns `NO_TRADE` rather than silently reverting to correlation-only screening. No market-data provider or API key is needed for this local statistical test.
