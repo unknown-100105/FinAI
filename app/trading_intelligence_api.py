@@ -61,6 +61,7 @@ class OptionsLegRequest(BaseModel):
  strike:FiniteFloat|None=Field(default=None,gt=0,le=1e12)
  implied_volatility_percent:FiniteFloat|None=Field(default=None,gt=0,le=500)
  market_premium:FiniteFloat|None=Field(default=None,ge=0,le=1e12)
+ days_to_expiry:FiniteFloat|None=Field(default=None,ge=0,le=3650)
 
 class OptionsAnalysisRequest(BaseModel):
  model_config={"extra":"forbid"}
@@ -124,7 +125,7 @@ def options_analyze(payload:OptionsAnalysisRequest):
 
 @router.get("/status")
 def status():
- return {"status":"KEYLESS_ANALYSIS_READY","live_market_data":False,"broker_execution":False,"provider_configured":False,"data_required":"User-supplied or clearly labeled synthetic OHLCV candles","supported_asset_classes":["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"],"options_analysis":"same-expiry European Black-Scholes-Merton and expiry payoff scenarios; no live quotes, margin, assignment or settlement"}
+ return {"status":"KEYLESS_ANALYSIS_READY","live_market_data":False,"broker_execution":False,"provider_configured":False,"data_required":"User-supplied or clearly labeled synthetic OHLCV candles","supported_asset_classes":["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"],"options_analysis":"European Black-Scholes-Merton with per-leg expiry and nearest-expiry scenarios; no live quotes, American exercise, margin, assignment or settlement"}
 @router.get("/catalog")
 def trading_catalog():
  return build_catalog()
