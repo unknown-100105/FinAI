@@ -37,7 +37,9 @@ export default function PaperJournalPanel({orders}: Props) {
     setAttribution(stats);
   }
 
-  useEffect(() => { void refresh().catch(err => setError(err instanceof Error ? err.message : "Could not load journal.")); }, []);
+  useEffect(() => {
+    void refresh().catch(err => setError(err instanceof Error ? err.message : "Could not load journal."));
+  }, [orders.length, orders[0]?.order_id]);
 
   const selectedEntry = useMemo(
     () => entries.find(entry => String(entry.journal_id) === selectedEntryId) ?? null,
@@ -52,6 +54,7 @@ export default function PaperJournalPanel({orders}: Props) {
   const selectedOrders = availableOrders.filter(order => selectedOrderIds.includes(order.order_id));
   const selectedSymbol = selectedOrders[0]?.symbol;
   const validGroup = selectedOrders.length > 0
+    && selectedOrders.length <= 20
     && selectedOrders.every(order => order.symbol === selectedSymbol)
     && (selectedEntry !== null || selectedOrders.some(order => order.side === "BUY"));
   const canSave = !busy && (selectedEntry ? (selectedOrderIds.length === 0 || validGroup) : validGroup);
@@ -136,7 +139,7 @@ export default function PaperJournalPanel({orders}: Props) {
           <span>#{order.order_id} · {order.symbol} · {order.side} {order.quantity} @ {money(order.price)}</span>
           <small>{new Date(order.created_at).toLocaleString("en-IN")} · realized {money(order.realized_pl)}</small>
         </label>) : <p className="muted">No unlinked recent fills are available. Place a simulated order first.</p>}
-        {selectedOrders.length>0 && <p className="pj-selection">Selected {selectedOrders.length} fill(s) for {selectedSymbol}. {selectedOrders.some(order=>order.side==="BUY")?"BUY basis present.":"Add a BUY fill before creating a new trade entry."}</p>}
+        {selectedOrders.length>0 && <p className="pj-selection">Selected {selectedOrders.length} fill(s) for {selectedSymbol}. {selectedOrders.length>20?"A single save can link at most 20 fills.":selectedOrders.some(order=>order.side==="BUY")?"BUY basis present.":"Add a BUY fill before creating a new trade entry."}</p>}
       </div>
       <div className="pj-fields">
         <label className="field"><span>Strategy</span><select value={strategyId} onChange={event=>setStrategyId(event.target.value)}>{strategies.map(value=><option key={value} value={value}>{value.replaceAll("_"," ")}</option>)}</select></label>
