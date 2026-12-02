@@ -271,3 +271,28 @@ The subsequent documentation-evidence commit is documentation-only; the verified
 - [Research Schema](https://github.com/unknown-100105/FinAI/actions/runs/46894070120), [Concept Bottleneck](https://github.com/unknown-100105/FinAI/actions/runs/46894070083), and [Knowledge Substrate](https://github.com/unknown-100105/FinAI/actions/runs/46894070135): passed.
 
 The first core attempt failed only because one test asserted the textual representation of a numeric mark; the test was corrected to compare numeric value. The exact code head above passed all five workflows. Alerts remain local, user-marked rules—not live exchange notifications, broker controls or trade execution. PR #27 remains draft/open/unmerged; `main` is untouched.
+
+
+## Dec 2 addendum — Paper-account alert integration (exact code head `a0de1efc4c7cc6323054d363a7f346976d33f17f`)
+
+The previous alert tranche is now connected to both newly committed paper fills and complete-set paper-account mark-to-market updates.
+
+- A newly committed paper fill evaluates matching active symbol rules using the ledger's fill timestamp and `paper_fill` provenance. Idempotent retries are skipped, so one simulated fill cannot generate duplicate alert observations.
+- A complete-set `/api/v1/paper-trading/mark-to-market` update evaluates rules for each marked symbol using the persisted ledger mark timestamp and `user_provided` provenance.
+- Ledger fill/mark commits are authoritative. Alert evaluation runs after the ledger commit; stale per-rule timestamps or auxiliary alert-store failures are reported as skipped/unavailable and never roll back a valid paper ledger transaction.
+- The existing SQLite alert event table migrates its source constraint without dropping prior user/synthetic trigger history. The public mark API still rejects callers trying to spoof the internal `paper_fill` source.
+- Paper Trading and Portfolio risk-control UI now report alert trigger counts. Alert history distinguishes paper-fill provenance from explicit user marks.
+
+| Feature | Implemented | Tested | Integrated | Verified | Remaining boundary |
+|---|---|---|---|---|---|
+| New paper fill → matching threshold alerts | Yes | Yes, including idempotent replay | Paper order API + Alerts workspace + Paper Trading notice | Exact-head CI passed | Fill price is a simulation input, not a quote |
+| Paper mark-to-market → matching threshold alerts | Yes | Yes, multi-symbol batch | Paper risk API + Portfolio risk-control UI | Exact-head CI passed | Only user-entered marks; no feed polling |
+| Existing alert event schema migration | Yes | Yes, prior history retained | SQLite startup migration | Exact-head CI passed | Local SQLite only |
+
+### Exact-head CI — implementation head `a0de1efc4c7cc6323054d363a7f346976d33f17f`
+
+- [Core Validation](https://github.com/unknown-100105/FinAI/actions/runs/46905457088): backend/keyless **474 passed, 2 warnings**; hybrid RAG **40 passed**; TypeScript check and Vite production build passed; Windows PowerShell launcher parsing passed.
+- [Full Python Regression](https://github.com/unknown-100105/FinAI/actions/runs/46905457250): **695 passed, 3 warnings in 10.09 s**.
+- [Research Schema Checks](https://github.com/unknown-100105/FinAI/actions/runs/46905457223), [Concept Bottleneck Research](https://github.com/unknown-100105/FinAI/actions/runs/46905457195), and [Knowledge Substrate Research](https://github.com/unknown-100105/FinAI/actions/runs/46905457180): all passed.
+
+Warnings remain dependency/pytest-collection deprecations (Starlette/AnyIO, FastAPI test collection and PEFT/Transformers compatibility), not failures in this tranche. CI validates software contracts and frontend build only; it does not verify real feeds, notifications, brokerage execution, profitability or Windows runtime behavior. PR #27 remains draft/open/unmerged; `main` is untouched.
