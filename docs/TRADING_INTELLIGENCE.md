@@ -128,3 +128,14 @@ in portable account backups.
 - The Portfolio Backtesting UI exposes the caps, correlation penalty and lookback; the synthetic demo supplies explicit sector labels. User JSON may add sector and issuer per instrument.
 
 **Interpretation boundary:** This is a transparent heuristic risk-budget shrinkage, not covariance optimization, a forecast of portfolio variance, or a guarantee of diversification. Correlation is unstable and sample-dependent. Caps can be enforced only for supplied and correct classification metadata; unknown classifications are deliberately not guessed. Group limits are evaluated at entry using next-open prices and may drift between marks. The simulator remains long-only, unlevered and research-only; it does not model taxes, corporate actions, borrow, derivatives, liquidity or market impact.
+
+
+
+## Persistent paper-account sector and issuer concentration controls
+
+- The SQLite paper ledger now persists user-supplied sector/issuer metadata and configurable maximum sector/issuer exposure percentages.
+- API: `POST /api/v1/paper-trading/risk/concentration-limits` and `POST /api/v1/paper-trading/instruments/metadata`. Paper BUY payloads may include optional `sector` and `issuer` labels.
+- Defaults are 100%/100% for backward compatibility; 0 disables a dimension. When a cap below 100% is active, every open position must have the corresponding classification before a new BUY is accepted. Missing classifications fail closed for BUY; SELLs remain available for risk reduction.
+- Existing breaches after tightening a cap are reported, not forcibly liquidated. The guard uses the ledger's last simulated fill or user-supplied mark, not live market data. Metadata is manual and not exchange-verified; changing a classification while a position is open is blocked.
+- Paper backup schema v3 preserves instrument metadata and concentration settings; schema v1/v2 remain importable. Legacy restore clears instrument labels, so positions must be reclassified before activating caps below 100%.
+- This is a local paper-account safeguard, not a broker-side limit, market-data service or guarantee of liquidation. See `docs/LOCAL_SETUP.md` for request examples and `docs/AI_MODEL_TECHNOLOGY_MATRIX.md` for the wider model/technology scope.
