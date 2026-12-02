@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Activity, AlertTriangle, Play, RefreshCw } from "lucide-react";
-import { api, type TradingPairsAnalysisPayload, type TradingPairsAnalysisResponse } from "../api/client";
+import { api, type TradingPairsAnalysisPayload, type TradingPairsAnalysisResponse, type TradingPairsBacktestPayload, type TradingPairsBacktestResponse } from "../api/client";
 import "./PairsResearchPanel.css";
 
 function syntheticPair(): TradingPairsAnalysisPayload {
@@ -52,11 +52,47 @@ export default function PairsResearchPanel() {
   const [result, setResult] = useState<TradingPairsAnalysisResponse | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [backtestBusy, setBacktestBusy] = useState(false);
+  const [borrowAssumed, setBorrowAssumed] = useState(false);
+  const [borrowRate, setBorrowRate] = useState(250);
+  const [backtest, setBacktest] = useState<TradingPairsBacktestResponse | null>(null);
 
   function loadDemo() {
     setPayloadText(JSON.stringify(syntheticPair(), null, 2));
     setResult(null);
+    setBacktest(null);
     setError("");
+  }
+
+
+  async function runPairedBacktest() {
+    setError("");
+    setBacktest(null);
+    let payload: TradingPairsAnalysisPayload;
+    try {
+      const parsed: unknown = JSON.parse(payloadText);
+      if (!parsed || typeof parsed !== "object") throw new Error("Pair input must be a JSON object.");
+      payload = parsed as TradingPairsAnalysisPayload;
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Invalid pair JSON.");
+      return;
+    }
+    const requestPayload: TradingPairsBacktestPayload = {
+      ...payload,
+      short_borrow_available: borrowAssumed,
+      annual_borrow_rate_bps: borrowRate,
+      stop_z: 4,
+      max_holding_bars: 30,
+      initial_equity: 100000,
+    };
+    setBacktestBusy(true);
+    try {
+      setBacktest(await api.tradingPairsBacktest(requestPayload));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Paired backtest failed.");
+    } finally {
+      setBacktestBusy(false);
+    }
   }
 
   async function runAnalysis() {
@@ -96,13 +132,21 @@ export default function PairsResearchPanel() {
     </div>
     <label className="field pairs-json">
       <span>Pair payload JSON · two synchronized instruments · 60–500 candles each</span>
-      <textarea rows={14} value={payloadText} spellCheck={false} onChange={event => { setPayloadText(event.target.value); setResult(null); }}/>
+      <textarea rows={14} value={payloadText} spellCheck={false} onChange={event => { setPayloadText(event.target.value); setResult(null); setBacktest(null); }}/>
     </label>
     <div className="pairs-actions">
       <button type="button" onClick={loadDemo}><RefreshCw size={14}/> Load synthetic pair</button>
       <button type="button" className="primary-button" onClick={runAnalysis} disabled={busy}>
         <Play size={14}/> {busy ? "Evaluating…" : "Run pairs diagnostic"}
       </button>
+      <button type="button" onClick={runPairedBacktest} disabled={backtestBusy}>
+        <Activity size={14}/> {backtestBusy ? "Backtesting…" : "Run paired holdout backtest"}
+      </button>
+    </div>
+    <div className="pairs-backtest-controls">
+      <label><input type="checkbox" checked={borrowAssumed} onChange={event => setBorrowAssumed(event.target.checked)}/> Assume a short locate is available for this research simulation</label>
+      <label>Annualized borrow rate (bps)<input type="number" min="0" max="50000" step="25" value={borrowRate} onChange={event => setBorrowRate(Number(event.target.value))}/></label>
+      <span>Borrow availability is a user assumption, not a broker locate. No margin or collateral is modeled.</span>
     </div>
     {error && <p className="error-banner" role="alert">{error}</p>}
     {result && <>
@@ -137,5 +181,29 @@ export default function PairsResearchPanel() {
       {result.warnings.length > 0 && <p className="muted">{result.warnings.join(" · ")}</p>}
       <p className="disclaimer-text">{result.disclaimer}</p>
     </>}
+    {backtest && <div className="pairs-backtest-result">
+      <div className="pairs-result-heading">
+        <div><span className="eyebrow">RESEARCH ONLY · FIXED HEDGE RATIO</span><h3>Paired holdout backtest</h3></div>
+        <span className="mode-tag">{backtest.status.replace("_", " ")}</span>
+      </div>
+      <div className="pairs-metrics">
+        <div><span>Net return</span><strong>{fmt(backtest.metrics.total_return_percent, 3)}%</strong></div>
+        <div><span>Net P/L</span><strong>{fmt(backtest.metrics.net_pnl, 2)}</strong></div>
+        <div><span>Closed trades</span><strong>{backtest.metrics.trade_count}</strong></div>
+        <div><span>Win rate</span><strong>{fmt(backtest.metrics.win_rate_percent, 1)}%</strong></div>
+        <div><span>Max marked drawdown</span><strong>{fmt(backtest.metrics.max_mark_to_market_drawdown_percent, 2)}%</strong></div>
+        <div><span>Borrow cost</span><strong>{fmt(backtest.metrics.total_borrow_cost, 2)}</strong></div>
+      </div>
+      {backtest.no_trade_reasons.length > 0 && <ul className="pairs-reasons">{backtest.no_trade_reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>}
+      {backtest.trades.length > 0 && <div className="pairs-trade-table-wrap"><table className="pairs-trade-table">
+        <thead><tr><th>Direction</th><th>Entry</th><th>Exit</th><th>Bars</th><th>Net P/L</th><th>Exit reason</th></tr></thead>
+        <tbody>{backtest.trades.map((trade, index) => <tr key={trade.entry_time + index}>
+          <td>{trade.direction.replace("_", " ")}</td><td>{new Date(trade.entry_time).toLocaleDateString()}</td>
+          <td>{new Date(trade.exit_time).toLocaleDateString()}</td><td>{trade.holding_bars}</td>
+          <td>{fmt(trade.net_pnl, 2)}</td><td>{trade.exit_reason}</td>
+        </tr>)}</tbody>
+      </table></div>}
+      <p className="disclaimer-text">{backtest.disclaimer}</p>
+    </div>}
   </section>;
 }
