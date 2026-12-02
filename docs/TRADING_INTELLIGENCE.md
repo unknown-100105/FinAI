@@ -49,3 +49,13 @@ Limitations: no walk-forward/holdout, portfolio-level exposure, borrow/funding, 
 - The React workspace exposes a small predefined sensitivity suite: half-risk, higher fees/slippage, doubled slippage and half position cap. Results are labelled research diagnostics.
 
 **Interpretation boundary:** this tranche measures execution/risk assumption sensitivity only. It does not vary strategy entry/exit thresholds, perform hyperparameter optimization, establish statistical significance, or prove robustness. The same fixed strategy rules are evaluated on the same supplied sample, so these scenarios must not be treated as independent out-of-sample evidence.
+
+## Multi-asset portfolio backtesting
+
+- Added \`POST /api/v1/trading-intelligence/portfolio-backtest\` for 2–8 cash instruments across equities, ETFs, indexes, commodities, FX and crypto.
+- Every instrument must provide 50–2,000 OHLCV candles on the same UTC-normalized timestamp grid and common timeframe. The API rejects duplicate symbols, misaligned sessions, derivatives without contract-specific models, and more than 8,000 total input candles.
+- The supplied initial capital is split into equal, cent-denominated fixed sleeves; any rounding remainder is assigned to the last sleeve. Each sleeve reuses the existing single-instrument strategy/backtest engine with its own risk and notional caps.
+- Portfolio equity is the sum of synchronized sleeve equity curves. The response includes aggregate return, drawdown, costs, win rate, profit factor, expectancy, exposure, equal-weight buy-and-hold comparison, per-instrument attribution and symbol-tagged trades.
+- The React Trading Intelligence workspace includes a three-instrument synthetic demonstration, JSON import, configuration controls, aggregate equity curve, per-instrument results and recent trade attribution.
+
+**Important boundary:** this is an equal-sleeve portfolio aggregation, not a shared-cash engine. Sleeves do not transfer cash, rebalance, model cross-asset correlation or enforce sector/concentration limits. Short P/L is simulated without borrow, collateral, margin or liquidation. Futures/options remain excluded. The result is research-only and must not be interpreted as a validated multi-asset execution strategy.
