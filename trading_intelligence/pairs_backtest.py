@@ -92,9 +92,9 @@ def run_pairs_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
 
     no_trade_reasons: list[str] = []
     cointegration = diagnostics["model"]["cointegration"]
-    if cointegration["status"] != "CONFIRMED":
+    if cointegration["status"] != "REJECTS_NULL":
         cointegration_reason = {
-            "NOT_CONFIRMED": "COINTEGRATION_NOT_CONFIRMED",
+            "FAILS_TO_REJECT": "COINTEGRATION_NOT_CONFIRMED",
             "UNAVAILABLE": "COINTEGRATION_TEST_UNAVAILABLE",
             "INVALID": "COINTEGRATION_TEST_INVALID",
         }.get(str(cointegration["status"]), "COINTEGRATION_TEST_INVALID")

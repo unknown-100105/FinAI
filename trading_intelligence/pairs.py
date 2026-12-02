@@ -170,7 +170,9 @@ def _engle_granger_test(y: Sequence[float], x: Sequence[float]) -> dict[str, Any
     try:
         import statsmodels
         from statsmodels.tsa.stattools import coint
-    except ImportError:
+    except Exception as exc:
+        base["status"] = "UNAVAILABLE"
+        base["error_type"] = type(exc).__name__
         return base
     base["package_version"] = getattr(statsmodels, "__version__", None)
     try:
@@ -202,7 +204,7 @@ def _engle_granger_test(y: Sequence[float], x: Sequence[float]) -> dict[str, Any
             base["error_type"] = "NON_FINITE_TEST_OUTPUT"
             return base
         base.update({
-            "status": "CONFIRMED" if p_value_float < 0.05 else "NOT_CONFIRMED",
+            "status": "REJECTS_NULL" if p_value_float < 0.05 else "FAILS_TO_REJECT",
             "statistic": round(statistic_value, 8),
             "p_value": round(p_value_float, 8),
             "critical_values": {
@@ -337,9 +339,9 @@ def analyze_pairs(payload: Mapping[str, Any], now: datetime | None = None) -> di
 
     if beta <= 0:
         reasons.append("HEDGE_RATIO_NOT_POSITIVE")
-    if cointegration["status"] != "CONFIRMED":
+    if cointegration["status"] != "REJECTS_NULL":
         cointegration_reason = {
-            "NOT_CONFIRMED": "COINTEGRATION_NOT_CONFIRMED",
+            "FAILS_TO_REJECT": "COINTEGRATION_NOT_CONFIRMED",
             "UNAVAILABLE": "COINTEGRATION_TEST_UNAVAILABLE",
             "INVALID": "COINTEGRATION_TEST_INVALID",
         }.get(str(cointegration["status"]), "COINTEGRATION_TEST_INVALID")

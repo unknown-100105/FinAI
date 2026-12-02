@@ -338,7 +338,7 @@ export type TradingPairsAnalysisPayload = {
   entry_z:number;exit_z:number;transaction_cost_bps:number;slippage_bps:number;
 };
 export type TradingPairsCointegrationResult = {
-  method:string;status:"CONFIRMED"|"NOT_CONFIRMED"|"UNAVAILABLE"|"INVALID";
+  method:string;status:"REJECTS_NULL"|"FAILS_TO_REJECT"|"UNAVAILABLE"|"INVALID";
   statistic:number|null;p_value:number|null;
   critical_values:{one_percent:number;five_percent:number;ten_percent:number}|null;
   significance_level:number;sample_bars:number;deterministic_terms:string;lag_selection:string;

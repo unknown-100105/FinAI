@@ -65,7 +65,7 @@ def test_pairs_ols_uses_frozen_calibration_and_holdout():
     assert result["strategy_id"] == "pairs_statistical_arbitrage"
     assert result["model"]["family"] == "CLASSICAL_STATISTICAL_REGRESSION"
     assert result["model"]["formal_cointegration_test"] == "ENGLE_GRANGER_RESIDUAL_ADF"
-    assert result["model"]["cointegration"]["status"] == "CONFIRMED"
+    assert result["model"]["cointegration"]["status"] == "REJECTS_NULL"
     assert result["model"]["cointegration"]["p_value"] < 0.05
     assert result["model"]["cointegration"]["critical_values"]["five_percent"] is not None
     assert result["model"]["multivariate_johansen_test"] == "NOT_PERFORMED"
@@ -182,7 +182,7 @@ def test_pairs_api_returns_research_only_contract_and_rejects_extra_fields():
     assert body["status"] in {"RESEARCH_DIAGNOSTIC", "NO_TRADE"}
     assert body["live_market_data"] is False and body["broker_execution"] is False
     assert body["model"]["formal_cointegration_test"] == "ENGLE_GRANGER_RESIDUAL_ADF"
-    assert body["model"]["cointegration"]["status"] == "CONFIRMED"
+    assert body["model"]["cointegration"]["status"] == "REJECTS_NULL"
     assert body["calibration"]["beta_stability"]["status"] == "STABLE"
     payload["provider_api_key"] = "must not be accepted"
     assert client.post("/api/v1/trading-intelligence/pairs/analyze", json=payload).status_code == 422
@@ -357,7 +357,7 @@ def test_pairs_non_cointegrated_calibration_fails_closed():
         now=datetime.now(timezone.utc),
     )
     test = result["model"]["cointegration"]
-    assert test["status"] == "NOT_CONFIRMED"
+    assert test["status"] == "FAILS_TO_REJECT"
     assert test["p_value"] >= test["significance_level"]
     assert result["recommendation"] == "NO_TRADE"
     assert "COINTEGRATION_NOT_CONFIRMED" in result["no_trade_reasons"]
