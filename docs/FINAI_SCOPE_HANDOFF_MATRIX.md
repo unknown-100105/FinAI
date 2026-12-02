@@ -1,0 +1,71 @@
+# FinAI scope-to-implementation handoff matrix
+
+**Updated:** 2026-12-03  
+**Branch:** `work/finai-completion-research`  
+**Purpose:** prevent broad requirements from being silently treated as complete. This is an implementation-status ledger, not a production-readiness declaration.
+
+Status meanings: **Implemented** = code exists; **Tested** = automated contract/regression tests pass; **Integrated** = exposed through the intended application workflow; **Verified** = independently exercised in the target runtime with real permitted dependencies. CI does not imply real-market or Windows-runtime verification.
+
+## Trading Intelligence
+
+| Capability | Implemented | Tested | Integrated | Verified / limitation |
+|---|---|---|---|---|
+| Instrument and strategy catalogs | Partial | API tests | Catalog/status UI | Catalog breadth is not equivalent to working execution for every instrument |
+| OHLCV signal analysis (trend, momentum, mean reversion, breakout) | Yes | Yes | Scanner/API | Caller-supplied/synthetic candles only; no live feed |
+| Risk sizing and data/cost abstention | Partial | Yes | Analysis response | Illustrative caps, not broker margin or portfolio-wide risk allocation |
+| Pairs OLS, Engle–Granger, AR(1) half-life, frozen holdout diagnostics | Yes | Yes | Pairs Research Lab | Research-only; real-market calibration/power not established |
+| Pair-universe BH/BY FDR discovery | Yes | Yes | API + UI | Family must be predeclared; FDR does not cure post-hoc mining/survivorship |
+| Pair reproducibility manifests | Yes | Yes | UI | Submitted-input hashes only; provenance is USER_SUPPLIED_UNVERIFIED |
+| Pair HAC midpoint structural-break gate | Yes | Yes | Analysis/backtest gate | Fixed midpoint test, not arbitrary break discovery; non-rejection is not proof of stability |
+| Reproducible paired backtest | Partial | Focused tests | Pairs UI/API | Costs/gates are not a complete exchange microstructure simulator |
+| Options payoff/Greeks/multi-leg margin and expiry | Not complete | — | — | Strategy abstention remains safer than fabricated coverage |
+| Cross-exchange, basis, calendar and funding arbitrage | Not complete | — | Simulated/research status only | No live synchronized feeds, funding/borrow or execution legs |
+| Portfolio-level allocation, correlated exposure, stress budgets | Partial | Existing portfolio tests | Portfolio workspace | Research stress DAGs are not calibrated causal risk |
+| Paper trading | Implemented simulator | Yes | UI/API | Simulated prices/orders only; no brokerage execution |
+| Alerts, journal and attribution | Partial / existing foundations | Partial | Partial | End-to-end strategy-to-alert-to-journal workflow remains outstanding |
+| Live broker execution | Intentionally disabled | Safety contracts only | Not exposed | Requires separate explicit authorization, provider credentials, environment checks and kill-switch work |
+
+## AI/model and technology scope
+
+The authoritative 32-category catalog and selected/deferred rationale are in [AI_MODEL_TECHNOLOGY_MATRIX.md](AI_MODEL_TECHNOLOGY_MATRIX.md). The reference categories are: Language & Reasoning; Transformer architectures; Classical ML; Deep Learning; Sequential & Time-Series; Statistical Forecasting; Graph & Network; Causal AI; Bayesian & Probabilistic; Reinforcement Learning; Multi-Agent; Anomaly & Fraud; Clustering & Unsupervised; Dimensionality Reduction & Representation; Generative AI; Computer Vision; Speech & Audio; Multimodal; Embedding & Retrieval; Memory & Knowledge; Optimization & Search; Robotics & Control; Symbolic & Logic; Decision Intelligence; Game Theory; Digital Twin & Simulation; Financial & Quantitative; Biological-Inspired; Self-Learning & Adaptive; AI Architecture & Intelligence Frameworks; Non-model Intelligence Engines; Meta-intelligence.
+
+Selection rule: this is a reference catalog, not a mandate to load or implement all categories. Use deterministic arithmetic, accounting, risk and policy for high-stakes calculations. Python/FastAPI is the current research/API boundary; React/TypeScript is the UI; SQLite is the zero-service local ledger; FTS5 plus optional FAISS is retrieval. Rust is deferred until a measured performance or safety boundary justifies its build/FFI/Windows packaging costs. No measured model accuracy, resource footprint or latency may be claimed without a reproducible benchmark.
+
+### Required model-selection behavior
+
+- **Recommended / Best for Me** should be the default policy target for Windows 11, i5-12450HX, 16 GB RAM and RTX 4060 Laptop 8 GB VRAM.
+- Cloud-first inference means users must not download large weights or install local inference runtimes. Provider secrets and weights remain server-side.
+- The currently useful keyless baseline is deterministic engines, Python CPU research, local SQLite and lexical retrieval. A complete task-aware hosted specialist router, multi-provider health/failover/circuit breaker/quota/monitoring, live resource telemetry and override UI are **not yet verified end-to-end**.
+- Fast, High-accuracy/Research and Offline-only profiles must not be presented as selectable working modes until their behavior is wired and tested.
+- Hosted inference is not inherently free. No paid account, paid resource, or billing is authorized. A ₹0 path must continue to function without hosted AI or live market data; optional paid services must be labeled with current cost/limit terms.
+- Model alternatives (ARIMA/SARIMA, GARCH, regression, Bayesian, tree ensembles, SVM, clustering, anomaly detection, CNN/RNN/LSTM/GRU/Transformers, GNN/SCM, Monte Carlo, optimization, RL research, NLP/sentiment, calibration and hybrid methods) are selected only after task-specific leakage-safe evaluation against simple baselines. RL remains research/simulation only.
+
+## Preserved unresolved terminology and scope
+
+- **“stair” / “STAI”:** preserve both literal forms until the user confirms the intended expansion. Repository research includes a STAIR table-of-contents retrieval/schema candidate. This does not establish that “stair” in the broader feature request meant that paper/model. Paper-faithful STAIR training/retrieval remains outstanding; the isolated lexical/context baseline is not the paper's model.
+- **“EPO”:** unresolved acronym. Do not treat it as a proprietary instrument. For planning only, it may refer to equity, IPO and/or options coverage; keep those as separately named, explicit asset/workflow categories until authoritative clarification exists.
+- Multilingual finance: routing and selected Tamil/Hindi lexicon research exist, but broad Tamil/Telugu/Kannada/Malayalam/English financial accuracy and hosted generation are not verified.
+- Causal/systemic risk: DAG stress propagation and cyclic sensitivity candidates are assumption-driven research prototypes, not causal discovery, calibrated systemic-risk prediction or production SCM.
+- NCM means Next-Concept Modeling in the research notes; the paper's model/checkpoints are not a validated finance predictor and remain deferred.
+
+## Other application scope
+
+| Area | Current position | Outstanding verification |
+|---|---|---|
+| Keyless deterministic calculators | Implemented/tested | Independent financial reference validation |
+| Hybrid RAG (FTS5/FAISS/RRF/provenance/freshness) | Implemented/tested in CI | Large-corpus recall, source authenticity and Windows runtime |
+| SQLite paper ledger and guarded import/export | Implemented/tested | Multi-user hosted concurrency/tenant isolation |
+| Security/privacy and authority | Partial | Production identity/RBAC, tenant isolation, threat-model and deployment review |
+| Deployment/monitoring | Partial | Hosted operations, observability, backups and recovery drills |
+| Windows clone-and-run | Launcher/build parse tested in CI | Actual clean Windows 11 runtime smoke test |
+| Real market feeds/provider keys/broker APIs | Not configured | External credentials, terms, quotas and live validation |
+
+## Release gates before handoff
+
+1. Keep `main` untouched; keep PR #27 draft/open/unmerged.
+2. Record exact branch head and exact-head CI links for each implementation tranche.
+3. Run full Python regression, core backend/RAG/frontend/launcher validation, and research workflows after code changes.
+4. Distinguish fixture/synthetic research evidence from real-market evidence.
+5. Verify no live brokerage path can be activated by default; never place live orders during this work.
+6. Publish a final feature-by-feature matrix with implemented/tested/integrated/verified states, exact SHA, CI, known blockers and Windows PowerShell setup instructions.
+7. Do not claim production readiness while live feeds, hosted inference capacity, external provider keys, broker safeguards and Windows runtime remain unverified.
