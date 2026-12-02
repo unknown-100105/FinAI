@@ -126,3 +126,24 @@ Exact-head CI:
 - Knowledge Substrate: https://github.com/unknown-100105/FinAI/actions/runs/46833685018 — passed.
 
 The warnings are dependency deprecations. CI does not establish Windows runtime, live market-data, brokerage, hosted inference or production readiness.
+
+
+## Dec 2 addendum — Multi-market strategy and instrument registry
+
+Implementation commit: `48056d585d2182cf9d2c0dd92c688b3ffff91a01`.
+
+- Added `GET /api/v1/trading-intelligence/catalog` as a keyless, static capability registry. Eight market families distinguish directly tradable instruments from index benchmarks and enumerate metadata prerequisites.
+- Registered long-term, position, swing, intraday, scalping, trend, momentum, mean-reversion, breakout, pairs/statistical arbitrage, cross-exchange, calendar/basis/funding, market-neutral, hedging, event-driven, IPO/new-listing, multi-leg options and deferred calendar/diagonal options.
+- Registry status values separate implemented rules, limited implementations, research-only candidates, provider-dependent capabilities and deferred features. Strategy/style/market references and risk disclosures are contract-tested.
+- Trading Intelligence UI now supports market and style filters and shows prerequisites, horizons and risk disclosures.
+- EPO remains undefined; it is not treated as a proprietary instrument. Equities, IPO/new listings and options remain separate categories.
+
+### Verification on implementation head
+
+- [Full Python Regression](https://github.com/unknown-100105/FinAI/actions/runs/46843355952): 658 passed, 3 warnings, 9.82 s.
+- [Core Validation](https://github.com/unknown-100105/FinAI/actions/runs/46843355825): backend 437 passed, 2 warnings; RAG 40 passed; frontend production build and Windows launcher parse passed.
+- [Research Schema](https://github.com/unknown-100105/FinAI/actions/runs/46843356024), [Concept Bottleneck](https://github.com/unknown-100105/FinAI/actions/runs/46843355821), and [Knowledge Substrate/Provenance](https://github.com/unknown-100105/FinAI/actions/runs/46843356131): passed.
+
+### Remaining boundaries
+
+The registry is metadata, not an active feed or signal for every listed strategy. Cross-exchange/basis arbitrage and event/IPO analysis need validated providers; scalping remains research-only; futures require contract multiplier, margin, expiry and settlement models; calendar/diagonal options require multi-expiry volatility and exercise semantics. Live brokerage remains disabled. Windows runtime, real-feed and external provider verification remain outstanding. This tranche does not establish profitability or production readiness.
