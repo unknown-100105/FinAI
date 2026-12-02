@@ -490,3 +490,20 @@ def test_hac_wald_unavailable_fails_closed(monkeypatch):
     assert result["model"]["parameter_stability_test"]["status"] == "UNAVAILABLE"
     assert result["recommendation"] == "NO_TRADE"
     assert "PARAMETER_STABILITY_TEST_UNAVAILABLE" in result["no_trade_reasons"]
+
+
+
+def test_hac_wald_unavailable_blocks_paired_backtest(monkeypatch):
+    payload = pairs_backtest_payload()
+    import builtins
+    original_import = builtins.__import__
+    def fail_statsmodels_api(name, *args, **kwargs):
+        if name == "statsmodels.api":
+            raise ImportError("simulated optional import failure")
+        return original_import(name, *args, **kwargs)
+    monkeypatch.setattr(builtins, "__import__", fail_statsmodels_api)
+    result = run_pairs_backtest(payload)
+    assert result["status"] == "NO_TRADES"
+    assert result["metrics"]["trade_count"] == 0
+    assert "PARAMETER_STABILITY_TEST_UNAVAILABLE" in result["no_trade_reasons"]
+    assert result["orders_created"] is False
