@@ -52,7 +52,7 @@ Limitations: no walk-forward/holdout, portfolio-level exposure, borrow/funding, 
 
 ## Multi-asset portfolio backtesting
 
-- Added \`POST /api/v1/trading-intelligence/portfolio-backtest\` for 2–8 cash instruments across equities, ETFs, indexes, commodities, FX and crypto.
+- Added `POST /api/v1/trading-intelligence/portfolio-backtest` for 2–8 cash instruments across equities, ETFs, indexes, commodities, FX and crypto.
 - Every instrument must provide 50–2,000 OHLCV candles on the same UTC-normalized timestamp grid and common timeframe. The API rejects duplicate symbols, misaligned sessions, derivatives without contract-specific models, and more than 8,000 total input candles.
 - The supplied initial capital is split into equal, cent-denominated fixed sleeves; any rounding remainder is assigned to the last sleeve. Each sleeve reuses the existing single-instrument strategy/backtest engine with its own risk and notional caps.
 - Portfolio equity is the sum of synchronized sleeve equity curves. The response includes aggregate return, drawdown, costs, win rate, profit factor, expectancy, exposure, equal-weight buy-and-hold comparison, per-instrument attribution and symbol-tagged trades.
