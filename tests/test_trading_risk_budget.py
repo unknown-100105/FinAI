@@ -65,3 +65,36 @@ def test_drawdown_limit_halts_and_open_risk_reduces_budget():
 def test_invalid_inputs_rejected(payload):
     with pytest.raises(ValueError):
         allocate_portfolio_risk(payload)
+
+
+def test_api_endpoint_returns_fail_closed_allocation():
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
+
+    request = PortfolioRiskBudgetRequest(
+        account_equity=20_000,
+        portfolio_risk_percent=1,
+        kill_switch_active=False,
+        candidates=[{
+            "symbol": "ABC", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 75, "estimated_cost_bps": 10, "confidence": 0.8,
+        }],
+    )
+    response = portfolio_risk_budget(request)
+    assert response["live_execution"] is False
+    assert response["allocations"][0]["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert response["new_risk_allocated"] <= 200
+
+
+def test_api_schema_rejects_extra_fields():
+    from pydantic import ValidationError
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest
+
+    with pytest.raises(ValidationError):
+        PortfolioRiskBudgetRequest(
+            account_equity=20_000, portfolio_risk_percent=1,
+            unexpected_live_broker=True,
+            candidates=[{
+                "symbol": "ABC", "entry_price": 100, "stop_price": 95,
+                "expected_edge_bps": 75,
+            }],
+        )
