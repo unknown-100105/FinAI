@@ -223,6 +223,7 @@ def test_pairs_backtest_uses_frozen_holdout_and_next_open_fills():
     result = run_pairs_backtest(pairs_backtest_payload())
     assert result["status"] == "RESEARCH_BACKTEST"
     assert result["model"]["parameters_refit_during_holdout"] is False
+    assert result["calibration"]["beta_stability"]["status"] == "STABLE"
     assert result["holdout"]["bars"] == 40
     assert result["metrics"]["trade_count"] >= 2
     assert all(trade["entry_fill_method"] == "NEXT_BAR_OPEN" for trade in result["trades"])
