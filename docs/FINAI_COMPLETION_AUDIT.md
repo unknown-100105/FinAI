@@ -373,3 +373,15 @@ Exact-head push CI passed on implementation head 44abaac268dc74e4483f1980d8028ae
 - The core run initially failed frontend dependency installation on an npm 404 for @babel/helper-globals 7.29.17. A Node 20-compatible 7.29.7 npm override was added; the exact implementation head above passed installation and the frontend production build.
 
 These are CI checks, not market validation. Research Schema and Concept Bottleneck are PR-event workflows and were not re-triggered by this contents-API push; their prior PR run on b34392d96841fde76e5e156b9b2a6e9045d795e9 passed, and this tranche does not change those research modules. The pairs strategy remains research_only.
+
+
+## Dec 3 — Pair-universe discovery with dependence-robust FDR gate
+
+- Added `POST /api/v1/trading-intelligence/pairs/discover` for 2–25 synchronized pair candidates in one asset-class/timeframe/source universe.
+- Added dependency-free BH and BY p-value adjustment. BY is the strict candidate gate because it is conservative under arbitrary dependence; BH is displayed as a comparison.
+- A pair that passes its single-test 5% Engle–Granger threshold but fails the BY-adjusted q threshold is downgraded to explicit `NO_TRADE`. Fewer than two valid tests fails closed.
+- Duplicate unordered pairs and mixed universes are rejected before analysis. The endpoint creates no orders and consumes only caller-supplied or synthetic bars.
+- Added unit/API tests for known BH/BY values, monotonicity, invalid p-values, family-size failures, duplicate pairs, mixed universes and the FDR candidate gate.
+- Integrated a pair-universe JSON mode and BY/BH comparison table into the React Pairs Research Lab.
+
+**Limitations:** the universe must be predeclared; FDR cannot remove post-hoc data-mining/selection bias, survivorship bias, non-stationarity or model misspecification. No Johansen system test, point-in-time universe builder, borrow/locate verification, margin/collateral, legging-risk or live feed is implied. Pairs remains research-only.

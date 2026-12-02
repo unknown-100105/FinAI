@@ -310,3 +310,12 @@ The pairs diagnostic now fits two additional OLS coefficients on the first and s
 The response includes both split-window coefficients, drift, thresholds and status. The paired holdout backtest consumes the same gate and opens no simulated trades when it is unstable or unavailable. The React Pairs Research Lab displays the split coefficients and thresholds.
 
 **Method boundary:** this is a lightweight coefficient-stability sensitivity check, not a Chow test, CUSUM, Bai–Perron procedure, Engle–Granger/ADF/Johansen test, cointegration p-value, or proof of a structural break. The 25%/50% cutoffs are transparent engineering guardrails, not statistically calibrated critical values. They require independent out-of-sample calibration before any strategy suitability claim. No dependencies, market feeds or orders are added.
+
+
+## Pair-universe discovery and multiple-testing control
+
+`POST /api/v1/trading-intelligence/pairs/discover` accepts 2–25 pairs from one asset-class/timeframe/source universe. It runs the existing calibration-only Engle–Granger test for each pair, then reports both Benjamini–Hochberg (BH) and Benjamini–Yekutieli (BY) adjusted p-values. **BY is the candidate gate** because it is conservative under arbitrary dependence between pair tests; BH is shown only as a comparison. A candidate is forced to `NO_TRADE` when its BY-adjusted value is not strictly below the requested false-discovery-rate level (default 5%).
+
+The request rejects duplicate unordered pairs, mixed asset classes/timeframes/sources, invalid family sizes and invalid q-levels before analysis. If fewer than two valid p-values remain (for example, statsmodels is unavailable or a test is invalid), the family fails closed: no pair is emitted as a candidate. No partial results are committed or persisted.
+
+**Selection-bias boundary:** the tested pair universe must be specified before inspecting results. FDR adjustment cannot correct a universe assembled after repeatedly searching the same data, survivorship bias, non-stationarity, misspecified regressions, unmodeled common factors, or market/execution risks. This is a research screen only; no live data, orders, borrow verification, margin or profitability claim is provided.

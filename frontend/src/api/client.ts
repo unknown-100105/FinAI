@@ -359,6 +359,27 @@ export type TradingPairsAnalysisResponse = {
   cost_assumptions:{transaction_cost_bps_per_leg_round_trip:number;slippage_bps_per_leg_round_trip:number;estimated_pair_round_trip_cost_bps:number;convergence_proxy_bps_per_gross_pair_notional:number;proxy_is_forward_forecast:false;requires_cost_buffer_multiple:number};
   no_trade_reasons:string[];warnings:string[];disclaimer:string;
 };
+export type TradingPairsDiscoveryPayload = {
+  pairs:TradingPairsAnalysisPayload[];
+  false_discovery_rate?:number;
+};
+export type TradingPairsDiscoveryItem = TradingPairsAnalysisResponse & {
+  multiple_testing:{
+    status:"APPLIED"|"UNAVAILABLE";method:"BENJAMINI_YEKUTIELI";
+    comparison_method:"BENJAMINI_HOCHBERG";family_size:number;false_discovery_rate:number;
+    raw_p_value:number|null;bh_adjusted_p_value:number|null;by_adjusted_p_value:number|null;
+    fdr_significant:boolean;reason?:string;
+  };
+};
+export type TradingPairsDiscoveryResponse = {
+  status:"DISCOVERED"|"NO_TRADE";strategy_id:"pairs_statistical_arbitrage";
+  correction_method:"BENJAMINI_YEKUTIELI";comparison_method:"BENJAMINI_HOCHBERG";
+  false_discovery_rate:number;asset_class:string;timeframe:string;data_source:"USER_PROVIDED"|"SYNTHETIC_DEMO";
+  input_pair_count:number;tested_hypothesis_count:number;raw_five_percent_rejections:number;
+  fdr_significant_count:number;candidate_count:number;
+  results:TradingPairsDiscoveryItem[];live_market_data:false;broker_execution:false;orders_created:false;
+  warnings:string[];disclaimer:string;
+};
 export type TradingPairsBacktestPayload = TradingPairsAnalysisPayload & {
   short_borrow_available:boolean;annual_borrow_rate_bps:number;stop_z:number;
   max_holding_bars:number;initial_equity:number;
@@ -519,6 +540,7 @@ export const api = {
   tradingAlertCancel: (alertId:number) => request<{status:string;alert:TradingAlert}>("/api/v1/trading-intelligence/alerts/"+alertId+"/cancel",{}),
   tradingOptionsAnalyze:(payload:{symbol:string;spot:number;days_to_expiry:number;risk_free_rate_percent:number;dividend_yield_percent:number;display_range_percent:number;curve_points:number;fee_per_unit:number;legs:TradingOptionLegInput[]})=>request<TradingOptionAnalysisResponse>("/api/v1/trading-intelligence/options/analyze",payload),
   tradingPairsAnalyze: (payload:TradingPairsAnalysisPayload) => request<TradingPairsAnalysisResponse>("/api/v1/trading-intelligence/pairs/analyze", payload),
+  tradingPairsDiscover: (payload:TradingPairsDiscoveryPayload) => request<TradingPairsDiscoveryResponse>("/api/v1/trading-intelligence/pairs/discover", payload),
   tradingPairsBacktest: (payload:TradingPairsBacktestPayload) => request<TradingPairsBacktestResponse>("/api/v1/trading-intelligence/pairs/backtest", payload),
   tradingScan: (payload: {source:"user_provided"|"synthetic_demo";account_equity:number;risk_percent:number;max_position_percent:number;transaction_cost_bps:number;slippage_bps:number;max_active_positions:number;max_pairwise_correlation:number;max_sector_exposure_percent:number;max_issuer_exposure_percent:number;current_drawdown_percent:number|null;max_drawdown_percent:number;kill_switch_active:boolean;existing_exposures:TradingScannerExposureInput[]|null;instruments:TradingScannerInstrumentInput[]}) => request<TradingScannerResponse>("/api/v1/trading-intelligence/scan", payload),
   tradingAnalyze: (payload: {symbol:string;asset_class:TradingAssetClass;timeframe:string;source:"user_provided"|"synthetic_demo";account_equity:number;risk_percent:number;max_position_percent:number;transaction_cost_bps:number;slippage_bps:number;bars:TradingCandle[]}) => request<TradingIntelligenceResponse>("/api/v1/trading-intelligence/analyze", payload),

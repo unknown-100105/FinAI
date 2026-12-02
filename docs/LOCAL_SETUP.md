@@ -702,3 +702,8 @@ POST /api/v1/trading-intelligence/pairs/backtest
 The core install includes statsmodels for the calibration-only Engle–Granger residual ADF gate. Run python -m pytest -q tests/test_trading_pairs.py to verify the pair diagnostic and paired backtest contracts. A p-value below 0.05 is required for any candidate; the simulator remains research-only and does not create orders.
 
 The pairs analyzer requires the pinned statsmodels dependency from `requirements.txt`. If it is missing or its numerical test fails, FinAI returns `NO_TRADE` rather than silently reverting to correlation-only screening. No market-data provider or API key is needed for this local statistical test.
+
+
+### Pairs universe discovery (research-only)
+
+The Pairs Research Lab accepts either one pair payload for the Engle–Granger diagnostic/backtest or a JSON object with `pairs: [...]` and optional `false_discovery_rate` for batch discovery. Batch discovery supports 2–25 pairs from one asset-class/timeframe/source universe, reports BH and BY adjusted p-values, and gates candidates on BY at the requested q-level (default 0.05). The pair universe should be fixed before inspecting results; this correction does not remove post-hoc selection bias. No orders or live feeds are created.

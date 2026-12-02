@@ -31,3 +31,7 @@
 .pairs-trade-table{width:100%;border-collapse:collapse;font-size:.82rem}
 .pairs-trade-table th,.pairs-trade-table td{text-align:left;padding:8px;border-bottom:1px solid var(--border,#d8dee8);white-space:nowrap}
 .pairs-trade-table th{color:var(--muted,#687386);font-weight:600}
+
+.pairs-discovery{display:grid;gap:12px;border-top:1px solid var(--border,#d8dee8);padding-top:16px}
+.pairs-discovery .pairs-trade-table-wrap{overflow-x:auto}
+.pairs-discovery .pairs-trade-table td{font-variant-numeric:tabular-nums}

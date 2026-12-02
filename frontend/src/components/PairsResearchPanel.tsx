@@ -1,22 +1,22 @@
 import { useState } from "react";
 import { Activity, AlertTriangle, Play, RefreshCw } from "lucide-react";
-import { api, type TradingPairsAnalysisPayload, type TradingPairsAnalysisResponse, type TradingPairsBacktestPayload, type TradingPairsBacktestResponse } from "../api/client";
+import { api, type TradingPairsAnalysisPayload, type TradingPairsAnalysisResponse, type TradingPairsBacktestPayload, type TradingPairsBacktestResponse, type TradingPairsDiscoveryPayload, type TradingPairsDiscoveryResponse } from "../api/client";
 import "./PairsResearchPanel.css";
 
-function syntheticPair(): TradingPairsAnalysisPayload {
+function syntheticPair(symbolA = "ALPHA", symbolB = "BETA", seedValue = 20261203, meanReverting = true): TradingPairsAnalysisPayload {
   const legA: TradingPairsAnalysisPayload["leg_a"]["bars"] = [];
   const legB: TradingPairsAnalysisPayload["leg_b"]["bars"] = [];
   const start = Date.now() - 119 * 86400000;
   let previousA = 120;
   let previousB = 100;
   let residual = 0;
-  let seed = 20261203;
+  let seed = seedValue;
   for (let index = 0; index < 120; index += 1) {
     const logB = Math.log(100) + 0.001 * index + 0.02 * Math.sin(index / 8);
     seed = (1664525 * seed + 1013904223) % 4294967296;
     const innovation = (seed / 4294967296 - 0.5) * 0.004;
-    residual = 0.6 * residual + innovation;
-    if (index >= 112) residual = 0.003 + (index - 112) * 0.0018;
+    residual = meanReverting ? 0.6 * residual + innovation : residual + innovation * 0.35;
+    if (meanReverting && index >= 112) residual = 0.003 + (index - 112) * 0.0018;
     const closeB = Math.exp(logB);
     const closeA = Math.exp(Math.log(1.2) + 1.15 * logB + residual);
     const timestamp = new Date(start + index * 86400000).toISOString();
@@ -34,8 +34,8 @@ function syntheticPair(): TradingPairsAnalysisPayload {
     previousB = closeB;
   }
   return {
-    leg_a: { symbol: "ALPHA", bars: legA },
-    leg_b: { symbol: "BETA", bars: legB },
+    leg_a: { symbol: symbolA, bars: legA },
+    leg_b: { symbol: symbolB, bars: legB },
     asset_class: "EQUITY",
     timeframe: "1d",
     source: "synthetic_demo",
@@ -53,6 +53,7 @@ const fmt = (value: number | null | undefined, digits = 3) =>
 export default function PairsResearchPanel() {
   const [payloadText, setPayloadText] = useState(() => JSON.stringify(syntheticPair(), null, 2));
   const [result, setResult] = useState<TradingPairsAnalysisResponse | null>(null);
+  const [discovery, setDiscovery] = useState<TradingPairsDiscoveryResponse | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [backtestBusy, setBacktestBusy] = useState(false);
@@ -63,18 +64,32 @@ export default function PairsResearchPanel() {
   function loadDemo() {
     setPayloadText(JSON.stringify(syntheticPair(), null, 2));
     setResult(null);
+    setDiscovery(null);
     setBacktest(null);
     setError("");
   }
 
+  function loadDiscoveryDemo() {
+    const payload: TradingPairsDiscoveryPayload = {
+      pairs: [syntheticPair(), syntheticPair("GAMMA", "DELTA", 20261204, false)],
+      false_discovery_rate: 0.05,
+    };
+    setPayloadText(JSON.stringify(payload, null, 2));
+    setResult(null);
+    setDiscovery(null);
+    setBacktest(null);
+    setError("");
+  }
 
   async function runPairedBacktest() {
     setError("");
     setBacktest(null);
+    setDiscovery(null);
     let payload: TradingPairsAnalysisPayload;
     try {
       const parsed: unknown = JSON.parse(payloadText);
       if (!parsed || typeof parsed !== "object") throw new Error("Pair input must be a JSON object.");
+      if ("pairs" in parsed) throw new Error("Paired backtest accepts one pair object, not a pair-universe payload.");
       payload = parsed as TradingPairsAnalysisPayload;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Invalid pair JSON.");
@@ -101,19 +116,23 @@ export default function PairsResearchPanel() {
   async function runAnalysis() {
     setError("");
     setResult(null);
+    setDiscovery(null);
     setBacktest(null);
-    let payload: TradingPairsAnalysisPayload;
+    let parsed: unknown;
     try {
-      const parsed: unknown = JSON.parse(payloadText);
+      parsed = JSON.parse(payloadText);
       if (!parsed || typeof parsed !== "object") throw new Error("Pair input must be a JSON object.");
-      payload = parsed as TradingPairsAnalysisPayload;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Invalid pair JSON.");
       return;
     }
     setBusy(true);
     try {
-      setResult(await api.tradingPairsAnalyze(payload));
+      if ("pairs" in parsed) {
+        setDiscovery(await api.tradingPairsDiscover(parsed as TradingPairsDiscoveryPayload));
+      } else {
+        setResult(await api.tradingPairsAnalyze(parsed as TradingPairsAnalysisPayload));
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Pairs diagnostic failed.");
     } finally {
@@ -132,14 +151,15 @@ export default function PairsResearchPanel() {
     </div>
     <div className="pairs-warning" role="note">
       <AlertTriangle size={16}/>
-      <span>Engle–Granger is tested on calibration bars only; the holdout is not refit. A single-pair p-value is not proof of a stable or profitable relationship, and no pair-universe multiple-testing correction is applied. Borrow, margin, funding, taxes, liquidity and legging risk are not modeled.</span>
+      <span>Engle–Granger is tested on calibration bars only; the holdout is not refit. Single-pair diagnostics are unadjusted. Paste a predefined pair universe to apply conservative Benjamini–Yekutieli false-discovery-rate correction before screening several pairs. Borrow, margin, funding, taxes, liquidity and legging risk are not modeled.</span>
     </div>
     <label className="field pairs-json">
-      <span>Pair payload JSON · two synchronized instruments · 60–500 candles each</span>
+      <span>Single pair JSON or pair-universe JSON · synchronized instruments · 60–500 candles each</span>
       <textarea rows={14} value={payloadText} spellCheck={false} onChange={event => { setPayloadText(event.target.value); setResult(null); setBacktest(null); }}/>
     </label>
     <div className="pairs-actions">
       <button type="button" onClick={loadDemo}><RefreshCw size={14}/> Load synthetic pair</button>
+      <button type="button" onClick={loadDiscoveryDemo}><RefreshCw size={14}/> Load pair-universe demo</button>
       <button type="button" className="primary-button" onClick={runAnalysis} disabled={busy}>
         <Play size={14}/> {busy ? "Evaluating…" : "Run pairs diagnostic"}
       </button>
@@ -153,6 +173,34 @@ export default function PairsResearchPanel() {
       <span>Borrow availability is a user assumption, not a broker locate. No margin or collateral is modeled.</span>
     </div>
     {error && <p className="error-banner" role="alert">{error}</p>}
+    {discovery && <div className="pairs-discovery">
+      <div className="pairs-result-heading">
+        <div><span className="eyebrow">PREDEFINED PAIR FAMILY · FDR CONTROL</span><h3>Pair-universe discovery</h3></div>
+        <span className="mode-tag">{discovery.status.replace("_", " ")}</span>
+      </div>
+      <div className="pairs-metrics">
+        <div><span>Input pairs</span><strong>{discovery.input_pair_count}</strong></div>
+        <div><span>Valid p-values</span><strong>{discovery.tested_hypothesis_count}</strong></div>
+        <div><span>Raw p &lt; 0.05</span><strong>{discovery.raw_five_percent_rejections}</strong></div>
+        <div><span>BY FDR significant</span><strong>{discovery.fdr_significant_count}</strong></div>
+        <div><span>Eligible candidates</span><strong>{discovery.candidate_count}</strong></div>
+        <div><span>Target FDR q</span><strong>{fmt(discovery.false_discovery_rate * 100, 1)}%</strong></div>
+      </div>
+      <div className="pairs-trade-table-wrap"><table className="pairs-trade-table">
+        <thead><tr><th>Pair</th><th>Raw p</th><th>BH q</th><th>BY q</th><th>BY gate</th><th>Recommendation</th></tr></thead>
+        <tbody>{discovery.results.map(item => <tr key={item.symbols.leg_a + "/" + item.symbols.leg_b}>
+          <td>{item.symbols.leg_a} / {item.symbols.leg_b}</td>
+          <td>{fmt(item.multiple_testing.raw_p_value, 5)}</td>
+          <td>{fmt(item.multiple_testing.bh_adjusted_p_value, 5)}</td>
+          <td>{fmt(item.multiple_testing.by_adjusted_p_value, 5)}</td>
+          <td>{item.multiple_testing.status === "APPLIED" ? (item.multiple_testing.fdr_significant ? "PASS" : "FAIL") : "UNAVAILABLE"}</td>
+          <td>{item.recommendation.replace("_", " ")}</td>
+        </tr>)}</tbody>
+      </table></div>
+      <p className="muted">BY is the conservative decision gate under arbitrary dependence; BH is displayed for comparison only. Predefine the point-in-time universe before inspecting p-values to limit selection bias.</p>
+      {discovery.warnings.length > 0 && <p className="muted">{discovery.warnings.join(" · ")}</p>}
+      <p className="disclaimer-text">{discovery.disclaimer}</p>
+    </div>}
     {result && <>
       <div className="pairs-result-heading">
         <div>
