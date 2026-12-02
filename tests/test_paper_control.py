@@ -1,6 +1,7 @@
 """Tests for the persisted paper-trading order-entry pause control."""
 from fastapi.testclient import TestClient
 import pytest
+import sqlite3
 
 from app import main
 from paper_trading.ledger import LedgerError, PaperTradingLedger, PaperTradingPausedError
@@ -188,3 +189,54 @@ def test_drawdown_guard_rejects_sub_cent_threshold(tmp_path):
     ledger = PaperTradingLedger(tmp_path / "drawdown-subcent.sqlite3", starting_cash=1000)
     with pytest.raises(LedgerError, match="at least 0.01"):
         ledger.configure_drawdown_guard("0.001")
+
+
+
+def test_drawdown_guard_reset_clears_latch_but_keeps_pause_explicit(tmp_path):
+    ledger = PaperTradingLedger(tmp_path / "drawdown-reset.sqlite3", starting_cash=1000)
+    ledger.configure_drawdown_guard(10)
+    ledger.place_order("ABC", "BUY", 5, 100)
+    ledger.mark_to_market({"ABC": 80})
+    assert ledger.control_status()["drawdown_guard"]["status"] == "TRIGGERED"
+
+    ledger.reset()
+    status = ledger.control_status()
+    assert status["enabled"] is False
+    assert status["risk_reducing_sells"] is False
+    assert status["drawdown_guard"]["status"] == "ARMED"
+    assert "Reset after drawdown guard" in status["reason"]
+    assert ledger.set_trading_enabled(True)["enabled"] is True
+
+
+def test_legacy_paper_control_schema_migrates_without_losing_pause(tmp_path):
+    path = tmp_path / "legacy-control.sqlite3"
+    with sqlite3.connect(path) as con:
+        con.executescript("""
+            CREATE TABLE paper_account (
+                account_id INTEGER PRIMARY KEY CHECK (account_id=1),
+                cash_balance TEXT NOT NULL
+            );
+            INSERT INTO paper_account(account_id,cash_balance) VALUES (1,'1000.00');
+            CREATE TABLE paper_trading_control (
+                control_id INTEGER PRIMARY KEY CHECK (control_id=1),
+                enabled INTEGER NOT NULL CHECK (enabled IN (0,1)),
+                reason TEXT,
+                updated_at TEXT NOT NULL
+            );
+            INSERT INTO paper_trading_control(control_id,enabled,reason,updated_at)
+            VALUES (1,0,'Legacy manual pause','2026-01-01T00:00:00+00:00');
+        """)
+    ledger = PaperTradingLedger(path, starting_cash=1000)
+    status = ledger.control_status()
+    assert status["enabled"] is False
+    assert status["reason"] == "Legacy manual pause"
+    assert status["risk_reducing_sells"] is False
+    assert status["drawdown_guard"]["status"] == "DISABLED"
+
+
+def test_user_marks_are_reported_as_simulated_not_live_prices(tmp_path):
+    ledger = PaperTradingLedger(tmp_path / "mark-source.sqlite3", starting_cash=1000)
+    ledger.place_order("ABC", "BUY", 1, 100)
+    marked = ledger.mark_to_market({"ABC": 95})
+    assert marked["portfolio"]["price_source"] == "user_supplied_marks"
+    assert "never live quotes" in marked["portfolio"]["disclaimer"]
