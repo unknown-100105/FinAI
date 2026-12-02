@@ -1,6 +1,6 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
 
-export type PaperPosition = {symbol:string;quantity:string;average_cost:string;last_simulated_price:string;market_value:string;cost_basis:string;unrealized_pl:string};
+export type PaperPosition = {symbol:string;quantity:string;average_cost:string;last_simulated_price:string;market_value:string;cost_basis:string;unrealized_pl:string;sector?:string|null;issuer?:string|null};
 export type PaperOrder = {order_id:number;created_at:string;symbol:string;side:"BUY"|"SELL";quantity:string;price:string;gross_value:string;fees:string;realized_pl:string;client_order_id?:string|null};
 export type PaperPortfolio = {mode:string;cash_balance:string;total_market_value:string;equity:string;total_cost_basis:string;total_unrealized_pl:string;positions:PaperPosition[];price_source:string;disclaimer:string};
 export type PaperDrawdownGuard = {
@@ -9,9 +9,21 @@ export type PaperDrawdownGuard = {
   triggered_at:string|null;last_marked_at:string|null;last_mark_source:string;
   open_positions:number;allow_risk_reducing_sells:boolean;valuation_note:string;
 };
+export type PaperConcentrationLimits = {
+  max_sector_exposure_percent:string;max_issuer_exposure_percent:string;
+  sector_limit_enabled:boolean;issuer_limit_enabled:boolean;open_positions:number;
+  classified_sector_positions:number;classified_issuer_positions:number;
+  unclassified_sector_positions:number;unclassified_issuer_positions:number;
+  classification_required_for_new_buys:boolean;
+  current_sector_exposure_percent:Record<string,string>;
+  current_issuer_exposure_percent:Record<string,string>;
+  max_observed_sector_exposure_percent:string;max_observed_issuer_exposure_percent:string;
+  existing_breaches:Array<{dimension:"SECTOR"|"ISSUER";label:string;exposure_percent:string;limit_percent:string}>;
+  currency:"INR";classification_source:"USER_SUPPLIED";valuation_note:string
+};
 export type PaperTradingControl = {
   mode:"PAPER_TRADING";enabled:boolean;status:"ACTIVE"|"PAUSED";reason:string|null;updated_at:string|null;
-  risk_reducing_sells:boolean;drawdown_guard:PaperDrawdownGuard;
+  risk_reducing_sells:boolean;drawdown_guard:PaperDrawdownGuard;concentration_limits:PaperConcentrationLimits;
   max_order_notional:string|null;max_order_notional_currency:"INR";limit_enabled:boolean;
   max_position_notional:string|null;max_position_notional_currency:"INR";position_limit_enabled:boolean
 };
@@ -359,6 +371,8 @@ export const api = {
   paperControl: () => request<PaperTradingControl>("/api/v1/paper-trading/control"),
   paperSetControl: (payload: {enabled:boolean;confirm?:boolean;reason?:string}) => request<PaperTradingControl>("/api/v1/paper-trading/control", payload),
   paperConfigureDrawdownGuard: (max_drawdown_percent:number) => request<PaperTradingControl>("/api/v1/paper-trading/risk/drawdown-guard", {max_drawdown_percent}),
+  paperConfigureConcentrationLimits: (max_sector_exposure_percent:number,max_issuer_exposure_percent:number) => request<PaperTradingControl>("/api/v1/paper-trading/risk/concentration-limits", {max_sector_exposure_percent,max_issuer_exposure_percent}),
+  paperSetInstrumentMetadata: (payload:{symbol:string;sector?:string;issuer?:string}) => request<{status:string;symbol:string;sector:string|null;issuer:string|null;risk_controls:PaperConcentrationLimits;disclaimer:string}>("/api/v1/paper-trading/instruments/metadata", payload),
   paperMarkToMarket: (prices:Record<string,number>) => request<{status:string;portfolio:PaperPortfolio;risk_controls:PaperDrawdownGuard;disclaimer:string}>("/api/v1/paper-trading/mark-to-market", {prices}),
   paperAcknowledgeDrawdownGuard: (confirm:boolean) => request<PaperTradingControl>("/api/v1/paper-trading/risk/acknowledge", {confirm}),
   paperOrders: () => request<{orders: PaperOrder[]}>("/api/v1/paper-trading/orders"),
