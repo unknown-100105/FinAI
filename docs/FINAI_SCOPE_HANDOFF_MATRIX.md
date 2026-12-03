@@ -236,3 +236,15 @@ Implementation commit: `9a88d94d5496b8eebc514a4c03453b4c316fcad8`. The Git-data 
 - This is a scope reconciliation, not a claim that the paper-faithful STAIR method is implemented or verified. Paper/source-specific algorithm reconstruction, benchmark/ablation against FTS5/FAISS/hybrid and generic hierarchy, and an explicit Replace/Add/Hybridize/Defer/Reject decision remain outstanding until evidenced.
 - **STAI** is a separate literal token and remains unresolved; do not merge it with STAIR or invent an expansion. **EPO** also remains unresolved; equity/IPO/options are only possible interpretations, not an established acronym.
 - Issue #26 remains the canonical research scope record. Preserve all three tokens in the final feature-by-feature completion checklist.
+
+
+## Dec 3, 2026 — exact-head CI reconciliation (802f4b7)
+
+The current branch head is `802f4b7fea9640c395fea46b7976ea9e41487ab3` (commit: `docs: reconcile stair and STAIR research scope`). GitHub Actions was queried by this exact SHA for both push and pull_request events. All returned workflows completed successfully:
+
+- Push: Core Validation #1171, Full Python Regression #1011, Knowledge Substrate #842.
+- Pull request: Core Validation #1172, Full Python Regression #1012, Research Schema Checks #729, Concept Bottleneck Research #420, Knowledge Substrate #843.
+
+This confirms CI workflow success on the exact current head, including the preceding risk-budget/schema changes. It does **not** mean the outstanding runtime and market-data integrations below are verified. The current risk allocator still accepts a caller-supplied `VALID` status when `observed_at` is omitted; when present, the timestamp is age-checked but source authenticity, exchange sequence, clock synchronization and provenance are not authenticated. The paper ledger still does not persist per-position stops/multipliers or derive open risk atomically at BUY commit. Correlation-aware exposure and exchange lot/tick/contract-master validation remain outstanding.
+
+PR #27 remains draft/open/unmerged. `main` remains untouched. No live orders, paid infrastructure or external credentials were used.
