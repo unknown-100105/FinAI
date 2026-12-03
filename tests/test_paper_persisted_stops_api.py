@@ -44,3 +44,39 @@ def test_persisted_stop_api_rejects_invalid_or_missing_positions(tmp_path, monke
     })
     assert client.put("/api/v1/paper-trading/positions/ABC/stop", json={"stop_price": 100.10}).status_code == 422
     assert client.put("/api/v1/paper-trading/positions/ABC/stop", json={"stop_price": 0}).status_code == 422
+
+
+def test_contract_multiplier_api_updates_persisted_stop_risk(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "multiplier-api.sqlite3")
+    client = _client(monkeypatch, ledger)
+    order = client.post("/api/v1/paper-trading/orders", json={
+        "symbol": "BANKNIFTY-FUT", "side": "BUY", "quantity": 2, "price": 100,
+    })
+    assert order.status_code == 200
+    stop = client.put("/api/v1/paper-trading/positions/BANKNIFTY-FUT/stop", json={"stop_price": 90})
+    assert stop.status_code == 200
+    updated = client.put(
+        "/api/v1/paper-trading/positions/BANKNIFTY-FUT/multiplier",
+        json={"multiplier": 25},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["contract"]["multiplier"] == "25"
+    assert updated.json()["risk"]["total_stop_risk"] == "505.00"
+
+
+def test_contract_multiplier_api_rejects_unknown_position_and_extra_fields(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "multiplier-api-invalid.sqlite3")
+    client = _client(monkeypatch, ledger)
+    missing = client.put(
+        "/api/v1/paper-trading/positions/MISSING/multiplier",
+        json={"multiplier": 10},
+    )
+    assert missing.status_code == 422
+    client.post("/api/v1/paper-trading/orders", json={
+        "symbol": "ABC", "side": "BUY", "quantity": 1, "price": 100,
+    })
+    invalid = client.put(
+        "/api/v1/paper-trading/positions/ABC/multiplier",
+        json={"multiplier": 0, "unexpected": True},
+    )
+    assert invalid.status_code == 422
