@@ -112,3 +112,5 @@ def test_contract_multiplier_is_cleared_when_position_closes(tmp_path):
     summary = ledger.open_position_stop_risk()
     assert summary["complete"] is False
     assert summary["unprotected_symbols"] == ["ABC"]
+    ledger.set_position_stop("ABC", 110)
+    assert ledger.open_position_stop_risk()["total_stop_risk"] == "10.10"
