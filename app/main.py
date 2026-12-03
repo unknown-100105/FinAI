@@ -195,7 +195,9 @@ class PaperRiskBudgetCandidate(BaseModel):
 class PaperRiskBudgetPreviewRequest(BaseModel):
     model_config = {"extra": "forbid"}
     portfolio_risk_percent: FiniteFloat = Field(gt=0, le=10)
-    open_risk_amount: FiniteFloat = Field(default=0, ge=0, le=1e12)
+    # Required: the ledger has no persisted stop prices, so silently defaulting
+    # open risk to zero would overstate remaining risk capacity.
+    open_risk_amount: FiniteFloat = Field(ge=0, le=1e12)
     max_position_percent: FiniteFloat = Field(default=20, gt=0, le=100)
     candidates: list[PaperRiskBudgetCandidate] = Field(min_length=1, max_length=100)
 
