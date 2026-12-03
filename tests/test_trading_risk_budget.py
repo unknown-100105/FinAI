@@ -68,6 +68,7 @@ def test_invalid_inputs_rejected(payload):
 
 
 def test_api_endpoint_returns_fail_closed_allocation():
+    from datetime import datetime, timezone
     from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
 
     request = PortfolioRiskBudgetRequest(
@@ -77,7 +78,7 @@ def test_api_endpoint_returns_fail_closed_allocation():
         candidates=[{
             "symbol": "ABC", "entry_price": 100, "stop_price": 95,
             "expected_edge_bps": 75, "estimated_cost_bps": 10, "confidence": 0.8,
-            "observed_at": "2026-12-03T10:00:00+00:00",
+            "observed_at": datetime.now(timezone.utc).isoformat(),
         }],
     )
     response = portfolio_risk_budget(request)
