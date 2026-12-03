@@ -113,3 +113,18 @@ def test_duplicate_symbols_are_rejected_case_insensitively():
     }
     with pytest.raises(ValueError, match="Duplicate candidate symbol"):
         allocate_portfolio_risk(payload)
+
+
+def test_zero_drawdown_threshold_disables_optional_guard():
+    result = allocate_portfolio_risk({
+        "account_equity": 50_000,
+        "portfolio_risk_percent": 1,
+        "current_drawdown_percent": 0,
+        "max_drawdown_percent": 0,
+        "candidates": [{
+            "symbol": "ABC", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 100, "estimated_cost_bps": 5,
+        }],
+    })
+    assert result["status"] == "ALLOCATED"
+    assert result["allocations"][0]["decision"] == "PAPER_SIZING_CANDIDATE"
