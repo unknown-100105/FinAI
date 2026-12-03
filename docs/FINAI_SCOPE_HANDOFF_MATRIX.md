@@ -130,3 +130,14 @@ The options engine is therefore **implemented and API-integrated for European mo
 - The exact prior head `1003a1e256d45215fc7415aea656cc3f7870fa43` exposed shared TestClient loopback rate-limit coupling in the large API suites: unrelated POSTs share one synthetic peer IP and can consume the process-local default 120/minute bucket. Core and full-suite CI jobs now set `FINAI_RATE_LIMIT_PER_MINUTE=0` for those broad tests; `tests/test_rate_limit.py` independently exercises enforcement using an isolated middleware configured with a small limit.
 - Prior-head failures: Core 3 failed / 547 passed; Full Regression 3 failed / 768 passed. RAG, frontend build, Windows launcher parsing, Research Schema, Concept Bottleneck and Knowledge Substrate passed. Exact-head reruns on `c580e033c25a79c9084b0c03d672595b50039e13` were queued/in progress at documentation time; do not mark the new fixes CI-verified until these reruns complete.
 - No production rate-limit behavior was disabled in the app itself; only CI test-job environment was changed. No live trades, paid services or main-branch writes.
+
+
+
+## Dec 3, 2026 — side-aware and multiplier-aware risk sizing
+
+- The shared risk-budget allocator now accepts LONG/SHORT direction. LONG candidates must place stops below entry; SHORT candidates must place stops above entry. Wrong-side stops fail closed instead of being treated as a positive absolute distance.
+- Added an explicit caller-supplied contract multiplier (default 1 for backward compatibility). Both stop-risk per unit and notional now include the multiplier, preventing a futures/options-like contract from being sized as if one quoted price unit equalled one currency unit.
+- The strict API request schema exposes side and multiplier; unknown fields remain rejected.
+- Added regressions for short sizing, wrong-side stops, multiplier scaling and invalid multipliers.
+- Limitation: multiplier is not looked up or verified against exchange contract specifications. Quantity lot steps, tick sizes, option premium/Greeks, margin, FX conversion, fees/taxes, borrow and gap risk remain external inputs or outstanding work. This still does not atomically enforce risk at paper-order commit.
+- Status: implementation and regression cases committed; exact-head CI must pass before marking tested/verified.
