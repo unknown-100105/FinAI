@@ -98,7 +98,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
                             max_notional / (item["entry"] * item["multiplier"]))
             step = item["quantity_step"]
             # Round down to a valid venue/instrument quantity increment; never round risk upward.
-            units = floor((raw_units + step * 1e-12) / step) * step
+            units = floor(raw_units / step) * step
             risk_amount = units * item["risk_per_unit"]
             notional = units * item["entry"] * item["multiplier"]
             if units <= 0:
