@@ -219,3 +219,12 @@ Implementation commit: `9a88d94d5496b8eebc514a4c03453b4c316fcad8`. The Git-data 
 - Changed `open_risk_amount` to a required finite, non-negative API field. Explicit zero remains valid when the caller has established that there is no existing stop-risk; omission now fails Pydantic validation.
 - Updated the endpoint success fixture to pass explicit zero and added a regression asserting omission is rejected. This does not solve the ledger integration gap: the preview still cannot derive existing stop-risk from persisted position stops, because per-position stops are not yet stored. Callers must not invent zero when positions have untracked risk.
 - Commits: `95d31d7fd1bdf5c4d7163869c6357dae11f37142` (API), `73b72d674f61be4d508b4e5dcea59dc3b2debe56` (test). Exact-head CI must pass before marking verified.
+
+
+## Dec 3, 2026 — explicit open-risk API contract exact-head verification
+
+- Exact branch head before this verification note: `f5ff3c3901b6b8babbd0b12c84a1ce1522029b06`.
+- Corrected a previously undocumented schema mismatch: `PortfolioRiskBudgetRequest.open_risk_amount` is required (finite, non-negative); omitted input now fails validation, while explicit zero remains accepted. Added a regression for omission. This prevents a caller from silently receiving the full risk budget by omitting already-open stop-risk.
+- Exact-head GitHub Actions for `f5ff3c3901b6b8babbd0b12c84a1ce1522029b06` completed successfully: push Core Validation #1167, Full Python Regression #1007, Knowledge Substrate #838; pull_request Core Validation #1168, Full Python Regression #1008, Knowledge Substrate #839, Research Schema #727, Concept Bottleneck #418. All listed runs concluded success.
+- This verifies CI execution for the schema and regression changes, not runtime integration with persisted positions. The paper ledger still does not persist stop prices / multipliers and the caller supplies `open_risk_amount`; atomic risk enforcement at paper BUY commit, concurrency protection, trusted feed provenance, exchange instrument-master validation, correlation-aware exposure and Windows runtime testing remain outstanding.
+- PR #27 remains draft/open/unmerged; `main` untouched. No live execution, provider credentials or paid infrastructure.
