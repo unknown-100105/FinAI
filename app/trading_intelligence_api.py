@@ -18,6 +18,7 @@ from trading_intelligence.pairs_discovery import discover_pairs
 from trading_intelligence.pairs_backtest import run_pairs_backtest
 from trading_intelligence.alerts import TradingAlertStore, TradingAlertError, TradingAlertNotFoundError, TradingAlertConflictError
 from trading_intelligence.risk_budget import allocate_portfolio_risk
+from paper_trading.stop_risk import StopRiskError, summarize_open_stop_risk
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
 class Candle(BaseModel):
  model_config={"extra":"forbid"}
@@ -203,11 +204,20 @@ class RiskBudgetCandidate(BaseModel):
  observed_at:str=Field(min_length=20,max_length=64)
  max_data_age_seconds:FiniteFloat=Field(default=300,gt=0,le=86400)
 
+class PaperOpenPosition(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ quantity:FiniteFloat=Field(ge=0,le=1e12)
+ average_cost:FiniteFloat=Field(gt=0,le=1e12)
+ stop_price:FiniteFloat|None=Field(default=None,gt=0,le=1e12)
+ multiplier:FiniteFloat|None=Field(default=None,gt=0,le=1_000_000)
+
 class PortfolioRiskBudgetRequest(BaseModel):
  model_config={"extra":"forbid"}
  account_equity:FiniteFloat=Field(gt=0,le=1e12)
  portfolio_risk_percent:FiniteFloat=Field(gt=0,le=10)
- open_risk_amount:FiniteFloat=Field(ge=0,le=1e12)
+ open_risk_amount:FiniteFloat=Field(default=0,ge=0,le=1e12)
+ open_positions:list[PaperOpenPosition]|None=Field(default=None,max_length=100)
  max_position_percent:FiniteFloat=Field(default=20,gt=0,le=100)
  current_drawdown_percent:FiniteFloat=Field(default=0,ge=0,le=100)
  max_drawdown_percent:FiniteFloat=Field(default=20,ge=0,le=100)
@@ -216,9 +226,31 @@ class PortfolioRiskBudgetRequest(BaseModel):
 
 @router.post("/portfolio/risk-budget")
 def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
- """Size research/paper candidates against one shared stop-risk budget."""
- try:return allocate_portfolio_risk(payload.model_dump())
- except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+ """Size candidates using caller risk or fail-closed open-position stop aggregation."""
+ try:
+  values=payload.model_dump()
+  positions=values.pop("open_positions")
+  if positions is not None:
+   stop_risk=summarize_open_stop_risk(positions)
+   values["open_stop_risk"]=stop_risk
+   if not stop_risk["complete"]:
+    blocked=allocate_portfolio_risk({**values,"open_risk_amount":0,"kill_switch_active":True})
+    blocked["status"]="HALTED"
+    blocked["existing_open_risk"]=None
+    blocked["remaining_risk_budget"]=None
+    blocked["new_risk_allocated"]=0.0
+    blocked["halt_reason"]="OPEN_POSITION_STOP_RISK_UNKNOWN"
+    for item in blocked["allocations"]:
+     item["decision"]="NO_TRADE"
+     item["reason"]="OPEN_POSITION_STOP_RISK_UNKNOWN"
+     item["units"]=0.0
+     item["notional"]=0.0
+     item["risk_amount"]=0.0
+    return blocked
+   values["open_risk_amount"]=float(stop_risk["total_stop_risk"])
+  return allocate_portfolio_risk(values)
+ except (ValueError,StopRiskError) as exc:
+  raise HTTPException(status_code=422,detail=str(exc)) from None
 
 @router.get("/options/strategies")
 def option_strategies():
