@@ -227,3 +227,37 @@ def test_quantity_step_larger_than_affordable_size_returns_no_trade():
     assert allocation["decision"] == "NO_TRADE"
     assert allocation["reason"] == "NO_AFFORDABLE_POSITION"
     assert allocation["units"] == 0
+
+
+
+@pytest.mark.parametrize("data_status", ["STALE", "MISSING", "UNAVAILABLE"])
+def test_stale_or_missing_market_data_fails_closed(data_status):
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000,
+        "portfolio_risk_percent": 1,
+        "candidates": [{
+            "symbol": "DATA1", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 500, "confidence": 1,
+            "data_status": data_status,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["decision"] == "NO_TRADE"
+    assert allocation["reason"] == "MARKET_DATA_STALE_OR_MISSING"
+    assert allocation["units"] == 0
+    assert result["new_risk_allocated"] == 0
+
+
+def test_valid_market_data_status_is_echoed_for_auditable_sizing():
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000,
+        "portfolio_risk_percent": 1,
+        "candidates": [{
+            "symbol": "DATA2", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 100, "confidence": 0.8,
+            "data_status": "VALID",
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert allocation["data_status"] == "VALID"
