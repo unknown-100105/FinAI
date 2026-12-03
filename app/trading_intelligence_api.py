@@ -191,8 +191,10 @@ class SharedCashPortfolioBacktestRequest(PortfolioBacktestRequest):
 class RiskBudgetCandidate(BaseModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
+ side:Literal["LONG","SHORT"]="LONG"
  entry_price:FiniteFloat=Field(gt=0,le=1e12)
  stop_price:FiniteFloat=Field(gt=0,le=1e12)
+ multiplier:FiniteFloat=Field(default=1,gt=0,le=1_000_000)
  expected_edge_bps:FiniteFloat=Field(ge=-10000,le=100000)
  estimated_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
  confidence:FiniteFloat=Field(default=0,ge=0,le=1)
