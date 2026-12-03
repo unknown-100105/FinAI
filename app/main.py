@@ -713,11 +713,24 @@ class PaperPositionStopRequest(BaseModel):
     model_config = {"extra": "forbid"}
     stop_price: FiniteFloat = Field(gt=0, le=1e12)
 
+class PaperPositionMultiplierRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    multiplier: FiniteFloat = Field(gt=0, le=1_000_000)
+
 
 @app.get("/api/v1/paper-trading/risk/stop-summary")
 def paper_position_stop_summary() -> dict[str, Any]:
     """Summarize protective-stop risk from persisted paper-ledger positions."""
     return get_paper_ledger().open_position_stop_risk()
+
+@app.put("/api/v1/paper-trading/positions/{symbol}/multiplier")
+def paper_position_multiplier_set(symbol: str, payload: PaperPositionMultiplierRequest) -> dict[str, Any]:
+    """Persist a user-supplied contract multiplier used by stop-risk reporting."""
+    try:
+        result = get_paper_ledger().set_position_multiplier(symbol, payload.multiplier)
+    except LedgerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return {"status": "UPDATED", "contract": result, "risk": get_paper_ledger().open_position_stop_risk()}
 
 
 @app.put("/api/v1/paper-trading/positions/{symbol}/stop")
