@@ -128,3 +128,57 @@ def test_zero_drawdown_threshold_disables_optional_guard():
     })
     assert result["status"] == "ALLOCATED"
     assert result["allocations"][0]["decision"] == "PAPER_SIZING_CANDIDATE"
+
+
+def test_short_position_requires_stop_above_entry_and_sizes_loss_distance():
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000, "portfolio_risk_percent": 1,
+        "max_position_percent": 100,
+        "candidates": [{
+            "symbol": "SHORT1", "side": "SHORT", "entry_price": 100,
+            "stop_price": 110, "expected_edge_bps": 100,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["side"] == "SHORT"
+    assert allocation["risk_per_unit"] == 10
+    assert allocation["risk_amount"] <= 100
+
+
+@pytest.mark.parametrize("side,stop", [("LONG", 101), ("SHORT", 99)])
+def test_stop_on_wrong_side_of_entry_is_rejected(side, stop):
+    with pytest.raises(ValueError, match="Stop must be below entry"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "candidates": [{
+                "symbol": "BADSTOP", "side": side, "entry_price": 100,
+                "stop_price": stop, "expected_edge_bps": 100,
+            }],
+        })
+
+
+def test_contract_multiplier_scales_stop_risk_and_notional():
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000, "portfolio_risk_percent": 1,
+        "max_position_percent": 100,
+        "candidates": [{
+            "symbol": "FUT1", "entry_price": 100, "stop_price": 95,
+            "multiplier": 10, "expected_edge_bps": 100,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["risk_per_unit"] == 50
+    assert allocation["notional"] == allocation["units"] * 100 * 10
+    assert allocation["risk_amount"] <= 1000
+
+
+@pytest.mark.parametrize("multiplier", [0, -1, float("inf")])
+def test_invalid_contract_multiplier_is_rejected(multiplier):
+    with pytest.raises(ValueError):
+        allocate_portfolio_risk({
+            "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "candidates": [{
+                "symbol": "FUT1", "entry_price": 100, "stop_price": 95,
+                "multiplier": multiplier, "expected_edge_bps": 100,
+            }],
+        })
