@@ -70,11 +70,16 @@ def summarize_open_stop_risk(positions: Iterable[Mapping[str, Any]]) -> dict[str
         if multiplier <= 0 or multiplier > Decimal("1000000"):
             raise StopRiskError(f"{symbol}.multiplier must be in (0, 1000000]")
 
-        risk = (average_cost - stop) * quantity * multiplier
+        # Round each position to the ledger's INR cent precision before
+        # aggregation. This keeps the visible per-position breakdown additive:
+        # sum(protected_positions[*].risk_amount) == total_stop_risk.
+        risk = ((average_cost - stop) * quantity * multiplier).quantize(
+            CENT, rounding=ROUND_HALF_UP
+        )
         total += risk
         protected.append({
             "symbol": symbol,
-            "risk_amount": str(risk.quantize(CENT, rounding=ROUND_HALF_UP)),
+            "risk_amount": str(risk),
         })
 
     complete = not unprotected
