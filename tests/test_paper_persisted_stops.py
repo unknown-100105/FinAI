@@ -23,8 +23,9 @@ def test_persisted_stop_is_read_from_same_ledger_snapshot_and_survives_restart(t
     restarted = _ledger(tmp_path)
     after = restarted.open_position_stop_risk()
     assert after["complete"] is True
+    # Average cost includes the 0.1% entry fee: (100.00 + 0.10 - 95.00) * 10.
     assert after["total_stop_risk"] == "51.00"
-    assert after["protected_positions"] == [{"symbol": "ABC", "risk_amount": "50.00"}]
+    assert after["protected_positions"] == [{"symbol": "ABC", "risk_amount": "51.00"}]
 
 
 def test_stop_must_be_below_long_position_average_cost(tmp_path):
