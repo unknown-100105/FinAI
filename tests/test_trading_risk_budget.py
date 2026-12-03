@@ -352,3 +352,25 @@ def test_api_risk_budget_requires_explicit_existing_open_risk():
                 "observed_at": datetime.now(timezone.utc).isoformat(),
             }],
         )
+
+def test_fractional_lot_step_respects_multiplier_risk_and_notional_caps():
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000,
+        "portfolio_risk_percent": 1,
+        "max_position_percent": 5,
+        "candidates": [{
+            "symbol": "MICROFUT",
+            "entry_price": 100,
+            "stop_price": 95,
+            "multiplier": 10,
+            "quantity_step": 0.3,
+            "expected_edge_bps": 100,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["units"] == pytest.approx(0.3)
+    assert allocation["notional"] == pytest.approx(300)
+    assert allocation["risk_amount"] == pytest.approx(15)
+    assert allocation["risk_amount"] <= result["portfolio_risk_budget"]
+    assert allocation["notional"] <= 10_000 * 0.05
+    assert allocation["units"] / 0.3 == pytest.approx(round(allocation["units"] / 0.3))
