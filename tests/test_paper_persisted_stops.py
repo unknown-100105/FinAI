@@ -51,3 +51,23 @@ def test_clearing_stop_returns_position_to_unknown_risk_state(tmp_path):
     summary = ledger.open_position_stop_risk()
     assert summary["complete"] is False
     assert summary["total_stop_risk"] is None
+
+
+def test_full_close_clears_stop_before_a_later_reentry(tmp_path):
+    ledger = _ledger(tmp_path)
+    ledger.place_order("ABC", "BUY", 2, 100)
+    ledger.set_position_stop("ABC", 90)
+
+    ledger.place_order("ABC", "SELL", 2, 105)
+    closed = ledger.open_position_stop_risk()
+    assert closed["complete"] is True
+    assert closed["total_stop_risk"] == "0.00"
+    assert closed["open_position_count"] == 0
+
+    # A later position in the same symbol is a new risk lifecycle and must
+    # not inherit a stale stop anchored to the previous average cost.
+    ledger.place_order("ABC", "BUY", 1, 120)
+    reopened = ledger.open_position_stop_risk()
+    assert reopened["complete"] is False
+    assert reopened["total_stop_risk"] is None
+    assert reopened["unprotected_symbols"] == ["ABC"]
