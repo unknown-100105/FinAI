@@ -5,6 +5,7 @@ This is not a broker margin or execution engine.
 """
 from __future__ import annotations
 from math import floor, isfinite
+from datetime import datetime, timezone
 from typing import Any, Mapping, Sequence
 
 def _number(value: Any, name: str) -> float:
@@ -60,6 +61,24 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         costs = _number(item.get("estimated_cost_bps", 0), "estimated_cost_bps")
         confidence = _number(item.get("confidence", 0), "confidence")
         data_status = str(item.get("data_status", "VALID")).strip().upper()
+        observed_at = item.get("observed_at")
+        max_data_age_seconds = _number(item.get("max_data_age_seconds", 300), "max_data_age_seconds")
+        if max_data_age_seconds <= 0 or max_data_age_seconds > 86400:
+            raise ValueError("max_data_age_seconds must be in (0, 86400]")
+        if observed_at is not None:
+            if not isinstance(observed_at, str) or not observed_at.strip():
+                raise ValueError("observed_at must be a timezone-aware ISO-8601 timestamp")
+            try:
+                observed = datetime.fromisoformat(observed_at.strip().replace("Z", "+00:00"))
+            except ValueError:
+                raise ValueError("observed_at must be a timezone-aware ISO-8601 timestamp") from None
+            if observed.tzinfo is None or observed.utcoffset() is None:
+                raise ValueError("observed_at must include a timezone offset")
+            age_seconds = (datetime.now(timezone.utc) - observed.astimezone(timezone.utc)).total_seconds()
+            if age_seconds < -30:
+                data_status = "FUTURE_TIMESTAMP"
+            elif age_seconds > max_data_age_seconds:
+                data_status = "STALE"
         if not symbol or len(symbol) > 24 or entry <= 0 or stop <= 0 or entry == stop:
             raise ValueError("Candidate requires a valid symbol and distinct positive entry/stop prices")
         if side not in {"LONG", "SHORT"}:
@@ -80,6 +99,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "multiplier": multiplier, "quantity_step": quantity_step,
             "risk_per_unit": abs(entry - stop) * multiplier,
             "edge": edge - costs, "confidence": confidence, "data_status": data_status,
+            "observed_at": observed_at, "max_data_age_seconds": max_data_age_seconds,
         })
 
     normalized.sort(key=lambda x: (-x["edge"], -x["confidence"], x["symbol"]))
@@ -90,7 +110,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         if halted:
             reason = "KILL_SWITCH_OR_DRAWDOWN_LIMIT"
         elif item["data_status"] != "VALID":
-            reason = "MARKET_DATA_STALE_OR_MISSING"
+            reason = "MARKET_DATA_FRESHNESS_UNVERIFIED" if item["data_status"] == "FUTURE_TIMESTAMP" else "MARKET_DATA_STALE_OR_MISSING"
         elif item["edge"] <= 0:
             reason = "COSTS_OVERWHELM_EXPECTED_EDGE"
         elif remaining <= 0:
@@ -119,6 +139,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "risk_amount": round(risk_amount, 2),
             "net_expected_edge_bps": round(item["edge"], 4),
             "confidence": item["confidence"], "data_status": item["data_status"],
+            "observed_at": item["observed_at"], "max_data_age_seconds": item["max_data_age_seconds"],
         })
     allocated = budget - open_risk - remaining
     return {
@@ -132,7 +153,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "LONG stops are below entry and SHORT stops above entry; omitted side defaults to LONG for compatibility.",
             "Multiplier and quantity_step are caller-supplied; neither is checked against exchange specifications.",
             "Candidates rank by net expected edge after costs, then confidence and symbol.",
-            "Candidates with data_status other than VALID abstain; default VALID is a caller assertion, not independently verified freshness/provenance.",
+            "Candidates with data_status other than VALID abstain. When observed_at is supplied, timezone-aware timestamp age is checked against max_data_age_seconds (default 300); timestamps over 30 seconds in the future abstain. Without observed_at, VALID remains a caller assertion, not independently verified freshness/provenance.",
             "Correlation, issuer/sector concentration, borrow, margin, taxes and venue rules are not inferred.",
             "Zero max_drawdown_percent disables the optional threshold; positive thresholds halt at or above the limit.",
             "This is a research/paper sizing aid, not a trade recommendation or broker order.",

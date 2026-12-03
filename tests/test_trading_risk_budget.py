@@ -261,3 +261,60 @@ def test_valid_market_data_status_is_echoed_for_auditable_sizing():
     allocation = result["allocations"][0]
     assert allocation["decision"] == "PAPER_SIZING_CANDIDATE"
     assert allocation["data_status"] == "VALID"
+
+
+def test_timestamp_freshness_overrides_caller_valid_status():
+    from datetime import datetime, timedelta, timezone
+    stale_time = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000, "portfolio_risk_percent": 1,
+        "candidates": [{
+            "symbol": "STALE1", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 500, "data_status": "VALID",
+            "observed_at": stale_time, "max_data_age_seconds": 60,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["decision"] == "NO_TRADE"
+    assert allocation["reason"] == "MARKET_DATA_STALE_OR_MISSING"
+    assert allocation["units"] == 0
+    assert allocation["data_status"] == "STALE"
+
+
+def test_future_market_data_timestamp_fails_closed():
+    from datetime import datetime, timedelta, timezone
+    future_time = (datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat()
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000, "portfolio_risk_percent": 1,
+        "candidates": [{
+            "symbol": "FUTURE1", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 500, "observed_at": future_time,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["decision"] == "NO_TRADE"
+    assert allocation["reason"] == "MARKET_DATA_FRESHNESS_UNVERIFIED"
+    assert allocation["units"] == 0
+
+
+@pytest.mark.parametrize("timestamp", ["2026-12-03T10:00:00", "not-a-date"])
+def test_market_data_timestamp_requires_valid_timezone_aware_iso(timestamp):
+    with pytest.raises(ValueError, match="timezone-aware ISO-8601"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "candidates": [{
+                "symbol": "BADTIME", "entry_price": 100, "stop_price": 95,
+                "expected_edge_bps": 100, "observed_at": timestamp,
+            }],
+        })
+
+
+def test_market_data_age_limit_must_be_bounded():
+    with pytest.raises(ValueError, match="max_data_age_seconds"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "candidates": [{
+                "symbol": "BADAGE", "entry_price": 100, "stop_price": 95,
+                "expected_edge_bps": 100, "max_data_age_seconds": 90000,
+            }],
+        })

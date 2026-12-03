@@ -181,3 +181,11 @@ The options engine is therefore **implemented and API-integrated for European mo
 - Important trust boundary: the default `VALID` preserves existing callers and is only a caller assertion. The allocator does not independently verify timestamps, feed provenance, quote freshness, bid/ask spread or market session. Production integration must derive this status from a trusted market-data adapter and should not allow a UI/user to self-certify live data.
 - Exact commits: `ec671f04cef8baa13da20e210cda612013dd32bf` (engine), `5a13ce95e0b8c3e6be7c45c3142a0bce1d350beb` (tests), `718e713b6fcbdb10092ba0992d593b74a52ce044` (API).
 - Status: implemented and API-integrated; exact-head CI is pending. No live data source or broker execution is implied.
+
+
+## Dec 3, 2026 — timestamp-derived candidate freshness gate
+
+- Risk-budget candidates now optionally carry a timezone-aware ISO-8601 `observed_at` timestamp and bounded `max_data_age_seconds` (default 300 seconds, maximum 24 hours). When present, the allocator derives freshness itself rather than trusting a caller's `data_status=VALID`: expired observations become STALE and timestamps more than 30 seconds in the future abstain with `MARKET_DATA_FRESHNESS_UNVERIFIED`.
+- Exposed both fields through the strict Pydantic candidate schema and echoed them in allocation results. Added regressions for stale timestamp overriding VALID, future timestamps, naive/malformed timestamps and excessive age windows.
+- Backward-compatibility boundary remains explicit: when `observed_at` is omitted, `VALID` is still only a caller assertion. This does not authenticate provider identity, signature, exchange sequence, clock synchronization, market session or quote provenance. Production adapters must attach trusted server-observed timestamps and provenance; untrusted browser clients must not be allowed to certify freshness.
+- Exact-head CI is required before marking this tranche tested/verified. No live feeds or brokerage execution were enabled.
