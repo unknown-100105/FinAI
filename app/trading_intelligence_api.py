@@ -199,6 +199,7 @@ class RiskBudgetCandidate(BaseModel):
  expected_edge_bps:FiniteFloat=Field(ge=-10000,le=100000)
  estimated_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
  confidence:FiniteFloat=Field(default=0,ge=0,le=1)
+ data_status:Literal["VALID","STALE","MISSING","UNAVAILABLE"]="VALID"
 
 class PortfolioRiskBudgetRequest(BaseModel):
  model_config={"extra":"forbid"}
