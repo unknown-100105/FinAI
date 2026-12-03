@@ -189,3 +189,8 @@ The options engine is therefore **implemented and API-integrated for European mo
 - Exposed both fields through the strict Pydantic candidate schema and echoed them in allocation results. Added regressions for stale timestamp overriding VALID, future timestamps, naive/malformed timestamps and excessive age windows.
 - Backward-compatibility boundary remains explicit: when `observed_at` is omitted, `VALID` is still only a caller assertion. This does not authenticate provider identity, signature, exchange sequence, clock synchronization, market session or quote provenance. Production adapters must attach trusted server-observed timestamps and provenance; untrusted browser clients must not be allowed to certify freshness.
 - Exact-head CI is required before marking this tranche tested/verified. No live feeds or brokerage execution were enabled.
+
+
+## Dec 3, 2026 — timestamp freshness exact-head verification gate
+
+Implementation commit: `9a88d94d5496b8eebc514a4c03453b4c316fcad8`. The Git-data ref update did not return any Actions runs for push or pull_request, and combined commit status was empty. This is not evidence of a pass or failure; CI was not observed to start for that commit. A documentation-only contents update follows to ensure a standard branch push event is generated. Re-check the resulting exact head and all required workflows before marking this feature tested/verified.
