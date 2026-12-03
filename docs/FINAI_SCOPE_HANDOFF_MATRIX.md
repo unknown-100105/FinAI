@@ -159,3 +159,6 @@ The options engine is therefore **implemented and API-integrated for European mo
 - Added regressions for fractional increments, risk-bound preservation, invalid/non-finite steps and the unaffordable-minimum-step case.
 - Contract multiplier and quantity step remain caller-supplied, not validated against a live exchange/instrument master. Tick size, minimum notional, lot catalogue, margin, borrow, FX conversion, fees/taxes, correlation and atomic paper-order enforcement remain outstanding. Default step 1 is conservative for whole-unit instruments; fractional instruments must explicitly supply their valid increment.
 - Implementation/test commits: `21815c1620043071428c6d0784ed21079d90cb5e`, `3a767638faba0402fab3db6e1c70ca386e4b5feb`, `5bc54758aa90df5af9c1ddf08a8312a9f3b2c7ba`. Exact-head CI is pending; do not mark tested/verified until Actions completes.
+
+
+- Follow-up hardening: quantity-step rounding uses strict mathematical floor with no positive epsilon, so floating-point tolerance cannot round a candidate upward across a risk/notional boundary. Exact commit: `c16d30445607d8f97a683c7bf8a3f7aaa2b0f358`.
