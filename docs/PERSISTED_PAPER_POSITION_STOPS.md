@@ -44,3 +44,20 @@ The Core Validation workflow now includes direct ledger persistence/restart
 tests and API tests for set, clear, invalid stops and unknown positions.
 Exact-head GitHub Actions results must be checked before describing this
 change as CI-verified.
+
+
+## User-supplied contract multiplier
+
+Paper positions can now store a positive contract multiplier through
+`PUT /api/v1/paper-trading/positions/{symbol}/multiplier` with
+`{"multiplier": 50}`. The value is persisted separately from the stop and
+survives process restarts. Stop-risk reporting multiplies price distance,
+quantity and this multiplier; positions without an explicit value retain the
+backward-compatible multiplier of 1.
+
+The multiplier is explicitly user-supplied metadata. FinAI does not yet verify
+it against an exchange contract master, lot size, tick size, expiry, currency,
+or settlement convention. The endpoint changes paper risk reporting only; it
+does not alter order quantity, notional, margin, or submit any broker order.
+A fully closed position clears both stop and multiplier metadata so a later
+re-entry cannot inherit stale contract assumptions.
