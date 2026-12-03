@@ -22,9 +22,9 @@ def _number(value: Any, name: str) -> float:
 def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
     """Rank and size candidates without exceeding a shared stop-risk budget.
 
-    Candidate order is deterministic: descending net edge, then confidence,
-    then symbol. Correlated exposure is not inferred; callers must apply their
-    own correlation/concentration gate before submitting candidates.
+    A zero drawdown threshold disables this optional guard; a positive
+    threshold halts at or above the configured drawdown. Candidate ordering
+    is deterministic. Correlated exposure is not inferred by this allocator.
     """
     equity = _number(payload.get("account_equity"), "account_equity")
     budget_pct = _number(payload.get("portfolio_risk_percent"), "portfolio_risk_percent")
@@ -46,7 +46,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
 
     budget = equity * budget_pct / 100
     remaining = max(0.0, budget - open_risk)
-    halted = bool(payload.get("kill_switch_active")) or current_drawdown >= max_drawdown
+    drawdown_breached = max_drawdown > 0 and current_drawdown >= max_drawdown
+    halted = bool(payload.get("kill_switch_active")) or drawdown_breached
     normalized = []
     seen_symbols: set[str] = set()
     for item in candidates:
@@ -75,9 +76,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
     allocations = []
     for item in normalized:
         reason = None
-        risk_amount = 0.0
-        units = 0.0
-        notional = 0.0
+        risk_amount = units = notional = 0.0
         if halted:
             reason = "KILL_SWITCH_OR_DRAWDOWN_LIMIT"
         elif item["edge"] <= 0:
@@ -118,7 +117,9 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "Risk is approximated as absolute entry-to-stop distance times units; gaps and slippage can exceed this amount.",
             "Candidates are ranked by net expected edge after caller-estimated costs, then confidence and symbol.",
             "Correlation, sector/issuer concentration, borrow, margin, contract multipliers, taxes and venue rules are not inferred.",
+            "A zero max_drawdown_percent disables the optional drawdown threshold; a positive threshold halts at or above the threshold.",
             "This is a sizing aid for research/paper workflows, not a trade recommendation or broker order.",
         ],
         "disclaimer": "No live orders are created. Revalidate data, liquidity, correlation, costs and instrument-specific constraints before paper trading.",
     }
+}
