@@ -243,7 +243,6 @@ def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
     blocked=allocate_portfolio_risk({**values,"open_risk_amount":0,"kill_switch_active":True})
     blocked["status"]="HALTED"
     blocked["open_stop_risk"]=stop_risk
-    blocked["halt_reason"]="OPEN_POSITION_STOP_RISK_UNKNOWN"
     blocked["existing_open_risk"]=None
     blocked["remaining_risk_budget"]=None
     blocked["new_risk_allocated"]=0.0
