@@ -4,7 +4,7 @@ Sizes candidate trades from stop distance and a shared portfolio risk budget.
 This is not a broker margin or execution engine.
 """
 from __future__ import annotations
-from math import isfinite
+from math import floor, isfinite
 from typing import Any, Mapping, Sequence
 
 def _number(value: Any, name: str) -> float:
@@ -55,6 +55,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         entry = _number(item.get("entry_price"), "entry_price")
         stop = _number(item.get("stop_price"), "stop_price")
         multiplier = _number(item.get("multiplier", 1), "multiplier")
+        quantity_step = _number(item.get("quantity_step", 1), "quantity_step")
         edge = _number(item.get("expected_edge_bps"), "expected_edge_bps")
         costs = _number(item.get("estimated_cost_bps", 0), "estimated_cost_bps")
         confidence = _number(item.get("confidence", 0), "confidence")
@@ -66,6 +67,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError("Stop must be below entry for LONG and above entry for SHORT")
         if not 0 < multiplier <= 1_000_000:
             raise ValueError("Candidate multiplier must be in (0, 1000000]")
+        if not 0 < quantity_step <= 1_000_000:
+            raise ValueError("Candidate quantity_step must be in (0, 1000000]")
         if symbol in seen_symbols:
             raise ValueError(f"Duplicate candidate symbol is not allowed: {symbol}")
         seen_symbols.add(symbol)
@@ -73,7 +76,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError("Candidate confidence or edge/cost values are outside supported bounds")
         normalized.append({
             "symbol": symbol, "side": side, "entry": entry, "stop": stop,
-            "multiplier": multiplier, "risk_per_unit": abs(entry - stop) * multiplier,
+            "multiplier": multiplier, "quantity_step": quantity_step,
+            "risk_per_unit": abs(entry - stop) * multiplier,
             "edge": edge - costs, "confidence": confidence,
         })
 
@@ -90,8 +94,11 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             reason = "PORTFOLIO_RISK_BUDGET_EXHAUSTED"
         else:
             max_notional = equity * max_position_pct / 100
-            units = min(remaining / item["risk_per_unit"],
-                        max_notional / (item["entry"] * item["multiplier"]))
+            raw_units = min(remaining / item["risk_per_unit"],
+                            max_notional / (item["entry"] * item["multiplier"]))
+            step = item["quantity_step"]
+            # Round down to a valid venue/instrument quantity increment; never round risk upward.
+            units = floor((raw_units + step * 1e-12) / step) * step
             risk_amount = units * item["risk_per_unit"]
             notional = units * item["entry"] * item["multiplier"]
             if units <= 0:
@@ -103,7 +110,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "decision": "NO_TRADE" if reason else "PAPER_SIZING_CANDIDATE",
             "reason": reason or "WITHIN_SHARED_STOP_RISK_AND_NOTIONAL_CAPS",
             "entry_price": item["entry"], "stop_price": item["stop"],
-            "multiplier": item["multiplier"],
+            "multiplier": item["multiplier"], "quantity_step": item["quantity_step"],
             "risk_per_unit": round(item["risk_per_unit"], 8),
             "units": round(units, 8), "notional": round(notional, 2),
             "risk_amount": round(risk_amount, 2),
@@ -120,7 +127,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         "assumptions": [
             "Stop risk is absolute entry-stop distance times units times caller-supplied multiplier; gaps/slippage can exceed it.",
             "LONG stops are below entry and SHORT stops above entry; omitted side defaults to LONG for compatibility.",
-            "Multiplier is caller-supplied and is not checked against exchange specifications.",
+            "Multiplier and quantity_step are caller-supplied; neither is checked against exchange specifications.",
             "Candidates rank by net expected edge after costs, then confidence and symbol.",
             "Correlation, issuer/sector concentration, borrow, margin, taxes and venue rules are not inferred.",
             "Zero max_drawdown_percent disables the optional threshold; positive thresholds halt at or above the limit.",
