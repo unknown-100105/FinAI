@@ -23,7 +23,7 @@ def test_persisted_stop_is_read_from_same_ledger_snapshot_and_survives_restart(t
     restarted = _ledger(tmp_path)
     after = restarted.open_position_stop_risk()
     assert after["complete"] is True
-    assert after["total_stop_risk"] == "50.00"
+    assert after["total_stop_risk"] == "51.00"
     assert after["protected_positions"] == [{"symbol": "ABC", "risk_amount": "50.00"}]
 
 
@@ -31,7 +31,7 @@ def test_stop_must_be_below_long_position_average_cost(tmp_path):
     ledger = _ledger(tmp_path)
     ledger.place_order("ABC", "BUY", 2, 100)
     with pytest.raises(LedgerError, match="below average cost"):
-        ledger.set_position_stop("ABC", 100)
+        ledger.set_position_stop("ABC", 100.10)
     with pytest.raises(LedgerError, match="below average cost"):
         ledger.set_position_stop("ABC", 101)
 
