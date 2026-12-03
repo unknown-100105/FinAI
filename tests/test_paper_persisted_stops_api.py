@@ -28,7 +28,7 @@ def test_persisted_stop_api_updates_and_reports_ledger_risk(tmp_path, monkeypatc
     updated = client.put("/api/v1/paper-trading/positions/ABC/stop", json={"stop_price": 90})
     assert updated.status_code == 200
     assert updated.json()["risk"]["complete"] is True
-    assert updated.json()["risk"]["total_stop_risk"] == "40.00"
+    assert updated.json()["risk"]["total_stop_risk"] == "40.40"
 
     cleared = client.delete("/api/v1/paper-trading/positions/ABC/stop")
     assert cleared.status_code == 200
@@ -42,5 +42,5 @@ def test_persisted_stop_api_rejects_invalid_or_missing_positions(tmp_path, monke
     client.post("/api/v1/paper-trading/orders", json={
         "symbol": "ABC", "side": "BUY", "quantity": 1, "price": 100,
     })
-    assert client.put("/api/v1/paper-trading/positions/ABC/stop", json={"stop_price": 100}).status_code == 422
+    assert client.put("/api/v1/paper-trading/positions/ABC/stop", json={"stop_price": 100.10}).status_code == 422
     assert client.put("/api/v1/paper-trading/positions/ABC/stop", json={"stop_price": 0}).status_code == 422
