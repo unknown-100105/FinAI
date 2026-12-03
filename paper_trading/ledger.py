@@ -151,6 +151,12 @@ class PaperTradingLedger:
                     updated_at TEXT NOT NULL,
                     FOREIGN KEY(symbol) REFERENCES paper_positions(symbol) ON DELETE CASCADE
                 );
+                CREATE TABLE IF NOT EXISTS paper_position_contracts (
+                    symbol TEXT PRIMARY KEY,
+                    multiplier TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    FOREIGN KEY(symbol) REFERENCES paper_positions(symbol) ON DELETE CASCADE
+                );
                 CREATE TABLE IF NOT EXISTS paper_instrument_metadata (
                     symbol TEXT PRIMARY KEY,
                     sector TEXT,
@@ -933,6 +939,42 @@ class PaperTradingLedger:
             con.commit()
             return result
 
+    def set_position_multiplier(self, symbol: str, multiplier: Any) -> dict[str, Any]:
+        """Persist a user-supplied contract multiplier for an open paper position.
+
+        The multiplier is metadata for modeled stop-risk only; it is not an
+        exchange-verified contract specification or a broker quantity rule.
+        """
+        normalized = str(symbol).strip().upper()
+        if not normalized or len(normalized) > 16:
+            raise LedgerError("A valid position symbol is required.")
+        value = _decimal(multiplier, "Contract multiplier")
+        if value <= 0 or value > Decimal("1000000"):
+            raise LedgerError("Contract multiplier must be greater than zero and at most 1000000.")
+        now = datetime.now(timezone.utc).isoformat()
+        con = self._connect()
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            position = con.execute(
+                "SELECT quantity FROM paper_positions WHERE symbol=?", (normalized,)
+            ).fetchone()
+            if position is None or Decimal(position["quantity"]) <= 0:
+                raise LedgerError("A contract multiplier can only be set for an open position.")
+            con.execute(
+                """INSERT INTO paper_position_contracts(symbol, multiplier, updated_at)
+                   VALUES (?, ?, ?)
+                   ON CONFLICT(symbol) DO UPDATE SET
+                     multiplier=excluded.multiplier, updated_at=excluded.updated_at""",
+                (normalized, format(value.normalize(), "f"), now),
+            )
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
+        return {"symbol": normalized, "multiplier": format(value.normalize(), "f"), "status": "UPDATED"}
+
     def open_position_stop_risk(self) -> dict[str, Any]:
         """Read persisted open positions and stops in one SQLite snapshot."""
         from paper_trading.stop_risk import summarize_open_stop_risk
@@ -940,9 +982,11 @@ class PaperTradingLedger:
         with self._connect() as con:
             con.execute("BEGIN")
             rows = con.execute(
-                """SELECT p.symbol, p.quantity, p.average_cost, s.stop_price
+                """SELECT p.symbol, p.quantity, p.average_cost, s.stop_price,
+                          COALESCE(c.multiplier, '1') AS multiplier
                    FROM paper_positions p
                    LEFT JOIN paper_position_stops s ON s.symbol=p.symbol
+                   LEFT JOIN paper_position_contracts c ON c.symbol=p.symbol
                    WHERE CAST(p.quantity AS REAL)>0
                    ORDER BY p.symbol"""
             ).fetchall()
@@ -952,7 +996,7 @@ class PaperTradingLedger:
                     "quantity": row["quantity"],
                     "average_cost": row["average_cost"],
                     "stop_price": row["stop_price"],
-                    "multiplier": "1",
+                    "multiplier": row["multiplier"],
                 }
                 for row in rows
             ]
