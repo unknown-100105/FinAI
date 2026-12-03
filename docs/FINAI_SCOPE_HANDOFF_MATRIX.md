@@ -121,3 +121,12 @@ The options engine is therefore **implemented and API-integrated for European mo
 - Added a case-insensitive duplicate-symbol regression (`abc` versus ` ABC `) to `tests/test_trading_risk_budget.py`.
 - This is input-integrity protection, not correlation, issuer, sector, currency or cross-venue concentration control. Distinct symbols may still be highly correlated; that risk remains outside this allocator.
 - Exact implementation/test commits: `e99206c` and `4b5965f`. Exact-head CI is the verification gate; no local test execution is claimed.
+
+
+## Dec 3, 2026 — risk-preview boundary and CI test isolation
+
+- Corrected the allocator's drawdown semantics: `max_drawdown_percent=0` disables this optional guard, while a positive threshold remains fail-closed at or above the threshold. The paper ledger uses zero to represent an unconfigured/disabled drawdown threshold; treating it as breached caused every otherwise valid preview to abstain.
+- Added a regression proving a zero threshold permits sizing when all other gates pass. Existing positive-threshold and kill-switch tests continue to require abstention.
+- The exact prior head `1003a1e256d45215fc7415aea656cc3f7870fa43` exposed shared TestClient loopback rate-limit coupling in the large API suites: unrelated POSTs share one synthetic peer IP and can consume the process-local default 120/minute bucket. Core and full-suite CI jobs now set `FINAI_RATE_LIMIT_PER_MINUTE=0` for those broad tests; `tests/test_rate_limit.py` independently exercises enforcement using an isolated middleware configured with a small limit.
+- Prior-head failures: Core 3 failed / 547 passed; Full Regression 3 failed / 768 passed. RAG, frontend build, Windows launcher parsing, Research Schema, Concept Bottleneck and Knowledge Substrate passed. Exact-head reruns on `c580e033c25a79c9084b0c03d672595b50039e13` were queued/in progress at documentation time; do not mark the new fixes CI-verified until these reruns complete.
+- No production rate-limit behavior was disabled in the app itself; only CI test-job environment was changed. No live trades, paid services or main-branch writes.
