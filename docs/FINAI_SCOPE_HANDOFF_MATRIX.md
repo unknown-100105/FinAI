@@ -149,3 +149,13 @@ The options engine is therefore **implemented and API-integrated for European mo
 - Updated the paused-simulator fixture to pass an explicit zero and added a regression asserting that omission is rejected with HTTP 422.
 - This is a fail-safe API contract, not atomic order enforcement: callers still calculate and submit open stop-risk, and the ledger still does not persist stops or enforce this preview during BUY commit. A complete transaction-level risk engine remains outstanding.
 - Code commit: `b031d83a54eacf389d3fcb5ba13137eded97a12c`; regression commit: `e168e97ab8ed861da97453e858c983d25a1d6cab`. Exact-head CI is pending; do not mark tested/verified until it passes.
+
+
+## Dec 3, 2026 — instrument quantity-step-aware risk sizing
+
+- Extended the deterministic shared portfolio risk allocator with a caller-supplied positive `quantity_step` (default 1, preserving whole-unit behavior). Candidate units are rounded **down** to the nearest allowed increment after both shared stop-risk and notional caps are applied; sizing never rounds upward through a risk boundary.
+- If the resulting quantity is below one permitted increment, the candidate returns `NO_TRADE / NO_AFFORDABLE_POSITION` rather than a fractional lot.
+- Exposed `quantity_step` in the strict risk-budget API candidate schema and returned the applied step in each allocation for explainability.
+- Added regressions for fractional increments, risk-bound preservation, invalid/non-finite steps and the unaffordable-minimum-step case.
+- Contract multiplier and quantity step remain caller-supplied, not validated against a live exchange/instrument master. Tick size, minimum notional, lot catalogue, margin, borrow, FX conversion, fees/taxes, correlation and atomic paper-order enforcement remain outstanding. Default step 1 is conservative for whole-unit instruments; fractional instruments must explicitly supply their valid increment.
+- Implementation/test commits: `21815c1620043071428c6d0784ed21079d90cb5e`, `3a767638faba0402fab3db6e1c70ca386e4b5feb`, `5bc54758aa90df5af9c1ddf08a8312a9f3b2c7ba`. Exact-head CI is pending; do not mark tested/verified until Actions completes.
