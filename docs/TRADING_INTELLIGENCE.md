@@ -350,3 +350,10 @@ The paired backtest now consumes the same HAC parameter-stability gate as the di
 
 
 HAC p-values are returned at the underlying floating-point precision rather than rounded to eight decimal places. The API flags a numeric zero as `p_value_underflow`; the UI renders values below its display precision as `< threshold` rather than showing a misleading exact `0.000000`.
+
+
+## Paper-ledger risk-budget preview — Dec 3, 2026
+
+`POST /api/v1/paper-trading/risk-budget/preview` connects the deterministic candidate allocator to the current local paper ledger snapshot. It reads the ledger's latest simulated/user-marked equity, drawdown guard and enabled/paused state; candidates are then sized against a shared stop-distance budget. The caller must explicitly supply existing open stop-risk because paper positions do not persist stop prices. A paused or drawdown-latched simulator forces `NO_TRADE`.
+
+This is a **preview only**: it creates zero orders and does not alter the ledger. The existing paper-order commit path is not yet conditioned on this preview, so it is not an atomic order-entry risk guarantee. Equity/drawdown can be stale until all open symbols receive user-supplied marks. Stop-distance risk omits gap/slippage tail risk, correlations, margin, borrow, tax and instrument multipliers. Keep paper trading distinct from brokerage execution; live execution remains disabled.
