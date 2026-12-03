@@ -77,6 +77,7 @@ def test_api_endpoint_returns_fail_closed_allocation():
         candidates=[{
             "symbol": "ABC", "entry_price": 100, "stop_price": 95,
             "expected_edge_bps": 75, "estimated_cost_bps": 10, "confidence": 0.8,
+            "observed_at": "2026-12-03T10:00:00+00:00",
         }],
     )
     response = portfolio_risk_budget(request)
@@ -318,3 +319,17 @@ def test_market_data_age_limit_must_be_bounded():
                 "expected_edge_bps": 100, "max_data_age_seconds": 90000,
             }],
         })
+
+
+def test_api_risk_budget_requires_observation_timestamp():
+    from pydantic import ValidationError
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest
+
+    with pytest.raises(ValidationError, match="observed_at"):
+        PortfolioRiskBudgetRequest(
+            account_equity=20_000, portfolio_risk_percent=1,
+            candidates=[{
+                "symbol": "ABC", "entry_price": 100, "stop_price": 95,
+                "expected_edge_bps": 75,
+            }],
+        )
