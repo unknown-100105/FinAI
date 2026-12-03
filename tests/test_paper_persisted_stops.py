@@ -1,0 +1,53 @@
+from decimal import Decimal
+
+import pytest
+
+from paper_trading.ledger import LedgerError, PaperTradingLedger
+
+
+def _ledger(tmp_path):
+    return PaperTradingLedger(tmp_path / "paper.sqlite3")
+
+
+def test_persisted_stop_is_read_from_same_ledger_snapshot_and_survives_restart(tmp_path):
+    ledger = _ledger(tmp_path)
+    ledger.place_order("ABC", "BUY", 10, 100)
+    before = ledger.open_position_stop_risk()
+    assert before["complete"] is False
+    assert before["total_stop_risk"] is None
+    assert before["unprotected_symbols"] == ["ABC"]
+
+    assert ledger.set_position_stop("abc", 95) == {
+        "symbol": "ABC", "stop_price": "95.00", "status": "PROTECTED"
+    }
+    restarted = _ledger(tmp_path)
+    after = restarted.open_position_stop_risk()
+    assert after["complete"] is True
+    assert after["total_stop_risk"] == "50.00"
+    assert after["protected_positions"] == [{"symbol": "ABC", "risk_amount": "50.00"}]
+
+
+def test_stop_must_be_below_long_position_average_cost(tmp_path):
+    ledger = _ledger(tmp_path)
+    ledger.place_order("ABC", "BUY", 2, 100)
+    with pytest.raises(LedgerError, match="below average cost"):
+        ledger.set_position_stop("ABC", 100)
+    with pytest.raises(LedgerError, match="below average cost"):
+        ledger.set_position_stop("ABC", 101)
+
+
+def test_stop_cannot_be_set_for_missing_or_closed_position(tmp_path):
+    ledger = _ledger(tmp_path)
+    with pytest.raises(LedgerError, match="open position"):
+        ledger.set_position_stop("MISSING", 10)
+
+
+def test_clearing_stop_returns_position_to_unknown_risk_state(tmp_path):
+    ledger = _ledger(tmp_path)
+    ledger.place_order("ABC", "BUY", 3, 100)
+    ledger.set_position_stop("ABC", 90)
+    cleared = ledger.set_position_stop("ABC", None)
+    assert cleared["status"] == "UNPROTECTED"
+    summary = ledger.open_position_stop_risk()
+    assert summary["complete"] is False
+    assert summary["total_stop_risk"] is None
