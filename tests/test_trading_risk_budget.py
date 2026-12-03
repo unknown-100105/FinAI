@@ -98,3 +98,18 @@ def test_api_schema_rejects_extra_fields():
                 "expected_edge_bps": 75,
             }],
         )
+
+
+def test_duplicate_symbols_are_rejected_case_insensitively():
+    payload = {
+        "account_equity": 100_000,
+        "portfolio_risk_percent": 1,
+        "candidates": [
+            {"symbol": "abc", "entry_price": 100, "stop_price": 95,
+             "expected_edge_bps": 100},
+            {"symbol": " ABC ", "entry_price": 100, "stop_price": 90,
+             "expected_edge_bps": 90},
+        ],
+    }
+    with pytest.raises(ValueError, match="Duplicate candidate symbol"):
+        allocate_portfolio_risk(payload)
