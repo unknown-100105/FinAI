@@ -122,4 +122,3 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         ],
         "disclaimer": "No live orders are created. Revalidate data, liquidity, correlation, costs and instrument-specific constraints before paper trading.",
     }
-}
