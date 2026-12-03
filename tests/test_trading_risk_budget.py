@@ -182,3 +182,48 @@ def test_invalid_contract_multiplier_is_rejected(multiplier):
                 "multiplier": multiplier, "expected_edge_bps": 100,
             }],
         })
+
+
+
+def test_quantity_step_rounds_down_without_exceeding_risk_budget():
+    result = allocate_portfolio_risk({
+        "account_equity": 1000,
+        "portfolio_risk_percent": 1,
+        "max_position_percent": 100,
+        "candidates": [{
+            "symbol": "LOT1", "entry_price": 10, "stop_price": 9,
+            "quantity_step": 0.3, "expected_edge_bps": 100,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["units"] == pytest.approx(0.9)
+    assert allocation["units"] / 0.3 == pytest.approx(round(allocation["units"] / 0.3))
+    assert allocation["risk_amount"] <= 10
+
+
+@pytest.mark.parametrize("step", [0, -0.1, float("inf")])
+def test_invalid_quantity_step_is_rejected(step):
+    with pytest.raises(ValueError, match="quantity_step"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "candidates": [{
+                "symbol": "LOT1", "entry_price": 100, "stop_price": 95,
+                "quantity_step": step, "expected_edge_bps": 100,
+            }],
+        })
+
+
+def test_quantity_step_larger_than_affordable_size_returns_no_trade():
+    result = allocate_portfolio_risk({
+        "account_equity": 1000,
+        "portfolio_risk_percent": 0.1,
+        "max_position_percent": 100,
+        "candidates": [{
+            "symbol": "LOT2", "entry_price": 100, "stop_price": 99,
+            "quantity_step": 2, "expected_edge_bps": 100,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["decision"] == "NO_TRADE"
+    assert allocation["reason"] == "NO_AFFORDABLE_POSITION"
+    assert allocation["units"] == 0
