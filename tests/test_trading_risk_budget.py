@@ -74,6 +74,7 @@ def test_api_endpoint_returns_fail_closed_allocation():
     request = PortfolioRiskBudgetRequest(
         account_equity=20_000,
         portfolio_risk_percent=1,
+        open_risk_amount=0,
         kill_switch_active=False,
         candidates=[{
             "symbol": "ABC", "entry_price": 100, "stop_price": 95,
@@ -332,5 +333,22 @@ def test_api_risk_budget_requires_observation_timestamp():
             candidates=[{
                 "symbol": "ABC", "entry_price": 100, "stop_price": 95,
                 "expected_edge_bps": 75,
+            }],
+        )
+
+
+def test_api_risk_budget_requires_explicit_existing_open_risk():
+    from datetime import datetime, timezone
+    from pydantic import ValidationError
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest
+
+    with pytest.raises(ValidationError, match="open_risk_amount"):
+        PortfolioRiskBudgetRequest(
+            account_equity=20_000,
+            portfolio_risk_percent=1,
+            candidates=[{
+                "symbol": "ABC", "entry_price": 100, "stop_price": 95,
+                "expected_edge_bps": 75,
+                "observed_at": datetime.now(timezone.utc).isoformat(),
             }],
         )
