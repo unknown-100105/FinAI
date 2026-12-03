@@ -200,7 +200,7 @@ class RiskBudgetCandidate(BaseModel):
  estimated_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
  confidence:FiniteFloat=Field(default=0,ge=0,le=1)
  data_status:Literal["VALID","STALE","MISSING","UNAVAILABLE"]="VALID"
- observed_at:str|None=Field(default=None,max_length=64)
+ observed_at:str=Field(min_length=20,max_length=64)
  max_data_age_seconds:FiniteFloat=Field(default=300,gt=0,le=86400)
 
 class PortfolioRiskBudgetRequest(BaseModel):
