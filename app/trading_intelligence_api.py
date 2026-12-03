@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from typing import Literal
 from fastapi import APIRouter,HTTPException,Query
-from pydantic import BaseModel,Field,FiniteFloat
+from pydantic import BaseModel,Field,FiniteFloat,model_validator
 from trading_intelligence.engine import STRATEGIES,analyze_market
 from trading_intelligence.backtest import run_backtest
 from trading_intelligence.walk_forward import run_walk_forward
@@ -216,13 +216,19 @@ class PortfolioRiskBudgetRequest(BaseModel):
  model_config={"extra":"forbid"}
  account_equity:FiniteFloat=Field(gt=0,le=1e12)
  portfolio_risk_percent:FiniteFloat=Field(gt=0,le=10)
- open_risk_amount:FiniteFloat=Field(default=0,ge=0,le=1e12)
+ open_risk_amount:FiniteFloat|None=Field(default=None,ge=0,le=1e12)
  open_positions:list[PaperOpenPosition]|None=Field(default=None,max_length=100)
  max_position_percent:FiniteFloat=Field(default=20,gt=0,le=100)
  current_drawdown_percent:FiniteFloat=Field(default=0,ge=0,le=100)
  max_drawdown_percent:FiniteFloat=Field(default=20,ge=0,le=100)
  kill_switch_active:bool=False
  candidates:list[RiskBudgetCandidate]=Field(min_length=1,max_length=100)
+
+ @model_validator(mode="after")
+ def require_existing_risk_source(self):
+  if self.open_positions is None and self.open_risk_amount is None:
+   raise ValueError("open_risk_amount is required unless open_positions are supplied")
+  return self
 
 @router.post("/portfolio/risk-budget")
 def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
@@ -236,6 +242,8 @@ def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
    if not stop_risk["complete"]:
     blocked=allocate_portfolio_risk({**values,"open_risk_amount":0,"kill_switch_active":True})
     blocked["status"]="HALTED"
+    blocked["open_stop_risk"]=stop_risk
+    blocked["halt_reason"]="OPEN_POSITION_STOP_RISK_UNKNOWN"
     blocked["existing_open_risk"]=None
     blocked["remaining_risk_budget"]=None
     blocked["new_risk_allocated"]=0.0
@@ -248,6 +256,10 @@ def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
      item["risk_amount"]=0.0
     return blocked
    values["open_risk_amount"]=float(stop_risk["total_stop_risk"])
+   result=allocate_portfolio_risk(values)
+   result["open_stop_risk"]=stop_risk
+   return result
+  values["open_risk_amount"]=float(values["open_risk_amount"])
   return allocate_portfolio_risk(values)
  except (ValueError,StopRiskError) as exc:
   raise HTTPException(status_code=422,detail=str(exc)) from None
