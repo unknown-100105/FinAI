@@ -113,3 +113,11 @@ The options engine is therefore **implemented and API-integrated for European mo
 - The preview reports `preview_only=true`, `orders_created=0`, and `live_execution=false`. It does not persist stop levels or existing stop-risk; the caller must provide `open_risk_amount`.
 - **Integration boundary:** paper order placement does not yet atomically enforce the preview result. This is not a guarantee against concurrent orders or stale marks. A follow-on should persist per-position stops/risk and enforce sizing inside the same SQLite transaction that commits a paper BUY.
 - Status: implemented and CI-wired; exact-head workflow results pending at the time of this note. No live orders, market providers or paid services.
+
+
+## Dec 3, 2026 — duplicate-symbol risk-budget guard
+
+- Hardened `allocate_portfolio_risk` to reject duplicate candidate symbols after trim/uppercase normalization. Without this guard, a caller could submit the same instrument more than once and consume the shared stop-risk budget through multiple independently ranked rows, obscuring single-instrument exposure.
+- Added a case-insensitive duplicate-symbol regression (`abc` versus ` ABC `) to `tests/test_trading_risk_budget.py`.
+- This is input-integrity protection, not correlation, issuer, sector, currency or cross-venue concentration control. Distinct symbols may still be highly correlated; that risk remains outside this allocator.
+- Exact implementation/test commits: `e99206c` and `4b5965f`. Exact-head CI is the verification gate; no local test execution is claimed.
