@@ -849,6 +849,13 @@ class PaperTradingLedger:
                 new_avg_cost = avg_cost if new_qty > 0 else Decimal("0")
                 cash = _money(cash + net_credit)
 
+            # A fully closed position must not carry its old protective stop into
+            # a later re-entry. The stop belongs to the position lifecycle, not
+            # permanently to the ticker; retaining it could silently understate
+            # risk after a new fill at a different cost basis.
+            if new_qty == 0:
+                con.execute("DELETE FROM paper_position_stops WHERE symbol=?", (symbol,))
+
             con.execute("UPDATE paper_account SET cash_balance=? WHERE account_id=1", (str(cash),))
             con.execute(
                 """INSERT INTO paper_positions(symbol, quantity, average_cost, last_simulated_price)
