@@ -73,7 +73,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             except ValueError:
                 raise ValueError("observed_at must be a timezone-aware ISO-8601 timestamp") from None
             if observed.tzinfo is None or observed.utcoffset() is None:
-                raise ValueError("observed_at must include a timezone offset")
+                raise ValueError("observed_at must be a timezone-aware ISO-8601 timestamp")
             age_seconds = (datetime.now(timezone.utc) - observed.astimezone(timezone.utc)).total_seconds()
             if age_seconds < -30:
                 data_status = "FUTURE_TIMESTAMP"
