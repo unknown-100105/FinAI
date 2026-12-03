@@ -48,6 +48,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
     remaining = max(0.0, budget - open_risk)
     halted = bool(payload.get("kill_switch_active")) or current_drawdown >= max_drawdown
     normalized = []
+    seen_symbols: set[str] = set()
     for item in candidates:
         if not isinstance(item, Mapping):
             raise ValueError("Each candidate must be an object")
@@ -59,6 +60,9 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         confidence = _number(item.get("confidence", 0), "confidence")
         if not symbol or len(symbol) > 24 or entry <= 0 or stop <= 0 or entry == stop:
             raise ValueError("Candidate requires a valid symbol and distinct positive entry/stop prices")
+        if symbol in seen_symbols:
+            raise ValueError(f"Duplicate candidate symbol is not allowed: {symbol}")
+        seen_symbols.add(symbol)
         if not 0 <= confidence <= 1 or costs < 0 or edge < -10000 or edge > 100000 or costs > 10000:
             raise ValueError("Candidate confidence or edge/cost values are outside supported bounds")
         normalized.append({
