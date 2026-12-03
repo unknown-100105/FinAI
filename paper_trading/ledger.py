@@ -861,6 +861,7 @@ class PaperTradingLedger:
             # risk after a new fill at a different cost basis.
             if new_qty == 0:
                 con.execute("DELETE FROM paper_position_stops WHERE symbol=?", (symbol,))
+                con.execute("DELETE FROM paper_position_contracts WHERE symbol=?", (symbol,))
 
             con.execute("UPDATE paper_account SET cash_balance=? WHERE account_id=1", (str(cash),))
             con.execute(
