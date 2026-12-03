@@ -211,3 +211,11 @@ Implementation commit: `9a88d94d5496b8eebc514a4c03453b4c316fcad8`. The Git-data 
 - Added an API-schema regression for missing `observed_at` and changed the endpoint success fixture to a current UTC timestamp so it remains fresh during CI.
 - Direct Python callers of `allocate_portfolio_risk` retain the legacy optional timestamp path for research compatibility; the public API is stricter. Timestamp presence/age still does not authenticate feed source, signature, sequence number, exchange clock or provenance. Server-side market-data adapters must supply trusted timestamps; do not expose this API directly to untrusted clients without authentication/authorization.
 - Code commits: `0055905c9c1e9179d63398f8fd8e8aa8399df31e`, `3a28054580a6e49e8cff09dc187e07219e06127a`; test commits: `65089d7bdecae774c575c2320f915c7d215f48c6`, `210089cecc822c2a3cef6c865982d30653bb0d72`. Exact-head CI remains the verification gate.
+
+
+## Dec 3, 2026 — require explicit open-risk input at public sizing API
+
+- Follow-up inspection found that the public `PortfolioRiskBudgetRequest` still declared `open_risk_amount=0` by default, despite the earlier handoff note describing it as required. This was a real contract/documentation mismatch: callers could omit existing portfolio stop-risk and silently receive a full fresh budget.
+- Changed `open_risk_amount` to a required finite, non-negative API field. Explicit zero remains valid when the caller has established that there is no existing stop-risk; omission now fails Pydantic validation.
+- Updated the endpoint success fixture to pass explicit zero and added a regression asserting omission is rejected. This does not solve the ledger integration gap: the preview still cannot derive existing stop-risk from persisted position stops, because per-position stops are not yet stored. Callers must not invent zero when positions have untracked risk.
+- Commits: `95d31d7fd1bdf5c4d7163869c6357dae11f37142` (API), `73b72d674f61be4d508b4e5dcea59dc3b2debe56` (test). Exact-head CI must pass before marking verified.
