@@ -45,6 +45,7 @@ def test_paper_risk_preview_fails_closed_when_simulator_is_paused(tmp_path, monk
 
     response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
         "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
         "candidates": [{
             "symbol": "ABC", "entry_price": 100, "stop_price": 95,
             "expected_edge_bps": 100, "estimated_cost_bps": 5,
@@ -64,6 +65,18 @@ def test_paper_risk_preview_rejects_unexpected_fields(tmp_path, monkeypatch):
     response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
         "portfolio_risk_percent": 1,
         "unexpected_live_order": True,
+        "candidates": [{
+            "symbol": "ABC", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 100,
+        }],
+    })
+    assert response.status_code == 422
+
+
+def test_paper_risk_preview_requires_explicit_existing_open_risk(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "_paper_ledger", PaperTradingLedger(tmp_path / "missing-open-risk.sqlite3", 10_000))
+    response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        "portfolio_risk_percent": 1,
         "candidates": [{
             "symbol": "ABC", "entry_price": 100, "stop_price": 95,
             "expected_edge_bps": 100,
