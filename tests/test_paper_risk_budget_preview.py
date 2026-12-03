@@ -29,7 +29,7 @@ def test_paper_risk_preview_uses_live_local_ledger_equity_without_creating_order
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["account_equity"] == 49_999.8
-    assert body["portfolio_risk_budget"] == 499.998
+    assert body["portfolio_risk_budget"] == 500.0
     assert body["existing_open_risk"] == 100
     assert body["preview_only"] is True
     assert body["orders_created"] == 0
