@@ -182,6 +182,24 @@ class PaperOrderRequest(BaseModel):
     issuer: Optional[str] = Field(default=None, min_length=1, max_length=80)
 
 
+class PaperRiskBudgetCandidate(BaseModel):
+    model_config = {"extra": "forbid"}
+    symbol: str = Field(min_length=1, max_length=24)
+    entry_price: FiniteFloat = Field(gt=0, le=1e12)
+    stop_price: FiniteFloat = Field(gt=0, le=1e12)
+    expected_edge_bps: FiniteFloat = Field(ge=-10000, le=100000)
+    estimated_cost_bps: FiniteFloat = Field(default=0, ge=0, le=10000)
+    confidence: FiniteFloat = Field(default=0, ge=0, le=1)
+
+
+class PaperRiskBudgetPreviewRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    portfolio_risk_percent: FiniteFloat = Field(gt=0, le=10)
+    open_risk_amount: FiniteFloat = Field(default=0, ge=0, le=1e12)
+    max_position_percent: FiniteFloat = Field(default=20, gt=0, le=100)
+    candidates: list[PaperRiskBudgetCandidate] = Field(min_length=1, max_length=100)
+
+
 class PaperResetRequest(BaseModel):
     confirm: bool = False
 
@@ -905,6 +923,44 @@ def paper_place_order(payload: PaperOrderRequest) -> dict[str, Any]:
             # Alert storage is auxiliary and must never block a valid paper fill.
             alert_evaluation = {"status": "UNAVAILABLE", "reason": type(exc).__name__}
     return {"status": "FILLED_SIMULATED", "order": order, "portfolio": get_paper_ledger().portfolio(), "alert_evaluation": alert_evaluation}
+
+
+@app.post("/api/v1/paper-trading/risk-budget/preview")
+def paper_risk_budget_preview(payload: PaperRiskBudgetPreviewRequest) -> dict[str, Any]:
+    """Preview risk sizing against the current local paper-account guard state.
+
+    This endpoint never creates an order. Existing open stop-risk is supplied
+    explicitly because the simulator does not persist per-position stop prices.
+    """
+    from trading_intelligence.risk_budget import allocate_portfolio_risk
+
+    ledger = get_paper_ledger()
+    controls = ledger.control_status()
+    guard = controls["drawdown_guard"]
+    equity = guard.get("current_equity")
+    if equity is None:
+        raise HTTPException(status_code=503, detail="Paper account equity is unavailable.")
+    try:
+        result = allocate_portfolio_risk({
+            "account_equity": equity,
+            "portfolio_risk_percent": payload.portfolio_risk_percent,
+            "open_risk_amount": payload.open_risk_amount,
+            "max_position_percent": payload.max_position_percent,
+            "current_drawdown_percent": guard.get("current_drawdown_percent", 0),
+            "max_drawdown_percent": guard.get("max_drawdown_percent", 0),
+            "kill_switch_active": not controls.get("enabled", False) or guard.get("status") == "TRIGGERED",
+            "candidates": [item.model_dump() for item in payload.candidates],
+        })
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    result["paper_account_status"] = controls["status"]
+    result["drawdown_guard"] = guard
+    result["preview_only"] = True
+    result["orders_created"] = 0
+    result["assumptions"].append(
+        "Current equity and drawdown come from the local paper ledger's last simulated fill or user-supplied mark; refresh marks before interpreting this preview."
+    )
+    return result
 
 
 @app.post("/api/v1/paper-trading/reset")
