@@ -61,3 +61,33 @@ def test_risk_budget_rejects_duplicate_existing_positions():
     with pytest.raises(HTTPException) as exc:
         portfolio_risk_budget(request)
     assert exc.value.status_code == 422
+
+
+
+def test_position_snapshot_can_replace_legacy_open_risk_input():
+    request = PortfolioRiskBudgetRequest(
+        account_equity=100_000, portfolio_risk_percent=1,
+        open_positions=[
+            {"symbol": "HELD1", "quantity": 10, "average_cost": 100, "stop_price": 95, "multiplier": 1},
+        ],
+        candidates=[_candidate()],
+    )
+    result = portfolio_risk_budget(request)
+    assert result["open_stop_risk"]["complete"] is True
+    assert result["open_stop_risk"]["total_stop_risk"] == "50.00"
+    assert result["existing_open_risk"] == 50
+
+
+def test_incomplete_snapshot_is_returned_for_audit_when_sizing_halts():
+    request = PortfolioRiskBudgetRequest(
+        account_equity=100_000, portfolio_risk_percent=1,
+        open_positions=[
+            {"symbol": "HELD1", "quantity": 10, "average_cost": 100, "stop_price": 95, "multiplier": 1},
+            {"symbol": "HELD2", "quantity": 2, "average_cost": 200},
+        ],
+        candidates=[_candidate()],
+    )
+    result = portfolio_risk_budget(request)
+    assert result["open_stop_risk"]["complete"] is False
+    assert result["open_stop_risk"]["total_stop_risk"] is None
+    assert result["open_stop_risk"]["unprotected_symbols"] == ["HELD2"]
