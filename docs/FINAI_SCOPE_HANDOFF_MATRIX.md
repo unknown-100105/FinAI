@@ -170,3 +170,14 @@ The options engine is therefore **implemented and API-integrated for European mo
 - Full regression reported 563 passed / 1 failed; Core Validation backend-keyless failed on the same assertion while frontend build, Windows launcher parsing, RAG, Knowledge Substrate, Research Schema and Concept Bottleneck passed.
 - Corrected the assertion to 9.9 in commit `dbcbc6a7afa4581bd8b5c616c7142446e9384a06`. This correction has been committed; new exact-head CI must pass before marking quantity-step behavior verified.
 - No allocator logic was loosened. The quantity remains rounded down, and risk remains at or below the ₹10 cap. No main-branch changes or live execution.
+
+
+
+## Dec 3, 2026 — risk allocator market-data abstention gate
+
+- Added a per-candidate `data_status` field to the deterministic portfolio risk allocator and strict API request schema. Values are `VALID`, `STALE`, `MISSING`, or `UNAVAILABLE`; any value other than `VALID` returns `NO_TRADE / MARKET_DATA_STALE_OR_MISSING` with zero units and zero allocated stop-risk.
+- The response echoes the data status so a caller can audit why a candidate was accepted or rejected.
+- Added regression cases for stale, missing and unavailable data, plus the valid-data path.
+- Important trust boundary: the default `VALID` preserves existing callers and is only a caller assertion. The allocator does not independently verify timestamps, feed provenance, quote freshness, bid/ask spread or market session. Production integration must derive this status from a trusted market-data adapter and should not allow a UI/user to self-certify live data.
+- Exact commits: `ec671f04cef8baa13da20e210cda612013dd32bf` (engine), `5a13ce95e0b8c3e6be7c45c3142a0bce1d350beb` (tests), `718e713b6fcbdb10092ba0992d593b74a52ce044` (API).
+- Status: implemented and API-integrated; exact-head CI is pending. No live data source or broker execution is implied.
