@@ -113,4 +113,5 @@ def test_contract_multiplier_is_cleared_when_position_closes(tmp_path):
     assert summary["complete"] is False
     assert summary["unprotected_symbols"] == ["ABC"]
     ledger.set_position_stop("ABC", 110)
-    assert ledger.open_position_stop_risk()["total_stop_risk"] == "10.10"
+    # Re-entry cost basis includes the 0.1% fee: ₹120.12 - ₹110.00 = ₹10.12 per unit.
+    assert ledger.open_position_stop_risk()["total_stop_risk"] == "10.12"
