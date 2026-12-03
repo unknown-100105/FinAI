@@ -1,13 +1,11 @@
 """Deterministic portfolio risk-budget allocator.
 
-This module sizes candidate trades from stop distance and a shared portfolio
-risk budget. It is intentionally not a broker margin or execution engine.
+Sizes candidate trades from stop distance and a shared portfolio risk budget.
+This is not a broker margin or execution engine.
 """
 from __future__ import annotations
-
 from math import isfinite
 from typing import Any, Mapping, Sequence
-
 
 def _number(value: Any, name: str) -> float:
     try:
@@ -18,13 +16,12 @@ def _number(value: Any, name: str) -> float:
         raise ValueError(f"{name} must be finite")
     return result
 
-
 def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
-    """Rank and size candidates without exceeding a shared stop-risk budget.
+    """Rank and size candidates against one shared stop-risk budget.
 
-    A zero drawdown threshold disables this optional guard; a positive
-    threshold halts at or above the configured drawdown. Candidate ordering
-    is deterministic. Correlated exposure is not inferred by this allocator.
+    A zero drawdown threshold disables the optional guard. Multipliers are
+    caller-supplied and never inferred from an exchange contract catalogue.
+    Correlated exposure is not inferred by this allocator.
     """
     equity = _number(payload.get("account_equity"), "account_equity")
     budget_pct = _number(payload.get("portfolio_risk_percent"), "portfolio_risk_percent")
@@ -54,22 +51,30 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(item, Mapping):
             raise ValueError("Each candidate must be an object")
         symbol = str(item.get("symbol", "")).strip().upper()
+        side = str(item.get("side", "LONG")).strip().upper()
         entry = _number(item.get("entry_price"), "entry_price")
         stop = _number(item.get("stop_price"), "stop_price")
+        multiplier = _number(item.get("multiplier", 1), "multiplier")
         edge = _number(item.get("expected_edge_bps"), "expected_edge_bps")
         costs = _number(item.get("estimated_cost_bps", 0), "estimated_cost_bps")
         confidence = _number(item.get("confidence", 0), "confidence")
         if not symbol or len(symbol) > 24 or entry <= 0 or stop <= 0 or entry == stop:
             raise ValueError("Candidate requires a valid symbol and distinct positive entry/stop prices")
+        if side not in {"LONG", "SHORT"}:
+            raise ValueError("Candidate side must be LONG or SHORT")
+        if (side == "LONG" and stop >= entry) or (side == "SHORT" and stop <= entry):
+            raise ValueError("Stop must be below entry for LONG and above entry for SHORT")
+        if not 0 < multiplier <= 1_000_000:
+            raise ValueError("Candidate multiplier must be in (0, 1000000]")
         if symbol in seen_symbols:
             raise ValueError(f"Duplicate candidate symbol is not allowed: {symbol}")
         seen_symbols.add(symbol)
         if not 0 <= confidence <= 1 or costs < 0 or edge < -10000 or edge > 100000 or costs > 10000:
             raise ValueError("Candidate confidence or edge/cost values are outside supported bounds")
         normalized.append({
-            "symbol": symbol, "entry": entry, "stop": stop,
-            "risk_per_unit": abs(entry - stop), "edge": edge - costs,
-            "gross_edge_bps": edge, "cost_bps": costs, "confidence": confidence,
+            "symbol": symbol, "side": side, "entry": entry, "stop": stop,
+            "multiplier": multiplier, "risk_per_unit": abs(entry - stop) * multiplier,
+            "edge": edge - costs, "confidence": confidence,
         })
 
     normalized.sort(key=lambda x: (-x["edge"], -x["confidence"], x["symbol"]))
@@ -85,18 +90,20 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             reason = "PORTFOLIO_RISK_BUDGET_EXHAUSTED"
         else:
             max_notional = equity * max_position_pct / 100
-            units = min(remaining / item["risk_per_unit"], max_notional / item["entry"])
+            units = min(remaining / item["risk_per_unit"],
+                        max_notional / (item["entry"] * item["multiplier"]))
             risk_amount = units * item["risk_per_unit"]
-            notional = units * item["entry"]
+            notional = units * item["entry"] * item["multiplier"]
             if units <= 0:
                 reason = "NO_AFFORDABLE_POSITION"
             else:
                 remaining -= risk_amount
         allocations.append({
-            "symbol": item["symbol"],
+            "symbol": item["symbol"], "side": item["side"],
             "decision": "NO_TRADE" if reason else "PAPER_SIZING_CANDIDATE",
             "reason": reason or "WITHIN_SHARED_STOP_RISK_AND_NOTIONAL_CAPS",
             "entry_price": item["entry"], "stop_price": item["stop"],
+            "multiplier": item["multiplier"],
             "risk_per_unit": round(item["risk_per_unit"], 8),
             "units": round(units, 8), "notional": round(notional, 2),
             "risk_amount": round(risk_amount, 2),
@@ -105,20 +112,19 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         })
     allocated = budget - open_risk - remaining
     return {
-        "status": "HALTED" if halted else "ALLOCATED",
-        "live_execution": False,
-        "account_equity": equity,
-        "portfolio_risk_budget": round(budget, 2),
+        "status": "HALTED" if halted else "ALLOCATED", "live_execution": False,
+        "account_equity": equity, "portfolio_risk_budget": round(budget, 2),
         "existing_open_risk": round(open_risk, 2),
         "new_risk_allocated": round(max(0.0, allocated), 2),
-        "remaining_risk_budget": round(remaining, 2),
-        "allocations": allocations,
+        "remaining_risk_budget": round(remaining, 2), "allocations": allocations,
         "assumptions": [
-            "Risk is approximated as absolute entry-to-stop distance times units; gaps and slippage can exceed this amount.",
-            "Candidates are ranked by net expected edge after caller-estimated costs, then confidence and symbol.",
-            "Correlation, sector/issuer concentration, borrow, margin, contract multipliers, taxes and venue rules are not inferred.",
-            "A zero max_drawdown_percent disables the optional drawdown threshold; a positive threshold halts at or above the threshold.",
-            "This is a sizing aid for research/paper workflows, not a trade recommendation or broker order.",
+            "Stop risk is absolute entry-stop distance times units times caller-supplied multiplier; gaps/slippage can exceed it.",
+            "LONG stops are below entry and SHORT stops above entry; omitted side defaults to LONG for compatibility.",
+            "Multiplier is caller-supplied and is not checked against exchange specifications.",
+            "Candidates rank by net expected edge after costs, then confidence and symbol.",
+            "Correlation, issuer/sector concentration, borrow, margin, taxes and venue rules are not inferred.",
+            "Zero max_drawdown_percent disables the optional threshold; positive thresholds halt at or above the limit.",
+            "This is a research/paper sizing aid, not a trade recommendation or broker order.",
         ],
-        "disclaimer": "No live orders are created. Revalidate data, liquidity, correlation, costs and instrument-specific constraints before paper trading.",
+        "disclaimer": "No live orders are created. Revalidate data, liquidity, correlation, costs and instrument constraints before paper trading.",
     }
