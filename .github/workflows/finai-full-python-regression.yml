@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 30
     env:
       PYTHONUNBUFFERED: "1"
+      # Prevent cross-test coupling from the process-local loopback limiter.
+      FINAI_RATE_LIMIT_PER_MINUTE: "0"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
