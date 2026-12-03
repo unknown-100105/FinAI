@@ -72,3 +72,43 @@ def test_full_close_clears_stop_before_a_later_reentry(tmp_path):
     assert reopened["complete"] is False
     assert reopened["total_stop_risk"] is None
     assert reopened["unprotected_symbols"] == ["ABC"]
+
+
+def test_contract_multiplier_is_persisted_and_applied_to_stop_risk(tmp_path):
+    ledger = _ledger(tmp_path)
+    ledger.place_order("NIFTY-FUT", "BUY", 2, 100)
+    ledger.set_position_stop("NIFTY-FUT", 90)
+    assert ledger.open_position_stop_risk()["total_stop_risk"] == "20.20"
+
+    saved = ledger.set_position_multiplier("nifty-fut", "50")
+    assert saved == {"symbol": "NIFTY-FUT", "multiplier": "50", "status": "UPDATED"}
+
+    restarted = _ledger(tmp_path)
+    summary = restarted.open_position_stop_risk()
+    assert summary["complete"] is True
+    assert summary["total_stop_risk"] == "1010.00"
+    assert summary["protected_positions"] == [
+        {"symbol": "NIFTY-FUT", "risk_amount": "1010.00"}
+    ]
+
+
+def test_contract_multiplier_requires_valid_open_position_and_positive_value(tmp_path):
+    ledger = _ledger(tmp_path)
+    with pytest.raises(LedgerError, match="open position"):
+        ledger.set_position_multiplier("MISSING", 10)
+    ledger.place_order("ABC", "BUY", 1, 100)
+    for invalid in (0, -1, "NaN", "Infinity", 1_000_001):
+        with pytest.raises(LedgerError):
+            ledger.set_position_multiplier("ABC", invalid)
+
+
+def test_contract_multiplier_is_cleared_when_position_closes(tmp_path):
+    ledger = _ledger(tmp_path)
+    ledger.place_order("ABC", "BUY", 1, 100)
+    ledger.set_position_stop("ABC", 90)
+    ledger.set_position_multiplier("ABC", 25)
+    ledger.place_order("ABC", "SELL", 1, 110)
+    ledger.place_order("ABC", "BUY", 1, 120)
+    summary = ledger.open_position_stop_risk()
+    assert summary["complete"] is False
+    assert summary["unprotected_symbols"] == ["ABC"]
