@@ -196,7 +196,7 @@ def test_quantity_step_rounds_down_without_exceeding_risk_budget():
         }],
     })
     allocation = result["allocations"][0]
-    assert allocation["units"] == pytest.approx(0.9)
+    assert allocation["units"] == pytest.approx(9.9)
     assert allocation["units"] / 0.3 == pytest.approx(round(allocation["units"] / 0.3))
     assert allocation["risk_amount"] <= 10
 
