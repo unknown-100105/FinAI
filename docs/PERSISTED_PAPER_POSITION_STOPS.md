@@ -13,7 +13,7 @@ API:
 - `GET /api/v1/paper-trading/risk/stop-summary` reports the ledger-derived
   aggregate.
 
-A long stop must be positive and below the current average cost. Stops are
+A long stop must be positive and below the current fee-inclusive average cost. The paper ledger adds entry fees to cost basis, so stop-risk is `(fee-inclusive average cost - stop) × quantity`; for example, a 10-unit position bought at ₹100 with a 0.1% entry fee has a ₹100.10 average cost. A ₹95 stop therefore reports ₹51.00 of modeled price-to-stop risk, before gap/slippage/tax effects. Stops are
 simulation metadata only; no broker order is placed and no exchange stop order
 is guaranteed.
 
@@ -30,8 +30,7 @@ integration.
 
 - The paper ledger is long-only and this first stop table uses multiplier 1.
   Futures/options contract multipliers are not inferred.
-- Stop risk is entry-to-stop distance only. Gaps, slippage, fees, taxes, FX,
-  liquidity and stop execution failure can increase losses.
+- Stop risk uses the ledger's fee-inclusive average cost and stop distance. It does not model exit fees, gaps, slippage, taxes, FX, liquidity or stop execution failure; realized losses can be higher.
 - This is not an exchange/broker protective order and does not protect a
   real account.
 - The stop update and risk summary are separate HTTP operations; a future
