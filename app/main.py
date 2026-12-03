@@ -709,6 +709,37 @@ def reverse_stress_portfolio(payload: ReversePortfolioStressRequest) -> dict[str
     return {"status": "SOLVED", **result, "disclaimer": DISCLAIMER}
 
 
+class PaperPositionStopRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    stop_price: FiniteFloat = Field(gt=0, le=1e12)
+
+
+@app.get("/api/v1/paper-trading/risk/stop-summary")
+def paper_position_stop_summary() -> dict[str, Any]:
+    """Summarize protective-stop risk from persisted paper-ledger positions."""
+    return get_paper_ledger().open_position_stop_risk()
+
+
+@app.put("/api/v1/paper-trading/positions/{symbol}/stop")
+def paper_position_stop_set(symbol: str, payload: PaperPositionStopRequest) -> dict[str, Any]:
+    """Persist a protective stop for an existing long paper position."""
+    try:
+        result = get_paper_ledger().set_position_stop(symbol, payload.stop_price)
+    except LedgerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return {"status": "UPDATED", "stop": result, "risk": get_paper_ledger().open_position_stop_risk()}
+
+
+@app.delete("/api/v1/paper-trading/positions/{symbol}/stop")
+def paper_position_stop_clear(symbol: str) -> dict[str, Any]:
+    """Clear a stop; the resulting open risk is explicitly unknown."""
+    try:
+        result = get_paper_ledger().set_position_stop(symbol, None)
+    except LedgerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    return {"status": "UPDATED", "stop": result, "risk": get_paper_ledger().open_position_stop_risk()}
+
+
 @app.get("/api/v1/paper-trading/portfolio")
 def paper_portfolio() -> dict[str, Any]:
     return get_paper_ledger().portfolio()
