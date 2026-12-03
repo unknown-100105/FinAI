@@ -12,6 +12,10 @@ permissions:
 jobs:
   backend-keyless:
     runs-on: ubuntu-latest
+    # API tests share TestClient's loopback peer; limiter behavior is tested
+    # independently with an explicit small-limit middleware fixture.
+    env:
+      FINAI_RATE_LIMIT_PER_MINUTE: "0"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
