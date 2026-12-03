@@ -141,3 +141,11 @@ The options engine is therefore **implemented and API-integrated for European mo
 - Added regressions for short sizing, wrong-side stops, multiplier scaling and invalid multipliers.
 - Limitation: multiplier is not looked up or verified against exchange contract specifications. Quantity lot steps, tick sizes, option premium/Greeks, margin, FX conversion, fees/taxes, borrow and gap risk remain external inputs or outstanding work. This still does not atomically enforce risk at paper-order commit.
 - Status: implementation and regression cases committed; exact-head CI must pass before marking tested/verified.
+
+
+## Dec 3, 2026 — explicit open-risk input for paper sizing preview
+
+- Changed `PaperRiskBudgetPreviewRequest.open_risk_amount` from an implicit zero default to a required finite non-negative input. The paper ledger does not persist per-position stop prices, so it cannot truthfully derive open stop-risk. Silently assuming zero could overstate available portfolio risk capacity whenever positions are open.
+- Updated the paused-simulator fixture to pass an explicit zero and added a regression asserting that omission is rejected with HTTP 422.
+- This is a fail-safe API contract, not atomic order enforcement: callers still calculate and submit open stop-risk, and the ledger still does not persist stops or enforce this preview during BUY commit. A complete transaction-level risk engine remains outstanding.
+- Code commit: `b031d83a54eacf389d3fcb5ba13137eded97a12c`; regression commit: `e168e97ab8ed861da97453e858c983d25a1d6cab`. Exact-head CI is pending; do not mark tested/verified until it passes.
