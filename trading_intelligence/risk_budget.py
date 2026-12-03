@@ -59,6 +59,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         edge = _number(item.get("expected_edge_bps"), "expected_edge_bps")
         costs = _number(item.get("estimated_cost_bps", 0), "estimated_cost_bps")
         confidence = _number(item.get("confidence", 0), "confidence")
+        data_status = str(item.get("data_status", "VALID")).strip().upper()
         if not symbol or len(symbol) > 24 or entry <= 0 or stop <= 0 or entry == stop:
             raise ValueError("Candidate requires a valid symbol and distinct positive entry/stop prices")
         if side not in {"LONG", "SHORT"}:
@@ -78,7 +79,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "symbol": symbol, "side": side, "entry": entry, "stop": stop,
             "multiplier": multiplier, "quantity_step": quantity_step,
             "risk_per_unit": abs(entry - stop) * multiplier,
-            "edge": edge - costs, "confidence": confidence,
+            "edge": edge - costs, "confidence": confidence, "data_status": data_status,
         })
 
     normalized.sort(key=lambda x: (-x["edge"], -x["confidence"], x["symbol"]))
@@ -88,6 +89,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         risk_amount = units = notional = 0.0
         if halted:
             reason = "KILL_SWITCH_OR_DRAWDOWN_LIMIT"
+        elif item["data_status"] != "VALID":
+            reason = "MARKET_DATA_STALE_OR_MISSING"
         elif item["edge"] <= 0:
             reason = "COSTS_OVERWHELM_EXPECTED_EDGE"
         elif remaining <= 0:
@@ -115,7 +118,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "units": round(units, 8), "notional": round(notional, 2),
             "risk_amount": round(risk_amount, 2),
             "net_expected_edge_bps": round(item["edge"], 4),
-            "confidence": item["confidence"],
+            "confidence": item["confidence"], "data_status": item["data_status"],
         })
     allocated = budget - open_risk - remaining
     return {
@@ -129,6 +132,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "LONG stops are below entry and SHORT stops above entry; omitted side defaults to LONG for compatibility.",
             "Multiplier and quantity_step are caller-supplied; neither is checked against exchange specifications.",
             "Candidates rank by net expected edge after costs, then confidence and symbol.",
+            "Candidates with data_status other than VALID abstain; default VALID is a caller assertion, not independently verified freshness/provenance.",
             "Correlation, issuer/sector concentration, borrow, margin, taxes and venue rules are not inferred.",
             "Zero max_drawdown_percent disables the optional threshold; positive thresholds halt at or above the limit.",
             "This is a research/paper sizing aid, not a trade recommendation or broker order.",
