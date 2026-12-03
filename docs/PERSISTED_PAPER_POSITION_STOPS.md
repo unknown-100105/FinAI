@@ -61,3 +61,12 @@ or settlement convention. The endpoint changes paper risk reporting only; it
 does not alter order quantity, notional, margin, or submit any broker order.
 A fully closed position clears both stop and multiplier metadata so a later
 re-entry cannot inherit stale contract assumptions.
+
+
+## Rounding convention
+
+Each position's modeled stop-risk is rounded to INR cents using half-up rounding
+before aggregation. Therefore the reported total is exactly the sum of the
+displayed per-position amounts. This is a reporting/accounting convention;
+small sub-cent modeled amounts can round to ₹0.00 and should not be interpreted
+as absence of market or execution risk.
