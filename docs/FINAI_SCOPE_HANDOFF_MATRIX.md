@@ -104,3 +104,12 @@ The options engine is therefore **implemented and API-integrated for European mo
 - Added unit coverage for shared-budget cap, deterministic ranking, costs-over-edge, kill switch, drawdown halt, open-risk deduction, invalid inputs, endpoint contract and extra-field rejection.
 - Boundary: stop-distance risk is an approximation; gap risk can exceed it. Correlation, sector/issuer concentration, borrow, exchange margin, contract multipliers, taxes, venue rules and portfolio covariance are not inferred. This is not yet wired to the paper-order commit path and must not be treated as a broker allocation engine.
 - Status: code and tests committed; exact-head CI lookup is the verification gate. No market provider or broker credential is required; no live orders are possible through this endpoint.
+
+
+## Dec 3, 2026 — paper-ledger risk-budget preview integration
+
+- Added `POST /api/v1/paper-trading/risk-budget/preview`. It reads current equity and drawdown/paused state from the persistent local paper ledger and feeds those controls into the shared deterministic risk allocator.
+- Added strict request schemas and regression tests for ledger equity integration, paused-simulator abstention, and unexpected-field rejection. Core CI now explicitly runs both the allocator unit tests and paper-ledger preview integration tests.
+- The preview reports `preview_only=true`, `orders_created=0`, and `live_execution=false`. It does not persist stop levels or existing stop-risk; the caller must provide `open_risk_amount`.
+- **Integration boundary:** paper order placement does not yet atomically enforce the preview result. This is not a guarantee against concurrent orders or stale marks. A follow-on should persist per-position stops/risk and enforce sizing inside the same SQLite transaction that commits a paper BUY.
+- Status: implemented and CI-wired; exact-head workflow results pending at the time of this note. No live orders, market providers or paid services.
