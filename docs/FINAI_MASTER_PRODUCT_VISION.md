@@ -341,3 +341,8 @@ Known integration gaps include ledger-persisted stops and atomic open-risk enfor
 
 ---
 This is a living requirements baseline. Changes to scope should be recorded with rationale, acceptance criteria and evidence, while preserving the user's explicit constraints above.
+
+
+## AI model ecosystem specification
+
+The detailed multi-model catalogue, 32-category taxonomy, named model families, Tier 1/2/3 implementation priorities, default **Recommended / Best for Me** selection, cloud-first/no-large-download policy, Model Council, routing, evaluation and acceptance criteria are specified in [AI Model Ecosystem and Intelligent Orchestration](AI_MODEL_ECOSYSTEM_AND_ORCHESTRATION.md). The existing [AI/model technology decision matrix](AI_MODEL_TECHNOLOGY_MATRIX.md) remains the implementation/evidence status record.
