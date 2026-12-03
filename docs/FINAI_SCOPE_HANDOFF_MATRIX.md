@@ -194,3 +194,11 @@ The options engine is therefore **implemented and API-integrated for European mo
 ## Dec 3, 2026 — timestamp freshness exact-head verification gate
 
 Implementation commit: `9a88d94d5496b8eebc514a4c03453b4c316fcad8`. The Git-data ref update did not return any Actions runs for push or pull_request, and combined commit status was empty. This is not evidence of a pass or failure; CI was not observed to start for that commit. A documentation-only contents update follows to ensure a standard branch push event is generated. Re-check the resulting exact head and all required workflows before marking this feature tested/verified.
+
+
+## Dec 3, 2026 — timestamp validation regression correction
+
+- Exact-head CI for `0b19d57af454d558a46becdd27fac9894aa1cdea` found one assertion-message mismatch in the naive-timestamp branch: implementation correctly rejected a timezone-naive value, but used wording different from the shared timezone-aware ISO-8601 validation contract.
+- Unified the exception text to `observed_at must be a timezone-aware ISO-8601 timestamp` without changing acceptance/rejection behavior.
+- Prior exact-head CI: Core Validation backend-keyless failed with 1 assertion mismatch; Full Python Regression reported 793 passed / 1 failed. Frontend build, Windows launcher parsing, RAG, Knowledge Substrate, Research Schema and Concept Bottleneck passed. This is a code/test contract correction, not a broad-suite pass.
+- Fix commit: `0055905c9c1e9179d63398f8fd8e8aa8399df31e`. Exact-head CI for this fix must complete before the timestamp gate is marked verified.
