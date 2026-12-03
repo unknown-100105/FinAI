@@ -55,3 +55,13 @@ def test_duplicate_symbols_are_rejected_case_insensitively():
             {"symbol": "abc", "quantity": "1", "average_cost": "100", "stop_price": "90", "multiplier": "1"},
             {"symbol": " ABC ", "quantity": "1", "average_cost": "100", "stop_price": "90", "multiplier": "1"},
         ])
+
+
+def test_total_matches_sum_of_cent_rounded_position_risk():
+    result = summarize_open_stop_risk([
+        {"symbol": "A", "quantity": "1", "average_cost": "10", "stop_price": "9.996", "multiplier": "1"},
+        {"symbol": "B", "quantity": "1", "average_cost": "10", "stop_price": "9.996", "multiplier": "1"},
+    ])
+    assert [p["risk_amount"] for p in result["protected_positions"]] == ["0.00", "0.00"]
+    assert result["total_stop_risk"] == "0.00"
+    assert sum(Decimal(p["risk_amount"]) for p in result["protected_positions"]) == Decimal(result["total_stop_risk"])
