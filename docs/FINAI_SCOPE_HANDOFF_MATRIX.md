@@ -202,3 +202,12 @@ Implementation commit: `9a88d94d5496b8eebc514a4c03453b4c316fcad8`. The Git-data 
 - Unified the exception text to `observed_at must be a timezone-aware ISO-8601 timestamp` without changing acceptance/rejection behavior.
 - Prior exact-head CI: Core Validation backend-keyless failed with 1 assertion mismatch; Full Python Regression reported 793 passed / 1 failed. Frontend build, Windows launcher parsing, RAG, Knowledge Substrate, Research Schema and Concept Bottleneck passed. This is a code/test contract correction, not a broad-suite pass.
 - Fix commit: `0055905c9c1e9179d63398f8fd8e8aa8399df31e`. Exact-head CI for this fix must complete before the timestamp gate is marked verified.
+
+
+## Dec 3, 2026 — trusted timestamp required at risk-sizing API boundary
+
+- Exact-head CI on the timestamp-freshness tranche exposed one assertion-message mismatch: the naive timestamp was correctly rejected, but the error text differed from the common timezone-aware ISO-8601 contract. Unified the message in `trading_intelligence/risk_budget.py` (fix commit `0055905c9c1e9179d63398f8fd8e8aa8399df31e`). The preceding runs reported 572 passed / 1 failed in backend-keyless and 793 passed / 1 failed in full regression; the sole failure was that message mismatch.
+- Tightened the public `POST /api/v1/trading-intelligence/portfolio/risk-budget` schema: `observed_at` is now required and length-bounded. An API caller can no longer omit the observation timestamp and rely on the backward-compatible core-function default `VALID` assertion. The allocator independently evaluates its age when supplied.
+- Added an API-schema regression for missing `observed_at` and changed the endpoint success fixture to a current UTC timestamp so it remains fresh during CI.
+- Direct Python callers of `allocate_portfolio_risk` retain the legacy optional timestamp path for research compatibility; the public API is stricter. Timestamp presence/age still does not authenticate feed source, signature, sequence number, exchange clock or provenance. Server-side market-data adapters must supply trusted timestamps; do not expose this API directly to untrusted clients without authentication/authorization.
+- Code commits: `0055905c9c1e9179d63398f8fd8e8aa8399df31e`, `3a28054580a6e49e8cff09dc187e07219e06127a`; test commits: `65089d7bdecae774c575c2320f915c7d215f48c6`, `210089cecc822c2a3cef6c865982d30653bb0d72`. Exact-head CI remains the verification gate.
