@@ -162,3 +162,11 @@ The options engine is therefore **implemented and API-integrated for European mo
 
 
 - Follow-up hardening: quantity-step rounding uses strict mathematical floor with no positive epsilon, so floating-point tolerance cannot round a candidate upward across a risk/notional boundary. Exact commit: `c16d30445607d8f97a683c7bf8a3f7aaa2b0f358`.
+
+
+## Dec 3, 2026 — quantity-step test expectation correction
+
+- Exact-head Actions for `6cdc44c1a9fc8d29c7a7736b48b7583783a1809d` exposed one incorrect test expectation, not an allocator defect: with equity ₹1,000, 1% risk (₹10), entry ₹10, stop ₹9 and quantity step 0.3, the correct strict-floor result is 9.9 units (33 increments), not 0.9. The prior test incorrectly expected only three increments.
+- Full regression reported 563 passed / 1 failed; Core Validation backend-keyless failed on the same assertion while frontend build, Windows launcher parsing, RAG, Knowledge Substrate, Research Schema and Concept Bottleneck passed.
+- Corrected the assertion to 9.9 in commit `dbcbc6a7afa4581bd8b5c616c7142446e9384a06`. This correction has been committed; new exact-head CI must pass before marking quantity-step behavior verified.
+- No allocator logic was loosened. The quantity remains rounded down, and risk remains at or below the ₹10 cap. No main-branch changes or live execution.
