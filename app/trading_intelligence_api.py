@@ -207,7 +207,7 @@ class PortfolioRiskBudgetRequest(BaseModel):
  model_config={"extra":"forbid"}
  account_equity:FiniteFloat=Field(gt=0,le=1e12)
  portfolio_risk_percent:FiniteFloat=Field(gt=0,le=10)
- open_risk_amount:FiniteFloat=Field(default=0,ge=0,le=1e12)
+ open_risk_amount:FiniteFloat=Field(ge=0,le=1e12)
  max_position_percent:FiniteFloat=Field(default=20,gt=0,le=100)
  current_drawdown_percent:FiniteFloat=Field(default=0,ge=0,le=100)
  max_drawdown_percent:FiniteFloat=Field(default=20,ge=0,le=100)
