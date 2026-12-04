@@ -98,11 +98,12 @@ def test_stop_api_cannot_bypass_active_budget_by_widening_or_clearing(tmp_path, 
     assert created.status_code == 200
 
     widened = client.put("/api/v1/paper-trading/positions/ABC/stop", json={"stop_price": 92})
-    assert widened.status_code == 400
+    # Stop-management endpoints map ledger validation errors to HTTP 422.
+    assert widened.status_code == 422
     assert "exceeds configured budget" in widened.json()["detail"]
 
     cleared = client.delete("/api/v1/paper-trading/positions/ABC/stop")
-    assert cleared.status_code == 400
+    assert cleared.status_code == 422
     assert "disable the budget explicitly" in cleared.json()["detail"]
 
     status = client.get("/api/v1/paper-trading/risk/stop-budget")
