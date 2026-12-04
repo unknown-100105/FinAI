@@ -811,11 +811,12 @@ class PaperTradingLedger:
             raise LedgerError("Client order id must be 1–64 ASCII letters, digits, dots, hyphens, underscores or colons.")
         try:
             request_hash = order_request_fingerprint(symbol, side, qty, unit_price, rate) if client_order_id is not None else None
-            if request_hash is not None:
+            if request_hash is not None and stop_price is not None:
                 # A protective stop changes the risk of the order and therefore
-                # must be part of the idempotency identity.
+                # must be part of the idempotency identity. Preserve the legacy
+                # fingerprint for orders that do not supply a stop.
                 import hashlib
-                stop_identity = "" if stop_price is None else str(_money(_decimal(stop_price, "Stop price")))
+                stop_identity = str(_money(_decimal(stop_price, "Stop price")))
                 request_hash = hashlib.sha256(f"{request_hash}|stop={stop_identity}".encode("utf-8")).hexdigest()
         except (ValueError, LedgerError) as exc:
             raise LedgerError(str(exc)) from None
