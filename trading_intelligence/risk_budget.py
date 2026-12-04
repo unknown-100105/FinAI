@@ -165,7 +165,10 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         "account_equity": equity, "portfolio_risk_budget": round(budget, 2),
         "existing_open_risk": round(open_risk, 2),
         "new_risk_allocated": round(max(0.0, allocated), 2),
-        "remaining_risk_budget": round(remaining, 2), "minimum_confidence": minimum_confidence,
+        "remaining_risk_budget": round(remaining, 2),
+        "max_new_notional_percent": max_new_notional_pct,
+        "remaining_new_notional_budget": round(remaining_new_notional, 2),
+        "minimum_confidence": minimum_confidence,
         "minimum_net_edge_bps": minimum_net_edge_bps, "allocations": allocations,
         "assumptions": [
             "Stop risk is absolute entry-stop distance times units times caller-supplied multiplier; gaps/slippage can exceed it.",
