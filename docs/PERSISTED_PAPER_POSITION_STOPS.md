@@ -65,8 +65,9 @@ re-entry cannot inherit stale contract assumptions.
 
 ## Rounding convention
 
-Each position's modeled stop-risk is rounded to INR cents using half-up rounding
-before aggregation. Therefore the reported total is exactly the sum of the
-displayed per-position amounts. This is a reporting/accounting convention;
-small sub-cent modeled amounts can round to ₹0.00 and should not be interpreted
-as absence of market or execution risk.
+Each positive position's modeled stop-risk is rounded upward to the next INR paisa
+using Decimal ROUND_CEILING before aggregation. Therefore the reported total is
+exactly the sum of the displayed per-position amounts, and a positive sub-paisa
+amount cannot silently display as ₹0.00. This is deliberately conservative and
+may overstate very small amounts; it is a reporting convention, not a substitute
+for gap, slippage, tax, FX or liquidity modeling.
