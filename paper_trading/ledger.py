@@ -958,7 +958,10 @@ class PaperTradingLedger:
                        LEFT JOIN paper_position_contracts c ON c.symbol=p.symbol
                        WHERE CAST(p.quantity AS REAL)>0 ORDER BY p.symbol"""
                 ).fetchall()
-                risk_summary = summarize_open_stop_risk([dict(row) for row in risk_rows])
+                try:
+                    risk_summary = summarize_open_stop_risk([dict(row) for row in risk_rows])
+                except ValueError as exc:
+                    raise LedgerError(f"Cannot place BUY because persisted stop-risk metadata is invalid: {exc}") from None
                 if not risk_summary["complete"] or risk_summary["total_stop_risk"] is None:
                     raise LedgerError("Cannot place BUY: existing or proposed open-position stop risk is unknown. Protect every open position first.")
                 projected_risk = Decimal(risk_summary["total_stop_risk"])
