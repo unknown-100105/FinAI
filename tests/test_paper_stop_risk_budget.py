@@ -69,3 +69,31 @@ def test_stop_risk_budget_zero_disables_enforcement(tmp_path):
     assert status["enabled"] is False
     ledger.place_order("ABC", "BUY", 1, 100)
     assert ledger.portfolio()["positions"][0]["symbol"] == "ABC"
+
+
+def test_concurrent_buys_cannot_spend_the_same_remaining_risk_budget(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    ledger = make_ledger(tmp_path)
+    ledger.configure_stop_risk_budget("51")
+
+    def submit(order_id):
+        try:
+            return ledger.place_order(
+                "ABC", "BUY", 10, 100, stop_price=95,
+                client_order_id=order_id,
+            )
+        except LedgerError as exc:
+            return exc
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(submit, ("parallel-a", "parallel-b")))
+
+    accepted = [item for item in results if isinstance(item, dict)]
+    rejected = [item for item in results if isinstance(item, LedgerError)]
+    assert len(accepted) == 1
+    assert len(rejected) == 1
+    portfolio = ledger.portfolio()
+    assert len(portfolio["positions"]) == 1
+    assert portfolio["positions"][0]["quantity"] == "10.00000000"
+    assert ledger.open_position_stop_risk()["total_stop_risk"] == "51.00"
