@@ -12,7 +12,7 @@ Status meanings: **Implemented** = code exists; **Tested** = automated contract/
 |---|---|---|---|---|
 | Instrument and strategy catalogs | Partial | API tests | Catalog/status UI | Catalog breadth is not equivalent to working execution for every instrument |
 | OHLCV signal analysis (trend, momentum, mean reversion, breakout) | Yes | Yes | Scanner/API | Caller-supplied/synthetic candles only; no live feed |
-| Existing-risk input to standalone allocator | Yes (mandatory finite non-negative `open_risk_amount`; omitted risk fails closed) | Focused regression tests added | Risk-budget API/domain function | Explicit zero is allowed only when caller establishes no open risk; ledger-derived risk and atomic order coupling remain outstanding |\n| Risk sizing, stale-data/cost abstention, confidence floor and configurable minimum net-edge floor | Partial | Yes (unit/API regressions; minimum-edge tests added in this tranche) | Risk-budget API | Edge threshold is caller-defined and must be validated per strategy; confidence remains uncalibrated; correlation, exchange metadata and broker margin remain outside this allocator |
+| Existing-risk input to standalone allocator | Yes (mandatory finite non-negative `open_risk_amount`; omitted risk fails closed) | Focused regression tests added | Risk-budget API/domain function | Explicit zero is allowed only when caller establishes no open risk; ledger-derived risk and atomic order coupling remain outstanding |\n| Risk sizing, stale-data/cost abstention, confidence floor, net-edge floor and shared aggregate new-notional cap | Partial | Yes (unit/API regressions; aggregate cap boundary tests added) | Risk-budget API | Cap applies only to new candidates in one request, not existing holdings; it is not issuer/sector/correlation concentration control. Edge/confidence remain caller-supplied; exchange metadata and broker margin remain outside this allocator |
 | Pairs OLS, Engle–Granger, AR(1) half-life, frozen holdout diagnostics | Yes | Yes | Pairs Research Lab | Research-only; real-market calibration/power not established |
 | Pair-universe BH/BY FDR discovery | Yes | Yes | API + UI | Family must be predeclared; FDR does not cure post-hoc mining/survivorship |
 | Pair reproducibility manifests | Yes | Yes | UI | Submitted-input hashes only; provenance is USER_SUPPLIED_UNVERIFIED |
@@ -329,3 +329,13 @@ true
 - Commits: allocator 210c063db89ac40803fe014ab7992733770f1a7e; regression c2f20f662cd11f7fae8997690523ef21237c5ac2.
 - This is status-vocabulary hardening only. It does not authenticate feed identity, timestamps, exchange sequence, clock synchronization or provenance. Omitted observed_at still leaves VALID as a caller assertion; real market-data adapters remain external.
 - Exact-head CI is pending; do not mark this change verified until push and PR workflows complete.
+
+
+## Dec 5 implementation — shared aggregate new-notional cap
+
+- Added `max_new_notional_percent` (default 100%, bounded above zero through 100%) to the deterministic portfolio risk allocator and strict risk-budget API.
+- Candidate sizing now shares one aggregate notional allowance across the ranked candidate batch, in addition to the existing per-position cap and shared stop-risk budget. Higher net-edge candidates consume the allowance first; later candidates abstain when no valid quantity step fits.
+- Response reports the configured cap and remaining new-notional allowance. This is explicitly a cap on **new candidates in this request**, not a measure of existing holdings or a substitute for issuer/sector/correlation controls.
+- Added unit tests for shared cap exhaustion, ranking, invalid bounds and API integration.
+- Code/test commits: `bd8133c`, `e95689b`, `02508c5`.
+- Exact-head CI must pass before this tranche is marked tested/verified. No local test execution or runtime verification is claimed in this run.
