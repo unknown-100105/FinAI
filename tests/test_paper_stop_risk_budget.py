@@ -134,3 +134,34 @@ def test_tightening_protective_stop_is_allowed_within_budget(tmp_path):
     assert result["status"] == "PROTECTED"
     assert result["stop_price"] == "98.00"
     assert ledger.open_position_stop_risk()["total_stop_risk"] == "21.00"
+
+
+def test_multiple_legacy_positions_can_be_protected_incrementally(tmp_path):
+    ledger = make_ledger(tmp_path)
+    ledger.place_order("AAA", "BUY", 1, 100)
+    ledger.place_order("BBB", "BUY", 1, 100)
+    ledger.configure_stop_risk_budget("30")
+
+    first = ledger.set_position_stop("AAA", 90)
+    assert first["status"] == "PROTECTED"
+    assert ledger.open_position_stop_risk()["complete"] is False
+
+    second = ledger.set_position_stop("BBB", 90)
+    assert second["status"] == "PROTECTED"
+    summary = ledger.open_position_stop_risk()
+    assert summary["complete"] is True
+    assert summary["total_stop_risk"] == "20.20"
+
+
+def test_incomplete_portfolio_allows_tightening_but_not_widening_known_stop(tmp_path):
+    ledger = make_ledger(tmp_path)
+    ledger.place_order("AAA", "BUY", 1, 100)
+    ledger.place_order("BBB", "BUY", 1, 100)
+    ledger.configure_stop_risk_budget("100")
+    ledger.set_position_stop("AAA", 90)
+
+    with pytest.raises(LedgerError, match="unknown stop risk"):
+        ledger.set_position_stop("AAA", 85)
+
+    tightened = ledger.set_position_stop("AAA", 95)
+    assert tightened["stop_price"] == "95.00"
