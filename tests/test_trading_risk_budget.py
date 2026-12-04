@@ -50,7 +50,6 @@ def test_drawdown_limit_halts_and_open_risk_reduces_budget():
 
     reduced = allocate_portfolio_risk({
         "account_equity": 50_000, "portfolio_risk_percent": 2,
-        "open_risk_amount": 0,
         "open_risk_amount": 900, "max_position_percent": 100,
         "candidates": [{"symbol": "X", "entry_price": 10, "stop_price": 9,
                         "expected_edge_bps": 100, "confidence": 1}],
@@ -60,12 +59,9 @@ def test_drawdown_limit_halts_and_open_risk_reduces_budget():
 
 
 @pytest.mark.parametrize("payload", [
-    {"account_equity": float("nan"), "portfolio_risk_percent": 1, "candidates": []},
-    "open_risk_amount": 0,
-    {"account_equity": 1000, "portfolio_risk_percent": 0, "candidates": [{}]},
-    "open_risk_amount": 0,
-    {"account_equity": 1000, "portfolio_risk_percent": 1,
-    "open_risk_amount": 0,
+    {"account_equity": float("nan"), "portfolio_risk_percent": 1, "open_risk_amount": 0, "candidates": []},
+    {"account_equity": 1000, "portfolio_risk_percent": 0, "open_risk_amount": 0, "candidates": [{}]},
+    {"account_equity": 1000, "portfolio_risk_percent": 1, "open_risk_amount": 0,
      "candidates": [{"symbol": "X", "entry_price": 10, "stop_price": 10,
                     "expected_edge_bps": 20}]},
 ])
