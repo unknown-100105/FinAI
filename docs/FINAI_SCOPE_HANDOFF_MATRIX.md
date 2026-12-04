@@ -12,7 +12,7 @@ Status meanings: **Implemented** = code exists; **Tested** = automated contract/
 |---|---|---|---|---|
 | Instrument and strategy catalogs | Partial | API tests | Catalog/status UI | Catalog breadth is not equivalent to working execution for every instrument |
 | OHLCV signal analysis (trend, momentum, mean reversion, breakout) | Yes | Yes | Scanner/API | Caller-supplied/synthetic candles only; no live feed |
-| Existing-risk input to standalone allocator | Yes (mandatory finite non-negative `open_risk_amount`; omitted risk fails closed) | Focused regression tests added | Risk-budget API/domain function | Explicit zero is allowed only when caller establishes no open risk; ledger-derived risk and atomic order coupling remain outstanding |\n| Risk sizing, data/cost abstention and caller-defined confidence floor | Partial | Yes (unit/API regressions) | Risk-budget API | Confidence is an uncalibrated score, not a probability; correlation, exchange metadata and broker margin remain outside this allocator |
+| Existing-risk input to standalone allocator | Yes (mandatory finite non-negative `open_risk_amount`; omitted risk fails closed) | Focused regression tests added | Risk-budget API/domain function | Explicit zero is allowed only when caller establishes no open risk; ledger-derived risk and atomic order coupling remain outstanding |\n| Risk sizing, stale-data/cost abstention, confidence floor and configurable minimum net-edge floor | Partial | Yes (unit/API regressions; minimum-edge tests added in this tranche) | Risk-budget API | Edge threshold is caller-defined and must be validated per strategy; confidence remains uncalibrated; correlation, exchange metadata and broker margin remain outside this allocator |
 | Pairs OLS, Engle–Granger, AR(1) half-life, frozen holdout diagnostics | Yes | Yes | Pairs Research Lab | Research-only; real-market calibration/power not established |
 | Pair-universe BH/BY FDR discovery | Yes | Yes | API + UI | Family must be predeclared; FDR does not cure post-hoc mining/survivorship |
 | Pair reproducibility manifests | Yes | Yes | UI | Submitted-input hashes only; provenance is USER_SUPPLIED_UNVERIFIED |
@@ -314,3 +314,8 @@ The documentation head `8936d68c47bf9c2d59f9f2543f4f5f62fee453c4` completed succ
 | Concept Bottleneck | — | [47334160402](https://github.com/unknown-100105/FinAI/actions/runs/47334160402) | Passed |
 
 CI evidence covers automated contracts only. It does not verify Windows 11 interactive runtime, real market feeds, broker integration, exchange metadata, or production readiness.
+
+
+## Dec 4 — minimum net-edge abstention floor
+
+The standalone risk allocator and strict API request now accept optional `minimum_net_edge_bps` (default 0, bounded 0–100,000). Candidate net edge is calculated after caller-estimated costs; the allocator emits `NO_TRADE / NET_EDGE_BELOW_MINIMUM` unless net edge is **strictly greater** than the configured floor. This supplements the existing non-positive-edge gate and caller-defined confidence score floor. It does not estimate edge, calibrate confidence, validate cost inputs against a venue, or prove profitability. Regression coverage checks below/equal/above boundary and invalid/non-finite limits. Exact-head CI is pending until GitHub Actions completes.
