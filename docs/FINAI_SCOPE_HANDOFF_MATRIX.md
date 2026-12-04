@@ -12,7 +12,7 @@ Status meanings: **Implemented** = code exists; **Tested** = automated contract/
 |---|---|---|---|---|
 | Instrument and strategy catalogs | Partial | API tests | Catalog/status UI | Catalog breadth is not equivalent to working execution for every instrument |
 | OHLCV signal analysis (trend, momentum, mean reversion, breakout) | Yes | Yes | Scanner/API | Caller-supplied/synthetic candles only; no live feed |
-| Risk sizing and data/cost abstention | Partial | Yes | Analysis response | Illustrative caps, not broker margin or portfolio-wide risk allocation |
+| Risk sizing, data/cost abstention and caller-defined confidence floor | Partial | Yes (unit/API regressions) | Risk-budget API | Confidence is an uncalibrated score, not a probability; correlation, exchange metadata and broker margin remain outside this allocator |
 | Pairs OLS, Engle–Granger, AR(1) half-life, frozen holdout diagnostics | Yes | Yes | Pairs Research Lab | Research-only; real-market calibration/power not established |
 | Pair-universe BH/BY FDR discovery | Yes | Yes | API + UI | Family must be predeclared; FDR does not cure post-hoc mining/survivorship |
 | Pair reproducibility manifests | Yes | Yes | UI | Submitted-input hashes only; provenance is USER_SUPPLIED_UNVERIFIED |
@@ -261,3 +261,12 @@ The strategy registry now exposes individually discoverable entries for covered 
 - Exact-head push/PR Actions lookup currently returns no runs for `ea40cf2`; this tranche is **not CI-verified yet**. Do not transfer the previous head's green status to this commit.
 
 This improves strategy discovery and makes the boundary visible; it does not add live chains, American exercise, early assignment, exchange margin, lot-size/tick validation, taxes, settlement, liquidity or brokerage execution. Live execution remains disabled.
+
+
+## Dec 4 implementation — confidence-floor abstention in portfolio risk sizing
+
+- Added optional `minimum_confidence` (0–1, default 0) to `POST /api/v1/trading-intelligence/portfolio/risk-budget`.
+- Candidates below the caller-selected score floor now receive `NO_TRADE / CONFIDENCE_BELOW_MINIMUM` with zero units; candidates at the boundary remain eligible if other gates pass.
+- The response echoes the configured floor. The contract explicitly says confidence is not calibrated as a probability and is not independently validated; this is a deterministic caller policy gate, not a calibration model.
+- Regression tests cover below/equal threshold behavior, invalid/non-finite bounds and API integration. Exact-head CI is pending for this commit sequence; do not mark it verified until the new head's workflows pass.
+- Existing fail-closed gates for drawdown/kill switch, market-data freshness and net edge remain unchanged. Correlation-aware exposure, independent confidence calibration, live data provenance and atomic paper-order coupling remain outstanding.
