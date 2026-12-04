@@ -97,4 +97,3 @@ def summarize_open_stop_risk(positions: Iterable[Mapping[str, Any]]) -> dict[str
             "Persisted prices and multipliers must be validated against trusted instrument metadata before production use.",
         ],
     }
-}
