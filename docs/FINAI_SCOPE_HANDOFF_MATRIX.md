@@ -1,6 +1,6 @@
 # FinAI scope-to-implementation handoff matrix
 
-**Updated:** 2026-12-03  
+**Updated:** 2026-12-04  
 **Branch:** `work/finai-completion-research`  
 **Purpose:** prevent broad requirements from being silently treated as complete. This is an implementation-status ledger, not a production-readiness declaration.
 
@@ -291,3 +291,26 @@ All five applicable push and pull-request workflow families completed successful
 This is CI verification of the listed automated contracts only. It is not Windows 11 interactive runtime verification, real-feed validation, exchange contract validation, broker integration, or a production-readiness statement. The core workflow explicitly passed its backend-keyless, RAG-keyless, frontend build and Windows launcher parse jobs. The research workflows passed their schema/provenance/concept test and synthetic benchmark jobs.
 
 The next high-priority trading gap remains the atomic link between persisted paper-order placement and the portfolio risk budget, including ledger-derived existing open risk and concurrent-order protection. Current persisted protective stops are long-only and their multipliers remain metadata supplied by the caller; no live brokerage path is enabled. Trusted market-feed provenance, point-in-time universes, realistic venue costs/margin/settlement, robust holdout/parameter validation, complete attribution, hosted inference capacity and Windows runtime smoke testing remain outstanding. Literal `stair` and `STAI` remain unresolved separately; `EPO` remains unresolved.
+
+
+## Dec 4 exact-head reconciliation — confidence gate, options registry and paper-risk boundary
+
+- Current branch/PR documentation head: `8936d68c47bf9c2d59f9f2543f4f5f62fee453c4`; implementation head: `13a17ea34a3abc81023990e9145ce888237fc1d2`.
+- The risk-budget API's `minimum_confidence` is a caller-defined score floor only. It is not a calibrated probability, model validation, or an independently estimated confidence interval.
+- The options style registry includes `INCOME`, `VOLATILITY`, and `RANGE_BOUND` identifiers. Their presence is taxonomy/catalogue integrity, not proof of validated option strategy signals or executable venue support.
+- Persisted paper-order BUY admission is coupled to aggregate stop-risk inside the SQLite write transaction when the stop-risk budget is enabled; incomplete stop coverage or a projected breach aborts the simulated order. Stop/multiplier updates are guarded under the same transaction discipline. This is paper-ledger protection, not broker execution.
+- The current paper stop lifecycle remains long-only. Multipliers and instrument classifications are caller-supplied, not exchange-authenticated; risk does not fully model gaps, exit fees, taxes, FX, slippage, liquidity, margin, assignment or stop execution failure.
+
+### Exact-head CI evidence
+
+The documentation head `8936d68c47bf9c2d59f9f2543f4f5f62fee453c4` completed successfully on both push and pull-request events:
+
+| Workflow family | Push run | PR run | Result |
+|---|---:|---:|---|
+| Core Validation | [47334152293](https://github.com/unknown-100105/FinAI/actions/runs/47334152293) | [47334160457](https://github.com/unknown-100105/FinAI/actions/runs/47334160457) | Passed |
+| Full Python Regression | [47334152245](https://github.com/unknown-100105/FinAI/actions/runs/47334152245) | [47334160537](https://github.com/unknown-100105/FinAI/actions/runs/47334160537) | Passed |
+| Knowledge Substrate | [47334152259](https://github.com/unknown-100105/FinAI/actions/runs/47334160385) | [47334160385](https://github.com/unknown-100105/FinAI/actions/runs/47334160385) | Passed |
+| Research Schema | — | [47334160431](https://github.com/unknown-100105/FinAI/actions/runs/47334160431) | Passed |
+| Concept Bottleneck | — | [47334160402](https://github.com/unknown-100105/FinAI/actions/runs/47334160402) | Passed |
+
+CI evidence covers automated contracts only. It does not verify Windows 11 interactive runtime, real market feeds, broker integration, exchange metadata, or production readiness.
