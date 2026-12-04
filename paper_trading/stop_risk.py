@@ -6,7 +6,7 @@ it does not model gaps, slippage, FX conversion, short positions or broker margi
 """
 from __future__ import annotations
 
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_CEILING
 from typing import Any, Iterable, Mapping
 
 CENT = Decimal("0.01")
@@ -32,6 +32,9 @@ def summarize_open_stop_risk(positions: Iterable[Mapping[str, Any]]) -> dict[str
     Each row requires symbol, quantity and average_cost. A positive open quantity
     also requires stop_price and multiplier. If any open position has no stop,
     total_stop_risk is None and complete is False; callers must not substitute 0.
+    Positive per-position risk is rounded upward to the next INR paisa so display
+    precision cannot understate risk. The portfolio total is the sum of those
+    conservative, displayed position amounts.
     """
     total = Decimal("0")
     protected: list[dict[str, str]] = []
@@ -70,33 +73,28 @@ def summarize_open_stop_risk(positions: Iterable[Mapping[str, Any]]) -> dict[str
         if multiplier <= 0 or multiplier > Decimal("1000000"):
             raise StopRiskError(f"{symbol}.multiplier must be in (0, 1000000]")
 
-        # Round each position to the ledger's INR cent precision before
-        # aggregation. This keeps the visible per-position breakdown additive:
-        # sum(protected_positions[*].risk_amount) == total_stop_risk.
-        risk = ((average_cost - stop) * quantity * multiplier).quantize(
-            CENT, rounding=ROUND_HALF_UP
-        )
+        raw_risk = (average_cost - stop) * quantity * multiplier
+        # All validated inputs are positive here. ROUND_CEILING ensures even a
+        # sub-paisa positive exposure is never displayed as zero risk.
+        risk = raw_risk.quantize(CENT, rounding=ROUND_CEILING)
         total += risk
-        protected.append({
-            "symbol": symbol,
-            "risk_amount": str(risk),
-        })
+        protected.append({"symbol": symbol, "risk_amount": str(risk)})
 
     complete = not unprotected
     return {
         "complete": complete,
-        "total_stop_risk": (
-            str(total.quantize(CENT, rounding=ROUND_HALF_UP)) if complete else None
-        ),
+        "total_stop_risk": str(total.quantize(CENT)) if complete else None,
         "protected_positions": protected,
         "unprotected_symbols": sorted(unprotected),
         "open_position_count": len(protected) + len(unprotected),
         "currency": "INR",
-        "method": "SUM((AVERAGE_COST - STOP_PRICE) * QUANTITY * MULTIPLIER)",
+        "method": "SUM(CEILING_TO_PAISE((AVERAGE_COST - STOP_PRICE) * QUANTITY * MULTIPLIER))",
         "assumptions": [
             "Long positions only; stop must be below average cost.",
             "A missing stop or multiplier makes aggregate risk unknown, never zero.",
+            "Positive per-position risk rounds upward to the next paisa; displayed totals are conservative.",
             "Stop risk excludes gaps, slippage, fees, taxes, FX conversion and liquidity effects.",
             "Persisted prices and multipliers must be validated against trusted instrument metadata before production use.",
         ],
     }
+}

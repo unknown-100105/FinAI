@@ -62,6 +62,21 @@ def test_total_matches_sum_of_cent_rounded_position_risk():
         {"symbol": "A", "quantity": "1", "average_cost": "10", "stop_price": "9.996", "multiplier": "1"},
         {"symbol": "B", "quantity": "1", "average_cost": "10", "stop_price": "9.996", "multiplier": "1"},
     ])
-    assert [p["risk_amount"] for p in result["protected_positions"]] == ["0.00", "0.00"]
-    assert result["total_stop_risk"] == "0.00"
+    assert [p["risk_amount"] for p in result["protected_positions"]] == ["0.01", "0.01"]
+    assert result["total_stop_risk"] == "0.02"
     assert sum(Decimal(p["risk_amount"]) for p in result["protected_positions"]) == Decimal(result["total_stop_risk"])
+
+
+def test_positive_sub_paisa_risk_never_rounds_to_zero():
+    result = summarize_open_stop_risk([
+        {"symbol": "DUST", "quantity": "1", "average_cost": "10", "stop_price": "9.9999", "multiplier": "1"}
+    ])
+    assert result["protected_positions"] == [{"symbol": "DUST", "risk_amount": "0.01"}]
+    assert result["total_stop_risk"] == "0.01"
+
+
+def test_rounding_up_is_applied_after_contract_multiplier():
+    result = summarize_open_stop_risk([
+        {"symbol": "MICRO", "quantity": "0.5", "average_cost": "10", "stop_price": "9.999", "multiplier": "2"}
+    ])
+    assert result["total_stop_risk"] == "0.01"
