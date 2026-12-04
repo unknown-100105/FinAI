@@ -1024,6 +1024,10 @@ class PaperTradingLedger:
                 "SELECT max_open_stop_risk FROM paper_stop_risk_budget WHERE budget_id=1"
             ).fetchone()
             budget = Decimal(budget_row["max_open_stop_risk"]) if budget_row is not None else Decimal("0")
+            previous_stop_row = con.execute(
+                "SELECT stop_price FROM paper_position_stops WHERE symbol=?", (symbol,)
+            ).fetchone()
+            previous_stop = Decimal(previous_stop_row["stop_price"]) if previous_stop_row is not None else None
             if stop_price is None:
                 if budget > 0:
                     raise LedgerError("Cannot clear a protective stop while the stop-risk budget is enabled; disable the budget explicitly first.")
@@ -1061,20 +1065,11 @@ class PaperTradingLedger:
                         # can be brought under protection incrementally. Once a
                         # position already has a stop, an incomplete portfolio
                         # may only tighten it (raise a long stop), never widen it.
-                        previous = con.execute(
-                            "SELECT stop_price FROM paper_position_stops WHERE symbol=?",
-                            (symbol,),
-                        ).fetchone()
-                        if previous is not None and stop < Decimal(previous["stop_price"]):
+                        if previous_stop is not None and stop < previous_stop:
                             raise LedgerError("Cannot widen a protective stop while another open position has unknown stop risk.")
                     else:
                         projected = Decimal(summary["total_stop_risk"])
                         if projected > budget:
-                            previous = con.execute(
-                                "SELECT stop_price FROM paper_position_stops WHERE symbol=?",
-                                (symbol,),
-                            ).fetchone()
-                            previous_stop = Decimal(previous["stop_price"]) if previous is not None else None
                             if previous_stop is not None and stop >= previous_stop:
                                 # Tightening a stop reduces risk even when other
                                 # positions already leave the account over budget.
