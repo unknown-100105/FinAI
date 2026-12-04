@@ -21,10 +21,13 @@ is guaranteed.
 
 If any positive-quantity open position has no stored stop, the aggregate risk
 is `null`, `complete` is false, and the unprotected symbol list is returned.
-Consumers must not treat missing stop risk as zero. The existing trading risk
-budget API can consume a caller snapshot; this ledger API now provides the
-authoritative local-paper-ledger source for a future server-side sizing
-integration.
+Consumers must not treat missing stop risk as zero. When the persisted aggregate stop-risk budget is enabled, the ledger's BUY
+transaction reads every open position, stop and multiplier under the same
+SQLite `BEGIN IMMEDIATE` transaction that places the simulated order. Missing
+or invalid stop-risk metadata blocks the BUY; projected aggregate risk above
+the budget also blocks it. This prevents two concurrent paper BUYs from both
+passing against the same stale risk snapshot. The standalone risk-budget
+candidate API remains a separate advisory sizing path, not this transaction.
 
 ## Current limitations
 
@@ -33,17 +36,18 @@ integration.
 - Stop risk uses the ledger's fee-inclusive average cost and stop distance. It does not model exit fees, gaps, slippage, taxes, FX, liquidity or stop execution failure; realized losses can be higher.
 - This is not an exchange/broker protective order and does not protect a
   real account.
-- The stop update and risk summary are separate HTTP operations; a future
-  atomic order-placement gate must read stop risk inside the same write
-  transaction that accepts a new simulated order.
+- This enforcement applies only when the local stop-risk budget is enabled.
+  It models long-only positions and depends on caller-supplied multiplier
+  metadata (default 1); it does not authenticate exchange specifications.
 - Existing positions are unprotected until a user explicitly records a stop.
 
 ## Verification
 
 The Core Validation workflow now includes direct ledger persistence/restart
 tests and API tests for set, clear, invalid stops and unknown positions.
-Exact-head GitHub Actions results must be checked before describing this
-change as CI-verified.
+Exact-head GitHub Actions results must be checked before describing a code
+change as CI-verified. The ledger's atomic BUY gate is covered by the paper
+stop-risk budget regression suite.
 
 
 ## User-supplied contract multiplier
