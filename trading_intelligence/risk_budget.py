@@ -123,7 +123,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             reason = "CONFIDENCE_BELOW_MINIMUM"
         elif item["edge"] <= 0:
             reason = "COSTS_OVERWHELM_EXPECTED_EDGE"
-        elif item["edge"] < minimum_net_edge_bps:
+        elif item["edge"] <= minimum_net_edge_bps:
             reason = "NET_EDGE_BELOW_MINIMUM"
         elif remaining <= 0:
             reason = "PORTFOLIO_RISK_BUDGET_EXHAUSTED"
