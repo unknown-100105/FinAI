@@ -374,3 +374,55 @@ def test_fractional_lot_step_respects_multiplier_risk_and_notional_caps():
     assert allocation["risk_amount"] <= result["portfolio_risk_budget"]
     assert allocation["notional"] <= 10_000 * 0.05
     assert allocation["units"] / 0.3 == pytest.approx(round(allocation["units"] / 0.3))
+
+
+
+def test_minimum_confidence_score_abstains_without_treating_score_as_probability():
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000,
+        "portfolio_risk_percent": 1,
+        "minimum_confidence": 0.75,
+        "candidates": [
+            {"symbol": "LOW", "entry_price": 100, "stop_price": 95,
+             "expected_edge_bps": 500, "confidence": 0.74},
+            {"symbol": "PASS", "entry_price": 100, "stop_price": 95,
+             "expected_edge_bps": 100, "confidence": 0.75},
+        ],
+    })
+    by_symbol = {item["symbol"]: item for item in result["allocations"]}
+    assert by_symbol["LOW"]["decision"] == "NO_TRADE"
+    assert by_symbol["LOW"]["reason"] == "CONFIDENCE_BELOW_MINIMUM"
+    assert by_symbol["LOW"]["units"] == 0
+    assert by_symbol["PASS"]["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert result["minimum_confidence"] == 0.75
+    assert any("not calibrated as a probability" in item for item in result["assumptions"])
+
+
+@pytest.mark.parametrize("minimum", [-0.01, 1.01, float("nan")])
+def test_minimum_confidence_must_be_finite_and_bounded(minimum):
+    with pytest.raises(ValueError, match="minimum_confidence"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "minimum_confidence": minimum,
+            "candidates": [{"symbol": "X", "entry_price": 100, "stop_price": 95,
+                            "expected_edge_bps": 100, "confidence": 1}],
+        })
+
+
+def test_api_exposes_minimum_confidence_score_floor():
+    from datetime import datetime, timezone
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
+
+    request = PortfolioRiskBudgetRequest(
+        account_equity=20_000, portfolio_risk_percent=1, open_risk_amount=0,
+        minimum_confidence=0.8,
+        candidates=[{
+            "symbol": "LOW", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 500, "confidence": 0.79,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        }],
+    )
+    response = portfolio_risk_budget(request)
+    assert response["allocations"][0]["decision"] == "NO_TRADE"
+    assert response["allocations"][0]["reason"] == "CONFIDENCE_BELOW_MINIMUM"
+    assert response["allocations"][0]["units"] == 0
