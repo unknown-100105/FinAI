@@ -31,12 +31,15 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
     open_risk = _number(payload.get("open_risk_amount"), "open_risk_amount")
     max_position_pct = _number(payload.get("max_position_percent", 20), "max_position_percent")
     minimum_confidence = _number(payload.get("minimum_confidence", 0), "minimum_confidence")
+    minimum_net_edge_bps = _number(payload.get("minimum_net_edge_bps", 0), "minimum_net_edge_bps")
     max_drawdown = _number(payload.get("max_drawdown_percent", 20), "max_drawdown_percent")
     current_drawdown = _number(payload.get("current_drawdown_percent", 0), "current_drawdown_percent")
     if equity <= 0 or not 0 < budget_pct <= 10 or open_risk < 0:
         raise ValueError("Equity must be positive, risk budget in (0, 10]%, and open risk non-negative")
     if not 0 <= minimum_confidence <= 1:
         raise ValueError("minimum_confidence must be in [0, 1]")
+    if not 0 <= minimum_net_edge_bps <= 100000:
+        raise ValueError("minimum_net_edge_bps must be in [0, 100000]")
     if not 0 < max_position_pct <= 100 or not 0 <= max_drawdown <= 100:
         raise ValueError("Position cap must be in (0, 100]% and drawdown limit in [0, 100]%")
     if not 0 <= current_drawdown <= 100:
@@ -120,6 +123,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             reason = "CONFIDENCE_BELOW_MINIMUM"
         elif item["edge"] <= 0:
             reason = "COSTS_OVERWHELM_EXPECTED_EDGE"
+        elif item["edge"] < minimum_net_edge_bps:
+            reason = "NET_EDGE_BELOW_MINIMUM"
         elif remaining <= 0:
             reason = "PORTFOLIO_RISK_BUDGET_EXHAUSTED"
         else:
@@ -154,12 +159,13 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         "account_equity": equity, "portfolio_risk_budget": round(budget, 2),
         "existing_open_risk": round(open_risk, 2),
         "new_risk_allocated": round(max(0.0, allocated), 2),
-        "remaining_risk_budget": round(remaining, 2), "minimum_confidence": minimum_confidence, "allocations": allocations,
+        "remaining_risk_budget": round(remaining, 2), "minimum_confidence": minimum_confidence,
+        "minimum_net_edge_bps": minimum_net_edge_bps, "allocations": allocations,
         "assumptions": [
             "Stop risk is absolute entry-stop distance times units times caller-supplied multiplier; gaps/slippage can exceed it.",
             "LONG stops are below entry and SHORT stops above entry; omitted side defaults to LONG for compatibility.",
             "Multiplier and quantity_step are caller-supplied; neither is checked against exchange specifications.",
-            "Candidates rank by net expected edge after costs, then confidence and symbol. The optional minimum_confidence is a caller-defined score floor; confidence is not calibrated as a probability and is not independently validated.",
+            "Candidates rank by net expected edge after costs, then confidence and symbol. minimum_net_edge_bps is a caller-defined strict floor: net edge must be greater than the floor. The optional minimum_confidence is a caller-defined score floor; confidence is not calibrated as a probability and is not independently validated.",
             "Candidates with data_status other than VALID abstain. When observed_at is supplied, timezone-aware timestamp age is checked against max_data_age_seconds (default 300); timestamps over 30 seconds in the future abstain. Without observed_at, VALID remains a caller assertion, not independently verified freshness/provenance.",
             "Correlation, issuer/sector concentration, borrow, margin, taxes and venue rules are not inferred.",
             "Existing open risk is mandatory; omission is rejected rather than silently treated as zero.",
