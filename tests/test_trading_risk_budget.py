@@ -501,3 +501,62 @@ def test_unrecognized_market_data_status_is_normalized_to_unavailable_and_abstai
     assert allocation["reason"] == "MARKET_DATA_STALE_OR_MISSING"
     assert allocation["units"] == 0
     assert result["new_risk_allocated"] == 0
+
+
+def test_aggregate_new_notional_cap_is_shared_across_candidates():
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000,
+        "portfolio_risk_percent": 5,
+        "open_risk_amount": 0,
+        "max_position_percent": 100,
+        "max_new_notional_percent": 25,
+        "candidates": [
+            {"symbol": "AAA", "entry_price": 100, "stop_price": 99,
+             "expected_edge_bps": 200},
+            {"symbol": "BBB", "entry_price": 100, "stop_price": 99,
+             "expected_edge_bps": 100},
+        ],
+    })
+    allocations = result["allocations"]
+    assert sum(item["notional"] for item in allocations) <= 25_000
+    assert allocations[0]["symbol"] == "AAA"
+    assert allocations[0]["notional"] == pytest.approx(25_000)
+    assert allocations[1]["decision"] == "NO_TRADE"
+    assert allocations[1]["reason"] == "NO_AFFORDABLE_POSITION"
+    assert result["remaining_new_notional_budget"] == pytest.approx(0)
+
+
+@pytest.mark.parametrize("cap", [0, -1, 100.1, float("inf")])
+def test_invalid_aggregate_new_notional_cap_is_rejected(cap):
+    with pytest.raises(ValueError, match="aggregate new-notional"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000,
+            "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "max_new_notional_percent": cap,
+            "candidates": [{
+                "symbol": "CAP", "entry_price": 100, "stop_price": 95,
+                "expected_edge_bps": 100,
+            }],
+        })
+
+
+def test_api_exposes_aggregate_new_notional_cap():
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
+
+    request = PortfolioRiskBudgetRequest(
+        account_equity=100_000,
+        portfolio_risk_percent=5,
+        open_risk_amount=0,
+        max_new_notional_percent=25,
+        max_position_percent=100,
+        candidates=[
+            {"symbol": "AAA", "entry_price": 100, "stop_price": 99,
+             "expected_edge_bps": 200},
+            {"symbol": "BBB", "entry_price": 100, "stop_price": 99,
+             "expected_edge_bps": 100},
+        ],
+    )
+    result = portfolio_risk_budget(request)
+    assert result["max_new_notional_percent"] == 25
+    assert sum(item["notional"] for item in result["allocations"]) <= 25_000
