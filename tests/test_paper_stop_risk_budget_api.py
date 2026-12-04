@@ -85,3 +85,26 @@ def test_stop_budget_api_rejects_extra_fields_and_sell_stop(tmp_path, monkeypatc
         "stop_price": 90,
     })
     assert response.status_code == 400
+
+
+def test_stop_api_cannot_bypass_active_budget_by_widening_or_clearing(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "stop-budget-stop-api.sqlite3")
+    client = client_for(monkeypatch, ledger)
+    client.put("/api/v1/paper-trading/risk/stop-budget", json={"max_open_stop_risk": "51"})
+    created = client.post("/api/v1/paper-trading/orders", json={
+        "symbol": "ABC", "side": "BUY", "quantity": 10, "price": 100,
+        "stop_price": 95,
+    })
+    assert created.status_code == 200
+
+    widened = client.put("/api/v1/paper-trading/positions/ABC/stop", json={"stop_price": 92})
+    assert widened.status_code == 400
+    assert "exceeds configured budget" in widened.json()["detail"]
+
+    cleared = client.delete("/api/v1/paper-trading/positions/ABC/stop")
+    assert cleared.status_code == 400
+    assert "disable the budget explicitly" in cleared.json()["detail"]
+
+    status = client.get("/api/v1/paper-trading/risk/stop-budget")
+    assert status.json()["current_open_stop_risk"] == "51.00"
+    assert status.json()["complete"] is True
