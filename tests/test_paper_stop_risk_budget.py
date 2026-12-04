@@ -1,0 +1,71 @@
+from decimal import Decimal
+
+import pytest
+
+from paper_trading.ledger import IdempotencyConflictError, LedgerError, PaperTradingLedger
+
+
+def make_ledger(tmp_path):
+    return PaperTradingLedger(tmp_path / "risk-budget.sqlite3")
+
+
+def test_stop_risk_budget_requires_protected_new_buy_and_accepts_atomic_stop(tmp_path):
+    ledger = make_ledger(tmp_path)
+    ledger.configure_stop_risk_budget("100")
+    with pytest.raises(LedgerError, match="risk is unknown"):
+        ledger.place_order("ABC", "BUY", 10, 100)
+    assert ledger.portfolio()["positions"] == []
+
+    order = ledger.place_order("ABC", "BUY", 10, 100, stop_price=95)
+    assert order["status"] == "FILLED_SIMULATED"
+    summary = ledger.open_position_stop_risk()
+    assert summary["complete"] is True
+    assert summary["total_stop_risk"] == "51.00"
+    status = ledger.stop_risk_budget_status()
+    assert status["enabled"] is True
+    assert status["within_budget"] is True
+
+
+def test_stop_risk_budget_rejects_over_budget_buy_and_rolls_back_everything(tmp_path):
+    ledger = make_ledger(tmp_path)
+    ledger.configure_stop_risk_budget("50")
+    with pytest.raises(LedgerError, match="exceeds configured budget"):
+        ledger.place_order("ABC", "BUY", 10, 100, stop_price=95)
+    assert ledger.portfolio()["positions"] == []
+    assert ledger.open_position_stop_risk()["open_position_count"] == 0
+    assert ledger.stop_risk_budget_status()["current_open_stop_risk"] == "0.00"
+
+
+def test_stop_risk_budget_rejects_buy_when_an_existing_position_is_unprotected(tmp_path):
+    ledger = make_ledger(tmp_path)
+    ledger.place_order("UNPROTECTED", "BUY", 1, 100)
+    ledger.configure_stop_risk_budget("1000")
+    with pytest.raises(LedgerError, match="Protect every open position"):
+        ledger.place_order("NEW", "BUY", 1, 100, stop_price=90)
+    assert {p["symbol"] for p in ledger.portfolio()["positions"]} == {"UNPROTECTED"}
+
+
+def test_stop_risk_budget_uses_persisted_multiplier_and_rejects_overrun(tmp_path):
+    ledger = make_ledger(tmp_path)
+    ledger.configure_stop_risk_budget("100")
+    ledger.place_order("FUT", "BUY", 1, 100, stop_price=95)
+    ledger.set_position_multiplier("FUT", 50)
+    with pytest.raises(LedgerError, match="exceeds configured budget"):
+        ledger.place_order("FUT", "BUY", 1, 100)
+    assert ledger.portfolio()["positions"][0]["quantity"] == "1.00000000"
+
+
+def test_stop_price_is_part_of_idempotency_fingerprint(tmp_path):
+    ledger = make_ledger(tmp_path)
+    ledger.configure_stop_risk_budget("1000")
+    ledger.place_order("ABC", "BUY", 1, 100, stop_price=90, client_order_id="buy-1")
+    with pytest.raises(IdempotencyConflictError):
+        ledger.place_order("ABC", "BUY", 1, 100, stop_price=91, client_order_id="buy-1")
+
+
+def test_stop_risk_budget_zero_disables_enforcement(tmp_path):
+    ledger = make_ledger(tmp_path)
+    status = ledger.configure_stop_risk_budget("0")
+    assert status["enabled"] is False
+    ledger.place_order("ABC", "BUY", 1, 100)
+    assert ledger.portfolio()["positions"][0]["symbol"] == "ABC"
