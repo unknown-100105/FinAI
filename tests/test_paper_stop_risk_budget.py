@@ -97,3 +97,40 @@ def test_concurrent_buys_cannot_spend_the_same_remaining_risk_budget(tmp_path):
     assert len(portfolio["positions"]) == 1
     assert portfolio["positions"][0]["quantity"] == "10.00000000"
     assert ledger.open_position_stop_risk()["total_stop_risk"] == "51.00"
+
+
+def test_widening_protective_stop_cannot_exceed_active_budget(tmp_path):
+    ledger = make_ledger(tmp_path)
+    ledger.configure_stop_risk_budget("51")
+    ledger.place_order("ABC", "BUY", 10, 100, stop_price=95)
+
+    # Moving the stop farther from entry increases modeled loss from 51 to 81.
+    with pytest.raises(LedgerError, match="exceeds configured budget"):
+        ledger.set_position_stop("ABC", 92)
+
+    assert ledger.open_position_stop_risk()["total_stop_risk"] == "51.00"
+
+
+def test_active_budget_prevents_clearing_a_protective_stop(tmp_path):
+    ledger = make_ledger(tmp_path)
+    ledger.configure_stop_risk_budget("100")
+    ledger.place_order("ABC", "BUY", 10, 100, stop_price=95)
+
+    with pytest.raises(LedgerError, match="disable the budget explicitly"):
+        ledger.set_position_stop("ABC", None)
+
+    summary = ledger.open_position_stop_risk()
+    assert summary["complete"] is True
+    assert summary["total_stop_risk"] == "51.00"
+
+
+def test_tightening_protective_stop_is_allowed_within_budget(tmp_path):
+    ledger = make_ledger(tmp_path)
+    ledger.configure_stop_risk_budget("51")
+    ledger.place_order("ABC", "BUY", 10, 100, stop_price=95)
+
+    result = ledger.set_position_stop("ABC", 98)
+
+    assert result["status"] == "PROTECTED"
+    assert result["stop_price"] == "98.00"
+    assert ledger.open_position_stop_risk()["total_stop_risk"] == "21.00"
