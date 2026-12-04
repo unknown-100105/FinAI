@@ -512,9 +512,11 @@ def test_aggregate_new_notional_cap_is_shared_across_candidates():
         "max_new_notional_percent": 25,
         "candidates": [
             {"symbol": "AAA", "entry_price": 100, "stop_price": 99,
-             "expected_edge_bps": 200},
+             "expected_edge_bps": 200,
+             "observed_at": datetime.now(timezone.utc).isoformat()},
             {"symbol": "BBB", "entry_price": 100, "stop_price": 99,
-             "expected_edge_bps": 100},
+             "expected_edge_bps": 100,
+             "observed_at": datetime.now(timezone.utc).isoformat()},
         ],
     })
     allocations = result["allocations"]
@@ -528,7 +530,7 @@ def test_aggregate_new_notional_cap_is_shared_across_candidates():
 
 @pytest.mark.parametrize("cap", [0, -1, 100.1, float("inf")])
 def test_invalid_aggregate_new_notional_cap_is_rejected(cap):
-    with pytest.raises(ValueError, match="aggregate new-notional"):
+    with pytest.raises(ValueError, match="finite|aggregate new-notional"):
         allocate_portfolio_risk({
             "account_equity": 10_000,
             "portfolio_risk_percent": 1,
@@ -542,6 +544,7 @@ def test_invalid_aggregate_new_notional_cap_is_rejected(cap):
 
 
 def test_api_exposes_aggregate_new_notional_cap():
+    from datetime import datetime, timezone
     from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
 
     request = PortfolioRiskBudgetRequest(
