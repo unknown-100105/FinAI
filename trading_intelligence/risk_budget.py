@@ -30,6 +30,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         raise ValueError("open_risk_amount is required; unknown existing risk must not be treated as zero")
     open_risk = _number(payload.get("open_risk_amount"), "open_risk_amount")
     max_position_pct = _number(payload.get("max_position_percent", 20), "max_position_percent")
+    max_new_notional_pct = _number(payload.get("max_new_notional_percent", 100), "max_new_notional_percent")
     minimum_confidence = _number(payload.get("minimum_confidence", 0), "minimum_confidence")
     minimum_net_edge_bps = _number(payload.get("minimum_net_edge_bps", 0), "minimum_net_edge_bps")
     max_drawdown = _number(payload.get("max_drawdown_percent", 20), "max_drawdown_percent")
@@ -40,8 +41,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         raise ValueError("minimum_confidence must be in [0, 1]")
     if not 0 <= minimum_net_edge_bps <= 100000:
         raise ValueError("minimum_net_edge_bps must be in [0, 100000]")
-    if not 0 < max_position_pct <= 100 or not 0 <= max_drawdown <= 100:
-        raise ValueError("Position cap must be in (0, 100]% and drawdown limit in [0, 100]%")
+    if not 0 < max_position_pct <= 100 or not 0 < max_new_notional_pct <= 100 or not 0 <= max_drawdown <= 100:
+        raise ValueError("Position and aggregate new-notional caps must be in (0, 100]% and drawdown limit in [0, 100]%")
     if not 0 <= current_drawdown <= 100:
         raise ValueError("Current drawdown must be in [0, 100]%")
     candidates = payload.get("candidates")
@@ -54,6 +55,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
     remaining = max(0.0, budget - open_risk)
     drawdown_breached = max_drawdown > 0 and current_drawdown >= max_drawdown
     halted = bool(payload.get("kill_switch_active")) or drawdown_breached
+    remaining_new_notional = equity * max_new_notional_pct / 100
     normalized = []
     seen_symbols: set[str] = set()
     for item in candidates:
@@ -131,7 +133,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         elif remaining <= 0:
             reason = "PORTFOLIO_RISK_BUDGET_EXHAUSTED"
         else:
-            max_notional = equity * max_position_pct / 100
+            max_notional = min(equity * max_position_pct / 100, remaining_new_notional)
             raw_units = min(remaining / item["risk_per_unit"],
                             max_notional / (item["entry"] * item["multiplier"]))
             step = item["quantity_step"]
@@ -143,6 +145,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
                 reason = "NO_AFFORDABLE_POSITION"
             else:
                 remaining -= risk_amount
+                remaining_new_notional -= notional
         allocations.append({
             "symbol": item["symbol"], "side": item["side"],
             "decision": "NO_TRADE" if reason else "PAPER_SIZING_CANDIDATE",
@@ -170,7 +173,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "Multiplier and quantity_step are caller-supplied; neither is checked against exchange specifications.",
             "Candidates rank by net expected edge after costs, then confidence and symbol. minimum_net_edge_bps is a caller-defined strict floor: net edge must be greater than the floor. The optional minimum_confidence is a caller-defined score floor; confidence is not calibrated as a probability and is not independently validated.",
             "Candidates with data_status other than VALID abstain. When observed_at is supplied, timezone-aware timestamp age is checked against max_data_age_seconds (default 300); timestamps over 30 seconds in the future abstain. Without observed_at, VALID remains a caller assertion, not independently verified freshness/provenance.",
-            "Correlation, issuer/sector concentration, borrow, margin, taxes and venue rules are not inferred.",
+            "The aggregate new-notional cap limits only candidates allocated in this request; it does not include existing holdings and is not issuer/sector/correlation concentration control. Borrow, margin, taxes and venue rules are not inferred.",
             "Existing open risk is mandatory; omission is rejected rather than silently treated as zero.",
             "Zero max_drawdown_percent disables the optional threshold; positive thresholds halt at or above the limit.",
             "This is a research/paper sizing aid, not a trade recommendation or broker order.",
