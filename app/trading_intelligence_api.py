@@ -219,6 +219,7 @@ class PortfolioRiskBudgetRequest(BaseModel):
  open_risk_amount:FiniteFloat|None=Field(default=None,ge=0,le=1e12)
  open_positions:list[PaperOpenPosition]|None=Field(default=None,max_length=100)
  max_position_percent:FiniteFloat=Field(default=20,gt=0,le=100)
+ max_new_notional_percent:FiniteFloat=Field(default=100,gt=0,le=100)
  current_drawdown_percent:FiniteFloat=Field(default=0,ge=0,le=100)
  max_drawdown_percent:FiniteFloat=Field(default=20,ge=0,le=100)
  minimum_confidence:FiniteFloat=Field(default=0,ge=0,le=1)
