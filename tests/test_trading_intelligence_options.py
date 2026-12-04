@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from app.trading_intelligence_api import router
 from trading_intelligence.options import OPTIONS_STRATEGY_CATALOG, analyze_options_strategy, black_scholes
+from trading_intelligence.catalog import build_catalog
 
 isolated_app=FastAPI()
 isolated_app.include_router(router)
@@ -245,3 +246,21 @@ def test_unbounded_short_call_is_explicitly_not_given_global_loss_claim():
     warning=result["display_range_summary"]["warning"].lower()
     assert "not global" in warning
     assert "margin requirements" in warning
+
+
+
+def test_named_options_strategies_are_discoverable_with_explicit_boundaries():
+    catalog = build_catalog()
+    strategies = {item["id"]: item for item in catalog["strategies"]}
+    expected = {
+        "covered_call", "protective_put", "collar", "straddle_strangle",
+        "vertical_spread", "iron_condor", "butterfly",
+    }
+    assert expected <= strategies.keys()
+    for strategy_id in expected:
+        strategy = strategies[strategy_id]
+        assert strategy["status"] == "implemented_limited"
+        assert strategy["prerequisites"]
+        assert strategy["risk_disclosure"]
+    assert "margin" in " ".join(strategies["iron_condor"]["prerequisites"]).lower()
+    assert "assignment" in strategies["covered_call"]["risk_disclosure"].lower()
