@@ -248,3 +248,16 @@ The current branch head is `802f4b7fea9640c395fea46b7976ea9e41487ab3` (commit: `
 This confirms CI workflow success on the exact current head, including the preceding risk-budget/schema changes. It does **not** mean the outstanding runtime and market-data integrations below are verified. The current risk allocator still accepts a caller-supplied `VALID` status when `observed_at` is omitted; when present, the timestamp is age-checked but source authenticity, exchange sequence, clock synchronization and provenance are not authenticated. The paper ledger still does not persist per-position stops/multipliers or derive open risk atomically at BUY commit. Correlation-aware exposure and exchange lot/tick/contract-master validation remain outstanding.
 
 PR #27 remains draft/open/unmerged. `main` remains untouched. No live orders, paid infrastructure or external credentials were used.
+
+
+
+## Dec 4, 2026 — named options strategy discovery
+
+The strategy registry now exposes individually discoverable entries for covered calls, protective puts, collars, long straddles/strangles, vertical spreads, iron condors and butterflies. Each entry is explicitly `implemented_limited`, names prerequisites and carries a risk disclosure; these are links into the existing European multi-leg payoff/Greeks scenario engine, not exchange-cleared order templates or margin approval.
+
+- Code commit: `6a83b9fd870d256298bad8ab993cc7f1f51cdc6c`
+- Regression commit: `ea40cf2b2a0893fec6546f9c280c8de094bff110`
+- Added a registry contract test that checks all seven IDs, limited status, non-empty prerequisites and risk disclosures, including assignment and margin boundaries.
+- Exact-head push/PR Actions lookup currently returns no runs for `ea40cf2`; this tranche is **not CI-verified yet**. Do not transfer the previous head's green status to this commit.
+
+This improves strategy discovery and makes the boundary visible; it does not add live chains, American exercise, early assignment, exchange margin, lot-size/tick validation, taxes, settlement, liquidity or brokerage execution. Live execution remains disabled.
