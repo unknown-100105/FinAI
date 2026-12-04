@@ -482,3 +482,22 @@ def test_minimum_net_edge_floor_must_be_finite_and_bounded(minimum):
             "candidates": [{"symbol": "X", "entry_price": 100,
                             "stop_price": 95, "expected_edge_bps": 100}],
         })
+
+
+def test_unrecognized_market_data_status_is_normalized_to_unavailable_and_abstains():
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "candidates": [{
+            "symbol": "UNKNOWNFEED", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 500, "confidence": 1,
+            "data_status": "provider_says_probably_fresh",
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["data_status"] == "UNAVAILABLE"
+    assert allocation["decision"] == "NO_TRADE"
+    assert allocation["reason"] == "MARKET_DATA_STALE_OR_MISSING"
+    assert allocation["units"] == 0
+    assert result["new_risk_allocated"] == 0
