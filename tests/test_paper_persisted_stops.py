@@ -115,3 +115,29 @@ def test_contract_multiplier_is_cleared_when_position_closes(tmp_path):
     ledger.set_position_stop("ABC", 110)
     # Re-entry cost basis includes the 0.1% fee: ₹120.12 - ₹110.00 = ₹10.12 per unit.
     assert ledger.open_position_stop_risk()["total_stop_risk"] == "10.12"
+
+class _TrackingConnection:
+    def __init__(self, connection):
+        self.connection = connection
+        self.closed = False
+
+    def execute(self, *args, **kwargs):
+        return self.connection.execute(*args, **kwargs)
+
+    def close(self):
+        self.closed = True
+        self.connection.close()
+
+
+def test_stop_risk_snapshot_closes_sqlite_connection(tmp_path, monkeypatch):
+    ledger = _ledger(tmp_path)
+    ledger.place_order("ABC", "BUY", 1, 100)
+    ledger.set_position_stop("ABC", 90)
+
+    tracked = _TrackingConnection(ledger._connect())
+    monkeypatch.setattr(ledger, "_connect", lambda: tracked)
+
+    result = ledger.open_position_stop_risk()
+
+    assert result["complete"] is True
+    assert tracked.closed is True
