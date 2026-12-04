@@ -1056,12 +1056,33 @@ class PaperTradingLedger:
                     except ValueError as exc:
                         raise LedgerError(f"Cannot update protective stop because persisted stop-risk metadata is invalid: {exc}") from None
                     if not summary["complete"] or summary["total_stop_risk"] is None:
-                        raise LedgerError("Cannot update protective stop: open-position stop risk is unknown. Protect every open position first.")
-                    projected = Decimal(summary["total_stop_risk"])
-                    if projected > budget:
-                        raise LedgerError(
-                            f"Updated open stop-risk {projected:.2f} INR exceeds configured budget {budget:.2f} INR."
-                        )
+                        # Allow the first stop to be attached to an unprotected
+                        # position so an account with several legacy positions
+                        # can be brought under protection incrementally. Once a
+                        # position already has a stop, an incomplete portfolio
+                        # may only tighten it (raise a long stop), never widen it.
+                        previous = con.execute(
+                            "SELECT stop_price FROM paper_position_stops WHERE symbol=?",
+                            (symbol,),
+                        ).fetchone()
+                        if previous is not None and stop < Decimal(previous["stop_price"]):
+                            raise LedgerError("Cannot widen a protective stop while another open position has unknown stop risk.")
+                    else:
+                        projected = Decimal(summary["total_stop_risk"])
+                        if projected > budget:
+                            previous = con.execute(
+                                "SELECT stop_price FROM paper_position_stops WHERE symbol=?",
+                                (symbol,),
+                            ).fetchone()
+                            previous_stop = Decimal(previous["stop_price"]) if previous is not None else None
+                            if previous_stop is not None and stop >= previous_stop:
+                                # Tightening a stop reduces risk even when other
+                                # positions already leave the account over budget.
+                                pass
+                            else:
+                                raise LedgerError(
+                                    f"Updated open stop-risk {projected:.2f} INR exceeds configured budget {budget:.2f} INR."
+                                )
                 result = {"symbol": symbol, "stop_price": str(stop), "status": "PROTECTED"}
             con.commit()
             return result
