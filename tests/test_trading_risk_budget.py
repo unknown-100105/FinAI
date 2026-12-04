@@ -7,6 +7,7 @@ def test_shared_budget_caps_total_stop_risk_and_ranks_net_edge():
     result = allocate_portfolio_risk({
         "account_equity": 100_000,
         "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
         "max_position_percent": 100,
         "candidates": [
             {"symbol": "B", "entry_price": 100, "stop_price": 95,
@@ -24,6 +25,7 @@ def test_shared_budget_caps_total_stop_risk_and_ranks_net_edge():
 def test_costs_over_edge_and_kill_switch_fail_closed():
     result = allocate_portfolio_risk({
         "account_equity": 100_000, "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
         "kill_switch_active": True,
         "candidates": [
             {"symbol": "X", "entry_price": 100, "stop_price": 98,
@@ -38,6 +40,7 @@ def test_costs_over_edge_and_kill_switch_fail_closed():
 def test_drawdown_limit_halts_and_open_risk_reduces_budget():
     halted = allocate_portfolio_risk({
         "account_equity": 50_000, "portfolio_risk_percent": 2,
+        "open_risk_amount": 0,
         "current_drawdown_percent": 10, "max_drawdown_percent": 10,
         "candidates": [{"symbol": "X", "entry_price": 10, "stop_price": 9,
                         "expected_edge_bps": 100, "confidence": 1}],
@@ -47,6 +50,7 @@ def test_drawdown_limit_halts_and_open_risk_reduces_budget():
 
     reduced = allocate_portfolio_risk({
         "account_equity": 50_000, "portfolio_risk_percent": 2,
+        "open_risk_amount": 0,
         "open_risk_amount": 900, "max_position_percent": 100,
         "candidates": [{"symbol": "X", "entry_price": 10, "stop_price": 9,
                         "expected_edge_bps": 100, "confidence": 1}],
@@ -57,8 +61,11 @@ def test_drawdown_limit_halts_and_open_risk_reduces_budget():
 
 @pytest.mark.parametrize("payload", [
     {"account_equity": float("nan"), "portfolio_risk_percent": 1, "candidates": []},
+    "open_risk_amount": 0,
     {"account_equity": 1000, "portfolio_risk_percent": 0, "candidates": [{}]},
+    "open_risk_amount": 0,
     {"account_equity": 1000, "portfolio_risk_percent": 1,
+    "open_risk_amount": 0,
      "candidates": [{"symbol": "X", "entry_price": 10, "stop_price": 10,
                     "expected_edge_bps": 20}]},
 ])
@@ -107,6 +114,7 @@ def test_duplicate_symbols_are_rejected_case_insensitively():
     payload = {
         "account_equity": 100_000,
         "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
         "candidates": [
             {"symbol": "abc", "entry_price": 100, "stop_price": 95,
              "expected_edge_bps": 100},
@@ -122,6 +130,7 @@ def test_zero_drawdown_threshold_disables_optional_guard():
     result = allocate_portfolio_risk({
         "account_equity": 50_000,
         "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
         "current_drawdown_percent": 0,
         "max_drawdown_percent": 0,
         "candidates": [{
@@ -136,6 +145,7 @@ def test_zero_drawdown_threshold_disables_optional_guard():
 def test_short_position_requires_stop_above_entry_and_sizes_loss_distance():
     result = allocate_portfolio_risk({
         "account_equity": 10_000, "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
         "max_position_percent": 100,
         "candidates": [{
             "symbol": "SHORT1", "side": "SHORT", "entry_price": 100,
@@ -153,6 +163,7 @@ def test_stop_on_wrong_side_of_entry_is_rejected(side, stop):
     with pytest.raises(ValueError, match="Stop must be below entry"):
         allocate_portfolio_risk({
             "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
             "candidates": [{
                 "symbol": "BADSTOP", "side": side, "entry_price": 100,
                 "stop_price": stop, "expected_edge_bps": 100,
@@ -163,6 +174,7 @@ def test_stop_on_wrong_side_of_entry_is_rejected(side, stop):
 def test_contract_multiplier_scales_stop_risk_and_notional():
     result = allocate_portfolio_risk({
         "account_equity": 100_000, "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
         "max_position_percent": 100,
         "candidates": [{
             "symbol": "FUT1", "entry_price": 100, "stop_price": 95,
@@ -180,6 +192,7 @@ def test_invalid_contract_multiplier_is_rejected(multiplier):
     with pytest.raises(ValueError):
         allocate_portfolio_risk({
             "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
             "candidates": [{
                 "symbol": "FUT1", "entry_price": 100, "stop_price": 95,
                 "multiplier": multiplier, "expected_edge_bps": 100,
@@ -192,6 +205,7 @@ def test_quantity_step_rounds_down_without_exceeding_risk_budget():
     result = allocate_portfolio_risk({
         "account_equity": 1000,
         "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
         "max_position_percent": 100,
         "candidates": [{
             "symbol": "LOT1", "entry_price": 10, "stop_price": 9,
@@ -209,6 +223,7 @@ def test_invalid_quantity_step_is_rejected(step):
     with pytest.raises(ValueError, match="quantity_step"):
         allocate_portfolio_risk({
             "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
             "candidates": [{
                 "symbol": "LOT1", "entry_price": 100, "stop_price": 95,
                 "quantity_step": step, "expected_edge_bps": 100,
@@ -220,6 +235,7 @@ def test_quantity_step_larger_than_affordable_size_returns_no_trade():
     result = allocate_portfolio_risk({
         "account_equity": 1000,
         "portfolio_risk_percent": 0.1,
+        "open_risk_amount": 0,
         "max_position_percent": 100,
         "candidates": [{
             "symbol": "LOT2", "entry_price": 100, "stop_price": 99,
@@ -238,6 +254,7 @@ def test_stale_or_missing_market_data_fails_closed(data_status):
     result = allocate_portfolio_risk({
         "account_equity": 10_000,
         "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
         "candidates": [{
             "symbol": "DATA1", "entry_price": 100, "stop_price": 95,
             "expected_edge_bps": 500, "confidence": 1,
@@ -255,6 +272,7 @@ def test_valid_market_data_status_is_echoed_for_auditable_sizing():
     result = allocate_portfolio_risk({
         "account_equity": 10_000,
         "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
         "candidates": [{
             "symbol": "DATA2", "entry_price": 100, "stop_price": 95,
             "expected_edge_bps": 100, "confidence": 0.8,
@@ -271,6 +289,7 @@ def test_timestamp_freshness_overrides_caller_valid_status():
     stale_time = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
     result = allocate_portfolio_risk({
         "account_equity": 10_000, "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
         "candidates": [{
             "symbol": "STALE1", "entry_price": 100, "stop_price": 95,
             "expected_edge_bps": 500, "data_status": "VALID",
@@ -289,6 +308,7 @@ def test_future_market_data_timestamp_fails_closed():
     future_time = (datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat()
     result = allocate_portfolio_risk({
         "account_equity": 10_000, "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
         "candidates": [{
             "symbol": "FUTURE1", "entry_price": 100, "stop_price": 95,
             "expected_edge_bps": 500, "observed_at": future_time,
@@ -305,6 +325,7 @@ def test_market_data_timestamp_requires_valid_timezone_aware_iso(timestamp):
     with pytest.raises(ValueError, match="timezone-aware ISO-8601"):
         allocate_portfolio_risk({
             "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
             "candidates": [{
                 "symbol": "BADTIME", "entry_price": 100, "stop_price": 95,
                 "expected_edge_bps": 100, "observed_at": timestamp,
@@ -316,6 +337,7 @@ def test_market_data_age_limit_must_be_bounded():
     with pytest.raises(ValueError, match="max_data_age_seconds"):
         allocate_portfolio_risk({
             "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
             "candidates": [{
                 "symbol": "BADAGE", "entry_price": 100, "stop_price": 95,
                 "expected_edge_bps": 100, "max_data_age_seconds": 90000,
@@ -357,6 +379,7 @@ def test_fractional_lot_step_respects_multiplier_risk_and_notional_caps():
     result = allocate_portfolio_risk({
         "account_equity": 10_000,
         "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
         "max_position_percent": 5,
         "candidates": [{
             "symbol": "MICROFUT",
@@ -381,6 +404,7 @@ def test_minimum_confidence_score_abstains_without_treating_score_as_probability
     result = allocate_portfolio_risk({
         "account_equity": 10_000,
         "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
         "minimum_confidence": 0.75,
         "candidates": [
             {"symbol": "LOW", "entry_price": 100, "stop_price": 95,
@@ -403,6 +427,7 @@ def test_minimum_confidence_must_be_finite_and_bounded(minimum):
     with pytest.raises(ValueError, match="minimum_confidence"):
         allocate_portfolio_risk({
             "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
             "minimum_confidence": minimum,
             "candidates": [{"symbol": "X", "entry_price": 100, "stop_price": 95,
                             "expected_edge_bps": 100, "confidence": 1}],
