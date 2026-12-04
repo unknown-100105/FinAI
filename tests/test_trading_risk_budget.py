@@ -504,6 +504,7 @@ def test_unrecognized_market_data_status_is_normalized_to_unavailable_and_abstai
 
 
 def test_aggregate_new_notional_cap_is_shared_across_candidates():
+    from datetime import datetime, timezone
     result = allocate_portfolio_risk({
         "account_equity": 100_000,
         "portfolio_risk_percent": 5,
@@ -555,9 +556,11 @@ def test_api_exposes_aggregate_new_notional_cap():
         max_position_percent=100,
         candidates=[
             {"symbol": "AAA", "entry_price": 100, "stop_price": 99,
-             "expected_edge_bps": 200},
+             "expected_edge_bps": 200,
+             "observed_at": datetime.now(timezone.utc).isoformat()},
             {"symbol": "BBB", "entry_price": 100, "stop_price": 99,
-             "expected_edge_bps": 100},
+             "expected_edge_bps": 100,
+             "observed_at": datetime.now(timezone.utc).isoformat()},
         ],
     )
     result = portfolio_risk_budget(request)
