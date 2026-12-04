@@ -320,3 +320,12 @@ CI evidence covers automated contracts only. It does not verify Windows 11 inter
 
 The standalone risk allocator and strict API request now accept optional `minimum_net_edge_bps` (default 0, bounded 0–100,000). Candidate net edge is calculated after caller-estimated costs; the allocator emits `NO_TRADE / NET_EDGE_BELOW_MINIMUM` unless net edge is **strictly greater** than the configured floor. This supplements the existing non-positive-edge gate and caller-defined confidence score floor. It does not estimate edge, calibrate confidence, validate cost inputs against a venue, or prove profitability. Regression coverage checks below/equal/above boundary and invalid/non-finite limits. Exact-head CI is pending until GitHub Actions completes.
 true
+
+## Dec 5 — normalize unknown market-data status to unavailable
+
+- The risk allocator now accepts only the explicit status vocabulary VALID, STALE, MISSING, and UNAVAILABLE. Any other caller/provider label is normalized to UNAVAILABLE before it can be echoed or considered for sizing.
+- Unknown labels fail closed with NO_TRADE / MARKET_DATA_STALE_OR_MISSING, zero units and zero newly allocated risk.
+- Regression: test_unrecognized_market_data_status_is_normalized_to_unavailable_and_abstains.
+- Commits: allocator 210c063db89ac40803fe014ab7992733770f1a7e; regression c2f20f662cd11f7fae8997690523ef21237c5ac2.
+- This is status-vocabulary hardening only. It does not authenticate feed identity, timestamps, exchange sequence, clock synchronization or provenance. Omitted observed_at still leaves VALID as a caller assertion; real market-data adapters remain external.
+- Exact-head CI is pending; do not mark this change verified until push and PR workflows complete.
