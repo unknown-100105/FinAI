@@ -170,6 +170,11 @@ class PaperTradingLedger:
                     max_issuer_exposure_percent TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS paper_stop_risk_budget (
+                    budget_id INTEGER PRIMARY KEY CHECK (budget_id = 1),
+                    max_open_stop_risk TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
             """)
             order_columns = {row["name"] for row in con.execute("PRAGMA table_info(paper_orders)")}
             for column, definition in (("client_order_id", "TEXT"), ("request_hash", "TEXT"), ("fee_rate", "TEXT"), ("cash_balance_after", "TEXT")):
@@ -203,6 +208,11 @@ class PaperTradingLedger:
                 """INSERT OR IGNORE INTO paper_concentration_limits
                    (limit_id, max_sector_exposure_percent, max_issuer_exposure_percent, updated_at)
                    VALUES (1, '100.00', '100.00', ?)""",
+                (datetime.now(timezone.utc).isoformat(),),
+            )
+            con.execute(
+                """INSERT OR IGNORE INTO paper_stop_risk_budget
+                   (budget_id, max_open_stop_risk, updated_at) VALUES (1, '0.00', ?)""",
                 (datetime.now(timezone.utc).isoformat(),),
             )
 
@@ -726,10 +736,55 @@ class PaperTradingLedger:
             con.close()
         return self.control_status()
 
+    def configure_stop_risk_budget(self, max_open_stop_risk: Any) -> dict[str, Any]:
+        """Persist a maximum aggregate INR stop-risk budget; zero disables enforcement."""
+        raw = _decimal(max_open_stop_risk, "Maximum open stop-risk budget")
+        if raw < 0 or raw > Decimal("1000000000000"):
+            raise LedgerError("Maximum open stop-risk budget must be between 0 and 1000000000000 INR.")
+        budget = _money(raw)
+        if raw > 0 and budget == 0:
+            raise LedgerError("A positive stop-risk budget must be at least 0.01 INR.")
+        now = datetime.now(timezone.utc).isoformat()
+        con = self._connect()
+        try:
+            con.execute("BEGIN IMMEDIATE")
+            con.execute(
+                "UPDATE paper_stop_risk_budget SET max_open_stop_risk=?, updated_at=? WHERE budget_id=1",
+                (str(budget), now),
+            )
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
+        return self.stop_risk_budget_status()
+
+    def stop_risk_budget_status(self) -> dict[str, Any]:
+        con = self._connect()
+        try:
+            row = con.execute("SELECT max_open_stop_risk, updated_at FROM paper_stop_risk_budget WHERE budget_id=1").fetchone()
+            if row is None:
+                raise LedgerError("Paper stop-risk budget is not initialized.")
+            summary = self.open_position_stop_risk()
+            limit = Decimal(row["max_open_stop_risk"])
+            current = Decimal(summary["total_stop_risk"]) if summary["total_stop_risk"] is not None else None
+            return {
+                "enabled": limit > 0,
+                "max_open_stop_risk": str(limit),
+                "current_open_stop_risk": str(current) if current is not None else None,
+                "complete": summary["complete"],
+                "within_budget": (current is not None and current <= limit) if limit > 0 else None,
+                "updated_at": row["updated_at"],
+                "currency": "INR",
+            }
+        finally:
+            con.close()
+
     def place_order(
         self, symbol: str, side: str, quantity: Any, price: Any,
         fee_rate: Any = Decimal("0.001"), *, client_order_id: str | None = None,
-        sector: Any = None, issuer: Any = None,
+        sector: Any = None, issuer: Any = None, stop_price: Any = None,
     ) -> dict[str, Any]:
         symbol = str(symbol).strip().upper()
         if not symbol or len(symbol) > 16 or any(not (ch.isalnum() or ch in ".-_") for ch in symbol):
@@ -741,6 +796,8 @@ class PaperTradingLedger:
         incoming_issuer = self._normalize_classification_label(issuer, "Issuer")
         if side == "SELL" and (incoming_sector is not None or incoming_issuer is not None):
             raise LedgerError("Supply sector/issuer metadata with a BUY or use the instrument metadata endpoint.")
+        if side == "SELL" and stop_price is not None:
+            raise LedgerError("Supply a protective stop only with a BUY paper order.")
         qty = _qty(_decimal(quantity, "Quantity"))
         unit_price = _money(_decimal(price, "Price"))
         rate = _decimal(fee_rate, "Fee rate")
@@ -754,7 +811,13 @@ class PaperTradingLedger:
             raise LedgerError("Client order id must be 1–64 ASCII letters, digits, dots, hyphens, underscores or colons.")
         try:
             request_hash = order_request_fingerprint(symbol, side, qty, unit_price, rate) if client_order_id is not None else None
-        except ValueError as exc:
+            if request_hash is not None:
+                # A protective stop changes the risk of the order and therefore
+                # must be part of the idempotency identity.
+                import hashlib
+                stop_identity = "" if stop_price is None else str(_money(_decimal(stop_price, "Stop price")))
+                request_hash = hashlib.sha256(f"{request_hash}|stop={stop_identity}".encode("utf-8")).hexdigest()
+        except (ValueError, LedgerError) as exc:
             raise LedgerError(str(exc)) from None
         stored_fee_rate = format(rate.normalize(), "f") if client_order_id is not None and rate else ("0" if client_order_id is not None else None)
         gross = _money(qty * unit_price)
@@ -871,6 +934,37 @@ class PaperTradingLedger:
                      average_cost=excluded.average_cost, last_simulated_price=excluded.last_simulated_price""",
                 (symbol, str(new_qty), str(new_avg_cost), str(unit_price)),
             )
+            if side == "BUY" and stop_price is not None:
+                proposed_stop = _money(_decimal(stop_price, "Stop price"))
+                if proposed_stop <= 0 or proposed_stop >= new_avg_cost:
+                    raise LedgerError("Long-position stop must be positive and below the post-fill average cost.")
+                con.execute(
+                    """INSERT INTO paper_position_stops(symbol, stop_price, updated_at) VALUES (?, ?, ?)
+                       ON CONFLICT(symbol) DO UPDATE SET stop_price=excluded.stop_price, updated_at=excluded.updated_at""",
+                    (symbol, str(proposed_stop), now),
+                )
+            budget_row = con.execute(
+                "SELECT max_open_stop_risk FROM paper_stop_risk_budget WHERE budget_id=1"
+            ).fetchone()
+            budget = Decimal(budget_row["max_open_stop_risk"]) if budget_row is not None else Decimal("0")
+            if side == "BUY" and budget > 0:
+                from paper_trading.stop_risk import summarize_open_stop_risk
+                risk_rows = con.execute(
+                    """SELECT p.symbol,p.quantity,p.average_cost,s.stop_price,
+                              COALESCE(c.multiplier,'1') AS multiplier
+                       FROM paper_positions p
+                       LEFT JOIN paper_position_stops s ON s.symbol=p.symbol
+                       LEFT JOIN paper_position_contracts c ON c.symbol=p.symbol
+                       WHERE CAST(p.quantity AS REAL)>0 ORDER BY p.symbol"""
+                ).fetchall()
+                risk_summary = summarize_open_stop_risk([dict(row) for row in risk_rows])
+                if not risk_summary["complete"] or risk_summary["total_stop_risk"] is None:
+                    raise LedgerError("Cannot place BUY: existing or proposed open-position stop risk is unknown. Protect every open position first.")
+                projected_risk = Decimal(risk_summary["total_stop_risk"])
+                if projected_risk > budget:
+                    raise LedgerError(
+                        f"Projected open stop-risk {projected_risk:.2f} INR exceeds configured budget {budget:.2f} INR."
+                    )
             cursor = con.execute(
                 """INSERT INTO paper_orders(created_at,symbol,side,quantity,price,gross_value,fees,realized_pl,
                    client_order_id,request_hash,fee_rate,cash_balance_after)
