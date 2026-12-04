@@ -12,7 +12,7 @@ Status meanings: **Implemented** = code exists; **Tested** = automated contract/
 |---|---|---|---|---|
 | Instrument and strategy catalogs | Partial | API tests | Catalog/status UI | Catalog breadth is not equivalent to working execution for every instrument |
 | OHLCV signal analysis (trend, momentum, mean reversion, breakout) | Yes | Yes | Scanner/API | Caller-supplied/synthetic candles only; no live feed |
-| Risk sizing, data/cost abstention and caller-defined confidence floor | Partial | Yes (unit/API regressions) | Risk-budget API | Confidence is an uncalibrated score, not a probability; correlation, exchange metadata and broker margin remain outside this allocator |
+| Existing-risk input to standalone allocator | Yes (mandatory finite non-negative `open_risk_amount`; omitted risk fails closed) | Focused regression tests added | Risk-budget API/domain function | Explicit zero is allowed only when caller establishes no open risk; ledger-derived risk and atomic order coupling remain outstanding |\n| Risk sizing, data/cost abstention and caller-defined confidence floor | Partial | Yes (unit/API regressions) | Risk-budget API | Confidence is an uncalibrated score, not a probability; correlation, exchange metadata and broker margin remain outside this allocator |
 | Pairs OLS, Engle–Granger, AR(1) half-life, frozen holdout diagnostics | Yes | Yes | Pairs Research Lab | Research-only; real-market calibration/power not established |
 | Pair-universe BH/BY FDR discovery | Yes | Yes | API + UI | Family must be predeclared; FDR does not cure post-hoc mining/survivorship |
 | Pair reproducibility manifests | Yes | Yes | UI | Submitted-input hashes only; provenance is USER_SUPPLIED_UNVERIFIED |
