@@ -47,7 +47,7 @@ def test_stop_risk_budget_rejects_buy_when_an_existing_position_is_unprotected(t
 
 def test_stop_risk_budget_uses_persisted_multiplier_and_rejects_overrun(tmp_path):
     ledger = make_ledger(tmp_path)
-    ledger.configure_stop_risk_budget("100")
+    ledger.configure_stop_risk_budget("255")
     ledger.place_order("FUT", "BUY", 1, 100, stop_price=95)
     ledger.set_position_multiplier("FUT", 50)
     with pytest.raises(LedgerError, match="exceeds configured budget"):
@@ -183,7 +183,7 @@ def test_multiplier_increase_cannot_bypass_active_stop_risk_budget(tmp_path):
 
 def test_multiplier_reduction_is_allowed_to_repair_over_budget_exposure(tmp_path):
     ledger = make_ledger(tmp_path)
-    ledger.configure_stop_risk_budget("400")
+    ledger.configure_stop_risk_budget("505")
     ledger.place_order("FUT", "BUY", 2, 100, stop_price=90)
     ledger.set_position_multiplier("FUT", 25)
 
@@ -199,9 +199,9 @@ def test_multiplier_reduction_is_allowed_to_repair_over_budget_exposure(tmp_path
 
 def test_multiplier_cannot_increase_when_any_open_stop_risk_is_unknown(tmp_path):
     ledger = make_ledger(tmp_path)
-    ledger.configure_stop_risk_budget("1000")
     ledger.place_order("FUT", "BUY", 1, 100, stop_price=90)
     ledger.place_order("UNPROTECTED", "BUY", 1, 100)
+    ledger.configure_stop_risk_budget("1000")
 
     with pytest.raises(LedgerError, match="unknown stop risk"):
         ledger.set_position_multiplier("FUT", 2)
