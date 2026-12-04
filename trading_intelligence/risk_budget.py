@@ -26,7 +26,9 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
     """
     equity = _number(payload.get("account_equity"), "account_equity")
     budget_pct = _number(payload.get("portfolio_risk_percent"), "portfolio_risk_percent")
-    open_risk = _number(payload.get("open_risk_amount", 0), "open_risk_amount")
+    if "open_risk_amount" not in payload:
+        raise ValueError("open_risk_amount is required; unknown existing risk must not be treated as zero")
+    open_risk = _number(payload.get("open_risk_amount"), "open_risk_amount")
     max_position_pct = _number(payload.get("max_position_percent", 20), "max_position_percent")
     minimum_confidence = _number(payload.get("minimum_confidence", 0), "minimum_confidence")
     max_drawdown = _number(payload.get("max_drawdown_percent", 20), "max_drawdown_percent")
@@ -160,6 +162,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "Candidates rank by net expected edge after costs, then confidence and symbol. The optional minimum_confidence is a caller-defined score floor; confidence is not calibrated as a probability and is not independently validated.",
             "Candidates with data_status other than VALID abstain. When observed_at is supplied, timezone-aware timestamp age is checked against max_data_age_seconds (default 300); timestamps over 30 seconds in the future abstain. Without observed_at, VALID remains a caller assertion, not independently verified freshness/provenance.",
             "Correlation, issuer/sector concentration, borrow, margin, taxes and venue rules are not inferred.",
+            "Existing open risk is mandatory; omission is rejected rather than silently treated as zero.",
             "Zero max_drawdown_percent disables the optional threshold; positive thresholds halt at or above the limit.",
             "This is a research/paper sizing aid, not a trade recommendation or broker order.",
         ],
