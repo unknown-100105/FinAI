@@ -980,7 +980,8 @@ class PaperTradingLedger:
         """Read persisted open positions and stops in one SQLite snapshot."""
         from paper_trading.stop_risk import summarize_open_stop_risk
 
-        with self._connect() as con:
+        con = self._connect()
+        try:
             con.execute("BEGIN")
             rows = con.execute(
                 """SELECT p.symbol, p.quantity, p.average_cost, s.stop_price,
@@ -1002,6 +1003,10 @@ class PaperTradingLedger:
                 for row in rows
             ]
             return summarize_open_stop_risk(snapshot)
+        finally:
+            # sqlite3.Connection's context manager commits/rolls back but does
+            # not close the connection. Close explicitly after the read snapshot.
+            con.close()
 
     @staticmethod
     def _portfolio_snapshot(cash: Decimal, rows: list[sqlite3.Row]) -> dict[str, Any]:
