@@ -1108,6 +1108,10 @@ class PaperTradingLedger:
             ).fetchone()
             if position is None or Decimal(position["quantity"]) <= 0:
                 raise LedgerError("A contract multiplier can only be set for an open position.")
+            previous_row = con.execute(
+                "SELECT multiplier FROM paper_position_contracts WHERE symbol=?", (normalized,)
+            ).fetchone()
+            previous_value = Decimal(previous_row["multiplier"]) if previous_row is not None else Decimal("1")
             con.execute(
                 """INSERT INTO paper_position_contracts(symbol, multiplier, updated_at)
                    VALUES (?, ?, ?)
@@ -1115,6 +1119,33 @@ class PaperTradingLedger:
                      multiplier=excluded.multiplier, updated_at=excluded.updated_at""",
                 (normalized, format(value.normalize(), "f"), now),
             )
+            budget_row = con.execute(
+                "SELECT max_open_stop_risk FROM paper_stop_risk_budget WHERE budget_id=1"
+            ).fetchone()
+            budget = Decimal(budget_row["max_open_stop_risk"]) if budget_row is not None else Decimal("0")
+            if budget > 0:
+                from paper_trading.stop_risk import summarize_open_stop_risk
+                risk_rows = con.execute(
+                    """SELECT p.symbol,p.quantity,p.average_cost,s.stop_price,
+                              COALESCE(c.multiplier,'1') AS multiplier
+                       FROM paper_positions p
+                       LEFT JOIN paper_position_stops s ON s.symbol=p.symbol
+                       LEFT JOIN paper_position_contracts c ON c.symbol=p.symbol
+                       WHERE CAST(p.quantity AS REAL)>0 ORDER BY p.symbol"""
+                ).fetchall()
+                try:
+                    summary = summarize_open_stop_risk([dict(row) for row in risk_rows])
+                except ValueError as exc:
+                    raise LedgerError(f"Cannot update contract multiplier because persisted stop-risk metadata is invalid: {exc}") from None
+                if not summary["complete"] or summary["total_stop_risk"] is None:
+                    if value > previous_value:
+                        raise LedgerError("Cannot increase a contract multiplier while another open position has unknown stop risk.")
+                else:
+                    projected = Decimal(summary["total_stop_risk"])
+                    if projected > budget and value >= previous_value:
+                        raise LedgerError(
+                            f"Updated open stop-risk {projected:.2f} INR exceeds configured budget {budget:.2f} INR."
+                        )
             con.commit()
         except Exception:
             con.rollback()
