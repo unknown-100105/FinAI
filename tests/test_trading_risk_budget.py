@@ -447,3 +447,38 @@ def test_api_exposes_minimum_confidence_score_floor():
     assert response["allocations"][0]["decision"] == "NO_TRADE"
     assert response["allocations"][0]["reason"] == "CONFIDENCE_BELOW_MINIMUM"
     assert response["allocations"][0]["units"] == 0
+
+
+def test_minimum_net_edge_floor_abstains_and_is_strict():
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "minimum_net_edge_bps": 20,
+        "candidates": [
+            {"symbol": "BELOW", "entry_price": 100, "stop_price": 95,
+             "expected_edge_bps": 30, "estimated_cost_bps": 11},
+            {"symbol": "EQUAL", "entry_price": 100, "stop_price": 95,
+             "expected_edge_bps": 30, "estimated_cost_bps": 10},
+            {"symbol": "ABOVE", "entry_price": 100, "stop_price": 95,
+             "expected_edge_bps": 31, "estimated_cost_bps": 10},
+        ],
+    })
+    by_symbol = {item["symbol"]: item for item in result["allocations"]}
+    assert by_symbol["BELOW"]["reason"] == "NET_EDGE_BELOW_MINIMUM"
+    assert by_symbol["BELOW"]["units"] == 0
+    assert by_symbol["EQUAL"]["reason"] == "NET_EDGE_BELOW_MINIMUM"
+    assert by_symbol["EQUAL"]["units"] == 0
+    assert by_symbol["ABOVE"]["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert result["minimum_net_edge_bps"] == 20
+
+
+@pytest.mark.parametrize("minimum", [-0.01, 100000.01, float("nan")])
+def test_minimum_net_edge_floor_must_be_finite_and_bounded(minimum):
+    with pytest.raises(ValueError, match="minimum_net_edge_bps"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "open_risk_amount": 0, "minimum_net_edge_bps": minimum,
+            "candidates": [{"symbol": "X", "entry_price": 100,
+                            "stop_price": 95, "expected_edge_bps": 100}],
+        })
