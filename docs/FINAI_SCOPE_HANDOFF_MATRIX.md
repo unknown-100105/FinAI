@@ -309,7 +309,7 @@ The documentation head `8936d68c47bf9c2d59f9f2543f4f5f62fee453c4` completed succ
 |---|---:|---:|---|
 | Core Validation | [47334152293](https://github.com/unknown-100105/FinAI/actions/runs/47334152293) | [47334160457](https://github.com/unknown-100105/FinAI/actions/runs/47334160457) | Passed |
 | Full Python Regression | [47334152245](https://github.com/unknown-100105/FinAI/actions/runs/47334152245) | [47334160537](https://github.com/unknown-100105/FinAI/actions/runs/47334160537) | Passed |
-| Knowledge Substrate | [47334152259](https://github.com/unknown-100105/FinAI/actions/runs/47334160385) | [47334160385](https://github.com/unknown-100105/FinAI/actions/runs/47334160385) | Passed |
+| Knowledge Substrate | [47334152259](https://github.com/unknown-100105/FinAI/actions/runs/47334152259) | [47334160385](https://github.com/unknown-100105/FinAI/actions/runs/47334160385) | Passed |
 | Research Schema | — | [47334160431](https://github.com/unknown-100105/FinAI/actions/runs/47334160431) | Passed |
 | Concept Bottleneck | — | [47334160402](https://github.com/unknown-100105/FinAI/actions/runs/47334160402) | Passed |
 
