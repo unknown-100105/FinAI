@@ -270,3 +270,24 @@ This improves strategy discovery and makes the boundary visible; it does not add
 - The response echoes the configured floor. The contract explicitly says confidence is not calibrated as a probability and is not independently validated; this is a deterministic caller policy gate, not a calibration model.
 - Regression tests cover below/equal threshold behavior, invalid/non-finite bounds and API integration. Exact-head CI is pending for this commit sequence; do not mark it verified until the new head's workflows pass.
 - Existing fail-closed gates for drawdown/kill switch, market-data freshness and net edge remain unchanged. Correlation-aware exposure, independent confidence calibration, live data provenance and atomic paper-order coupling remain outstanding.
+
+
+## Dec 4 exact-head verification — option style registry
+
+**Exact branch/PR head:** `13a17ea34a3abc81023990e9145ce888237fc1d2` on `work/finai-completion-research`.
+
+The missing `INCOME`, `VOLATILITY`, and `RANGE_BOUND` style identifiers referenced by multi-leg options strategy metadata were added to the canonical style registry. This repairs the catalogue integrity failure from the immediately preceding commit; it does not assert that every listed style has a validated trading signal or executable strategy.
+
+All five applicable push and pull-request workflow families completed successfully on this exact head:
+
+| Workflow | Push run | PR run | Result |
+|---|---:|---:|---|
+| Core Validation | [1304](https://github.com/unknown-100105/FinAI/actions/runs/47317263281) | [1305](https://github.com/unknown-100105/FinAI/actions/runs/47317269176) | Passed: backend/keyless tests, hybrid RAG tests, frontend production build, Windows launcher parser |
+| Full Python Regression | [1144](https://github.com/unknown-100105/FinAI/actions/runs/47317263315) | [1145](https://github.com/unknown-100105/FinAI/actions/runs/47317269139) | Passed |
+| Knowledge Substrate | [975](https://github.com/unknown-100105/FinAI/actions/runs/47317263362) | [976](https://github.com/unknown-100105/FinAI/actions/runs/47317269301) | Passed |
+| Research Schema | — | [789](https://github.com/unknown-100105/FinAI/actions/runs/47317269283) | Passed |
+| Concept Bottleneck | — | [480](https://github.com/unknown-100105/FinAI/actions/runs/47317269230) | Passed |
+
+This is CI verification of the listed automated contracts only. It is not Windows 11 interactive runtime verification, real-feed validation, exchange contract validation, broker integration, or a production-readiness statement. The core workflow explicitly passed its backend-keyless, RAG-keyless, frontend build and Windows launcher parse jobs. The research workflows passed their schema/provenance/concept test and synthetic benchmark jobs.
+
+The next high-priority trading gap remains the atomic link between persisted paper-order placement and the portfolio risk budget, including ledger-derived existing open risk and concurrent-order protection. Current persisted protective stops are long-only and their multipliers remain metadata supplied by the caller; no live brokerage path is enabled. Trusted market-feed provenance, point-in-time universes, realistic venue costs/margin/settlement, robust holdout/parameter validation, complete attribution, hosted inference capacity and Windows runtime smoke testing remain outstanding. Literal `stair` and `STAI` remain unresolved separately; `EPO` remains unresolved.
