@@ -69,6 +69,9 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         costs = _number(item.get("estimated_cost_bps", 0), "estimated_cost_bps")
         confidence = _number(item.get("confidence", 0), "confidence")
         data_status = str(item.get("data_status", "VALID")).strip().upper()
+        # Unknown provider/client labels must never be echoed as trusted statuses.
+        if data_status not in {"VALID", "STALE", "MISSING", "UNAVAILABLE"}:
+            data_status = "UNAVAILABLE"
         observed_at = item.get("observed_at")
         max_data_age_seconds = _number(item.get("max_data_age_seconds", 300), "max_data_age_seconds")
         if max_data_age_seconds <= 0 or max_data_age_seconds > 86400:
