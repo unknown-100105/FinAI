@@ -21,7 +21,7 @@ Status meanings: **Implemented** = code exists; **Tested** = automated contract/
 | Options payoff/Greeks/multi-leg margin and expiry | Not complete | — | — | Strategy abstention remains safer than fabricated coverage |
 | Cross-exchange, basis, calendar and funding arbitrage | Not complete | — | Simulated/research status only | No live synchronized feeds, funding/borrow or execution legs |
 | Portfolio-level allocation, correlated exposure, stress budgets | Partial | Existing portfolio tests | Portfolio workspace | Research stress DAGs are not calibrated causal risk |
-| Paper trading | Implemented simulator | Yes | UI/API | Simulated prices/orders only; no brokerage execution |
+| Paper trading | Implemented simulator; BUYs atomically gated by ledger-derived stop-risk budget when enabled | Yes (ledger/API regressions) | UI/API | Simulated prices/orders only; long-only stops, caller-supplied multiplier, no brokerage execution |
 | Alerts, journal and attribution | Partial / existing foundations | Partial | Partial | End-to-end strategy-to-alert-to-journal workflow remains outstanding |
 | Live broker execution | Intentionally disabled | Safety contracts only | Not exposed | Requires separate explicit authorization, provider credentials, environment checks and kill-switch work |
 
