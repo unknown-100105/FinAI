@@ -319,3 +319,4 @@ CI evidence covers automated contracts only. It does not verify Windows 11 inter
 ## Dec 4 — minimum net-edge abstention floor
 
 The standalone risk allocator and strict API request now accept optional `minimum_net_edge_bps` (default 0, bounded 0–100,000). Candidate net edge is calculated after caller-estimated costs; the allocator emits `NO_TRADE / NET_EDGE_BELOW_MINIMUM` unless net edge is **strictly greater** than the configured floor. This supplements the existing non-positive-edge gate and caller-defined confidence score floor. It does not estimate edge, calibrate confidence, validate cost inputs against a venue, or prove profitability. Regression coverage checks below/equal/above boundary and invalid/non-finite limits. Exact-head CI is pending until GitHub Actions completes.
+true
