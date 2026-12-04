@@ -207,4 +207,4 @@ def test_multiplier_cannot_increase_when_any_open_stop_risk_is_unknown(tmp_path)
         ledger.set_position_multiplier("FUT", 2)
 
     assert ledger.open_position_stop_risk()["complete"] is False
-    assert ledger.open_position_stop_risk()["protected_positions"][0]["symbol"] == "1"
+    assert ledger.open_position_stop_risk()["protected_positions"][0]["symbol"] == "FUT"
