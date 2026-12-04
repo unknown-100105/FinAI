@@ -180,6 +180,12 @@ class PaperOrderRequest(BaseModel):
     client_order_id: Optional[str] = Field(default=None, min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
     sector: Optional[str] = Field(default=None, min_length=1, max_length=80)
     issuer: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    stop_price: Optional[Decimal] = Field(default=None, gt=0, le=Decimal("1000000000000"))
+
+
+class PaperStopRiskBudgetRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    max_open_stop_risk: Decimal = Field(ge=0, le=Decimal("1000000000000"))
 
 
 class PaperRiskBudgetCandidate(BaseModel):
@@ -723,6 +729,21 @@ def paper_position_stop_summary() -> dict[str, Any]:
     """Summarize protective-stop risk from persisted paper-ledger positions."""
     return get_paper_ledger().open_position_stop_risk()
 
+
+@app.get("/api/v1/paper-trading/risk/stop-budget")
+def paper_stop_risk_budget_status() -> dict[str, Any]:
+    """Return the persisted aggregate stop-risk budget and current completeness."""
+    return get_paper_ledger().stop_risk_budget_status()
+
+
+@app.put("/api/v1/paper-trading/risk/stop-budget")
+def paper_stop_risk_budget_configure(payload: PaperStopRiskBudgetRequest) -> dict[str, Any]:
+    """Configure the maximum aggregate INR stop-risk allowed for paper BUYs."""
+    try:
+        return get_paper_ledger().configure_stop_risk_budget(payload.max_open_stop_risk)
+    except LedgerError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
 @app.put("/api/v1/paper-trading/positions/{symbol}/multiplier")
 def paper_position_multiplier_set(symbol: str, payload: PaperPositionMultiplierRequest) -> dict[str, Any]:
     """Persist a user-supplied contract multiplier used by stop-risk reporting."""
@@ -946,6 +967,7 @@ def paper_place_order(payload: PaperOrderRequest) -> dict[str, Any]:
             client_order_id=payload.client_order_id,
             sector=payload.sector,
             issuer=payload.issuer,
+            stop_price=payload.stop_price,
         )
     except IdempotencyConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
