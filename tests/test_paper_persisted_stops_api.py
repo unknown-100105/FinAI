@@ -80,3 +80,34 @@ def test_contract_multiplier_api_rejects_unknown_position_and_extra_fields(tmp_p
         json={"multiplier": 0, "unexpected": True},
     )
     assert invalid.status_code == 422
+
+
+def test_multiplier_api_cannot_bypass_active_stop_risk_budget(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "multiplier-budget-api.sqlite3")
+    client = _client(monkeypatch, ledger)
+    configured = client.put(
+        "/api/v1/paper-trading/risk/stop-budget",
+        json={"max_open_stop_risk": "505"},
+    )
+    assert configured.status_code == 200
+    order = client.post("/api/v1/paper-trading/orders", json={
+        "symbol": "FUT", "side": "BUY", "quantity": 2, "price": 100,
+        "stop_price": 90,
+    })
+    assert order.status_code == 200
+
+    allowed = client.put(
+        "/api/v1/paper-trading/positions/FUT/multiplier",
+        json={"multiplier": 25},
+    )
+    assert allowed.status_code == 200
+    assert allowed.json()["risk"]["total_stop_risk"] == "505.00"
+
+    rejected = client.put(
+        "/api/v1/paper-trading/positions/FUT/multiplier",
+        json={"multiplier": 26},
+    )
+    assert rejected.status_code == 422
+    assert "exceeds configured budget" in rejected.json()["detail"]
+    status = client.get("/api/v1/paper-trading/risk/stop-budget")
+    assert status.json()["current_open_stop_risk"] == "505.00"
