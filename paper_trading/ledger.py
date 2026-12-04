@@ -1003,15 +1003,16 @@ class PaperTradingLedger:
             con.close()
 
     def set_position_stop(self, symbol: str, stop_price: Any | None) -> dict[str, Any]:
-        """Persist or clear a protective stop for an existing long paper position.
+        """Persist a protective stop without allowing it to bypass an active risk budget.
 
-        Stops are simulation metadata only; this method does not submit broker orders.
+        Stop changes are simulation metadata only; this method never submits broker orders.
         """
         symbol = str(symbol).strip().upper()
         if not symbol or len(symbol) > 16:
             raise LedgerError("A valid position symbol is required.")
         now = datetime.now(timezone.utc).isoformat()
-        with self._connect() as con:
+        con = self._connect()
+        try:
             con.execute("BEGIN IMMEDIATE")
             position = con.execute(
                 "SELECT quantity, average_cost FROM paper_positions WHERE symbol=?",
@@ -1019,7 +1020,13 @@ class PaperTradingLedger:
             ).fetchone()
             if position is None or Decimal(position["quantity"]) <= 0:
                 raise LedgerError("A protective stop can only be set for an open position.")
+            budget_row = con.execute(
+                "SELECT max_open_stop_risk FROM paper_stop_risk_budget WHERE budget_id=1"
+            ).fetchone()
+            budget = Decimal(budget_row["max_open_stop_risk"]) if budget_row is not None else Decimal("0")
             if stop_price is None:
+                if budget > 0:
+                    raise LedgerError("Cannot clear a protective stop while the stop-risk budget is enabled; disable the budget explicitly first.")
                 con.execute("DELETE FROM paper_position_stops WHERE symbol=?", (symbol,))
                 result = {"symbol": symbol, "stop_price": None, "status": "UNPROTECTED"}
             else:
@@ -1034,9 +1041,35 @@ class PaperTradingLedger:
                          stop_price=excluded.stop_price, updated_at=excluded.updated_at""",
                     (symbol, str(stop), now),
                 )
+                if budget > 0:
+                    from paper_trading.stop_risk import summarize_open_stop_risk
+                    risk_rows = con.execute(
+                        """SELECT p.symbol,p.quantity,p.average_cost,s.stop_price,
+                                  COALESCE(c.multiplier,'1') AS multiplier
+                           FROM paper_positions p
+                           LEFT JOIN paper_position_stops s ON s.symbol=p.symbol
+                           LEFT JOIN paper_position_contracts c ON c.symbol=p.symbol
+                           WHERE CAST(p.quantity AS REAL)>0 ORDER BY p.symbol"""
+                    ).fetchall()
+                    try:
+                        summary = summarize_open_stop_risk([dict(row) for row in risk_rows])
+                    except ValueError as exc:
+                        raise LedgerError(f"Cannot update protective stop because persisted stop-risk metadata is invalid: {exc}") from None
+                    if not summary["complete"] or summary["total_stop_risk"] is None:
+                        raise LedgerError("Cannot update protective stop: open-position stop risk is unknown. Protect every open position first.")
+                    projected = Decimal(summary["total_stop_risk"])
+                    if projected > budget:
+                        raise LedgerError(
+                            f"Updated open stop-risk {projected:.2f} INR exceeds configured budget {budget:.2f} INR."
+                        )
                 result = {"symbol": symbol, "stop_price": str(stop), "status": "PROTECTED"}
             con.commit()
             return result
+        except Exception:
+            con.rollback()
+            raise
+        finally:
+            con.close()
 
     def set_position_multiplier(self, symbol: str, multiplier: Any) -> dict[str, Any]:
         """Persist a user-supplied contract multiplier for an open paper position.
