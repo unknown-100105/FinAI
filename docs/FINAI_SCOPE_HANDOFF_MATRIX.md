@@ -376,3 +376,10 @@ true
 - Added an API-model regression asserting the parsed value is present in `model_dump()` and non-finite input is rejected.
 - Commits: schema `8d31707657b044229b1908b7f56df9840849d13e`; regression `9f63ea51b392b6aef1282c104f58899bb040ef3d`.
 - This is schema correctness only; it does not authenticate the edge estimate or make confidence calibrated. Exact-head CI is pending and no test pass is claimed until Actions runs on the resulting branch head.
+
+
+## Dec 5 — model taxonomy API
+
+- Implemented `GET /api/v1/models/taxonomy` with the complete 32-category reference list, per-category applicability status and rationale. This is explicitly a catalogue, not a claim that every family is installed.
+- Preserves `stair`, `STAI` and `EPO` as unresolved literal terms; equity, IPO and options remain separate.
+- Added API assertions and included selector/taxonomy tests in Core Validation. Await exact-head CI before marking tested/verified.
