@@ -67,6 +67,9 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         stop = _number(item.get("stop_price"), "stop_price")
         multiplier = _number(item.get("multiplier", 1), "multiplier")
         quantity_step = _number(item.get("quantity_step", 1), "quantity_step")
+        candidate_position_pct = _number(item.get("max_position_percent", max_position_pct), "candidate max_position_percent")
+        if not 0 < candidate_position_pct <= 100:
+            raise ValueError("Candidate max_position_percent must be in (0, 100]")
         edge = _number(item.get("expected_edge_bps"), "expected_edge_bps")
         costs = _number(item.get("estimated_cost_bps", 0), "estimated_cost_bps")
         confidence = _number(item.get("confidence", 0), "confidence")
@@ -110,6 +113,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         normalized.append({
             "symbol": symbol, "side": side, "entry": entry, "stop": stop,
             "multiplier": multiplier, "quantity_step": quantity_step,
+            "max_position_percent": min(max_position_pct, candidate_position_pct),
             "risk_per_unit": abs(entry - stop) * multiplier,
             "edge": edge - costs, "confidence": confidence, "data_status": data_status,
             "observed_at": observed_at, "max_data_age_seconds": max_data_age_seconds,
@@ -133,7 +137,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         elif remaining <= 0:
             reason = "PORTFOLIO_RISK_BUDGET_EXHAUSTED"
         else:
-            max_notional = min(equity * max_position_pct / 100, remaining_new_notional)
+            max_notional = min(equity * item["max_position_percent"] / 100, remaining_new_notional)
             raw_units = min(remaining / item["risk_per_unit"],
                             max_notional / (item["entry"] * item["multiplier"]))
             step = item["quantity_step"]
@@ -156,6 +160,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "reason": reason or "WITHIN_SHARED_STOP_RISK_AND_NOTIONAL_CAPS",
             "entry_price": item["entry"], "stop_price": item["stop"],
             "multiplier": item["multiplier"], "quantity_step": item["quantity_step"],
+            "effective_max_position_percent": item["max_position_percent"],
             "risk_per_unit": round(item["risk_per_unit"], 8),
             "units": round(units, 8), "notional": round(notional, 2),
             "risk_amount": round(risk_amount, 2),
