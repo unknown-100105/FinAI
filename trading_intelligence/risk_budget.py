@@ -67,6 +67,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         stop = _number(item.get("stop_price"), "stop_price")
         multiplier = _number(item.get("multiplier", 1), "multiplier")
         quantity_step = _number(item.get("quantity_step", 1), "quantity_step")
+        tick_raw = item.get("tick_size")
+        tick_size = None if tick_raw is None else _number(tick_raw, "tick_size")
         candidate_cap = item.get("max_position_percent")
         # model_dump() includes optional fields as None; treat None as omitted.
         candidate_position_pct = _number(
@@ -110,6 +112,13 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError("Candidate multiplier must be in (0, 1000000]")
         if not 0 < quantity_step <= 1_000_000:
             raise ValueError("Candidate quantity_step must be in (0, 1000000]")
+        if tick_size is not None:
+            if not 0 < tick_size <= 1_000_000:
+                raise ValueError("Candidate tick_size must be in (0, 1000000]")
+            for price_name, price in (("entry_price", entry), ("stop_price", stop)):
+                ticks = price / tick_size
+                if abs(ticks - round(ticks)) > 1e-8 * max(1.0, abs(ticks)):
+                    raise ValueError(f"Candidate {price_name} must align to tick_size")
         if symbol in seen_symbols:
             raise ValueError(f"Duplicate candidate symbol is not allowed: {symbol}")
         seen_symbols.add(symbol)
@@ -117,7 +126,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError("Candidate confidence or edge/cost values are outside supported bounds")
         normalized.append({
             "symbol": symbol, "side": side, "entry": entry, "stop": stop,
-            "multiplier": multiplier, "quantity_step": quantity_step,
+            "multiplier": multiplier, "quantity_step": quantity_step, "tick_size": tick_size,
             "max_position_percent": min(max_position_pct, candidate_position_pct),
             "risk_per_unit": abs(entry - stop) * multiplier,
             "edge": edge - costs, "confidence": confidence, "data_status": data_status,
@@ -164,7 +173,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "decision": "NO_TRADE" if reason else "PAPER_SIZING_CANDIDATE",
             "reason": reason or "WITHIN_SHARED_STOP_RISK_AND_NOTIONAL_CAPS",
             "entry_price": item["entry"], "stop_price": item["stop"],
-            "multiplier": item["multiplier"], "quantity_step": item["quantity_step"],
+            "multiplier": item["multiplier"], "quantity_step": item["quantity_step"], "tick_size": item["tick_size"],
             "effective_max_position_percent": item["max_position_percent"],
             "risk_per_unit": round(item["risk_per_unit"], 8),
             "units": round(units, 8), "notional": round(notional, 2),
@@ -187,7 +196,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         "assumptions": [
             "Stop risk is absolute entry-stop distance times units times caller-supplied multiplier; gaps/slippage can exceed it.",
             "LONG stops are below entry and SHORT stops above entry; omitted side defaults to LONG for compatibility.",
-            "Multiplier and quantity_step are caller-supplied; neither is checked against exchange specifications.",
+            "Multiplier, quantity_step and optional tick_size are caller-supplied; they are not checked against exchange specifications. When tick_size is supplied, entry and stop prices must align to it.",
             "Candidates rank by net expected edge after costs, then confidence and symbol. minimum_net_edge_bps is a caller-defined strict floor: net edge must be greater than the floor. The optional minimum_confidence is a caller-defined score floor; confidence is not calibrated as a probability and is not independently validated.",
             "Candidates with data_status other than VALID abstain. When observed_at is supplied, timezone-aware timestamp age is checked against max_data_age_seconds (default 300); timestamps over 30 seconds in the future abstain. Without observed_at, VALID remains a caller assertion, not independently verified freshness/provenance.",
             "The aggregate new-notional cap limits only candidates allocated in this request; it does not include existing holdings and is not issuer/sector/correlation concentration control. Borrow, margin, taxes and venue rules are not inferred.",
