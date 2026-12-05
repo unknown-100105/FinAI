@@ -408,3 +408,13 @@ This is a conservative configurable reserve, not an exchange-derived cost model.
 - Added regressions for an all-abstain batch and a mixed batch with one eligible candidate.
 - Commits: allocator 0199294; tests 09974e2.
 - Exact-head CI must complete before this tranche is marked verified. No local test execution is claimed. This summary does not alter sizing math or authenticate caller-supplied edge/confidence/data provenance.
+
+
+## Dec 5, 2026 — risk allocator decision semantics and exact-head CI
+
+- Exact implementation head: `b094952df54419335cd8fe733fb0ec899027888a` on `work/finai-completion-research`.
+- The allocator now exposes `decision_summary` (`HALTED`, `READY`, or `NO_TRADE`) and `tradeable_candidate_count`, while retaining legacy `status` for compatibility. This distinguishes a genuinely tradeable batch from an all-abstain batch when the kill switch is inactive.
+- Added regressions for an all-abstain batch and a mixed batch with one eligible candidate. This is decision reporting, not a change to sizing math, confidence calibration, or feed authentication.
+- Exact-head GitHub Actions completed successfully: [Core Validation #1445](https://github.com/unknown-100105/FinAI/actions/runs/47531434302), [Full Python Regression #1285](https://github.com/unknown-100105/FinAI/actions/runs/47531434291), [Knowledge Substrate #1116](https://github.com/unknown-100105/FinAI/actions/runs/47531434298), [Research Schema Checks #851](https://github.com/unknown-100105/FinAI/actions/runs/47531434292), and [Concept Bottleneck Research #542](https://github.com/unknown-100105/FinAI/actions/runs/47531434217) all report success.
+- The workflow lookup verifies these named workflows at this SHA; this is CI evidence, not Windows runtime, real-market, hosted-inference or broker verification.
+- Remaining material gaps include authenticated live feed provenance, exchange-sourced contract/tick/lot/margin metadata, correlation/sector/issuer concentration across existing holdings, complete costs and settlement, validated out-of-sample performance, full attribution, hosted inference capacity/failover, and Windows 11 hands-on runtime testing. Live brokerage remains disabled.
