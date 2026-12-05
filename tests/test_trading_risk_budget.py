@@ -795,3 +795,21 @@ def test_api_accepts_and_validates_candidate_risk_cap():
             account_equity=100_000, portfolio_risk_percent=1, open_risk_amount=0,
             candidates=[{"symbol": "API-BAD", "entry_price": 100, "stop_price": 90, "expected_edge_bps": 100, "max_risk_percent": 11, "observed_at": "2026-12-05T00:00:00+00:00"}],
         )
+
+def test_api_expected_edge_is_a_finite_validated_model_field():
+    from pydantic import ValidationError
+    from app.trading_intelligence_api import RiskBudgetCandidate
+
+    candidate = RiskBudgetCandidate(
+        symbol="EDGE", entry_price=100, stop_price=95,
+        expected_edge_bps=125, observed_at="2026-12-05T00:00:00+00:00",
+    )
+    assert candidate.expected_edge_bps == 125
+    assert candidate.model_dump()["expected_edge_bps"] == 125
+
+    with pytest.raises(ValidationError):
+        RiskBudgetCandidate(
+            symbol="EDGE", entry_price=100, stop_price=95,
+            expected_edge_bps=float("inf"),
+            observed_at="2026-12-05T00:00:00+00:00",
+        )
