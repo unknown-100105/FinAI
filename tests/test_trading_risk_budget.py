@@ -656,3 +656,20 @@ def test_api_exposes_candidate_specific_notional_cap():
     result = portfolio_risk_budget(request)
     assert result["allocations"][0]["effective_max_position_percent"] == 1
     assert result["allocations"][0]["notional"] <= 200
+
+
+def test_explicit_none_candidate_notional_cap_uses_portfolio_ceiling():
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000,
+        "portfolio_risk_percent": 2,
+        "open_risk_amount": 0,
+        "max_position_percent": 3,
+        "candidates": [{
+            "symbol": "NONE-CAP", "entry_price": 100, "stop_price": 90,
+            "max_position_percent": None,
+            "expected_edge_bps": 100,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["effective_max_position_percent"] == 3
+    assert allocation["notional"] <= 3_000
