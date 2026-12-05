@@ -525,7 +525,7 @@ def test_aggregate_new_notional_cap_is_shared_across_candidates():
     assert allocations[0]["symbol"] == "AAA"
     assert allocations[0]["notional"] == pytest.approx(25_000)
     assert allocations[1]["decision"] == "NO_TRADE"
-    assert allocations[1]["reason"] == "NO_AFFORDABLE_POSITION"
+    assert allocations[1]["reason"] == "AGGREGATE_NEW_NOTIONAL_CAP_EXHAUSTED"
     assert result["remaining_new_notional_budget"] == pytest.approx(0)
 
 
@@ -566,3 +566,23 @@ def test_api_exposes_aggregate_new_notional_cap():
     result = portfolio_risk_budget(request)
     assert result["max_new_notional_percent"] == 25
     assert sum(item["notional"] for item in result["allocations"]) <= 25_000
+
+
+
+def test_partial_aggregate_notional_allowance_below_one_lot_abstains_explicitly():
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "max_position_percent": 100,
+        "max_new_notional_percent": 1.5,
+        "candidates": [{
+            "symbol": "LOT-CAP", "entry_price": 100, "stop_price": 95,
+            "quantity_step": 2, "expected_edge_bps": 100,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["decision"] == "NO_TRADE"
+    assert allocation["reason"] == "AGGREGATE_NEW_NOTIONAL_CAP_EXHAUSTED"
+    assert allocation["units"] == 0
+    assert result["remaining_new_notional_budget"] == pytest.approx(150)
