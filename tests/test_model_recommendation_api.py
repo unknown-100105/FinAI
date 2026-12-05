@@ -21,3 +21,22 @@ def test_model_recommendation_api_marks_missing_provider_degraded():
 def test_model_recommendation_api_rejects_unknown_task():
     response = TestClient(app).get("/api/v1/models/recommendation", params={"task": "magic"})
     assert response.status_code == 422
+
+
+
+def test_model_taxonomy_api_preserves_all_32_categories_and_unresolved_terms():
+    response = TestClient(app).get("/api/v1/models/taxonomy")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["catalogue_only"] is True
+    categories = body["categories"]
+    assert len(categories) == 32
+    assert categories[0]["category"] == "Language & Reasoning"
+    assert categories[-1]["category"] == "Meta-intelligence"
+    assert {item["category"] for item in categories} >= {
+        "Classical ML", "Statistical Forecasting", "Causal AI",
+        "Financial & Quantitative", "Non-model Intelligence Engines",
+    }
+    assert body["unresolved_terms"]["stair"].startswith("Preserved literally")
+    assert body["unresolved_terms"]["STAI"].startswith("Unresolved")
+    assert body["unresolved_terms"]["EPO"].startswith("Unresolved")
