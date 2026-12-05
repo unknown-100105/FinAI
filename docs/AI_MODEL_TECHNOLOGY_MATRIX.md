@@ -168,3 +168,11 @@ The initial baseline used standard-library OLS on log prices, an AR(1) residual 
 - **Resources/cost:** standard-library arithmetic, O(n) in calibration observations, no model weights, GPU, network, provider key or new dependency. Exact runtime is not claimed until CI measurement is attached.
 - **Tradeoffs/limitations:** split-window estimates are noisy and sensitive to regime mix, outliers and the selected split. The 25%/50% thresholds are engineering guardrails, not p-values or statistical critical values. This is not a formal structural-break or cointegration test and does not establish profitability.
 - **Decision:** **Add** as a conservative research-only precondition; keep pairs registry research_only pending point-in-time universe controls, formal structural-break tests, borrow/market-impact/legging models and independent validation. Calibration-only Engle–Granger inference and batch BY FDR are now separate gates.
+
+
+### Model taxonomy API — Dec 5
+
+- Added `GET /api/v1/models/taxonomy`, exposing all 32 requested categories with explicit applicability status and rationale.
+- The endpoint is a catalogue, not an installation or implementation claim. It separates selected deterministic/retrieval/quantitative families from research candidates, research-only, conditional and not-applicable families.
+- Literal `stair`, `STAI` and `EPO` remain unresolved in the returned contract. Equity, IPO and options are not conflated.
+- Regression coverage is included in Core Validation and the full Python suite. Exact-head CI must pass before this addition is called verified.
