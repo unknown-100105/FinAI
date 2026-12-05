@@ -12,7 +12,7 @@ Status meanings: **Implemented** = code exists; **Tested** = automated contract/
 |---|---|---|---|---|
 | Instrument and strategy catalogs | Partial | API tests | Catalog/status UI | Catalog breadth is not equivalent to working execution for every instrument |
 | OHLCV signal analysis (trend, momentum, mean reversion, breakout) | Yes | Yes | Scanner/API | Caller-supplied/synthetic candles only; no live feed |
-| Existing-risk input to standalone allocator | Yes (mandatory finite non-negative `open_risk_amount`; omitted risk fails closed) | Focused regression tests added | Risk-budget API/domain function | Explicit zero is allowed only when caller establishes no open risk; ledger-derived risk and atomic order coupling remain outstanding |\n| Risk sizing, stale-data/cost abstention, confidence floor, net-edge floor and shared aggregate new-notional cap | Partial | Yes (unit/API regressions; aggregate cap boundary tests added) | Risk-budget API | Cap applies only to new candidates in one request, not existing holdings; it is not issuer/sector/correlation concentration control. Edge/confidence remain caller-supplied; exchange metadata and broker margin remain outside this allocator |
+| Existing-risk input to standalone allocator | Yes (mandatory finite non-negative `open_risk_amount`; omitted risk fails closed) | Focused regression tests added | Risk-budget API/domain function | Explicit zero is allowed only when caller establishes no open risk; ledger-derived risk and atomic order coupling remain outstanding |\n| Risk sizing, stale-data/cost abstention, confidence floor, net-edge floor, shared aggregate new-notional cap and optional price tick validation | Partial | Yes (unit/API regressions; tick-alignment cases added) | Risk-budget API | Tick alignment is enforced only when caller supplies `tick_size`; it is not authenticated against venue specifications. Cap applies only to new candidates in one request, not existing holdings; issuer/sector/correlation concentration and broker margin remain outside this allocator |
 | Pairs OLS, Engle–Granger, AR(1) half-life, frozen holdout diagnostics | Yes | Yes | Pairs Research Lab | Research-only; real-market calibration/power not established |
 | Pair-universe BH/BY FDR discovery | Yes | Yes | API + UI | Family must be predeclared; FDR does not cure post-hoc mining/survivorship |
 | Pair reproducibility manifests | Yes | Yes | UI | Submitted-input hashes only; provenance is USER_SUPPLIED_UNVERIFIED |
@@ -349,3 +349,13 @@ true
 - This is a notional ceiling for each candidate, not sector/issuer/correlation-aware exposure and not exchange margin validation. It remains a research/paper sizing aid; no broker orders are created.
 - Commits: allocator `ad985618f1fdaa325d659ecf6242d8c0d8b7ad51`, API `9b2bf6455a16ea50fbf584afb5ac2a5cb5339913`, tests `c3170a8705bef9c46e530c1b5a4d41523adc9b07`.
 - Exact-head CI is pending for this tranche; do not mark it verified until Core Validation and Full Python Regression pass on the exact final head.
+
+
+## Dec 5, 2026 — optional instrument tick-size guard
+
+- Added optional candidate `tick_size` to the deterministic risk allocator and strict API schema.
+- When supplied, both entry and stop prices must be integer multiples of the declared tick (with floating-point tolerance); invalid/off-tick inputs are rejected before sizing. The supplied tick is echoed in allocation output for auditability.
+- Backward compatibility: omitted tick size does not guess an instrument's venue tick. The caller-supplied value is not authenticated against exchange contract metadata, and this does not replace price/quantity validation by a trusted market-data adapter.
+- Regression tests cover off-tick entry, off-tick stop, valid fractional tick, output echo and invalid tick.
+- Commits: allocator `d4eaa96`, API `4fb2660`, tests `6f38ab4`.
+- Exact-head Actions must be checked before this tranche is marked CI-verified. No live execution or external market feed was enabled.
