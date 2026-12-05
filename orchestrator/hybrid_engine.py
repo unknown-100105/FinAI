@@ -1,4 +1,4 @@
-﻿from datetime import datetime
+﻿from datetime import datetime, timezone
 
 from orchestrator.engine import FinAIOrchestrator
 from orchestrator.finance_dispatcher import FinanceDispatcher
@@ -20,12 +20,19 @@ class FinAIHybridEngine:
     def _get_rag_retriever(self):
         if self.rag_retriever is None:
             from rag.hybrid_retriever import HybridRetriever
-            from llm.qwen_embedding_adapter import QwenEmbeddingAdapter
 
-            embedding_adapter = QwenEmbeddingAdapter(
-                device="cuda",
-                max_seq_length=640,
-            )
+            embedding_adapter = None
+            try:
+                from llm.device_policy import resolve_embedding_device
+                from llm.qwen_embedding_adapter import QwenEmbeddingAdapter
+
+                embedding_adapter = QwenEmbeddingAdapter(
+                    device=resolve_embedding_device(),
+                    max_seq_length=640,
+                )
+            except ImportError:
+                # Keep lexical retrieval available without optional model deps.
+                embedding_adapter = None
 
             self.rag_retriever = HybridRetriever(
                 db_path="data/rag/finai_rag.db",
@@ -38,19 +45,39 @@ class FinAIHybridEngine:
 
     @staticmethod
     def _format_rag_documents(documents):
-        return [
-            {
-                "document_id": int(doc.document_id),
-                "title": doc.title,
-                "source": doc.source,
-                "date": doc.date,
-                "text": doc.text,
-                "lexical_score": doc.lexical_score,
-                "semantic_score": doc.semantic_score,
-                "fused_score": doc.fused_score,
-            }
-            for doc in documents
-        ]
+        from research.knowledge_substrate.provenance import create_evidence_identity
+        from rag.temporal_metadata import assess_document_temporal
+
+        retrieved_at = datetime.now(timezone.utc)
+        formatted = []
+        for doc in documents:
+            title = getattr(doc, "title", None) or getattr(doc, "source", None) or "Retrieved excerpt"
+            temporal = getattr(doc, "temporal", None) or assess_document_temporal(getattr(doc, "date", None), as_of=retrieved_at)
+            provenance = create_evidence_identity(
+                content=getattr(doc, "text", None),
+                source_uri=getattr(doc, "url", None),
+                source_title=title,
+                retrieved_at=retrieved_at,
+                now=retrieved_at,
+            )
+            formatted.append(
+                {
+                    "document_id": int(doc.document_id),
+                    "title": doc.title,
+                    "source": doc.source,
+                    "date": doc.date,
+                    "url": getattr(doc, "url", None),
+                    "text": doc.text,
+                    "lexical_score": doc.lexical_score,
+                    "semantic_score": doc.semantic_score,
+                    "fused_score": doc.fused_score,
+                    "retrieval_method": doc.retrieval_method,
+                    "retrieval_warning": doc.retrieval_warning,
+                    "temporal": temporal,
+                    "provenance": provenance,
+                }
+            )
+        return formatted
 
     def _plan_to_dict(self, plan):
         return {
@@ -168,7 +195,7 @@ class FinAIHybridEngine:
                     },
                     "rag": {
                         "query": user_text,
-                        "retrieval_method": "hybrid_rrf",
+                        "retrieval_method": "unavailable",
                         "documents": [],
                         "error": str(exc),
                     },
@@ -200,7 +227,8 @@ class FinAIHybridEngine:
                     },
                     "rag": {
                         "query": user_text,
-                        "retrieval_method": "hybrid_rrf",
+                        "retrieval_method": "no_results",
+                        "retrieval_warning": None,
                         "documents": [],
                     },
                     "tool": None,
@@ -214,6 +242,14 @@ class FinAIHybridEngine:
                     ),
                     "timestamp": datetime.now().isoformat(),
                 }
+
+            retrieval_method = formatted_documents[0]["retrieval_method"]
+            retrieval_warning = formatted_documents[0].get("retrieval_warning")
+            retrieval_message = (
+                "Supporting evidence retrieved successfully."
+                if retrieval_method == "hybrid_rrf"
+                else f"Supporting evidence retrieved using {retrieval_method}."
+            )
 
             return {
                 "stage": "rag",
@@ -234,14 +270,15 @@ class FinAIHybridEngine:
                 },
                 "rag": {
                     "query": user_text,
-                    "retrieval_method": "hybrid_rrf",
+                    "retrieval_method": retrieval_method,
+                    "retrieval_warning": retrieval_warning,
                     "top_k": 5,
                     "documents": formatted_documents,
                     "evidence_count": len(formatted_documents),
                 },
                 "tool": None,
-                "message": "Supporting evidence retrieved successfully.",
-                "response": "Supporting evidence retrieved successfully.",
+                "message": retrieval_message,
+                "response": retrieval_message,
                 "timestamp": datetime.now().isoformat(),
             }
 
@@ -269,12 +306,11 @@ class FinAIHybridEngine:
                     generate_response
                     and calculation["status"] == "CALCULATED"
                 ):
-                    from llm.response_service import ResponseService
-
-                    service = (
-                        self.response_service
-                        or ResponseService()
-                    )
+                    if self.response_service is None:
+                        from llm.response_service import ResponseService
+                        service = ResponseService()
+                    else:
+                        service = self.response_service
 
                     response_result = service.generate(
                         user_text=user_text,

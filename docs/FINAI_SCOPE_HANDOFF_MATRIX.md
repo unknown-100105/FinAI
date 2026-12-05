@@ -1,0 +1,421 @@
+# FinAI scope-to-implementation handoff matrix
+
+**Updated:** 2026-12-04  
+**Branch:** `work/finai-completion-research`  
+**Purpose:** prevent broad requirements from being silently treated as complete. This is an implementation-status ledger, not a production-readiness declaration.
+
+Status meanings: **Implemented** = code exists; **Tested** = automated contract/regression tests pass; **Integrated** = exposed through the intended application workflow; **Verified** = independently exercised in the target runtime with real permitted dependencies. CI does not imply real-market or Windows-runtime verification.
+
+## Trading Intelligence
+
+| Capability | Implemented | Tested | Integrated | Verified / limitation |
+|---|---|---|---|---|
+| Instrument and strategy catalogs | Partial | API tests | Catalog/status UI | Catalog breadth is not equivalent to working execution for every instrument |
+| OHLCV signal analysis (trend, momentum, mean reversion, breakout) | Yes | Yes | Scanner/API | Caller-supplied/synthetic candles only; no live feed |
+| Existing-risk input to standalone allocator | Yes (mandatory finite non-negative `open_risk_amount`; omitted risk fails closed) | Focused regression tests added | Risk-budget API/domain function | Explicit zero is allowed only when caller establishes no open risk; ledger-derived risk and atomic order coupling remain outstanding |\n| Risk sizing, stale-data/cost abstention, confidence floor, net-edge floor, shared aggregate new-notional cap and optional price tick validation | Partial | Yes (unit/API regressions; tick-alignment cases added) | Risk-budget API | Tick alignment is enforced only when caller supplies `tick_size`; it is not authenticated against venue specifications. Cap applies only to new candidates in one request, not existing holdings; issuer/sector/correlation concentration and broker margin remain outside this allocator |
+| Optional caller-supplied margin-aware candidate sizing | Implemented | Unit/API regression added | Risk-budget API | Shares `available_margin_amount` across candidates with `initial_margin_per_unit`; no venue contract master, span offsets, maintenance margin, collateral or margin-call engine. Not a broker margin check |
+| Pairs OLS, Engle–Granger, AR(1) half-life, frozen holdout diagnostics | Yes | Yes | Pairs Research Lab | Research-only; real-market calibration/power not established |
+| Pair-universe BH/BY FDR discovery | Yes | Yes | API + UI | Family must be predeclared; FDR does not cure post-hoc mining/survivorship |
+| Pair reproducibility manifests | Yes | Yes | UI | Submitted-input hashes only; provenance is USER_SUPPLIED_UNVERIFIED |
+| Pair HAC midpoint structural-break gate | Yes | Yes | Analysis/backtest gate | Fixed midpoint test, not arbitrary break discovery; non-rejection is not proof of stability |
+| Reproducible paired backtest | Partial | Focused tests | Pairs UI/API | Costs/gates are not a complete exchange microstructure simulator |
+| Options payoff/Greeks/multi-leg margin and expiry | Not complete | — | — | Strategy abstention remains safer than fabricated coverage |
+| Cross-exchange, basis, calendar and funding arbitrage | Not complete | — | Simulated/research status only | No live synchronized feeds, funding/borrow or execution legs |
+| Portfolio-level allocation, correlated exposure, stress budgets | Partial | Existing portfolio tests | Portfolio workspace | Research stress DAGs are not calibrated causal risk |
+| Paper trading | Implemented simulator; BUYs atomically gated by ledger-derived stop-risk budget when enabled | Yes (ledger/API regressions) | UI/API | Simulated prices/orders only; long-only stops, caller-supplied multiplier, no brokerage execution |
+| Alerts, journal and attribution | Partial / existing foundations | Partial | Partial | End-to-end strategy-to-alert-to-journal workflow remains outstanding |
+| Live broker execution | Intentionally disabled | Safety contracts only | Not exposed | Requires separate explicit authorization, provider credentials, environment checks and kill-switch work |
+
+## AI/model and technology scope
+
+The authoritative 32-category catalog and selected/deferred rationale are in [AI_MODEL_TECHNOLOGY_MATRIX.md](AI_MODEL_TECHNOLOGY_MATRIX.md). The reference categories are: Language & Reasoning; Transformer architectures; Classical ML; Deep Learning; Sequential & Time-Series; Statistical Forecasting; Graph & Network; Causal AI; Bayesian & Probabilistic; Reinforcement Learning; Multi-Agent; Anomaly & Fraud; Clustering & Unsupervised; Dimensionality Reduction & Representation; Generative AI; Computer Vision; Speech & Audio; Multimodal; Embedding & Retrieval; Memory & Knowledge; Optimization & Search; Robotics & Control; Symbolic & Logic; Decision Intelligence; Game Theory; Digital Twin & Simulation; Financial & Quantitative; Biological-Inspired; Self-Learning & Adaptive; AI Architecture & Intelligence Frameworks; Non-model Intelligence Engines; Meta-intelligence.
+
+Selection rule: this is a reference catalog, not a mandate to load or implement all categories. Use deterministic arithmetic, accounting, risk and policy for high-stakes calculations. Python/FastAPI is the current research/API boundary; React/TypeScript is the UI; SQLite is the zero-service local ledger; FTS5 plus optional FAISS is retrieval. Rust is deferred until a measured performance or safety boundary justifies its build/FFI/Windows packaging costs. No measured model accuracy, resource footprint or latency may be claimed without a reproducible benchmark.
+
+### Required model-selection behavior
+
+- **Recommended / Best for Me** should be the default policy target for Windows 11, i5-12450HX, 16 GB RAM and RTX 4060 Laptop 8 GB VRAM.
+- Cloud-first inference means users must not download large weights or install local inference runtimes. Provider secrets and weights remain server-side.
+- The currently useful keyless baseline is deterministic engines, Python CPU research, local SQLite and lexical retrieval. A complete task-aware hosted specialist router, multi-provider health/failover/circuit breaker/quota/monitoring, live resource telemetry and override UI are **not yet verified end-to-end**.
+- Fast, High-accuracy/Research and Offline-only profiles must not be presented as selectable working modes until their behavior is wired and tested.
+- Hosted inference is not inherently free. No paid account, paid resource, or billing is authorized. A ₹0 path must continue to function without hosted AI or live market data; optional paid services must be labeled with current cost/limit terms.
+- Model alternatives (ARIMA/SARIMA, GARCH, regression, Bayesian, tree ensembles, SVM, clustering, anomaly detection, CNN/RNN/LSTM/GRU/Transformers, GNN/SCM, Monte Carlo, optimization, RL research, NLP/sentiment, calibration and hybrid methods) are selected only after task-specific leakage-safe evaluation against simple baselines. RL remains research/simulation only.
+
+## Preserved unresolved terminology and scope
+
+- **“stair” / “STAI”:** preserve both literal forms until the user confirms the intended expansion. Repository research includes a STAIR table-of-contents retrieval/schema candidate. This does not establish that “stair” in the broader feature request meant that paper/model. Paper-faithful STAIR training/retrieval remains outstanding; the isolated lexical/context baseline is not the paper's model.
+- **“EPO”:** unresolved acronym. Do not treat it as a proprietary instrument. For planning only, it may refer to equity, IPO and/or options coverage; keep those as separately named, explicit asset/workflow categories until authoritative clarification exists.
+- Multilingual finance: routing and selected Tamil/Hindi lexicon research exist, but broad Tamil/Telugu/Kannada/Malayalam/English financial accuracy and hosted generation are not verified.
+- Causal/systemic risk: DAG stress propagation and cyclic sensitivity candidates are assumption-driven research prototypes, not causal discovery, calibrated systemic-risk prediction or production SCM.
+- NCM means Next-Concept Modeling in the research notes; the paper's model/checkpoints are not a validated finance predictor and remain deferred.
+
+## Other application scope
+
+| Area | Current position | Outstanding verification |
+|---|---|---|
+| Keyless deterministic calculators | Implemented/tested | Independent financial reference validation |
+| Hybrid RAG (FTS5/FAISS/RRF/provenance/freshness) | Implemented/tested in CI | Large-corpus recall, source authenticity and Windows runtime |
+| SQLite paper ledger and guarded import/export | Implemented/tested | Multi-user hosted concurrency/tenant isolation |
+| Security/privacy and authority | Partial | Production identity/RBAC, tenant isolation, threat-model and deployment review |
+| Deployment/monitoring | Partial | Hosted operations, observability, backups and recovery drills |
+| Windows clone-and-run | Launcher/build parse tested in CI | Actual clean Windows 11 runtime smoke test |
+| Real market feeds/provider keys/broker APIs | Not configured | External credentials, terms, quotas and live validation |
+
+## Release gates before handoff
+
+1. Keep `main` untouched; keep PR #27 draft/open/unmerged.
+2. Record exact branch head and exact-head CI links for each implementation tranche.
+3. Run full Python regression, core backend/RAG/frontend/launcher validation, and research workflows after code changes.
+4. Distinguish fixture/synthetic research evidence from real-market evidence.
+5. Verify no live brokerage path can be activated by default; never place live orders during this work.
+6. Publish a final feature-by-feature matrix with implemented/tested/integrated/verified states, exact SHA, CI, known blockers and Windows PowerShell setup instructions.
+7. Do not claim production readiness while live feeds, hosted inference capacity, external provider keys, broker safeguards and Windows runtime remain unverified.
+
+
+## Addendum — options engine verification correction (2026-12-03)
+
+The options row above is a historical snapshot and is superseded by the implementation now present in `trading_intelligence/options.py`, `app/trading_intelligence_api.py`, and `tests/test_trading_intelligence_options.py`:
+
+| Capability | Implemented | Tested | Integrated | Verified / limitation |
+|---|---|---|---|---|
+| European BSM valuation and local Greeks | Yes | Reference values, put-call parity, sign and expiry tests | Options analysis API | Formula-level tests only; no independent market-data validation |
+| Multi-leg payoff and strategy classification | Yes | Calls/puts, verticals, straddles/strangles, iron condor, butterflies, covered calls, protective puts, collars, calendars and diagonals | Options API and strategy catalog | Generic custom legs are accepted; classification is not proof of margin eligibility |
+| Per-leg expiry and nearest-expiry mark-to-model | Yes | Calendar/diagonal and expiry-boundary tests | Options API | Constant per-leg IV at the horizon; no volatility-surface dynamics or path simulation |
+| Fees, multipliers and payoff curve | Yes | Linear multiplier/fee and monotonicity invariants added in this tranche | Options API | User-supplied multiplier/fees; no exchange lot, tax, margin, assignment or settlement verification |
+| Live option chain / broker margin | No | Not applicable | Not connected | Provider and contract metadata are absent; must remain clearly unavailable |
+
+The options engine is therefore **implemented and API-integrated for European model scenarios**, not production options execution. The new tests check payoff monotonicity for long calls/puts, linear scaling by contract multiplier, fee subtraction, and the absence of global-risk claims for a naked short call. CI must pass on the exact resulting head before these new assertions are marked tested. No live feed or brokerage path was enabled.
+
+
+## Dec 3, 2026 — direct Black–Scholes boundary validation
+
+- Hardened the exported `black_scholes` function itself, not only the FastAPI/Pydantic request model. Direct research-script and Python callers now receive deterministic `ValueError` failures for non-finite inputs, non-positive spot/strike, unsupported option types (including at expiry), out-of-range maturity/rates/dividend yields, and zero/over-limit volatility.
+- Bounds mirror the public options API: maturity 0–10 years, rates/dividend yield −20% to +50%, and volatility greater than 0 through 500%. This prevents invalid direct calls from returning plausible-looking values or reaching division-by-zero/log-domain failures.
+- Added parametrized direct-function regressions for invalid spot, strike, maturity, zero volatility, NaN volatility, invalid option type, and an explicit expiry/unknown-type case.
+- Files: `trading_intelligence/options.py`, `tests/test_trading_intelligence_options.py`.
+- Exact code/test commits: `8d20b9d50c3f179702cef3e6ed17af866352e9fa` and `0bfc65321e964f27988667ecc89182aba3ab85de`.
+- Status: implemented and committed; exact-head GitHub Actions results must be checked before marking CI-tested. No market feed, broker margin, exercise/assignment, taxes, settlement or live execution is implied.
+
+
+## Dec 3, 2026 — shared portfolio risk-budget tranche
+
+- Added `trading_intelligence/risk_budget.py`: deterministic stop-distance sizing across a ranked candidate set against one shared portfolio stop-risk budget. Existing open risk is deducted before allocation; candidate net edge is reduced by caller-estimated costs; per-position notional caps apply.
+- Added fail-closed `NO_TRADE` decisions for active kill switch, drawdown at/above limit, non-positive net edge, and exhausted risk budget. Inputs reject non-finite values, invalid stop/entry, out-of-range confidence and unbounded candidate counts.
+- Exposed through `POST /api/v1/trading-intelligence/portfolio/risk-budget` with strict Pydantic request models (`extra=forbid`). Response explicitly says `live_execution=false`.
+- Added unit coverage for shared-budget cap, deterministic ranking, costs-over-edge, kill switch, drawdown halt, open-risk deduction, invalid inputs, endpoint contract and extra-field rejection.
+- Boundary: stop-distance risk is an approximation; gap risk can exceed it. Correlation, sector/issuer concentration, borrow, exchange margin, contract multipliers, taxes, venue rules and portfolio covariance are not inferred. This is not yet wired to the paper-order commit path and must not be treated as a broker allocation engine.
+- Status: code and tests committed; exact-head CI lookup is the verification gate. No market provider or broker credential is required; no live orders are possible through this endpoint.
+
+
+## Dec 3, 2026 — paper-ledger risk-budget preview integration
+
+- Added `POST /api/v1/paper-trading/risk-budget/preview`. It reads current equity and drawdown/paused state from the persistent local paper ledger and feeds those controls into the shared deterministic risk allocator.
+- Added strict request schemas and regression tests for ledger equity integration, paused-simulator abstention, and unexpected-field rejection. Core CI now explicitly runs both the allocator unit tests and paper-ledger preview integration tests.
+- The preview reports `preview_only=true`, `orders_created=0`, and `live_execution=false`. It does not persist stop levels or existing stop-risk; the caller must provide `open_risk_amount`.
+- **Integration boundary:** paper order placement does not yet atomically enforce the preview result. This is not a guarantee against concurrent orders or stale marks. A follow-on should persist per-position stops/risk and enforce sizing inside the same SQLite transaction that commits a paper BUY.
+- Status: implemented and CI-wired; exact-head workflow results pending at the time of this note. No live orders, market providers or paid services.
+
+
+## Dec 3, 2026 — duplicate-symbol risk-budget guard
+
+- Hardened `allocate_portfolio_risk` to reject duplicate candidate symbols after trim/uppercase normalization. Without this guard, a caller could submit the same instrument more than once and consume the shared stop-risk budget through multiple independently ranked rows, obscuring single-instrument exposure.
+- Added a case-insensitive duplicate-symbol regression (`abc` versus ` ABC `) to `tests/test_trading_risk_budget.py`.
+- This is input-integrity protection, not correlation, issuer, sector, currency or cross-venue concentration control. Distinct symbols may still be highly correlated; that risk remains outside this allocator.
+- Exact implementation/test commits: `e99206c` and `4b5965f`. Exact-head CI is the verification gate; no local test execution is claimed.
+
+
+## Dec 3, 2026 — risk-preview boundary and CI test isolation
+
+- Corrected the allocator's drawdown semantics: `max_drawdown_percent=0` disables this optional guard, while a positive threshold remains fail-closed at or above the threshold. The paper ledger uses zero to represent an unconfigured/disabled drawdown threshold; treating it as breached caused every otherwise valid preview to abstain.
+- Added a regression proving a zero threshold permits sizing when all other gates pass. Existing positive-threshold and kill-switch tests continue to require abstention.
+- The exact prior head `1003a1e256d45215fc7415aea656cc3f7870fa43` exposed shared TestClient loopback rate-limit coupling in the large API suites: unrelated POSTs share one synthetic peer IP and can consume the process-local default 120/minute bucket. Core and full-suite CI jobs now set `FINAI_RATE_LIMIT_PER_MINUTE=0` for those broad tests; `tests/test_rate_limit.py` independently exercises enforcement using an isolated middleware configured with a small limit.
+- Prior-head failures: Core 3 failed / 547 passed; Full Regression 3 failed / 768 passed. RAG, frontend build, Windows launcher parsing, Research Schema, Concept Bottleneck and Knowledge Substrate passed. Exact-head reruns on `c580e033c25a79c9084b0c03d672595b50039e13` were queued/in progress at documentation time; do not mark the new fixes CI-verified until these reruns complete.
+- No production rate-limit behavior was disabled in the app itself; only CI test-job environment was changed. No live trades, paid services or main-branch writes.
+
+
+
+## Dec 3, 2026 — side-aware and multiplier-aware risk sizing
+
+- The shared risk-budget allocator now accepts LONG/SHORT direction. LONG candidates must place stops below entry; SHORT candidates must place stops above entry. Wrong-side stops fail closed instead of being treated as a positive absolute distance.
+- Added an explicit caller-supplied contract multiplier (default 1 for backward compatibility). Both stop-risk per unit and notional now include the multiplier, preventing a futures/options-like contract from being sized as if one quoted price unit equalled one currency unit.
+- The strict API request schema exposes side and multiplier; unknown fields remain rejected.
+- Added regressions for short sizing, wrong-side stops, multiplier scaling and invalid multipliers.
+- Limitation: multiplier is not looked up or verified against exchange contract specifications. Quantity lot steps, tick sizes, option premium/Greeks, margin, FX conversion, fees/taxes, borrow and gap risk remain external inputs or outstanding work. This still does not atomically enforce risk at paper-order commit.
+- Status: implementation and regression cases committed; exact-head CI must pass before marking tested/verified.
+
+
+## Dec 3, 2026 — explicit open-risk input for paper sizing preview
+
+- Changed `PaperRiskBudgetPreviewRequest.open_risk_amount` from an implicit zero default to a required finite non-negative input. The paper ledger does not persist per-position stop prices, so it cannot truthfully derive open stop-risk. Silently assuming zero could overstate available portfolio risk capacity whenever positions are open.
+- Updated the paused-simulator fixture to pass an explicit zero and added a regression asserting that omission is rejected with HTTP 422.
+- This is a fail-safe API contract, not atomic order enforcement: callers still calculate and submit open stop-risk, and the ledger still does not persist stops or enforce this preview during BUY commit. A complete transaction-level risk engine remains outstanding.
+- Code commit: `b031d83a54eacf389d3fcb5ba13137eded97a12c`; regression commit: `e168e97ab8ed861da97453e858c983d25a1d6cab`. Exact-head CI is pending; do not mark tested/verified until it passes.
+
+
+## Dec 3, 2026 — instrument quantity-step-aware risk sizing
+
+- Extended the deterministic shared portfolio risk allocator with a caller-supplied positive `quantity_step` (default 1, preserving whole-unit behavior). Candidate units are rounded **down** to the nearest allowed increment after both shared stop-risk and notional caps are applied; sizing never rounds upward through a risk boundary.
+- If the resulting quantity is below one permitted increment, the candidate returns `NO_TRADE / NO_AFFORDABLE_POSITION` rather than a fractional lot.
+- Exposed `quantity_step` in the strict risk-budget API candidate schema and returned the applied step in each allocation for explainability.
+- Added regressions for fractional increments, risk-bound preservation, invalid/non-finite steps and the unaffordable-minimum-step case.
+- Contract multiplier and quantity step remain caller-supplied, not validated against a live exchange/instrument master. Tick size, minimum notional, lot catalogue, margin, borrow, FX conversion, fees/taxes, correlation and atomic paper-order enforcement remain outstanding. Default step 1 is conservative for whole-unit instruments; fractional instruments must explicitly supply their valid increment.
+- Implementation/test commits: `21815c1620043071428c6d0784ed21079d90cb5e`, `3a767638faba0402fab3db6e1c70ca386e4b5feb`, `5bc54758aa90df5af9c1ddf08a8312a9f3b2c7ba`. Exact-head CI is pending; do not mark tested/verified until Actions completes.
+
+
+- Follow-up hardening: quantity-step rounding uses strict mathematical floor with no positive epsilon, so floating-point tolerance cannot round a candidate upward across a risk/notional boundary. Exact commit: `c16d30445607d8f97a683c7bf8a3f7aaa2b0f358`.
+
+
+## Dec 3, 2026 — quantity-step test expectation correction
+
+- Exact-head Actions for `6cdc44c1a9fc8d29c7a7736b48b7583783a1809d` exposed one incorrect test expectation, not an allocator defect: with equity ₹1,000, 1% risk (₹10), entry ₹10, stop ₹9 and quantity step 0.3, the correct strict-floor result is 9.9 units (33 increments), not 0.9. The prior test incorrectly expected only three increments.
+- Full regression reported 563 passed / 1 failed; Core Validation backend-keyless failed on the same assertion while frontend build, Windows launcher parsing, RAG, Knowledge Substrate, Research Schema and Concept Bottleneck passed.
+- Corrected the assertion to 9.9 in commit `dbcbc6a7afa4581bd8b5c616c7142446e9384a06`. This correction has been committed; new exact-head CI must pass before marking quantity-step behavior verified.
+- No allocator logic was loosened. The quantity remains rounded down, and risk remains at or below the ₹10 cap. No main-branch changes or live execution.
+
+
+
+## Dec 3, 2026 — risk allocator market-data abstention gate
+
+- Added a per-candidate `data_status` field to the deterministic portfolio risk allocator and strict API request schema. Values are `VALID`, `STALE`, `MISSING`, or `UNAVAILABLE`; any value other than `VALID` returns `NO_TRADE / MARKET_DATA_STALE_OR_MISSING` with zero units and zero allocated stop-risk.
+- The response echoes the data status so a caller can audit why a candidate was accepted or rejected.
+- Added regression cases for stale, missing and unavailable data, plus the valid-data path.
+- Important trust boundary: the default `VALID` preserves existing callers and is only a caller assertion. The allocator does not independently verify timestamps, feed provenance, quote freshness, bid/ask spread or market session. Production integration must derive this status from a trusted market-data adapter and should not allow a UI/user to self-certify live data.
+- Exact commits: `ec671f04cef8baa13da20e210cda612013dd32bf` (engine), `5a13ce95e0b8c3e6be7c45c3142a0bce1d350beb` (tests), `718e713b6fcbdb10092ba0992d593b74a52ce044` (API).
+- Status: implemented and API-integrated; exact-head CI is pending. No live data source or broker execution is implied.
+
+
+## Dec 3, 2026 — timestamp-derived candidate freshness gate
+
+- Risk-budget candidates now optionally carry a timezone-aware ISO-8601 `observed_at` timestamp and bounded `max_data_age_seconds` (default 300 seconds, maximum 24 hours). When present, the allocator derives freshness itself rather than trusting a caller's `data_status=VALID`: expired observations become STALE and timestamps more than 30 seconds in the future abstain with `MARKET_DATA_FRESHNESS_UNVERIFIED`.
+- Exposed both fields through the strict Pydantic candidate schema and echoed them in allocation results. Added regressions for stale timestamp overriding VALID, future timestamps, naive/malformed timestamps and excessive age windows.
+- Backward-compatibility boundary remains explicit: when `observed_at` is omitted, `VALID` is still only a caller assertion. This does not authenticate provider identity, signature, exchange sequence, clock synchronization, market session or quote provenance. Production adapters must attach trusted server-observed timestamps and provenance; untrusted browser clients must not be allowed to certify freshness.
+- Exact-head CI is required before marking this tranche tested/verified. No live feeds or brokerage execution were enabled.
+
+
+## Dec 3, 2026 — timestamp freshness exact-head verification gate
+
+Implementation commit: `9a88d94d5496b8eebc514a4c03453b4c316fcad8`. The Git-data ref update did not return any Actions runs for push or pull_request, and combined commit status was empty. This is not evidence of a pass or failure; CI was not observed to start for that commit. A documentation-only contents update follows to ensure a standard branch push event is generated. Re-check the resulting exact head and all required workflows before marking this feature tested/verified.
+
+
+## Dec 3, 2026 — timestamp validation regression correction
+
+- Exact-head CI for `0b19d57af454d558a46becdd27fac9894aa1cdea` found one assertion-message mismatch in the naive-timestamp branch: implementation correctly rejected a timezone-naive value, but used wording different from the shared timezone-aware ISO-8601 validation contract.
+- Unified the exception text to `observed_at must be a timezone-aware ISO-8601 timestamp` without changing acceptance/rejection behavior.
+- Prior exact-head CI: Core Validation backend-keyless failed with 1 assertion mismatch; Full Python Regression reported 793 passed / 1 failed. Frontend build, Windows launcher parsing, RAG, Knowledge Substrate, Research Schema and Concept Bottleneck passed. This is a code/test contract correction, not a broad-suite pass.
+- Fix commit: `0055905c9c1e9179d63398f8fd8e8aa8399df31e`. Exact-head CI for this fix must complete before the timestamp gate is marked verified.
+
+
+## Dec 3, 2026 — trusted timestamp required at risk-sizing API boundary
+
+- Exact-head CI on the timestamp-freshness tranche exposed one assertion-message mismatch: the naive timestamp was correctly rejected, but the error text differed from the common timezone-aware ISO-8601 contract. Unified the message in `trading_intelligence/risk_budget.py` (fix commit `0055905c9c1e9179d63398f8fd8e8aa8399df31e`). The preceding runs reported 572 passed / 1 failed in backend-keyless and 793 passed / 1 failed in full regression; the sole failure was that message mismatch.
+- Tightened the public `POST /api/v1/trading-intelligence/portfolio/risk-budget` schema: `observed_at` is now required and length-bounded. An API caller can no longer omit the observation timestamp and rely on the backward-compatible core-function default `VALID` assertion. The allocator independently evaluates its age when supplied.
+- Added an API-schema regression for missing `observed_at` and changed the endpoint success fixture to a current UTC timestamp so it remains fresh during CI.
+- Direct Python callers of `allocate_portfolio_risk` retain the legacy optional timestamp path for research compatibility; the public API is stricter. Timestamp presence/age still does not authenticate feed source, signature, sequence number, exchange clock or provenance. Server-side market-data adapters must supply trusted timestamps; do not expose this API directly to untrusted clients without authentication/authorization.
+- Code commits: `0055905c9c1e9179d63398f8fd8e8aa8399df31e`, `3a28054580a6e49e8cff09dc187e07219e06127a`; test commits: `65089d7bdecae774c575c2320f915c7d215f48c6`, `210089cecc822c2a3cef6c865982d30653bb0d72`. Exact-head CI remains the verification gate.
+
+
+## Dec 3, 2026 — require explicit open-risk input at public sizing API
+
+- Follow-up inspection found that the public `PortfolioRiskBudgetRequest` still declared `open_risk_amount=0` by default, despite the earlier handoff note describing it as required. This was a real contract/documentation mismatch: callers could omit existing portfolio stop-risk and silently receive a full fresh budget.
+- Changed `open_risk_amount` to a required finite, non-negative API field. Explicit zero remains valid when the caller has established that there is no existing stop-risk; omission now fails Pydantic validation.
+- Updated the endpoint success fixture to pass explicit zero and added a regression asserting omission is rejected. This does not solve the ledger integration gap: the preview still cannot derive existing stop-risk from persisted position stops, because per-position stops are not yet stored. Callers must not invent zero when positions have untracked risk.
+- Commits: `95d31d7fd1bdf5c4d7163869c6357dae11f37142` (API), `73b72d674f61be4d508b4e5dcea59dc3b2debe56` (test). Exact-head CI must pass before marking verified.
+
+
+## Dec 3, 2026 — explicit open-risk API contract exact-head verification
+
+- Exact branch head before this verification note: `f5ff3c3901b6b8babbd0b12c84a1ce1522029b06`.
+- Corrected a previously undocumented schema mismatch: `PortfolioRiskBudgetRequest.open_risk_amount` is required (finite, non-negative); omitted input now fails validation, while explicit zero remains accepted. Added a regression for omission. This prevents a caller from silently receiving the full risk budget by omitting already-open stop-risk.
+- Exact-head GitHub Actions for `f5ff3c3901b6b8babbd0b12c84a1ce1522029b06` completed successfully: push Core Validation #1167, Full Python Regression #1007, Knowledge Substrate #838; pull_request Core Validation #1168, Full Python Regression #1008, Knowledge Substrate #839, Research Schema #727, Concept Bottleneck #418. All listed runs concluded success.
+- This verifies CI execution for the schema and regression changes, not runtime integration with persisted positions. The paper ledger still does not persist stop prices / multipliers and the caller supplies `open_risk_amount`; atomic risk enforcement at paper BUY commit, concurrency protection, trusted feed provenance, exchange instrument-master validation, correlation-aware exposure and Windows runtime testing remain outstanding.
+- PR #27 remains draft/open/unmerged; `main` untouched. No live execution, provider credentials or paid infrastructure.
+
+
+## Dec 3, 2026 — terminology reconciliation: `stair` / STAIR versus `STAI`
+
+- Cross-checked the literal user term `stair` against issue #26's authorized research scope. The repository checklist already defines **STAIR** as a paper-specific, structure-aware retrieval evaluation/prototype, explicitly distinguished from generic hierarchical retrieval. Treat the user's lowercase `stair` as a likely reference to that STAIR research item, while preserving the original spelling in the traceability checklist.
+- This is a scope reconciliation, not a claim that the paper-faithful STAIR method is implemented or verified. Paper/source-specific algorithm reconstruction, benchmark/ablation against FTS5/FAISS/hybrid and generic hierarchy, and an explicit Replace/Add/Hybridize/Defer/Reject decision remain outstanding until evidenced.
+- **STAI** is a separate literal token and remains unresolved; do not merge it with STAIR or invent an expansion. **EPO** also remains unresolved; equity/IPO/options are only possible interpretations, not an established acronym.
+- Issue #26 remains the canonical research scope record. Preserve all three tokens in the final feature-by-feature completion checklist.
+
+
+## Dec 3, 2026 — exact-head CI reconciliation (802f4b7)
+
+The current branch head is `802f4b7fea9640c395fea46b7976ea9e41487ab3` (commit: `docs: reconcile stair and STAIR research scope`). GitHub Actions was queried by this exact SHA for both push and pull_request events. All returned workflows completed successfully:
+
+- Push: Core Validation #1171, Full Python Regression #1011, Knowledge Substrate #842.
+- Pull request: Core Validation #1172, Full Python Regression #1012, Research Schema Checks #729, Concept Bottleneck Research #420, Knowledge Substrate #843.
+
+This confirms CI workflow success on the exact current head, including the preceding risk-budget/schema changes. It does **not** mean the outstanding runtime and market-data integrations below are verified. The current risk allocator still accepts a caller-supplied `VALID` status when `observed_at` is omitted; when present, the timestamp is age-checked but source authenticity, exchange sequence, clock synchronization and provenance are not authenticated. The paper ledger still does not persist per-position stops/multipliers or derive open risk atomically at BUY commit. Correlation-aware exposure and exchange lot/tick/contract-master validation remain outstanding.
+
+PR #27 remains draft/open/unmerged. `main` remains untouched. No live orders, paid infrastructure or external credentials were used.
+
+
+
+## Dec 4, 2026 — named options strategy discovery
+
+The strategy registry now exposes individually discoverable entries for covered calls, protective puts, collars, long straddles/strangles, vertical spreads, iron condors and butterflies. Each entry is explicitly `implemented_limited`, names prerequisites and carries a risk disclosure; these are links into the existing European multi-leg payoff/Greeks scenario engine, not exchange-cleared order templates or margin approval.
+
+- Code commit: `6a83b9fd870d256298bad8ab993cc7f1f51cdc6c`
+- Regression commit: `ea40cf2b2a0893fec6546f9c280c8de094bff110`
+- Added a registry contract test that checks all seven IDs, limited status, non-empty prerequisites and risk disclosures, including assignment and margin boundaries.
+- Exact-head push/PR Actions lookup currently returns no runs for `ea40cf2`; this tranche is **not CI-verified yet**. Do not transfer the previous head's green status to this commit.
+
+This improves strategy discovery and makes the boundary visible; it does not add live chains, American exercise, early assignment, exchange margin, lot-size/tick validation, taxes, settlement, liquidity or brokerage execution. Live execution remains disabled.
+
+
+## Dec 4 implementation — confidence-floor abstention in portfolio risk sizing
+
+- Added optional `minimum_confidence` (0–1, default 0) to `POST /api/v1/trading-intelligence/portfolio/risk-budget`.
+- Candidates below the caller-selected score floor now receive `NO_TRADE / CONFIDENCE_BELOW_MINIMUM` with zero units; candidates at the boundary remain eligible if other gates pass.
+- The response echoes the configured floor. The contract explicitly says confidence is not calibrated as a probability and is not independently validated; this is a deterministic caller policy gate, not a calibration model.
+- Regression tests cover below/equal threshold behavior, invalid/non-finite bounds and API integration. Exact-head CI is pending for this commit sequence; do not mark it verified until the new head's workflows pass.
+- Existing fail-closed gates for drawdown/kill switch, market-data freshness and net edge remain unchanged. Correlation-aware exposure, independent confidence calibration, live data provenance and atomic paper-order coupling remain outstanding.
+
+
+## Dec 4 exact-head verification — option style registry
+
+**Exact branch/PR head:** `13a17ea34a3abc81023990e9145ce888237fc1d2` on `work/finai-completion-research`.
+
+The missing `INCOME`, `VOLATILITY`, and `RANGE_BOUND` style identifiers referenced by multi-leg options strategy metadata were added to the canonical style registry. This repairs the catalogue integrity failure from the immediately preceding commit; it does not assert that every listed style has a validated trading signal or executable strategy.
+
+All five applicable push and pull-request workflow families completed successfully on this exact head:
+
+| Workflow | Push run | PR run | Result |
+|---|---:|---:|---|
+| Core Validation | [1304](https://github.com/unknown-100105/FinAI/actions/runs/47317263281) | [1305](https://github.com/unknown-100105/FinAI/actions/runs/47317269176) | Passed: backend/keyless tests, hybrid RAG tests, frontend production build, Windows launcher parser |
+| Full Python Regression | [1144](https://github.com/unknown-100105/FinAI/actions/runs/47317263315) | [1145](https://github.com/unknown-100105/FinAI/actions/runs/47317269139) | Passed |
+| Knowledge Substrate | [975](https://github.com/unknown-100105/FinAI/actions/runs/47317263362) | [976](https://github.com/unknown-100105/FinAI/actions/runs/47317269301) | Passed |
+| Research Schema | — | [789](https://github.com/unknown-100105/FinAI/actions/runs/47317269283) | Passed |
+| Concept Bottleneck | — | [480](https://github.com/unknown-100105/FinAI/actions/runs/47317269230) | Passed |
+
+This is CI verification of the listed automated contracts only. It is not Windows 11 interactive runtime verification, real-feed validation, exchange contract validation, broker integration, or a production-readiness statement. The core workflow explicitly passed its backend-keyless, RAG-keyless, frontend build and Windows launcher parse jobs. The research workflows passed their schema/provenance/concept test and synthetic benchmark jobs.
+
+The next high-priority trading gap remains the atomic link between persisted paper-order placement and the portfolio risk budget, including ledger-derived existing open risk and concurrent-order protection. Current persisted protective stops are long-only and their multipliers remain metadata supplied by the caller; no live brokerage path is enabled. Trusted market-feed provenance, point-in-time universes, realistic venue costs/margin/settlement, robust holdout/parameter validation, complete attribution, hosted inference capacity and Windows runtime smoke testing remain outstanding. Literal `stair` and `STAI` remain unresolved separately; `EPO` remains unresolved.
+
+
+## Dec 4 exact-head reconciliation — confidence gate, options registry and paper-risk boundary
+
+- Current branch/PR documentation head: `8936d68c47bf9c2d59f9f2543f4f5f62fee453c4`; implementation head: `13a17ea34a3abc81023990e9145ce888237fc1d2`.
+- The risk-budget API's `minimum_confidence` is a caller-defined score floor only. It is not a calibrated probability, model validation, or an independently estimated confidence interval.
+- The options style registry includes `INCOME`, `VOLATILITY`, and `RANGE_BOUND` identifiers. Their presence is taxonomy/catalogue integrity, not proof of validated option strategy signals or executable venue support.
+- Persisted paper-order BUY admission is coupled to aggregate stop-risk inside the SQLite write transaction when the stop-risk budget is enabled; incomplete stop coverage or a projected breach aborts the simulated order. Stop/multiplier updates are guarded under the same transaction discipline. This is paper-ledger protection, not broker execution.
+- The current paper stop lifecycle remains long-only. Multipliers and instrument classifications are caller-supplied, not exchange-authenticated; risk does not fully model gaps, exit fees, taxes, FX, slippage, liquidity, margin, assignment or stop execution failure.
+
+### Exact-head CI evidence
+
+The documentation head `8936d68c47bf9c2d59f9f2543f4f5f62fee453c4` completed successfully on both push and pull-request events:
+
+| Workflow family | Push run | PR run | Result |
+|---|---:|---:|---|
+| Core Validation | [47334152293](https://github.com/unknown-100105/FinAI/actions/runs/47334152293) | [47334160457](https://github.com/unknown-100105/FinAI/actions/runs/47334160457) | Passed |
+| Full Python Regression | [47334152245](https://github.com/unknown-100105/FinAI/actions/runs/47334152245) | [47334160537](https://github.com/unknown-100105/FinAI/actions/runs/47334160537) | Passed |
+| Knowledge Substrate | [47334152259](https://github.com/unknown-100105/FinAI/actions/runs/47334152259) | [47334160385](https://github.com/unknown-100105/FinAI/actions/runs/47334160385) | Passed |
+| Research Schema | — | [47334160431](https://github.com/unknown-100105/FinAI/actions/runs/47334160431) | Passed |
+| Concept Bottleneck | — | [47334160402](https://github.com/unknown-100105/FinAI/actions/runs/47334160402) | Passed |
+
+CI evidence covers automated contracts only. It does not verify Windows 11 interactive runtime, real market feeds, broker integration, exchange metadata, or production readiness.
+
+
+## Dec 4 — minimum net-edge abstention floor
+
+The standalone risk allocator and strict API request now accept optional `minimum_net_edge_bps` (default 0, bounded 0–100,000). Candidate net edge is calculated after caller-estimated costs; the allocator emits `NO_TRADE / NET_EDGE_BELOW_MINIMUM` unless net edge is **strictly greater** than the configured floor. This supplements the existing non-positive-edge gate and caller-defined confidence score floor. It does not estimate edge, calibrate confidence, validate cost inputs against a venue, or prove profitability. Regression coverage checks below/equal/above boundary and invalid/non-finite limits. Exact-head CI is pending until GitHub Actions completes.
+true
+
+## Dec 5 — normalize unknown market-data status to unavailable
+
+- The risk allocator now accepts only the explicit status vocabulary VALID, STALE, MISSING, and UNAVAILABLE. Any other caller/provider label is normalized to UNAVAILABLE before it can be echoed or considered for sizing.
+- Unknown labels fail closed with NO_TRADE / MARKET_DATA_STALE_OR_MISSING, zero units and zero newly allocated risk.
+- Regression: test_unrecognized_market_data_status_is_normalized_to_unavailable_and_abstains.
+- Commits: allocator 210c063db89ac40803fe014ab7992733770f1a7e; regression c2f20f662cd11f7fae8997690523ef21237c5ac2.
+- This is status-vocabulary hardening only. It does not authenticate feed identity, timestamps, exchange sequence, clock synchronization or provenance. Omitted observed_at still leaves VALID as a caller assertion; real market-data adapters remain external.
+- Exact-head CI is pending; do not mark this change verified until push and PR workflows complete.
+
+
+## Dec 5 implementation — shared aggregate new-notional cap
+
+- Added `max_new_notional_percent` (default 100%, bounded above zero through 100%) to the deterministic portfolio risk allocator and strict risk-budget API.
+- Candidate sizing now shares one aggregate notional allowance across the ranked candidate batch, in addition to the existing per-position cap and shared stop-risk budget. Higher net-edge candidates consume the allowance first; later candidates abstain when no valid quantity step fits.
+- Response reports the configured cap and remaining new-notional allowance. This is explicitly a cap on **new candidates in this request**, not a measure of existing holdings or a substitute for issuer/sector/correlation controls.
+- Added unit tests for shared cap exhaustion, ranking, invalid bounds and API integration.
+- Code/test commits: `bd8133c`, `e95689b`, `02508c5`.
+- Exact-head CI must pass before this tranche is marked tested/verified. No local test execution or runtime verification is claimed in this run.
+
+
+## Dec 5 implementation — per-candidate notional ceilings
+
+- The deterministic risk allocator now accepts an optional candidate-level `max_position_percent`. The effective candidate ceiling is the stricter of that value and the portfolio-wide ceiling; a candidate cannot raise the portfolio cap.
+- The API schema exposes the optional field with strict positive bounds. Allocation responses report `effective_max_position_percent` so callers can audit which ceiling applied.
+- Regression coverage checks stricter candidate caps, attempted candidate overrides of the portfolio cap, and invalid/non-finite candidate limits.
+- This is a notional ceiling for each candidate, not sector/issuer/correlation-aware exposure and not exchange margin validation. It remains a research/paper sizing aid; no broker orders are created.
+- Commits: allocator `ad985618f1fdaa325d659ecf6242d8c0d8b7ad51`, API `9b2bf6455a16ea50fbf584afb5ac2a5cb5339913`, tests `c3170a8705bef9c46e530c1b5a4d41523adc9b07`.
+- Exact-head CI is pending for this tranche; do not mark it verified until Core Validation and Full Python Regression pass on the exact final head.
+
+
+## Dec 5, 2026 — optional instrument tick-size guard
+
+- Added optional candidate `tick_size` to the deterministic risk allocator and strict API schema.
+- When supplied, both entry and stop prices must be integer multiples of the declared tick (with floating-point tolerance); invalid/off-tick inputs are rejected before sizing. The supplied tick is echoed in allocation output for auditability.
+- Backward compatibility: omitted tick size does not guess an instrument's venue tick. The caller-supplied value is not authenticated against exchange contract metadata, and this does not replace price/quantity validation by a trusted market-data adapter.
+- Regression tests cover off-tick entry, off-tick stop, valid fractional tick, output echo and invalid tick.
+- Commits: allocator `d4eaa96`, API `4fb2660`, tests `6f38ab4`.
+- Exact-head Actions must be checked before this tranche is marked CI-verified. No live execution or external market feed was enabled.
+
+
+## Dec 5 implementation — candidate-level stop-risk ceilings
+
+- Added optional `max_risk_percent` to each risk-budget candidate and its strict API schema. The allocator limits that candidate's stop-risk allocation to the lesser of the shared remaining portfolio risk and the configured percentage of account equity.
+- The ceiling only tightens allocation; it cannot enlarge the portfolio risk budget. Response exposes `effective_max_risk_percent`; omitted values preserve prior behavior.
+- Regression coverage includes multiple candidates under individual ceilings, a cap too small to fit one quantity step (fail-closed NO_TRADE), invalid/non-finite bounds, and API schema validation.
+- This is a deterministic per-candidate stop-risk cap, not correlation, issuer/sector concentration, margin or exchange contract validation. Confidence remains an uncalibrated caller score; multipliers/steps remain caller supplied.
+- Exact code and CI status must be tied to the new head after Actions complete; no local test execution is claimed by this GitHub-only change.
+
+
+## Dec 5 implementation — finite expected-edge API contract
+
+- Corrected `RiskBudgetCandidate.expected_edge_bps` to be an explicitly typed `FiniteFloat` field. Previously the Pydantic declaration used `Field(...)` without a type annotation, so the strict request schema did not reliably model/validate the edge input as intended.
+- Added an API-model regression asserting the parsed value is present in `model_dump()` and non-finite input is rejected.
+- Commits: schema `8d31707657b044229b1908b7f56df9840849d13e`; regression `9f63ea51b392b6aef1282c104f58899bb040ef3d`.
+- This is schema correctness only; it does not authenticate the edge estimate or make confidence calibrated. Exact-head CI is pending and no test pass is claimed until Actions runs on the resulting branch head.
+
+
+## Dec 5 — model taxonomy API
+
+- Implemented `GET /api/v1/models/taxonomy` with the complete 32-category reference list, per-category applicability status and rationale. This is explicitly a catalogue, not a claim that every family is installed.
+- Preserves `stair`, `STAI` and `EPO` as unresolved literal terms; equity, IPO and options remain separate.
+- Added API assertions and included selector/taxonomy tests in Core Validation. Await exact-head CI before marking tested/verified.
+
+
+## Dec 5 — risk preview derives open risk from the paper ledger
+
+- The preview API no longer trusts a caller-supplied open-risk figure as its source of truth. It reads persisted positions, stops and multipliers through one ledger snapshot.
+- If any open position lacks stop-risk metadata, the preview returns HTTP 409 with the unprotected symbols and does not produce a sizing result. Empty ledgers derive zero open risk from the ledger itself.
+- The legacy optional `open_risk_amount` request field is retained only as a compatibility assertion; if present and unequal to the ledger-derived amount, the request is rejected. The allocator always receives the ledger value.
+- Regression coverage includes fee-inclusive persisted risk, empty-ledger behavior, unprotected positions and forged caller values.
+- This strengthens the preview only; paper BUY atomic enforcement remains a separate ledger transaction. Long-only stop assumptions, caller-provided multipliers, gaps/fees/tax/FX omissions and absent exchange contract validation remain explicit limitations.
+- Exact-head CI is required before marking this tranche tested or verified.
+
+
+## Dec 5 implementation — stop-fill cost reserve in candidate risk sizing
+
+At branch head `adfa899dc428ac4851779da4615528e9373a2ede`, the deterministic candidate allocator accepts optional `stop_execution_cost_bps` (default 0). It reserves the caller-estimated cost on stop notional per unit in addition to entry-to-stop distance, so the shared risk budget sizes fewer units when a stop fill is expected to incur costs. The strict API schema exposes the field; the response reports both the rate and per-unit reserve. Unit regressions cover reduced sizing, the risk ceiling and invalid/non-finite bounds.
+
+This is a conservative configurable reserve, not an exchange-derived cost model. It does not model gaps, market impact, partial fills, taxes, FX, borrow, funding or venue-specific fees. Keep it distinct from `estimated_cost_bps` used for net-edge ranking to avoid double counting. Exact-head Core Validation was queued at the time of this update; do not mark the tranche verified until all required exact-SHA push and PR workflows complete. No local test execution is claimed.
+
+## Dec 5 — explicit batch decision summary for risk allocation
+
+- The deterministic portfolio allocator now reports decision_summary (HALTED, READY, or NO_TRADE) and tradeable_candidate_count in addition to its legacy status field.
+- This removes an ambiguity where an active, non-halted request containing only stale-data/cost/confidence/risk abstentions still reported legacy status ALLOCATED. Existing clients retain that field unchanged; new clients can rely on the explicit decision summary.
+- Added regressions for an all-abstain batch and a mixed batch with one eligible candidate.
+- Commits: allocator 0199294; tests 09974e2.
+- Exact-head CI must complete before this tranche is marked verified. No local test execution is claimed. This summary does not alter sizing math or authenticate caller-supplied edge/confidence/data provenance.
+
+
+## Dec 5, 2026 — risk allocator decision semantics and exact-head CI
+
+- Exact implementation head: `b094952df54419335cd8fe733fb0ec899027888a` on `work/finai-completion-research`.
+- The allocator now exposes `decision_summary` (`HALTED`, `READY`, or `NO_TRADE`) and `tradeable_candidate_count`, while retaining legacy `status` for compatibility. This distinguishes a genuinely tradeable batch from an all-abstain batch when the kill switch is inactive.
+- Added regressions for an all-abstain batch and a mixed batch with one eligible candidate. This is decision reporting, not a change to sizing math, confidence calibration, or feed authentication.
+- Exact-head GitHub Actions completed successfully: [Core Validation #1445](https://github.com/unknown-100105/FinAI/actions/runs/47531434302), [Full Python Regression #1285](https://github.com/unknown-100105/FinAI/actions/runs/47531434291), [Knowledge Substrate #1116](https://github.com/unknown-100105/FinAI/actions/runs/47531434298), [Research Schema Checks #851](https://github.com/unknown-100105/FinAI/actions/runs/47531434292), and [Concept Bottleneck Research #542](https://github.com/unknown-100105/FinAI/actions/runs/47531434217) all report success.
+- The workflow lookup verifies these named workflows at this SHA; this is CI evidence, not Windows runtime, real-market, hosted-inference or broker verification.
+- Remaining material gaps include authenticated live feed provenance, exchange-sourced contract/tick/lot/margin metadata, correlation/sector/issuer concentration across existing holdings, complete costs and settlement, validated out-of-sample performance, full attribution, hosted inference capacity/failover, and Windows 11 hands-on runtime testing. Live brokerage remains disabled.

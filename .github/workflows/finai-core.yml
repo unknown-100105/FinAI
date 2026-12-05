@@ -1,0 +1,71 @@
+name: FinAI Core Validation
+on:
+  push:
+    branches:
+      - work/finai-completion-research
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backend-keyless:
+    runs-on: ubuntu-latest
+    # API tests share TestClient's loopback peer; limiter behavior is tested
+    # independently with an explicit small-limit middleware fixture.
+    env:
+      FINAI_RATE_LIMIT_PER_MINUTE: "0"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install core dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run offline API and core contract tests
+        run: python -m pytest -q tests/test_api_bootstrap.py tests/test_new_api_routes.py tests/test_route_registration.py tests/test_router_offline.py tests/test_paper_ledger.py tests/test_paper_restore.py tests/test_paper_restore_api.py tests/test_paper_trading.py tests/test_paper_control.py tests/test_paper_export.py tests/test_paper_risk_limits.py tests/test_paper_journal.py tests/test_paper_journal_api.py tests/test_finance_engine.py tests/test_portfolio_engine.py tests/test_portfolio_allocation.py tests/test_portfolio_rebalance.py tests/test_portfolio_rebalance_api.py tests/test_portfolio_stress_test.py tests/test_portfolio_service.py tests/test_authority_contract.py tests/test_model_gateway.py tests/test_budget_analyzer.py tests/test_budget_api.py tests/test_embedding_device_policy.py tests/test_knowledge_search_api.py tests/test_finance_api_validation.py tests/test_claim_verifier.py tests/test_response_verifier.py tests/test_rate_limit.py tests/test_system_api_import.py tests/test_request_body_limit.py tests/test_concept_api.py tests/test_portfolio_reverse_stress_api.py tests/test_research_portfolio_risk_api.py tests/test_research_cyclic_stress_api.py tests/test_cyclic_research_body_limit.py tests/test_research_provenance_api.py tests/test_research_provenance_store_api.py tests/test_research_provenance_body_limit.py tests/test_claim_check_api.py tests/test_rag_temporal_metadata.py tests/test_trading_intelligence.py tests/test_trading_intelligence_options.py tests/test_trading_intelligence_backtest.py tests/test_trading_intelligence_walk_forward.py tests/test_trading_intelligence_sensitivity.py tests/test_trading_intelligence_portfolio.py tests/test_trading_intelligence_shared_cash.py tests/test_trading_alerts.py tests/test_trading_pairs.py tests/test_pairs_discovery.py tests/test_trading_risk_budget.py tests/test_paper_risk_budget_preview.py tests/test_paper_stop_risk.py tests/test_paper_persisted_stops.py tests/test_paper_persisted_stops_api.py tests/test_paper_stop_risk_budget.py tests/test_paper_stop_risk_budget_api.py tests/test_model_recommendation_api.py tests/test_task_model_selector.py
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "20"
+      - name: Install frontend dependencies
+        run: npm install
+      - name: Build frontend
+        run: npm run build
+
+  rag-keyless:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install core and optional CPU retrieval dependencies
+        run: python -m pip install -r requirements.txt -r requirements-rag.txt
+      - name: Run hybrid retrieval and orchestration contract tests
+        run: python -m pytest -q tests/test_hybrid_retriever.py tests/test_hybrid_engine_rag.py tests/test_hybrid_response_integration.py tests/test_hybrid_risk_integration.py tests/test_rag_seed_corpus.py tests/test_rag_source_url_validation.py
+
+  windows-launcher-parse:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Parse the Windows quick-launch script
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD/scripts/start-finai.ps1", [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }

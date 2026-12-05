@@ -1,0 +1,36 @@
+# Atomic paper stop-risk budget
+
+## Scope and safety
+
+This feature enforces a persisted aggregate **INR stop-risk budget** on simulated BUY orders in the SQLite paper ledger. It does not place broker orders, validate exchange contract specifications, or model guaranteed stop execution. Live brokerage remains disabled.
+
+## Configuration
+
+- `PUT /api/v1/paper-trading/risk/stop-budget` with `{"max_open_stop_risk": 5000}` persists the account cap.
+- A value of zero disables this specific gate.
+- `GET /api/v1/paper-trading/risk/stop-budget` reports the configured cap, current known exposure, completeness and whether the account is within budget.
+- `POST /api/v1/paper-trading/orders` accepts an optional `stop_price` on BUY orders. When the budget is enabled, a new position must provide its stop in the same order transaction. An existing position may use its already-persisted stop.
+
+## Atomic enforcement
+
+The ledger starts order placement with SQLite `BEGIN IMMEDIATE`. The position fill, optional protective stop, aggregate risk read and budget comparison occur before the transaction commits. SQLite serializes competing writers, so two concurrent paper BUYs cannot both spend the same remaining risk allowance.
+
+The gate fails closed if any open position lacks a stop or multiplier, if persisted stop metadata is invalid, or if projected aggregate risk exceeds the configured cap. A rejected order rolls back the position, cash, order row, and stop changes together.
+
+The protective stop is validated against the post-fill fee-inclusive average cost. The risk amount uses the existing conservative per-position upward-to-paise calculation and persisted multiplier (default 1). If a supplied client order ID is used, a supplied stop price is included in the idempotency fingerprint; requests without a stop preserve the legacy fingerprint format.
+
+## Limitations
+
+- Long paper positions only; short-side stop lifecycle is not supported by this ledger path.
+- Contract multipliers remain user-supplied metadata, not exchange-verified specifications. Lot steps, tick sizes, margin, expiry and settlement are not inferred.
+- Stop risk excludes gaps, slippage, liquidity, taxes, funding, FX conversion and stop execution failure.
+- The existing paper ledger's simulated prices are not live market quotes. A budget cap is not a guarantee of realized loss.
+- The budget is per local paper account and denominated in INR.
+
+## Verification
+
+Regression coverage is in:
+- `tests/test_paper_stop_risk_budget.py`
+- `tests/test_paper_stop_risk_budget_api.py`
+
+Both files are included in the Core Validation workflow. CI status must be checked against the exact commit SHA; previous-head results do not verify later commits.

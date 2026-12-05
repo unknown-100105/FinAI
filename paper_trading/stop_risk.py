@@ -1,0 +1,99 @@
+"""Fail-closed aggregation of persisted long-position stop risk.
+
+This pure helper deliberately treats an unprotected open position as unknown risk,
+not zero risk. It is suitable for paper-ledger integration and deterministic tests;
+it does not model gaps, slippage, FX conversion, short positions or broker margin.
+"""
+from __future__ import annotations
+
+from decimal import Decimal, InvalidOperation, ROUND_CEILING
+from typing import Any, Iterable, Mapping
+
+CENT = Decimal("0.01")
+
+
+class StopRiskError(ValueError):
+    """Invalid persisted position data; callers must fail closed."""
+
+
+def _decimal(value: Any, field: str) -> Decimal:
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, TypeError, ValueError):
+        raise StopRiskError(f"{field} must be a valid decimal") from None
+    if not result.is_finite():
+        raise StopRiskError(f"{field} must be finite")
+    return result
+
+
+def summarize_open_stop_risk(positions: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
+    """Return known stop risk and completeness for long paper positions.
+
+    Each row requires symbol, quantity and average_cost. A positive open quantity
+    also requires stop_price and multiplier. If any open position has no stop,
+    total_stop_risk is None and complete is False; callers must not substitute 0.
+    Positive per-position risk is rounded upward to the next INR paisa so display
+    precision cannot understate risk. The portfolio total is the sum of those
+    conservative, displayed position amounts.
+    """
+    total = Decimal("0")
+    protected: list[dict[str, str]] = []
+    unprotected: list[str] = []
+    seen: set[str] = set()
+
+    for row in positions:
+        if not isinstance(row, Mapping):
+            raise StopRiskError("each position must be an object")
+        symbol = str(row.get("symbol", "")).strip().upper()
+        if not symbol or len(symbol) > 24:
+            raise StopRiskError("position symbol is required and must be at most 24 characters")
+        if symbol in seen:
+            raise StopRiskError(f"duplicate position symbol: {symbol}")
+        seen.add(symbol)
+
+        quantity = _decimal(row.get("quantity"), f"{symbol}.quantity")
+        if quantity < 0:
+            raise StopRiskError(f"{symbol}.quantity cannot be negative")
+        if quantity == 0:
+            continue
+        average_cost = _decimal(row.get("average_cost"), f"{symbol}.average_cost")
+        if average_cost <= 0:
+            raise StopRiskError(f"{symbol}.average_cost must be positive")
+
+        raw_stop = row.get("stop_price")
+        raw_multiplier = row.get("multiplier")
+        if raw_stop is None or raw_multiplier is None:
+            unprotected.append(symbol)
+            continue
+
+        stop = _decimal(raw_stop, f"{symbol}.stop_price")
+        multiplier = _decimal(raw_multiplier, f"{symbol}.multiplier")
+        if stop <= 0 or stop >= average_cost:
+            raise StopRiskError(f"{symbol}.stop_price must be positive and below average_cost for a long position")
+        if multiplier <= 0 or multiplier > Decimal("1000000"):
+            raise StopRiskError(f"{symbol}.multiplier must be in (0, 1000000]")
+
+        raw_risk = (average_cost - stop) * quantity * multiplier
+        # All validated inputs are positive here. ROUND_CEILING ensures even a
+        # sub-paisa positive exposure is never displayed as zero risk.
+        risk = raw_risk.quantize(CENT, rounding=ROUND_CEILING)
+        total += risk
+        protected.append({"symbol": symbol, "risk_amount": str(risk)})
+
+    complete = not unprotected
+    return {
+        "complete": complete,
+        "total_stop_risk": str(total.quantize(CENT)) if complete else None,
+        "protected_positions": protected,
+        "unprotected_symbols": sorted(unprotected),
+        "open_position_count": len(protected) + len(unprotected),
+        "currency": "INR",
+        "method": "SUM(CEILING_TO_PAISE((AVERAGE_COST - STOP_PRICE) * QUANTITY * MULTIPLIER))",
+        "assumptions": [
+            "Long positions only; stop must be below average cost.",
+            "A missing stop or multiplier makes aggregate risk unknown, never zero.",
+            "Positive per-position risk rounds upward to the next paisa; displayed totals are conservative.",
+            "Stop risk excludes gaps, slippage, fees, taxes, FX conversion and liquidity effects.",
+            "Persisted prices and multipliers must be validated against trusted instrument metadata before production use.",
+        ],
+    }

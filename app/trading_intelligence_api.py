@@ -1,0 +1,413 @@
+"""Keyless Trading Intelligence endpoints for caller-supplied candles."""
+from __future__ import annotations
+import os
+from typing import Literal
+from fastapi import APIRouter,HTTPException,Query
+from pydantic import BaseModel,Field,FiniteFloat,model_validator
+from trading_intelligence.engine import STRATEGIES,analyze_market
+from trading_intelligence.backtest import run_backtest
+from trading_intelligence.walk_forward import run_walk_forward
+from trading_intelligence.sensitivity import run_execution_sensitivity
+from trading_intelligence.portfolio_backtest import run_portfolio_backtest
+from trading_intelligence.shared_cash_portfolio import run_shared_cash_portfolio_backtest
+from trading_intelligence.options import OPTIONS_STRATEGY_CATALOG, analyze_options_strategy
+from trading_intelligence.catalog import build_catalog
+from trading_intelligence.scanner import scan_markets
+from trading_intelligence.pairs import analyze_pairs
+from trading_intelligence.pairs_discovery import discover_pairs
+from trading_intelligence.pairs_backtest import run_pairs_backtest
+from trading_intelligence.alerts import TradingAlertStore, TradingAlertError, TradingAlertNotFoundError, TradingAlertConflictError
+from trading_intelligence.risk_budget import allocate_portfolio_risk
+from paper_trading.stop_risk import StopRiskError, summarize_open_stop_risk
+router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
+class Candle(BaseModel):
+ model_config={"extra":"forbid"}
+ open:FiniteFloat=Field(gt=0,le=1e12)
+ high:FiniteFloat=Field(gt=0,le=1e12)
+ low:FiniteFloat=Field(gt=0,le=1e12)
+ close:FiniteFloat=Field(gt=0,le=1e12)
+ volume:FiniteFloat=Field(ge=0,le=1e18)
+ timestamp:str|None=Field(default=None,max_length=64)
+class AnalysisRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ asset_class:Literal["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"]="EQUITY"
+ timeframe:Literal["1m","5m","15m","1h","4h","1d","1w","1mo"]="1d"
+ source:Literal["user_provided","synthetic_demo"]="user_provided"
+ account_equity:FiniteFloat=Field(gt=0,le=1e12)
+ risk_percent:FiniteFloat=Field(gt=0,le=2)
+ max_position_percent:FiniteFloat=Field(gt=0,le=100)
+ transaction_cost_bps:FiniteFloat=Field(ge=0,le=5000)
+ slippage_bps:FiniteFloat=Field(ge=0,le=5000)
+ bars:list[Candle]=Field(min_length=1,max_length=500)
+
+class ScannerInstrument(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ asset_class:Literal["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"]="EQUITY"
+ timeframe:Literal["1m","5m","15m","1h","4h","1d","1w","1mo"]="1d"
+ bars:list[Candle]=Field(min_length=50,max_length=500)
+ confirmation_timeframe:Literal["1m","5m","15m","1h","4h","1d","1w","1mo"]|None=None
+ confirmation_bars:list[Candle]|None=Field(default=None,min_length=50,max_length=500)
+ sector:str|None=Field(default=None,max_length=64,strict=True)
+ issuer:str|None=Field(default=None,max_length=64,strict=True)
+
+class ScannerExposure(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ market_value:FiniteFloat=Field(ge=0,le=1e12)
+ sector:str|None=Field(default=None,max_length=64,strict=True)
+ issuer:str|None=Field(default=None,max_length=64,strict=True)
+
+class ScannerRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ source:Literal["user_provided","synthetic_demo"]="user_provided"
+ account_equity:FiniteFloat=Field(gt=0,le=1e12)
+ risk_percent:FiniteFloat=Field(gt=0,le=2)
+ max_position_percent:FiniteFloat=Field(gt=0,le=100)
+ transaction_cost_bps:FiniteFloat=Field(ge=0,le=5000)
+ slippage_bps:FiniteFloat=Field(ge=0,le=5000)
+ max_active_positions:int=Field(default=3,ge=1,le=10,strict=True)
+ max_pairwise_correlation:FiniteFloat=Field(default=0.90,ge=0.5,le=1)
+ max_sector_exposure_percent:FiniteFloat=Field(default=100,gt=0,le=100)
+ max_issuer_exposure_percent:FiniteFloat=Field(default=100,gt=0,le=100)
+ current_drawdown_percent:FiniteFloat|None=Field(default=None,ge=0,le=100)
+ max_drawdown_percent:FiniteFloat=Field(default=0,ge=0,le=100)
+ kill_switch_active:bool=False
+ existing_exposures:list[ScannerExposure]|None=Field(default=None,max_length=100)
+ instruments:list[ScannerInstrument]=Field(min_length=2,max_length=10)
+
+class PairsLegRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ bars:list[Candle]=Field(min_length=60,max_length=500)
+
+class PairsAnalysisRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ leg_a:PairsLegRequest
+ leg_b:PairsLegRequest
+ asset_class:Literal["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO"]="EQUITY"
+ timeframe:Literal["1m","5m","15m","1h","4h","1d","1w","1mo"]="1d"
+ source:Literal["user_provided","synthetic_demo"]="user_provided"
+ calibration_bars:int=Field(default=80,ge=40,le=400,strict=True)
+ entry_z:FiniteFloat=Field(default=2.0,ge=1.5,le=4.0)
+ exit_z:FiniteFloat=Field(default=0.5,ge=0,le=1.5)
+ transaction_cost_bps:FiniteFloat=Field(default=5.0,ge=0,le=5000)
+ slippage_bps:FiniteFloat=Field(default=5.0,ge=0,le=5000)
+
+class PairsDiscoveryRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ pairs:list[PairsAnalysisRequest]=Field(min_length=2,max_length=25)
+ false_discovery_rate:FiniteFloat=Field(default=0.05,gt=0,le=0.20)
+
+class PairsBacktestRequest(PairsAnalysisRequest):
+ short_borrow_available:bool=False
+ annual_borrow_rate_bps:FiniteFloat=Field(default=0,ge=0,le=50000)
+ stop_z:FiniteFloat=Field(default=4.0,gt=1.5,le=8)
+ max_holding_bars:int=Field(default=60,ge=1,le=252,strict=True)
+ initial_equity:FiniteFloat=Field(default=100000,gt=0,le=1e12)
+
+class BacktestRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ asset_class:Literal["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO"]="EQUITY"
+ timeframe:Literal["1m","5m","15m","1h","4h","1d","1w","1mo"]="1d"
+ source:Literal["user_provided","synthetic_demo"]="user_provided"
+ strategy:Literal["trend_following","momentum","mean_reversion","breakout"]
+ initial_capital:FiniteFloat=Field(gt=0,le=1e12)
+ risk_percent:FiniteFloat=Field(gt=0,le=2)
+ max_position_percent:FiniteFloat=Field(gt=0,le=100)
+ transaction_cost_bps:FiniteFloat=Field(ge=0,le=5000)
+ slippage_bps:FiniteFloat=Field(ge=0,le=5000)
+ bars:list[Candle]=Field(min_length=50,max_length=2000)
+
+class WalkForwardRequest(BacktestRequest):
+ folds:int=Field(default=3,ge=2,le=5)
+ warmup_bars:int=Field(default=50,ge=50,le=500)
+
+class OptionsLegRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ instrument_type:Literal["OPTION","UNDERLYING"]="OPTION"
+ side:Literal["LONG","SHORT"]
+ quantity:FiniteFloat=Field(gt=0,le=1_000_000)
+ multiplier:FiniteFloat=Field(default=1,gt=0,le=1_000_000)
+ option_type:Literal["CALL","PUT"]|None=None
+ strike:FiniteFloat|None=Field(default=None,gt=0,le=1e12)
+ implied_volatility_percent:FiniteFloat|None=Field(default=None,gt=0,le=500)
+ market_premium:FiniteFloat|None=Field(default=None,ge=0,le=1e12)
+ days_to_expiry:FiniteFloat|None=Field(default=None,ge=0,le=3650)
+
+class OptionsAnalysisRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ spot:FiniteFloat=Field(gt=0,le=1e12)
+ days_to_expiry:FiniteFloat=Field(ge=0,le=3650)
+ risk_free_rate_percent:FiniteFloat=Field(default=0,ge=-20,le=50)
+ dividend_yield_percent:FiniteFloat=Field(default=0,ge=-20,le=50)
+ display_range_percent:FiniteFloat=Field(default=50,ge=10,le=200)
+ curve_points:int=Field(default=61,ge=21,le=201,strict=True)
+ fee_per_unit:FiniteFloat=Field(default=0,ge=0,le=1_000_000)
+ legs:list[OptionsLegRequest]=Field(min_length=1,max_length=8)
+
+class SensitivityScenario(BaseModel):
+ model_config={"extra":"forbid"}
+ name:str=Field(min_length=1,max_length=40)
+ risk_percent:FiniteFloat|None=Field(default=None,gt=0,le=2)
+ max_position_percent:FiniteFloat|None=Field(default=None,gt=0,le=100)
+ transaction_cost_bps:FiniteFloat|None=Field(default=None,ge=0,le=5000)
+ slippage_bps:FiniteFloat|None=Field(default=None,ge=0,le=5000)
+
+class ExecutionSensitivityRequest(BacktestRequest):
+ scenarios:list[SensitivityScenario]=Field(min_length=1,max_length=6)
+
+class PortfolioBacktestInstrument(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ asset_class:Literal["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO"]="EQUITY"
+ sector:str|None=Field(default=None,max_length=64,strict=True)
+ issuer:str|None=Field(default=None,max_length=64,strict=True)
+ bars:list[Candle]=Field(min_length=50,max_length=2000)
+
+class PortfolioBacktestRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ timeframe:Literal["1m","5m","15m","1h","4h","1d","1w","1mo"]="1d"
+ source:Literal["user_provided","synthetic_demo"]="user_provided"
+ strategy:Literal["trend_following","momentum","mean_reversion","breakout"]
+ initial_capital:FiniteFloat=Field(gt=0,le=1e12)
+ risk_percent:FiniteFloat=Field(gt=0,le=2)
+ max_position_percent:FiniteFloat=Field(gt=0,le=100)
+ transaction_cost_bps:FiniteFloat=Field(ge=0,le=5000)
+ slippage_bps:FiniteFloat=Field(ge=0,le=5000)
+ instruments:list[PortfolioBacktestInstrument]=Field(min_length=2,max_length=8)
+
+class SharedCashPortfolioBacktestRequest(PortfolioBacktestRequest):
+ max_portfolio_exposure_percent:FiniteFloat=Field(default=100,gt=0,le=100)
+ max_drawdown_percent:FiniteFloat=Field(default=0,ge=0,le=100)
+ max_sector_exposure_percent:FiniteFloat=Field(default=100,gt=0,le=100)
+ max_issuer_exposure_percent:FiniteFloat=Field(default=100,gt=0,le=100)
+ correlation_penalty:FiniteFloat=Field(default=0.5,ge=0,le=1)
+ correlation_lookback_bars:int=Field(default=60,ge=20,le=252,strict=True)
+
+
+class RiskBudgetCandidate(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ side:Literal["LONG","SHORT"]="LONG"
+ entry_price:FiniteFloat=Field(gt=0,le=1e12)
+ stop_price:FiniteFloat=Field(gt=0,le=1e12)
+ multiplier:FiniteFloat=Field(default=1,gt=0,le=1_000_000)
+ quantity_step:FiniteFloat=Field(default=1,gt=0,le=1_000_000)
+ tick_size:FiniteFloat|None=Field(default=None,gt=0,le=1_000_000)
+ max_position_percent:FiniteFloat|None=Field(default=None,gt=0,le=100)
+ max_risk_percent:FiniteFloat|None=Field(default=None,gt=0,le=10)
+ initial_margin_per_unit:FiniteFloat|None=Field(default=None,gt=0,le=1e12)
+ expected_edge_bps:FiniteFloat=Field(ge=-10000,le=100000)
+ estimated_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
+ stop_execution_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
+ confidence:FiniteFloat=Field(default=0,ge=0,le=1)
+ data_status:Literal["VALID","STALE","MISSING","UNAVAILABLE"]="VALID"
+ observed_at:str=Field(min_length=20,max_length=64)
+ max_data_age_seconds:FiniteFloat=Field(default=300,gt=0,le=86400)
+ observed_spread_bps:FiniteFloat|None=Field(default=None,ge=0,le=100000)
+ max_spread_bps:FiniteFloat|None=Field(default=None,gt=0,le=100000)
+
+class PaperOpenPosition(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ quantity:FiniteFloat=Field(ge=0,le=1e12)
+ average_cost:FiniteFloat=Field(gt=0,le=1e12)
+ stop_price:FiniteFloat|None=Field(default=None,gt=0,le=1e12)
+ multiplier:FiniteFloat|None=Field(default=None,gt=0,le=1_000_000)
+
+class PortfolioRiskBudgetRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ account_equity:FiniteFloat=Field(gt=0,le=1e12)
+ portfolio_risk_percent:FiniteFloat=Field(gt=0,le=10)
+ open_risk_amount:FiniteFloat|None=Field(default=None,ge=0,le=1e12)
+ open_positions:list[PaperOpenPosition]|None=Field(default=None,max_length=100)
+ max_position_percent:FiniteFloat=Field(default=20,gt=0,le=100)
+ max_new_notional_percent:FiniteFloat=Field(default=100,gt=0,le=100)
+ available_margin_amount:FiniteFloat|None=Field(default=None,ge=0,le=1e12)
+ current_drawdown_percent:FiniteFloat=Field(default=0,ge=0,le=100)
+ max_drawdown_percent:FiniteFloat=Field(default=20,ge=0,le=100)
+ minimum_confidence:FiniteFloat=Field(default=0,ge=0,le=1)
+ minimum_net_edge_bps:FiniteFloat=Field(default=0,ge=0,le=100000)
+ kill_switch_active:bool=False
+ candidates:list[RiskBudgetCandidate]=Field(min_length=1,max_length=100)
+
+ @model_validator(mode="after")
+ def require_existing_risk_source(self):
+  if self.open_positions is None and self.open_risk_amount is None:
+   raise ValueError("open_risk_amount is required unless open_positions are supplied")
+  return self
+
+@router.post("/portfolio/risk-budget")
+def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
+ """Size candidates using caller risk or fail-closed open-position stop aggregation."""
+ try:
+  values=payload.model_dump(exclude_none=True)
+  # Optional candidate fields must be omitted, not forwarded as explicit None.
+  # The allocator accepts absent optional caps and applies portfolio defaults.
+  positions=values.pop("open_positions",None)
+  if positions is not None:
+   stop_risk=summarize_open_stop_risk(positions)
+   values["open_stop_risk"]=stop_risk
+   if not stop_risk["complete"]:
+    blocked=allocate_portfolio_risk({**values,"open_risk_amount":0,"kill_switch_active":True})
+    blocked["status"]="HALTED"
+    blocked["open_stop_risk"]=stop_risk
+    blocked["existing_open_risk"]=None
+    blocked["remaining_risk_budget"]=None
+    blocked["new_risk_allocated"]=0.0
+    blocked["halt_reason"]="OPEN_POSITION_STOP_RISK_UNKNOWN"
+    for item in blocked["allocations"]:
+     item["decision"]="NO_TRADE"
+     item["reason"]="OPEN_POSITION_STOP_RISK_UNKNOWN"
+     item["units"]=0.0
+     item["notional"]=0.0
+     item["risk_amount"]=0.0
+    return blocked
+   values["open_risk_amount"]=float(stop_risk["total_stop_risk"])
+   result=allocate_portfolio_risk(values)
+   result["open_stop_risk"]=stop_risk
+   return result
+  values["open_risk_amount"]=float(values["open_risk_amount"])
+  return allocate_portfolio_risk(values)
+ except (ValueError,StopRiskError) as exc:
+  raise HTTPException(status_code=422,detail=str(exc)) from None
+
+@router.get("/options/strategies")
+def option_strategies():
+ return {"strategies":OPTIONS_STRATEGY_CATALOG}
+
+@router.post("/options/analyze")
+def options_analyze(payload:OptionsAnalysisRequest):
+ try:return analyze_options_strategy(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+
+@router.get("/status")
+def status():
+ return {"status":"KEYLESS_ANALYSIS_READY","live_market_data":False,"broker_execution":False,"provider_configured":False,"data_required":"User-supplied or clearly labeled synthetic OHLCV candles","supported_asset_classes":["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"],"options_analysis":"European Black-Scholes-Merton with per-leg expiry and nearest-expiry scenarios; no live quotes, American exercise, margin, assignment or settlement"}
+@router.get("/catalog")
+def trading_catalog():
+ return build_catalog()
+
+@router.get("/strategies")
+def strategies():
+ return {"strategies":STRATEGIES}
+@router.post("/scan")
+def scan(payload:ScannerRequest):
+ try:return scan_markets(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+
+@router.post("/pairs/analyze")
+def pairs_analyze(payload:PairsAnalysisRequest):
+ try:return analyze_pairs(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+
+@router.post("/pairs/discover")
+def pairs_discover(payload:PairsDiscoveryRequest):
+ try:return discover_pairs(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+
+@router.post("/pairs/backtest")
+def pairs_backtest(payload:PairsBacktestRequest):
+ try:return run_pairs_backtest(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+
+@router.post("/analyze")
+def analyze(payload:AnalysisRequest):
+ try:return analyze_market(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+@router.post("/backtest")
+def backtest(payload:BacktestRequest):
+ try:return run_backtest(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+@router.post("/walk-forward")
+def walk_forward(payload:WalkForwardRequest):
+ try:return run_walk_forward(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+
+@router.post("/execution-sensitivity")
+def execution_sensitivity(payload:ExecutionSensitivityRequest):
+ try:return run_execution_sensitivity(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+
+@router.post("/portfolio-backtest")
+def portfolio_backtest(payload:PortfolioBacktestRequest):
+ try:return run_portfolio_backtest(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+
+@router.post("/shared-cash-backtest")
+def shared_cash_portfolio_backtest(payload:SharedCashPortfolioBacktestRequest):
+ try:return run_shared_cash_portfolio_backtest(payload.model_dump())
+ except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+
+
+class TradingAlertCreateRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ condition:Literal["AT_OR_ABOVE","AT_OR_BELOW"]
+ threshold:FiniteFloat=Field(gt=0,le=1e12)
+ label:str=Field(default="",max_length=120)
+
+class TradingAlertMarkRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ price:FiniteFloat=Field(gt=0,le=1e12)
+ observed_at:str=Field(min_length=20,max_length=64)
+ source:Literal["user_provided","synthetic_demo"]="user_provided"
+
+def _trading_alert_store():
+ # Alert rules share the local paper database file, but use independent tables.
+ # No market provider or brokerage credentials are required.
+ return TradingAlertStore(os.environ.get("FINAI_PAPER_DB","data/paper_trading.sqlite3"))
+
+def _alert_error(exc:TradingAlertError):
+ if isinstance(exc,TradingAlertNotFoundError):
+  raise HTTPException(status_code=404,detail=str(exc)) from None
+ if isinstance(exc,TradingAlertConflictError):
+  raise HTTPException(status_code=409,detail=str(exc)) from None
+ raise HTTPException(status_code=422,detail=str(exc)) from None
+
+@router.get("/alerts")
+def trading_alerts(limit:int=Query(default=100,ge=1,le=200)):
+ store=_trading_alert_store()
+ return {
+  "status":"READY",
+  "alerts":store.list_alerts(limit),
+  "events":store.list_events(limit),
+  "data_source":"USER_MARKS_AND_PAPER_FILLS",
+  "live_market_data":False,
+  "broker_execution":False,
+  "disclaimer":"Rules persist locally and are evaluated against explicit timestamped user/synthetic marks or a newly committed simulated paper fill for the same symbol. No quote polling, push delivery or broker execution is provided."
+ }
+
+@router.post("/alerts")
+def create_trading_alert(payload:TradingAlertCreateRequest):
+ try:
+  entry=_trading_alert_store().create(payload.model_dump())
+  return {"status":"CREATED","alert":entry,"disclaimer":"The alert is stored locally. It evaluates when you submit a timestamped mark or a new simulated paper fill is recorded for this symbol."}
+ except TradingAlertError as exc:
+  _alert_error(exc)
+
+@router.post("/alerts/evaluate")
+def evaluate_trading_alerts(payload:TradingAlertMarkRequest):
+ try:
+  return _trading_alert_store().evaluate_mark(payload.model_dump())
+ except TradingAlertError as exc:
+  _alert_error(exc)
+
+@router.post("/alerts/{alert_id}/rearm")
+def rearm_trading_alert(alert_id:int):
+ try:
+  return {"status":"REARMED","alert":_trading_alert_store().rearm(alert_id),"disclaimer":"The last mark is retained as the crossing baseline. The condition must become false and then true again before another trigger."}
+ except TradingAlertError as exc:
+  _alert_error(exc)
+
+@router.post("/alerts/{alert_id}/cancel")
+def cancel_trading_alert(alert_id:int):
+ try:
+  return {"status":"CANCELLED","alert":_trading_alert_store().cancel(alert_id)}
+ except TradingAlertError as exc:
+  _alert_error(exc)

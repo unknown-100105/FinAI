@@ -1,4 +1,4 @@
-﻿from math import sqrt
+﻿from math import sqrt, ceil, isfinite
 from statistics import mean, stdev
 from typing import Dict, List, Optional
 
@@ -255,6 +255,44 @@ class PortfolioEngine:
         )
 
     @staticmethod
+    def historical_var_cvar(
+        periodic_returns: List[float],
+        confidence_level: float,
+    ) -> Dict:
+        """Empirical per-period loss VaR/CVaR using nearest-rank convention.
+
+        Loss is the negative of return. CVaR averages losses greater than or equal
+        to the VaR threshold, so tied boundary values are included in the tail.
+        """
+        if len(periodic_returns) < 2:
+            raise ValueError("At least two return observations are required.")
+        confidence = float(confidence_level)
+        if not isfinite(confidence) or not 0.5 <= confidence < 1.0:
+            raise ValueError("Confidence level must be finite and between 0.5 and 1.0 (exclusive).")
+        losses = []
+        for value in periodic_returns:
+            try:
+                numeric = float(value)
+            except (TypeError, ValueError, OverflowError):
+                raise ValueError("Returns must be finite numeric values.") from None
+            if not isfinite(numeric):
+                raise ValueError("Returns must be finite numeric values.")
+            losses.append(-numeric)
+        losses.sort()
+        rank = max(1, min(len(losses), ceil(confidence * len(losses))))
+        var_loss = losses[rank - 1]
+        tail = [loss for loss in losses if loss >= var_loss]
+        cvar_loss = mean(tail)
+        return {
+            "confidence_level": confidence,
+            "var_percent": round(var_loss * 100, 4),
+            "cvar_percent": round(cvar_loss * 100, 4),
+            "tail_observations": len(tail),
+            "observations": len(losses),
+            "method": "nearest-rank empirical loss quantile; CVaR is mean loss at or beyond the VaR threshold",
+        }
+
+    @staticmethod
     def risk_report(
         assets: List[Dict],
         periodic_returns: Optional[List[float]] = None,
@@ -297,8 +335,24 @@ class PortfolioEngine:
                 )
             )
 
+            var_95 = PortfolioEngine.historical_var_cvar(periodic_returns, 0.95)
+            var_99 = PortfolioEngine.historical_var_cvar(periodic_returns, 0.99)
+            sample_warning = (
+                "Fewer than 100 observations: 95% tail has at most 5 observations and 99% tail at most 1; estimates are sample-sensitive."
+ if len(periodic_returns) < 100 else
+                "Fewer than 1,000 observations: 99% tail has at most 10 observations; estimates are sample-sensitive."
+ if len(periodic_returns) < 1000 else None
+            )
             report["historical_risk"] = {
                 "observations": len(periodic_returns),
+                "historical_var_95_percent": var_95["var_percent"],
+                "historical_cvar_95_percent": var_95["cvar_percent"],
+                "historical_var_99_percent": var_99["var_percent"],
+                "historical_cvar_99_percent": var_99["cvar_percent"],
+                "tail_observations_95": var_95["tail_observations"],
+                "tail_observations_99": var_99["tail_observations"],
+                "risk_measure_method": var_95["method"],
+                "sample_warning": sample_warning,
                 "periods_per_year": periods_per_year,
                 "annualized_volatility_percent": volatility,
                 "sharpe_ratio": sharpe,
