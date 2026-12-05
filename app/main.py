@@ -201,9 +201,9 @@ class PaperRiskBudgetCandidate(BaseModel):
 class PaperRiskBudgetPreviewRequest(BaseModel):
     model_config = {"extra": "forbid"}
     portfolio_risk_percent: FiniteFloat = Field(gt=0, le=10)
-    # Required: the ledger has no persisted stop prices, so silently defaulting
-    # open risk to zero would overstate remaining risk capacity.
-    open_risk_amount: FiniteFloat = Field(ge=0, le=1e12)
+    # Deprecated compatibility assertion. The endpoint derives open risk from
+    # the persisted ledger and rejects a caller value that disagrees with it.
+    open_risk_amount: Optional[FiniteFloat] = Field(default=None, ge=0, le=1e12)
     max_position_percent: FiniteFloat = Field(default=20, gt=0, le=100)
     candidates: list[PaperRiskBudgetCandidate] = Field(min_length=1, max_length=100)
 
@@ -995,14 +995,29 @@ def paper_place_order(payload: PaperOrderRequest) -> dict[str, Any]:
 
 @app.post("/api/v1/paper-trading/risk-budget/preview")
 def paper_risk_budget_preview(payload: PaperRiskBudgetPreviewRequest) -> dict[str, Any]:
-    """Preview risk sizing against the current local paper-account guard state.
-
-    This endpoint never creates an order. Existing open stop-risk is supplied
-    explicitly because the simulator does not persist per-position stop prices.
-    """
+    """Preview sizing using ledger-derived open stop-risk; never creates an order."""
     from trading_intelligence.risk_budget import allocate_portfolio_risk
 
     ledger = get_paper_ledger()
+    try:
+        risk_snapshot = ledger.open_position_stop_risk()
+    except LedgerError as exc:
+        raise HTTPException(status_code=503, detail=f"Persisted paper risk is unavailable: {exc}") from None
+    if not risk_snapshot.get("complete") or risk_snapshot.get("total_stop_risk") is None:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "OPEN_RISK_INCOMPLETE",
+                "message": "Risk preview is blocked until every open paper position has a valid persisted protective stop and multiplier.",
+                "unprotected_symbols": risk_snapshot.get("unprotected_symbols", []),
+            },
+        )
+    ledger_open_risk = Decimal(risk_snapshot["total_stop_risk"])
+    if payload.open_risk_amount is not None and Decimal(str(payload.open_risk_amount)) != ledger_open_risk:
+        raise HTTPException(
+            status_code=409,
+            detail="Caller-supplied open_risk_amount does not match the persisted ledger; omit it and use ledger-derived risk.",
+        )
     controls = ledger.control_status()
     guard = controls["drawdown_guard"]
     equity = guard.get("current_equity")
@@ -1012,7 +1027,7 @@ def paper_risk_budget_preview(payload: PaperRiskBudgetPreviewRequest) -> dict[st
         result = allocate_portfolio_risk({
             "account_equity": equity,
             "portfolio_risk_percent": payload.portfolio_risk_percent,
-            "open_risk_amount": payload.open_risk_amount,
+            "open_risk_amount": float(ledger_open_risk),
             "max_position_percent": payload.max_position_percent,
             "current_drawdown_percent": guard.get("current_drawdown_percent", 0),
             "max_drawdown_percent": guard.get("max_drawdown_percent", 0),
@@ -1023,6 +1038,8 @@ def paper_risk_budget_preview(payload: PaperRiskBudgetPreviewRequest) -> dict[st
         raise HTTPException(status_code=422, detail=str(exc)) from None
     result["paper_account_status"] = controls["status"]
     result["drawdown_guard"] = guard
+    result["ledger_open_risk"] = risk_snapshot
+    result["open_risk_source"] = "PERSISTED_PAPER_LEDGER"
     result["preview_only"] = True
     result["orders_created"] = 0
     result["assumptions"].append(
