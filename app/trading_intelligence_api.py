@@ -205,6 +205,8 @@ class RiskBudgetCandidate(BaseModel):
  data_status:Literal["VALID","STALE","MISSING","UNAVAILABLE"]="VALID"
  observed_at:str=Field(min_length=20,max_length=64)
  max_data_age_seconds:FiniteFloat=Field(default=300,gt=0,le=86400)
+ observed_spread_bps:FiniteFloat|None=Field(default=None,ge=0,le=100000)
+ max_spread_bps:FiniteFloat|None=Field(default=None,gt=0,le=100000)
 
 class PaperOpenPosition(BaseModel):
  model_config={"extra":"forbid"}
