@@ -368,3 +368,11 @@ true
 - Regression coverage includes multiple candidates under individual ceilings, a cap too small to fit one quantity step (fail-closed NO_TRADE), invalid/non-finite bounds, and API schema validation.
 - This is a deterministic per-candidate stop-risk cap, not correlation, issuer/sector concentration, margin or exchange contract validation. Confidence remains an uncalibrated caller score; multipliers/steps remain caller supplied.
 - Exact code and CI status must be tied to the new head after Actions complete; no local test execution is claimed by this GitHub-only change.
+
+
+## Dec 5 implementation — finite expected-edge API contract
+
+- Corrected `RiskBudgetCandidate.expected_edge_bps` to be an explicitly typed `FiniteFloat` field. Previously the Pydantic declaration used `Field(...)` without a type annotation, so the strict request schema did not reliably model/validate the edge input as intended.
+- Added an API-model regression asserting the parsed value is present in `model_dump()` and non-finite input is rejected.
+- Commits: schema `8d31707657b044229b1908b7f56df9840849d13e`; regression `9f63ea51b392b6aef1282c104f58899bb040ef3d`.
+- This is schema correctness only; it does not authenticate the edge estimate or make confidence calibrated. Exact-head CI is pending and no test pass is claimed until Actions runs on the resulting branch head.
