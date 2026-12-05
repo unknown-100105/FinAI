@@ -357,3 +357,8 @@ HAC p-values are returned at the underlying floating-point precision rather than
 `POST /api/v1/paper-trading/risk-budget/preview` connects the deterministic candidate allocator to the current local paper ledger snapshot. It reads the ledger's latest simulated/user-marked equity, drawdown guard and enabled/paused state; candidates are then sized against a shared stop-distance budget. The caller must explicitly supply existing open stop-risk because paper positions do not persist stop prices. A paused or drawdown-latched simulator forces `NO_TRADE`.
 
 This is a **preview only**: it creates zero orders and does not alter the ledger. The existing paper-order commit path is not yet conditioned on this preview, so it is not an atomic order-entry risk guarantee. Equity/drawdown can be stale until all open symbols receive user-supplied marks. Stop-distance risk omits gap/slippage tail risk, correlations, margin, borrow, tax and instrument multipliers. Keep paper trading distinct from brokerage execution; live execution remains disabled.
+
+
+### Stop-execution cost reserve in risk sizing
+
+The portfolio risk-budget candidate accepts optional `stop_execution_cost_bps` (default `0`). When supplied, the allocator reserves `stop_price × multiplier × bps / 10,000` per unit on top of the entry-to-stop price distance before sizing. This reduces units rather than treating a stop fill as guaranteed at the trigger price. It is intentionally separate from `estimated_cost_bps`, which is deducted from expected edge; callers should not count the same fee twice. The value is caller-estimated and is not venue-authenticated. It does not model gaps, market impact, partial fills, taxes, FX conversion or liquidity.
