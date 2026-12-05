@@ -9,12 +9,12 @@ client = TestClient(main.app)
 
 def test_paper_risk_preview_uses_live_local_ledger_equity_without_creating_orders(tmp_path, monkeypatch):
     ledger = PaperTradingLedger(tmp_path / "risk-preview.sqlite3", starting_cash=50_000)
-    ledger.place_order("NIFTYETF", "BUY", 2, 100)
+    ledger.place_order("NIFTYETF", "BUY", 2, 100, stop_price=50)
     monkeypatch.setattr(main, "_paper_ledger", ledger)
 
     response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
         "portfolio_risk_percent": 1,
-        "open_risk_amount": 100,
+        "open_risk_amount": 100.2,
         "max_position_percent": 20,
         "candidates": [{
             "symbol": "BANKETF",
@@ -30,7 +30,9 @@ def test_paper_risk_preview_uses_live_local_ledger_equity_without_creating_order
     body = response.json()
     assert body["account_equity"] == 49_999.8
     assert body["portfolio_risk_budget"] == 500.0
-    assert body["existing_open_risk"] == 100
+    assert body["existing_open_risk"] == 100.2
+    assert body["open_risk_source"] == "PERSISTED_PAPER_LEDGER"
+    assert body["ledger_open_risk"]["complete"] is True
     assert body["preview_only"] is True
     assert body["orders_created"] == 0
     assert body["live_execution"] is False
@@ -73,8 +75,8 @@ def test_paper_risk_preview_rejects_unexpected_fields(tmp_path, monkeypatch):
     assert response.status_code == 422
 
 
-def test_paper_risk_preview_requires_explicit_existing_open_risk(tmp_path, monkeypatch):
-    monkeypatch.setattr(main, "_paper_ledger", PaperTradingLedger(tmp_path / "missing-open-risk.sqlite3", 10_000))
+def test_paper_risk_preview_derives_zero_open_risk_for_empty_ledger(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "_paper_ledger", PaperTradingLedger(tmp_path / "empty-open-risk.sqlite3", 10_000))
     response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
         "portfolio_risk_percent": 1,
         "candidates": [{
@@ -82,4 +84,38 @@ def test_paper_risk_preview_requires_explicit_existing_open_risk(tmp_path, monke
             "expected_edge_bps": 100,
         }],
     })
-    assert response.status_code == 422
+    assert response.status_code == 200, response.text
+    assert response.json()["existing_open_risk"] == 0
+    assert response.json()["open_risk_source"] == "PERSISTED_PAPER_LEDGER"
+
+
+def test_paper_risk_preview_fails_closed_for_unprotected_existing_position(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "unknown-open-risk.sqlite3", 10_000)
+    ledger.place_order("OLD", "BUY", 1, 100)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+    response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        "portfolio_risk_percent": 1,
+        "candidates": [{
+            "symbol": "NEW", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 100,
+        }],
+    })
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "OPEN_RISK_INCOMPLETE"
+    assert response.json()["detail"]["unprotected_symbols"] == ["OLD"]
+
+
+def test_paper_risk_preview_rejects_forged_existing_open_risk(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "forged-open-risk.sqlite3", 10_000)
+    ledger.place_order("OLD", "BUY", 1, 100, stop_price=90)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+    response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "candidates": [{
+            "symbol": "NEW", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 100,
+        }],
+    })
+    assert response.status_code == 409
+    assert "does not match the persisted ledger" in response.json()["detail"]
