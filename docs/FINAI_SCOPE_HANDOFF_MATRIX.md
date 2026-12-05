@@ -393,3 +393,10 @@ true
 - Regression coverage includes fee-inclusive persisted risk, empty-ledger behavior, unprotected positions and forged caller values.
 - This strengthens the preview only; paper BUY atomic enforcement remains a separate ledger transaction. Long-only stop assumptions, caller-provided multipliers, gaps/fees/tax/FX omissions and absent exchange contract validation remain explicit limitations.
 - Exact-head CI is required before marking this tranche tested or verified.
+
+
+## Dec 5 implementation — stop-fill cost reserve in candidate risk sizing
+
+At branch head `adfa899dc428ac4851779da4615528e9373a2ede`, the deterministic candidate allocator accepts optional `stop_execution_cost_bps` (default 0). It reserves the caller-estimated cost on stop notional per unit in addition to entry-to-stop distance, so the shared risk budget sizes fewer units when a stop fill is expected to incur costs. The strict API schema exposes the field; the response reports both the rate and per-unit reserve. Unit regressions cover reduced sizing, the risk ceiling and invalid/non-finite bounds.
+
+This is a conservative configurable reserve, not an exchange-derived cost model. It does not model gaps, market impact, partial fills, taxes, FX, borrow, funding or venue-specific fees. Keep it distinct from `estimated_cost_bps` used for net-edge ranking to avoid double counting. Exact-head Core Validation was queued at the time of this update; do not mark the tranche verified until all required exact-SHA push and PR workflows complete. No local test execution is claimed.
