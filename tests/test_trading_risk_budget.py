@@ -748,3 +748,50 @@ def test_spread_guard_requires_a_valid_complete_pair(candidate):
                 "expected_edge_bps": 100, **candidate,
             }],
         })
+
+
+def test_candidate_risk_percent_caps_each_allocation_without_loosening_shared_budget():
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000, "portfolio_risk_percent": 1, "open_risk_amount": 0,
+        "max_position_percent": 100,
+        "candidates": [
+            {"symbol": "RISK-A", "entry_price": 100, "stop_price": 90, "expected_edge_bps": 200, "max_risk_percent": 0.2},
+            {"symbol": "RISK-B", "entry_price": 100, "stop_price": 90, "expected_edge_bps": 100, "max_risk_percent": 0.2},
+        ],
+    })
+    first, second = result["allocations"]
+    assert first["effective_max_risk_percent"] == 0.2
+    assert first["risk_amount"] <= 200 and second["risk_amount"] <= 200
+    assert result["new_risk_allocated"] <= 400
+    assert result["remaining_risk_budget"] >= 600
+
+def test_candidate_risk_cap_smaller_than_one_quantity_step_abstains():
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000, "portfolio_risk_percent": 1, "open_risk_amount": 0,
+        "candidates": [{"symbol": "RISK-LOT", "entry_price": 100, "stop_price": 90, "quantity_step": 1, "expected_edge_bps": 100, "max_risk_percent": 0.005}],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["decision"] == "NO_TRADE" and allocation["units"] == 0
+    assert allocation["risk_amount"] == 0
+
+@pytest.mark.parametrize("value", [0, 10.01, float("nan")])
+def test_candidate_risk_percent_rejects_invalid_values(value):
+    with pytest.raises(ValueError, match="max_risk_percent"):
+        allocate_portfolio_risk({
+            "account_equity": 100_000, "portfolio_risk_percent": 1, "open_risk_amount": 0,
+            "candidates": [{"symbol": "BAD-RISK", "entry_price": 100, "stop_price": 90, "expected_edge_bps": 100, "max_risk_percent": value}],
+        })
+
+def test_api_accepts_and_validates_candidate_risk_cap():
+    from pydantic import ValidationError
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest
+    request = PortfolioRiskBudgetRequest(
+        account_equity=100_000, portfolio_risk_percent=1, open_risk_amount=0,
+        candidates=[{"symbol": "API-RISK", "entry_price": 100, "stop_price": 90, "expected_edge_bps": 100, "max_risk_percent": 0.25, "observed_at": "2026-12-05T00:00:00+00:00"}],
+    )
+    assert request.candidates[0].max_risk_percent == 0.25
+    with pytest.raises(ValidationError):
+        PortfolioRiskBudgetRequest(
+            account_equity=100_000, portfolio_risk_percent=1, open_risk_amount=0,
+            candidates=[{"symbol": "API-BAD", "entry_price": 100, "stop_price": 90, "expected_edge_bps": 100, "max_risk_percent": 11, "observed_at": "2026-12-05T00:00:00+00:00"}],
+        )

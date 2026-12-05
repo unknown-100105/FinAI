@@ -359,3 +359,12 @@ true
 - Regression tests cover off-tick entry, off-tick stop, valid fractional tick, output echo and invalid tick.
 - Commits: allocator `d4eaa96`, API `4fb2660`, tests `6f38ab4`.
 - Exact-head Actions must be checked before this tranche is marked CI-verified. No live execution or external market feed was enabled.
+
+
+## Dec 5 implementation — candidate-level stop-risk ceilings
+
+- Added optional `max_risk_percent` to each risk-budget candidate and its strict API schema. The allocator limits that candidate's stop-risk allocation to the lesser of the shared remaining portfolio risk and the configured percentage of account equity.
+- The ceiling only tightens allocation; it cannot enlarge the portfolio risk budget. Response exposes `effective_max_risk_percent`; omitted values preserve prior behavior.
+- Regression coverage includes multiple candidates under individual ceilings, a cap too small to fit one quantity step (fail-closed NO_TRADE), invalid/non-finite bounds, and API schema validation.
+- This is a deterministic per-candidate stop-risk cap, not correlation, issuer/sector concentration, margin or exchange contract validation. Confidence remains an uncalibrated caller score; multipliers/steps remain caller supplied.
+- Exact code and CI status must be tied to the new head after Actions complete; no local test execution is claimed by this GitHub-only change.

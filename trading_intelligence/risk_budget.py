@@ -77,6 +77,10 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         )
         if not 0 < candidate_position_pct <= 100:
             raise ValueError("Candidate max_position_percent must be in (0, 100]")
+        candidate_risk_cap = item.get("max_risk_percent")
+        candidate_risk_pct = None if candidate_risk_cap is None else _number(candidate_risk_cap, "Candidate max_risk_percent")
+        if candidate_risk_pct is not None and not 0 < candidate_risk_pct <= 10:
+            raise ValueError("Candidate max_risk_percent must be in (0, 10]")
         observed_spread_raw = item.get("observed_spread_bps")
         max_spread_raw = item.get("max_spread_bps")
         observed_spread = None if observed_spread_raw is None else _number(observed_spread_raw, "observed_spread_bps")
@@ -138,6 +142,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "symbol": symbol, "side": side, "entry": entry, "stop": stop,
             "multiplier": multiplier, "quantity_step": quantity_step, "tick_size": tick_size,
             "max_position_percent": min(max_position_pct, candidate_position_pct),
+            "max_risk_percent": candidate_risk_pct,
             "risk_per_unit": abs(entry - stop) * multiplier,
             "edge": edge - costs, "confidence": confidence, "data_status": data_status,
             "observed_at": observed_at, "max_data_age_seconds": max_data_age_seconds,
@@ -165,7 +170,10 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             reason = "PORTFOLIO_RISK_BUDGET_EXHAUSTED"
         else:
             max_notional = min(equity * item["max_position_percent"] / 100, remaining_new_notional)
-            raw_units = min(remaining / item["risk_per_unit"],
+            risk_allowance = remaining
+            if item["max_risk_percent"] is not None:
+                risk_allowance = min(risk_allowance, equity * item["max_risk_percent"] / 100)
+            raw_units = min(risk_allowance / item["risk_per_unit"],
                             max_notional / (item["entry"] * item["multiplier"]))
             step = item["quantity_step"]
             # Round down to a valid venue/instrument quantity increment; never round risk upward.
@@ -188,6 +196,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "entry_price": item["entry"], "stop_price": item["stop"],
             "multiplier": item["multiplier"], "quantity_step": item["quantity_step"], "tick_size": item["tick_size"],
             "effective_max_position_percent": item["max_position_percent"],
+            "effective_max_risk_percent": item["max_risk_percent"],
             "risk_per_unit": round(item["risk_per_unit"], 8),
             "units": round(units, 8), "notional": round(notional, 2),
             "risk_amount": round(risk_amount, 2),
@@ -212,6 +221,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "LONG stops are below entry and SHORT stops above entry; omitted side defaults to LONG for compatibility.",
             "Multiplier, quantity_step and optional tick_size are caller-supplied; they are not checked against exchange specifications. When tick_size is supplied, entry and stop prices must align to it.",
             "Candidates rank by net expected edge after costs, then confidence and symbol. minimum_net_edge_bps is a caller-defined strict floor: net edge must be greater than the floor. The optional minimum_confidence is a caller-defined score floor; confidence is not calibrated as a probability and is not independently validated.",
+            "Optional candidate max_risk_percent caps that candidate stop-risk allocation as a percentage of account equity; it can only reduce the shared remaining risk allowance, never increase it. It is not an exchange margin or portfolio concentration control.",
             "Candidates with data_status other than VALID abstain. When observed_at is supplied, timezone-aware timestamp age is checked against max_data_age_seconds (default 300); timestamps over 30 seconds in the future abstain. Without observed_at, VALID remains a caller assertion, not independently verified freshness/provenance.",
             "Optional spread guard requires both observed_spread_bps and max_spread_bps; it abstains when the observed spread exceeds the caller limit. These are caller-supplied, unauthenticated quote inputs.",
             "The aggregate new-notional cap limits only candidates allocated in this request; it does not include existing holdings and is not issuer/sector/correlation concentration control. Borrow, margin, taxes and venue rules are not inferred.",
