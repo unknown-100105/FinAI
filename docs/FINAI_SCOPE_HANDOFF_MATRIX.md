@@ -400,3 +400,11 @@ true
 At branch head `adfa899dc428ac4851779da4615528e9373a2ede`, the deterministic candidate allocator accepts optional `stop_execution_cost_bps` (default 0). It reserves the caller-estimated cost on stop notional per unit in addition to entry-to-stop distance, so the shared risk budget sizes fewer units when a stop fill is expected to incur costs. The strict API schema exposes the field; the response reports both the rate and per-unit reserve. Unit regressions cover reduced sizing, the risk ceiling and invalid/non-finite bounds.
 
 This is a conservative configurable reserve, not an exchange-derived cost model. It does not model gaps, market impact, partial fills, taxes, FX, borrow, funding or venue-specific fees. Keep it distinct from `estimated_cost_bps` used for net-edge ranking to avoid double counting. Exact-head Core Validation was queued at the time of this update; do not mark the tranche verified until all required exact-SHA push and PR workflows complete. No local test execution is claimed.
+
+## Dec 5 — explicit batch decision summary for risk allocation
+
+- The deterministic portfolio allocator now reports decision_summary (HALTED, READY, or NO_TRADE) and tradeable_candidate_count in addition to its legacy status field.
+- This removes an ambiguity where an active, non-halted request containing only stale-data/cost/confidence/risk abstentions still reported legacy status ALLOCATED. Existing clients retain that field unchanged; new clients can rely on the explicit decision summary.
+- Added regressions for an all-abstain batch and a mixed batch with one eligible candidate.
+- Commits: allocator 0199294; tests 09974e2.
+- Exact-head CI must complete before this tranche is marked verified. No local test execution is claimed. This summary does not alter sizing math or authenticate caller-supplied edge/confidence/data provenance.
