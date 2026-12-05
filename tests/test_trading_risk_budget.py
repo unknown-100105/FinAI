@@ -673,3 +673,43 @@ def test_explicit_none_candidate_notional_cap_uses_portfolio_ceiling():
     allocation = result["allocations"][0]
     assert allocation["effective_max_position_percent"] == 3
     assert allocation["notional"] <= 3_000
+
+
+@pytest.mark.parametrize("price_field,price", [("entry_price", 100.05), ("stop_price", 95.05)])
+def test_optional_tick_size_rejects_off_tick_prices(price_field, price):
+    candidate = {
+        "symbol": "TICK1", "entry_price": 100, "stop_price": 95,
+        "tick_size": 0.1, "expected_edge_bps": 100,
+    }
+    candidate[price_field] = price
+    with pytest.raises(ValueError, match=f"{price_field} must align to tick_size"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "open_risk_amount": 0, "candidates": [candidate],
+        })
+
+
+def test_optional_tick_size_is_echoed_and_does_not_change_risk_sizing():
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000, "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "candidates": [{
+            "symbol": "TICK2", "entry_price": 100.05, "stop_price": 95.05,
+            "tick_size": 0.05, "expected_edge_bps": 100,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["tick_size"] == pytest.approx(0.05)
+    assert allocation["decision"] == "PAPER_SIZING_CANDIDATE"
+
+
+def test_invalid_tick_size_is_rejected():
+    with pytest.raises(ValueError, match="tick_size"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "candidates": [{
+                "symbol": "BADTICK", "entry_price": 100, "stop_price": 95,
+                "tick_size": 0, "expected_edge_bps": 100,
+            }],
+        })
