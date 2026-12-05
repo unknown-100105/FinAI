@@ -93,6 +93,11 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError("observed_spread_bps and max_spread_bps must be supplied together")
         edge = _number(item.get("expected_edge_bps"), "expected_edge_bps")
         costs = _number(item.get("estimated_cost_bps", 0), "estimated_cost_bps")
+        stop_execution_cost_bps = _number(
+            item.get("stop_execution_cost_bps", 0), "stop_execution_cost_bps"
+        )
+        if not 0 <= stop_execution_cost_bps <= 10000:
+            raise ValueError("stop_execution_cost_bps must be in [0, 10000]")
         confidence = _number(item.get("confidence", 0), "confidence")
         data_status = str(item.get("data_status", "VALID")).strip().upper()
         # Unknown provider/client labels must never be echoed as trusted statuses.
@@ -143,7 +148,13 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "multiplier": multiplier, "quantity_step": quantity_step, "tick_size": tick_size,
             "max_position_percent": min(max_position_pct, candidate_position_pct),
             "max_risk_percent": candidate_risk_pct,
-            "risk_per_unit": abs(entry - stop) * multiplier,
+            # Reserve an explicit adverse stop-fill cost in the same currency
+            # as stop risk. This is separate from expected round-trip costs used
+            # for edge ranking; callers must avoid double-counting the same fee.
+            "stop_execution_cost_per_unit": stop * multiplier * stop_execution_cost_bps / 10000,
+            "risk_per_unit": abs(entry - stop) * multiplier
+                + stop * multiplier * stop_execution_cost_bps / 10000,
+            "stop_execution_cost_bps": stop_execution_cost_bps,
             "edge": edge - costs, "confidence": confidence, "data_status": data_status,
             "observed_at": observed_at, "max_data_age_seconds": max_data_age_seconds,
             "observed_spread_bps": observed_spread, "max_spread_bps": max_spread,
@@ -198,6 +209,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "effective_max_position_percent": item["max_position_percent"],
             "effective_max_risk_percent": item["max_risk_percent"],
             "risk_per_unit": round(item["risk_per_unit"], 8),
+            "stop_execution_cost_bps": item["stop_execution_cost_bps"],
+            "stop_execution_cost_per_unit": round(item["stop_execution_cost_per_unit"], 8),
             "units": round(units, 8), "notional": round(notional, 2),
             "risk_amount": round(risk_amount, 2),
             "net_expected_edge_bps": round(item["edge"], 4),
