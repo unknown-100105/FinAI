@@ -142,7 +142,11 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             risk_amount = units * item["risk_per_unit"]
             notional = units * item["entry"] * item["multiplier"]
             if units <= 0:
-                reason = "NO_AFFORDABLE_POSITION"
+                minimum_step_notional = item["entry"] * item["multiplier"] * step
+                if remaining_new_notional + 1e-9 < minimum_step_notional:
+                    reason = "AGGREGATE_NEW_NOTIONAL_CAP_EXHAUSTED"
+                else:
+                    reason = "NO_AFFORDABLE_POSITION"
             else:
                 remaining -= risk_amount
                 remaining_new_notional -= notional
