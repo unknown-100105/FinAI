@@ -219,8 +219,21 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "observed_spread_bps": item["observed_spread_bps"], "max_spread_bps": item["max_spread_bps"],
         })
     allocated = budget - open_risk - remaining
+    tradeable_count = sum(
+        1 for allocation in allocations
+        if allocation["decision"] == "PAPER_SIZING_CANDIDATE"
+    )
+    # Preserve the legacy allocator status for existing clients, but expose
+    # an unambiguous decision summary so an all-abstain batch is not mistaken
+    # for a successful allocation merely because the kill switch is inactive.
+    decision_summary = (
+        "HALTED" if halted else ("READY" if tradeable_count else "NO_TRADE")
+    )
     return {
-        "status": "HALTED" if halted else "ALLOCATED", "live_execution": False,
+        "status": "HALTED" if halted else "ALLOCATED",
+        "decision_summary": decision_summary,
+        "tradeable_candidate_count": tradeable_count,
+        "live_execution": False,
         "account_equity": equity, "portfolio_risk_budget": round(budget, 2),
         "existing_open_risk": round(open_risk, 2),
         "new_risk_allocated": round(max(0.0, allocated), 2),
