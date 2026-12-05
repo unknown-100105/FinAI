@@ -586,3 +586,52 @@ def test_partial_aggregate_notional_allowance_below_one_lot_abstains_explicitly(
     assert allocation["reason"] == "AGGREGATE_NEW_NOTIONAL_CAP_EXHAUSTED"
     assert allocation["units"] == 0
     assert result["remaining_new_notional_budget"] == pytest.approx(150)
+
+
+def test_candidate_specific_notional_cap_is_stricter_than_portfolio_default():
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000,
+        "portfolio_risk_percent": 2,
+        "open_risk_amount": 0,
+        "max_position_percent": 20,
+        "candidates": [{
+            "symbol": "SMALLCAP", "entry_price": 100, "stop_price": 90,
+            "max_position_percent": 1,
+            "expected_edge_bps": 100,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["effective_max_position_percent"] == 1
+    assert allocation["notional"] <= 1_000
+
+
+def test_candidate_notional_cap_cannot_override_portfolio_wide_cap():
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000,
+        "portfolio_risk_percent": 2,
+        "open_risk_amount": 0,
+        "max_position_percent": 2,
+        "candidates": [{
+            "symbol": "WIDECAP", "entry_price": 100, "stop_price": 90,
+            "max_position_percent": 50,
+            "expected_edge_bps": 100,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["effective_max_position_percent"] == 2
+    assert allocation["notional"] <= 2_000
+
+
+@pytest.mark.parametrize("cap", [0, -1, 100.01, float("nan"), float("inf")])
+def test_invalid_candidate_notional_cap_is_rejected(cap):
+    with pytest.raises(ValueError, match="Candidate max_position_percent"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000,
+            "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "candidates": [{
+                "symbol": "BADCAP", "entry_price": 100, "stop_price": 95,
+                "max_position_percent": cap,
+                "expected_edge_bps": 100,
+            }],
+        })
