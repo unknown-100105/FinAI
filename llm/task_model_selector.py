@@ -100,3 +100,58 @@ def recommend_engine(task: str, profile: str = "recommended", *,
             "Research models require leakage-safe walk-forward and holdout evaluation before promotion.",
         ],
     }
+
+
+# Reference taxonomy supplied for FinAI. This is a decision catalogue, not a
+# dependency manifest: only justified families are implemented or promoted.
+MODEL_TAXONOMY = [
+    ("Language & Reasoning", "conditional", "Evidence-grounded explanations; hosted LLM inference is optional and currently unavailable by default."),
+    ("Transformer architectures", "research_candidate", "Consider only for a demonstrated sequence or language task; no client-side weights."),
+    ("Classical ML", "research_candidate", "Tree ensembles and linear models require leakage-safe comparison against baselines."),
+    ("Deep Learning", "research_candidate", "CNN/RNN/LSTM/GRU are not promoted without out-of-sample evidence and resource measurements."),
+    ("Sequential & Time-Series", "selected_baseline", "Chronological baselines and walk-forward evaluation are appropriate for market data."),
+    ("Statistical Forecasting", "selected_baseline", "Interpretable baselines precede ARIMA/SARIMA/GARCH complexity."),
+    ("Graph & Network", "research_only", "Portfolio exposure and network stress are research surfaces; no discovered graph is assumed."),
+    ("Causal AI", "research_only", "SCM/counterfactual work must remain isolated until identification and validation are credible."),
+    ("Bayesian & Probabilistic", "research_candidate", "Useful for uncertainty and scenario distributions; calibration evidence is required."),
+    ("Reinforcement Learning", "out_of_scope_live", "Research/simulation only; never controls live execution."),
+    ("Multi-Agent", "not_applicable", "No demonstrated need for autonomous agent coordination in the deterministic core."),
+    ("Anomaly & Fraud", "research_candidate", "Potential data-quality and fraud triage; requires labelled evaluation data."),
+    ("Clustering & Unsupervised", "research_candidate", "Potential regime grouping; clusters are not trade signals by themselves."),
+    ("Dimensionality Reduction & Representation", "conditional", "Used only where retrieval or measured feature compression needs it."),
+    ("Generative AI", "conditional", "Optional server-side explanation; not a source of prices, risk arithmetic or guaranteed signals."),
+    ("Computer Vision", "not_applicable", "No chart-image/OCR feature is required for the core trading workflow."),
+    ("Speech & Audio", "not_applicable", "No speech interface is in the agreed core scope."),
+    ("Multimodal", "not_applicable", "No validated multimodal financial input requirement."),
+    ("Embedding & Retrieval", "selected", "FTS5 is the keyless base; FAISS/embeddings are optional and provenance remains explicit."),
+    ("Memory & Knowledge", "selected", "Local persisted user data and provenance-backed knowledge are useful; no opaque model memory."),
+    ("Optimization & Search", "research_candidate", "Portfolio optimization is constrained research, not an order authority."),
+    ("Robotics & Control", "not_applicable", "No physical control system exists in FinAI."),
+    ("Symbolic & Logic", "selected", "Deterministic policy, validation and risk guardrails are required."),
+    ("Decision Intelligence", "selected", "Suitability, abstention and risk-budget decisions are core product behavior."),
+    ("Game Theory", "research_candidate", "Market interaction models are optional research, not needed for baseline workflows."),
+    ("Digital Twin & Simulation", "research_only", "Stress simulations are assumption-driven and must not be presented as forecasts."),
+    ("Financial & Quantitative", "selected", "Deterministic finance, options, portfolio and backtest mathematics are core."),
+    ("Biological-Inspired", "not_applicable", "No concrete FinAI use case justifies biologically inspired algorithms."),
+    ("Self-Learning & Adaptive", "out_of_scope_auto", "No online self-modification or unreviewed strategy promotion."),
+    ("AI Architecture & Intelligence Frameworks", "conditional", "Provider orchestration is optional; no hosted capacity is assumed."),
+    ("Non-model Intelligence Engines", "selected", "Deterministic calculators, policy and risk engines are preferred for high-stakes arithmetic."),
+    ("Meta-intelligence", "research_candidate", "Model selection is a bounded recommendation policy, not autonomous self-rewriting."),
+]
+
+
+def model_taxonomy() -> dict[str, Any]:
+    """Return the complete reference catalogue with explicit scope boundaries."""
+    return {
+        "catalogue_only": True,
+        "implementation_rule": "Select the smallest justified set; catalogue membership is not an implementation claim.",
+        "categories": [
+            {"category": name, "status": status, "rationale": rationale}
+            for name, status, rationale in MODEL_TAXONOMY
+        ],
+        "unresolved_terms": {
+            "stair": "Preserved literally; likely paper-faithful STAIR research scope, not confirmed.",
+            "STAI": "Unresolved; not silently renamed.",
+            "EPO": "Unresolved; equity, IPO and options are separate scopes.",
+        },
+    }
