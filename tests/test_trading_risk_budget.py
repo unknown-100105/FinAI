@@ -907,4 +907,4 @@ def test_candidate_risk_and_notional_caps_both_apply_and_report_the_binding_limi
     assert allocation["notional"] <= 1_000
     assert allocation["risk_amount"] <= 50
     assert result["new_risk_allocated"] <= 50
-    assert result["remaining_new_notional"] >= 0
+    assert result["remaining_new_notional_budget"] >= 0
