@@ -713,3 +713,38 @@ def test_invalid_tick_size_is_rejected():
                 "tick_size": 0, "expected_edge_bps": 100,
             }],
         })
+
+
+def test_spread_guard_abstains_when_observed_spread_exceeds_limit():
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000, "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "candidates": [{
+            "symbol": "WIDE", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 500, "observed_spread_bps": 18,
+            "max_spread_bps": 10,
+        }],
+    })
+    item = result["allocations"][0]
+    assert item["decision"] == "NO_TRADE"
+    assert item["reason"] == "SPREAD_EXCEEDS_LIMIT"
+    assert item["units"] == 0
+    assert item["observed_spread_bps"] == 18
+
+
+@pytest.mark.parametrize("candidate", [
+    {"observed_spread_bps": 5},
+    {"max_spread_bps": 10},
+    {"observed_spread_bps": -1, "max_spread_bps": 10},
+    {"observed_spread_bps": 5, "max_spread_bps": 0},
+])
+def test_spread_guard_requires_a_valid_complete_pair(candidate):
+    with pytest.raises(ValueError, match="spread"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "candidates": [{
+                "symbol": "BADSPREAD", "entry_price": 100, "stop_price": 95,
+                "expected_edge_bps": 100, **candidate,
+            }],
+        })
