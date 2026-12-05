@@ -851,3 +851,36 @@ def test_api_expected_edge_is_a_finite_validated_model_field():
             expected_edge_bps=float("inf"),
             observed_at="2026-12-05T00:00:00+00:00",
         )
+
+def test_all_abstain_batch_has_explicit_no_trade_summary():
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "candidates": [{
+            "symbol": "STALE", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 500, "data_status": "STALE",
+        }],
+    })
+    # Keep the legacy status stable for existing clients while exposing the
+    # actual candidate decision separately.
+    assert result["status"] == "ALLOCATED"
+    assert result["decision_summary"] == "NO_TRADE"
+    assert result["tradeable_candidate_count"] == 0
+    assert result["allocations"][0]["decision"] == "NO_TRADE"
+
+
+def test_mixed_batch_reports_ready_when_at_least_one_candidate_is_sized():
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "candidates": [
+            {"symbol": "STALE", "entry_price": 100, "stop_price": 95,
+             "expected_edge_bps": 500, "data_status": "STALE"},
+            {"symbol": "READY", "entry_price": 100, "stop_price": 95,
+             "expected_edge_bps": 100, "data_status": "VALID"},
+        ],
+    })
+    assert result["decision_summary"] == "READY"
+    assert result["tradeable_candidate_count"] == 1
