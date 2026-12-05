@@ -77,6 +77,16 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         )
         if not 0 < candidate_position_pct <= 100:
             raise ValueError("Candidate max_position_percent must be in (0, 100]")
+        observed_spread_raw = item.get("observed_spread_bps")
+        max_spread_raw = item.get("max_spread_bps")
+        observed_spread = None if observed_spread_raw is None else _number(observed_spread_raw, "observed_spread_bps")
+        max_spread = None if max_spread_raw is None else _number(max_spread_raw, "max_spread_bps")
+        if observed_spread is not None and observed_spread < 0:
+            raise ValueError("observed_spread_bps must be non-negative")
+        if max_spread is not None and max_spread <= 0:
+            raise ValueError("max_spread_bps must be positive")
+        if (observed_spread is None) != (max_spread is None):
+            raise ValueError("observed_spread_bps and max_spread_bps must be supplied together")
         edge = _number(item.get("expected_edge_bps"), "expected_edge_bps")
         costs = _number(item.get("estimated_cost_bps", 0), "estimated_cost_bps")
         confidence = _number(item.get("confidence", 0), "confidence")
@@ -131,6 +141,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "risk_per_unit": abs(entry - stop) * multiplier,
             "edge": edge - costs, "confidence": confidence, "data_status": data_status,
             "observed_at": observed_at, "max_data_age_seconds": max_data_age_seconds,
+            "observed_spread_bps": observed_spread, "max_spread_bps": max_spread,
         })
 
     normalized.sort(key=lambda x: (-x["edge"], -x["confidence"], x["symbol"]))
@@ -142,6 +153,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             reason = "KILL_SWITCH_OR_DRAWDOWN_LIMIT"
         elif item["data_status"] != "VALID":
             reason = "MARKET_DATA_FRESHNESS_UNVERIFIED" if item["data_status"] == "FUTURE_TIMESTAMP" else "MARKET_DATA_STALE_OR_MISSING"
+        elif item["max_spread_bps"] is not None and item["observed_spread_bps"] > item["max_spread_bps"]:
+            reason = "SPREAD_EXCEEDS_LIMIT"
         elif item["confidence"] < minimum_confidence:
             reason = "CONFIDENCE_BELOW_MINIMUM"
         elif item["edge"] <= 0:
@@ -181,6 +194,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "net_expected_edge_bps": round(item["edge"], 4),
             "confidence": item["confidence"], "data_status": item["data_status"],
             "observed_at": item["observed_at"], "max_data_age_seconds": item["max_data_age_seconds"],
+            "observed_spread_bps": item["observed_spread_bps"], "max_spread_bps": item["max_spread_bps"],
         })
     allocated = budget - open_risk - remaining
     return {
@@ -199,6 +213,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "Multiplier, quantity_step and optional tick_size are caller-supplied; they are not checked against exchange specifications. When tick_size is supplied, entry and stop prices must align to it.",
             "Candidates rank by net expected edge after costs, then confidence and symbol. minimum_net_edge_bps is a caller-defined strict floor: net edge must be greater than the floor. The optional minimum_confidence is a caller-defined score floor; confidence is not calibrated as a probability and is not independently validated.",
             "Candidates with data_status other than VALID abstain. When observed_at is supplied, timezone-aware timestamp age is checked against max_data_age_seconds (default 300); timestamps over 30 seconds in the future abstain. Without observed_at, VALID remains a caller assertion, not independently verified freshness/provenance.",
+            "Optional spread guard requires both observed_spread_bps and max_spread_bps; it abstains when the observed spread exceeds the caller limit. These are caller-supplied, unauthenticated quote inputs.",
             "The aggregate new-notional cap limits only candidates allocated in this request; it does not include existing holdings and is not issuer/sector/correlation concentration control. Borrow, margin, taxes and venue rules are not inferred.",
             "Existing open risk is mandatory; omission is rejected rather than silently treated as zero.",
             "Zero max_drawdown_percent disables the optional threshold; positive thresholds halt at or above the limit.",
