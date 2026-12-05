@@ -884,3 +884,27 @@ def test_mixed_batch_reports_ready_when_at_least_one_candidate_is_sized():
     })
     assert result["decision_summary"] == "READY"
     assert result["tradeable_candidate_count"] == 1
+
+def test_candidate_risk_and_notional_caps_both_apply_and_report_the_binding_limits():
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "max_position_percent": 50,
+        "max_new_notional_percent": 80,
+        "candidates": [{
+            "symbol": "DUAL-CAP",
+            "entry_price": 100,
+            "stop_price": 90,
+            "expected_edge_bps": 200,
+            "max_position_percent": 1,
+            "max_risk_percent": 0.05,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["effective_max_position_percent"] == 1
+    assert allocation["effective_max_risk_percent"] == 0.05
+    assert allocation["notional"] <= 1_000
+    assert allocation["risk_amount"] <= 50
+    assert result["new_risk_allocated"] <= 50
+    assert result["remaining_new_notional"] >= 0
