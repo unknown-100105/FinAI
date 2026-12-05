@@ -202,6 +202,7 @@ class RiskBudgetCandidate(BaseModel):
  max_risk_percent:FiniteFloat|None=Field(default=None,gt=0,le=10)
  expected_edge_bps:FiniteFloat=Field(ge=-10000,le=100000)
  estimated_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
+ stop_execution_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
  confidence:FiniteFloat=Field(default=0,ge=0,le=1)
  data_status:Literal["VALID","STALE","MISSING","UNAVAILABLE"]="VALID"
  observed_at:str=Field(min_length=20,max_length=64)
