@@ -67,7 +67,12 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         stop = _number(item.get("stop_price"), "stop_price")
         multiplier = _number(item.get("multiplier", 1), "multiplier")
         quantity_step = _number(item.get("quantity_step", 1), "quantity_step")
-        candidate_position_pct = _number(item.get("max_position_percent", max_position_pct), "candidate max_position_percent")
+        candidate_cap = item.get("max_position_percent")
+        # model_dump() includes optional fields as None; treat None as omitted.
+        candidate_position_pct = _number(
+            max_position_pct if candidate_cap is None else candidate_cap,
+            "Candidate max_position_percent",
+        )
         if not 0 < candidate_position_pct <= 100:
             raise ValueError("Candidate max_position_percent must be in (0, 100]")
         edge = _number(item.get("expected_edge_bps"), "expected_edge_bps")
