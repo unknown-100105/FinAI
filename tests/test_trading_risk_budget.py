@@ -635,3 +635,24 @@ def test_invalid_candidate_notional_cap_is_rejected(cap):
                 "expected_edge_bps": 100,
             }],
         })
+
+
+def test_api_exposes_candidate_specific_notional_cap():
+    from datetime import datetime, timezone
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
+
+    request = PortfolioRiskBudgetRequest(
+        account_equity=20_000,
+        portfolio_risk_percent=2,
+        open_risk_amount=0,
+        max_position_percent=20,
+        candidates=[{
+            "symbol": "API-CAP", "entry_price": 100, "stop_price": 90,
+            "max_position_percent": 1,
+            "expected_edge_bps": 100,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        }],
+    )
+    result = portfolio_risk_budget(request)
+    assert result["allocations"][0]["effective_max_position_percent"] == 1
+    assert result["allocations"][0]["notional"] <= 200
