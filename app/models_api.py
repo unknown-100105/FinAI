@@ -1,7 +1,7 @@
 from typing import Any, Dict, Optional
 from fastapi import APIRouter, Query
 from llm.model_registry import MODEL_REGISTRY, enabled_models, models_for_capability
-from llm.task_model_selector import PROFILES, recommend_engine
+from llm.task_model_selector import PROFILES, model_taxonomy, recommend_engine
 
 router = APIRouter(prefix="/api/v1/models", tags=["models"])
 
@@ -47,3 +47,9 @@ def model_profiles() -> Dict[str, Any]:
         "profiles": [{"id": key, "label": label} for key, label in PROFILES.items()],
         "note": "Profile selection changes recommendation policy only; it does not install weights or imply hosted capacity.",
     }
+
+
+@router.get("/taxonomy")
+def model_taxonomy_catalog() -> Dict[str, Any]:
+    """Expose all requested model families without implying they are installed."""
+    return model_taxonomy()
