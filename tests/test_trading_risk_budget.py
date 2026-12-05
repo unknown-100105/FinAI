@@ -22,6 +22,44 @@ def test_shared_budget_caps_total_stop_risk_and_ranks_net_edge():
     assert result["remaining_risk_budget"] >= 0
 
 
+def test_stop_execution_cost_reserve_reduces_sized_units_and_is_reported():
+    base = {
+        "account_equity": 100_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "max_position_percent": 100,
+        "candidates": [{
+            "symbol": "COSTED", "entry_price": 100, "stop_price": 90,
+            "expected_edge_bps": 100, "quantity_step": 1,
+        }],
+    }
+    without_reserve = allocate_portfolio_risk(base)["allocations"][0]
+    with_reserve = allocate_portfolio_risk({
+        **base,
+        "candidates": [{**base["candidates"][0], "stop_execution_cost_bps": 100}],
+    })["allocations"][0]
+
+    assert with_reserve["stop_execution_cost_bps"] == 100
+    assert with_reserve["stop_execution_cost_per_unit"] == pytest.approx(0.9)
+    assert with_reserve["risk_per_unit"] == pytest.approx(10.9)
+    assert with_reserve["units"] < without_reserve["units"]
+    assert with_reserve["risk_amount"] <= 1000
+
+
+@pytest.mark.parametrize("value", [-0.01, 10000.01, float("nan"), float("inf")])
+def test_invalid_stop_execution_cost_reserve_is_rejected(value):
+    with pytest.raises(ValueError, match="stop_execution_cost_bps"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000,
+            "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "candidates": [{
+                "symbol": "BAD-COST", "entry_price": 100, "stop_price": 90,
+                "expected_edge_bps": 100, "stop_execution_cost_bps": value,
+            }],
+        })
+
+
 def test_costs_over_edge_and_kill_switch_fail_closed():
     result = allocate_portfolio_risk({
         "account_equity": 100_000, "portfolio_risk_percent": 1,
