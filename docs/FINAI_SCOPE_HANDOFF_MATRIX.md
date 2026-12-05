@@ -383,3 +383,13 @@ true
 - Implemented `GET /api/v1/models/taxonomy` with the complete 32-category reference list, per-category applicability status and rationale. This is explicitly a catalogue, not a claim that every family is installed.
 - Preserves `stair`, `STAI` and `EPO` as unresolved literal terms; equity, IPO and options remain separate.
 - Added API assertions and included selector/taxonomy tests in Core Validation. Await exact-head CI before marking tested/verified.
+
+
+## Dec 5 — risk preview derives open risk from the paper ledger
+
+- The preview API no longer trusts a caller-supplied open-risk figure as its source of truth. It reads persisted positions, stops and multipliers through one ledger snapshot.
+- If any open position lacks stop-risk metadata, the preview returns HTTP 409 with the unprotected symbols and does not produce a sizing result. Empty ledgers derive zero open risk from the ledger itself.
+- The legacy optional `open_risk_amount` request field is retained only as a compatibility assertion; if present and unequal to the ledger-derived amount, the request is rejected. The allocator always receives the ledger value.
+- Regression coverage includes fee-inclusive persisted risk, empty-ledger behavior, unprotected positions and forged caller values.
+- This strengthens the preview only; paper BUY atomic enforcement remains a separate ledger transaction. Long-only stop assumptions, caller-provided multipliers, gaps/fees/tax/FX omissions and absent exchange contract validation remain explicit limitations.
+- Exact-head CI is required before marking this tranche tested or verified.
