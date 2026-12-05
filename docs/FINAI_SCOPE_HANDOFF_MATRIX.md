@@ -339,3 +339,13 @@ true
 - Added unit tests for shared cap exhaustion, ranking, invalid bounds and API integration.
 - Code/test commits: `bd8133c`, `e95689b`, `02508c5`.
 - Exact-head CI must pass before this tranche is marked tested/verified. No local test execution or runtime verification is claimed in this run.
+
+
+## Dec 5 implementation — per-candidate notional ceilings
+
+- The deterministic risk allocator now accepts an optional candidate-level `max_position_percent`. The effective candidate ceiling is the stricter of that value and the portfolio-wide ceiling; a candidate cannot raise the portfolio cap.
+- The API schema exposes the optional field with strict positive bounds. Allocation responses report `effective_max_position_percent` so callers can audit which ceiling applied.
+- Regression coverage checks stricter candidate caps, attempted candidate overrides of the portfolio cap, and invalid/non-finite candidate limits.
+- This is a notional ceiling for each candidate, not sector/issuer/correlation-aware exposure and not exchange margin validation. It remains a research/paper sizing aid; no broker orders are created.
+- Commits: allocator `ad985618f1fdaa325d659ecf6242d8c0d8b7ad51`, API `9b2bf6455a16ea50fbf584afb5ac2a5cb5339913`, tests `c3170a8705bef9c46e530c1b5a4d41523adc9b07`.
+- Exact-head CI is pending for this tranche; do not mark it verified until Core Validation and Full Python Regression pass on the exact final head.
