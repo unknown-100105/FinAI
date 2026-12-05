@@ -362,3 +362,12 @@ This is a **preview only**: it creates zero orders and does not alter the ledger
 ### Stop-execution cost reserve in risk sizing
 
 The portfolio risk-budget candidate accepts optional `stop_execution_cost_bps` (default `0`). When supplied, the allocator reserves `stop_price × multiplier × bps / 10,000` per unit on top of the entry-to-stop price distance before sizing. This reduces units rather than treating a stop fill as guaranteed at the trigger price. It is intentionally separate from `estimated_cost_bps`, which is deducted from expected edge; callers should not count the same fee twice. The value is caller-estimated and is not venue-authenticated. It does not model gaps, market impact, partial fills, taxes, FX conversion or liquidity.
+
+
+## Optional margin-aware portfolio sizing — Dec 6
+
+The standalone risk-budget endpoint now accepts an optional shared `available_margin_amount` plus per-candidate `initial_margin_per_unit`. When supplied, the deterministic allocator constrains candidate units by stop-risk, per-position notional, shared new-notional and shared caller-supplied margin, in net-edge ranking order. Missing shared margin budget with a margin-bearing candidate fails closed. Outputs expose estimated and remaining margin, and candidates that cannot fit one quantity step abstain.
+
+This is an assumption-based sizing ceiling, **not** an exchange margin engine: no venue contract master, span/portfolio offsets, maintenance margin, collateral haircuts, currency conversion, expiry/settlement or margin-call simulation is implied. Candidates that omit margin metadata are not constrained by this optional budget. See [TRADING_RISK_MARGIN_BUDGET.md](TRADING_RISK_MARGIN_BUDGET.md).
+
+Regression coverage: shared margin exhaustion, ranked allocation, missing budget and invalid/non-finite values. Exact-head CI must pass before this tranche is called tested.
