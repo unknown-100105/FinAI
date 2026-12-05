@@ -31,6 +31,10 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
     open_risk = _number(payload.get("open_risk_amount"), "open_risk_amount")
     max_position_pct = _number(payload.get("max_position_percent", 20), "max_position_percent")
     max_new_notional_pct = _number(payload.get("max_new_notional_percent", 100), "max_new_notional_percent")
+    available_margin_raw = payload.get("available_margin_amount")
+    available_margin = None if available_margin_raw is None else _number(available_margin_raw, "available_margin_amount")
+    if available_margin is not None and available_margin < 0:
+        raise ValueError("available_margin_amount must be non-negative")
     minimum_confidence = _number(payload.get("minimum_confidence", 0), "minimum_confidence")
     minimum_net_edge_bps = _number(payload.get("minimum_net_edge_bps", 0), "minimum_net_edge_bps")
     max_drawdown = _number(payload.get("max_drawdown_percent", 20), "max_drawdown_percent")
@@ -69,6 +73,13 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         quantity_step = _number(item.get("quantity_step", 1), "quantity_step")
         tick_raw = item.get("tick_size")
         tick_size = None if tick_raw is None else _number(tick_raw, "tick_size")
+        margin_raw = item.get("initial_margin_per_unit")
+        margin_per_unit = None if margin_raw is None else _number(margin_raw, "initial_margin_per_unit")
+        if margin_per_unit is not None:
+            if margin_per_unit <= 0:
+                raise ValueError("initial_margin_per_unit must be positive")
+            if available_margin is None:
+                raise ValueError("available_margin_amount is required when a candidate supplies initial_margin_per_unit")
         candidate_cap = item.get("max_position_percent")
         # model_dump() includes optional fields as None; treat None as omitted.
         candidate_position_pct = _number(
@@ -148,6 +159,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "multiplier": multiplier, "quantity_step": quantity_step, "tick_size": tick_size,
             "max_position_percent": min(max_position_pct, candidate_position_pct),
             "max_risk_percent": candidate_risk_pct,
+            "initial_margin_per_unit": margin_per_unit,
             # Reserve an explicit adverse stop-fill cost in the same currency
             # as stop risk. This is separate from expected round-trip costs used
             # for edge ranking; callers must avoid double-counting the same fee.
@@ -161,6 +173,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         })
 
     normalized.sort(key=lambda x: (-x["edge"], -x["confidence"], x["symbol"]))
+    remaining_margin = available_margin
     allocations = []
     for item in normalized:
         reason = None
@@ -186,6 +199,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
                 risk_allowance = min(risk_allowance, equity * item["max_risk_percent"] / 100)
             raw_units = min(risk_allowance / item["risk_per_unit"],
                             max_notional / (item["entry"] * item["multiplier"]))
+            if item["initial_margin_per_unit"] is not None:
+                raw_units = min(raw_units, remaining_margin / item["initial_margin_per_unit"])
             step = item["quantity_step"]
             # Round down to a valid venue/instrument quantity increment; never round risk upward.
             units = floor(raw_units / step) * step
@@ -193,13 +208,17 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             notional = units * item["entry"] * item["multiplier"]
             if units <= 0:
                 minimum_step_notional = item["entry"] * item["multiplier"] * step
-                if remaining_new_notional + 1e-9 < minimum_step_notional:
+                if item["initial_margin_per_unit"] is not None and remaining_margin + 1e-9 < item["initial_margin_per_unit"] * step:
+                    reason = "AVAILABLE_MARGIN_EXHAUSTED"
+                elif remaining_new_notional + 1e-9 < minimum_step_notional:
                     reason = "AGGREGATE_NEW_NOTIONAL_CAP_EXHAUSTED"
                 else:
                     reason = "NO_AFFORDABLE_POSITION"
             else:
                 remaining -= risk_amount
                 remaining_new_notional -= notional
+                if item["initial_margin_per_unit"] is not None:
+                    remaining_margin -= units * item["initial_margin_per_unit"]
         allocations.append({
             "symbol": item["symbol"], "side": item["side"],
             "decision": "NO_TRADE" if reason else "PAPER_SIZING_CANDIDATE",
@@ -208,6 +227,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "multiplier": item["multiplier"], "quantity_step": item["quantity_step"], "tick_size": item["tick_size"],
             "effective_max_position_percent": item["max_position_percent"],
             "effective_max_risk_percent": item["max_risk_percent"],
+            "initial_margin_per_unit": item["initial_margin_per_unit"],
+            "estimated_initial_margin": round(units * item["initial_margin_per_unit"], 2) if item["initial_margin_per_unit"] is not None else None,
             "risk_per_unit": round(item["risk_per_unit"], 8),
             "stop_execution_cost_bps": item["stop_execution_cost_bps"],
             "stop_execution_cost_per_unit": round(item["stop_execution_cost_per_unit"], 8),
@@ -240,12 +261,14 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         "remaining_risk_budget": round(remaining, 2),
         "max_new_notional_percent": max_new_notional_pct,
         "remaining_new_notional_budget": round(remaining_new_notional, 2),
+        "available_margin_budget": available_margin,
+        "remaining_margin_budget": round(remaining_margin, 2) if remaining_margin is not None else None,
         "minimum_confidence": minimum_confidence,
         "minimum_net_edge_bps": minimum_net_edge_bps, "allocations": allocations,
         "assumptions": [
             "Stop risk is absolute entry-stop distance times units times caller-supplied multiplier; gaps/slippage can exceed it.",
             "LONG stops are below entry and SHORT stops above entry; omitted side defaults to LONG for compatibility.",
-            "Multiplier, quantity_step and optional tick_size are caller-supplied; they are not checked against exchange specifications. When tick_size is supplied, entry and stop prices must align to it.",
+            "Multiplier, quantity_step, optional tick_size and optional initial_margin_per_unit are caller-supplied; they are not checked against exchange specifications. When tick_size is supplied, entry and stop prices must align to it. Margin-aware sizing requires available_margin_amount and shares that budget across the candidate batch; it is an estimate, not a venue margin calculation.",
             "Candidates rank by net expected edge after costs, then confidence and symbol. minimum_net_edge_bps is a caller-defined strict floor: net edge must be greater than the floor. The optional minimum_confidence is a caller-defined score floor; confidence is not calibrated as a probability and is not independently validated.",
             "Optional candidate max_risk_percent caps that candidate stop-risk allocation as a percentage of account equity; it can only reduce the shared remaining risk allowance, never increase it. It is not an exchange margin or portfolio concentration control.",
             "Candidates with data_status other than VALID abstain. When observed_at is supplied, timezone-aware timestamp age is checked against max_data_age_seconds (default 300); timestamps over 30 seconds in the future abstain. Without observed_at, VALID remains a caller assertion, not independently verified freshness/provenance.",
