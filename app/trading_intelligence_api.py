@@ -238,8 +238,10 @@ class PortfolioRiskBudgetRequest(BaseModel):
 def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
  """Size candidates using caller risk or fail-closed open-position stop aggregation."""
  try:
-  values=payload.model_dump()
-  positions=values.pop("open_positions")
+  values=payload.model_dump(exclude_none=True)
+  # Optional candidate fields must be omitted, not forwarded as explicit None.
+  # The allocator accepts absent optional caps and applies portfolio defaults.
+  positions=values.pop("open_positions",None)
   if positions is not None:
    stop_risk=summarize_open_stop_risk(positions)
    values["open_stop_risk"]=stop_risk
