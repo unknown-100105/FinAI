@@ -908,3 +908,59 @@ def test_candidate_risk_and_notional_caps_both_apply_and_report_the_binding_limi
     assert allocation["risk_amount"] <= 50
     assert result["new_risk_allocated"] <= 50
     assert result["remaining_new_notional_budget"] >= 0
+
+
+
+def test_shared_initial_margin_budget_caps_derivative_candidate_batch():
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000,
+        "portfolio_risk_percent": 5,
+        "open_risk_amount": 0,
+        "max_position_percent": 100,
+        "available_margin_amount": 1_200,
+        "candidates": [
+            {"symbol": "FUT-A", "entry_price": 100, "stop_price": 90,
+             "initial_margin_per_unit": 600, "expected_edge_bps": 120,
+             "quantity_step": 1},
+            {"symbol": "FUT-B", "entry_price": 100, "stop_price": 90,
+             "initial_margin_per_unit": 600, "expected_edge_bps": 80,
+             "quantity_step": 1},
+        ],
+    })
+
+    first, second = result["allocations"]
+    assert first["symbol"] == "FUT-A"
+    assert first["units"] == 2
+    assert first["estimated_initial_margin"] == 1_200
+    assert second["decision"] == "NO_TRADE"
+    assert second["reason"] == "AVAILABLE_MARGIN_EXHAUSTED"
+    assert second["units"] == 0
+    assert result["remaining_margin_budget"] == 0
+
+
+def test_margin_requirement_without_shared_margin_budget_fails_closed():
+    with pytest.raises(ValueError, match="available_margin_amount is required"):
+        allocate_portfolio_risk({
+            "account_equity": 100_000,
+            "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "candidates": [{
+                "symbol": "FUT", "entry_price": 100, "stop_price": 90,
+                "initial_margin_per_unit": 500, "expected_edge_bps": 100,
+            }],
+        })
+
+
+def test_margin_budget_rejects_negative_and_non_finite_values():
+    for value in (-1, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="available_margin_amount"):
+            allocate_portfolio_risk({
+                "account_equity": 100_000,
+                "portfolio_risk_percent": 1,
+                "open_risk_amount": 0,
+                "available_margin_amount": value,
+                "candidates": [{
+                    "symbol": "FUT", "entry_price": 100, "stop_price": 90,
+                    "initial_margin_per_unit": 500, "expected_edge_bps": 100,
+                }],
+            })
