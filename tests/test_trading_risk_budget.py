@@ -624,7 +624,7 @@ def test_candidate_notional_cap_cannot_override_portfolio_wide_cap():
 
 @pytest.mark.parametrize("cap", [0, -1, 100.01, float("nan"), float("inf")])
 def test_invalid_candidate_notional_cap_is_rejected(cap):
-    with pytest.raises(ValueError, match="Candidate max_position_percent"):
+    with pytest.raises(ValueError, match="(?i)candidate max_position_percent"):
         allocate_portfolio_risk({
             "account_equity": 10_000,
             "portfolio_risk_percent": 1,
