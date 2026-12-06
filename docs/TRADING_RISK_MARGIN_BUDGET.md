@@ -75,3 +75,8 @@ before relying on them. No live order is submitted.
 ## Strict kill-switch request typing
 
 The portfolio risk-budget API accepts `kill_switch_active` as a JSON boolean only. Strings such as `"false"`/`"yes"`, integers and null are rejected by the strict request schema instead of being coerced. This prevents ambiguous client serialization from silently changing the caller's safety intent. The allocator still treats a truthy direct Python payload as a halt signal; API callers should use the typed endpoint contract. Regression tests cover invalid scalar types and explicit boolean acceptance. This is input-contract hardening, not a persistent ledger kill switch or broker control.
+
+
+## Kill-switch input contract
+
+The deterministic allocator validates `kill_switch_active` as an actual JSON/Python boolean before evaluating candidates. It rejects strings (including `"false"`), integers, and null rather than relying on Python truthiness. `true` halts candidate sizing; `false` leaves other risk gates in force. The API schema and domain allocator both enforce this contract so direct internal callers cannot bypass the stricter HTTP boundary. This remains a paper-sizing decision; it does not send broker orders.
