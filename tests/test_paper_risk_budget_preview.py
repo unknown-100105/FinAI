@@ -143,7 +143,7 @@ def test_paper_risk_preview_applies_persisted_sector_ceiling(tmp_path, monkeypat
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["persisted_sector_controls"]["sector_limit_enabled"] is True
-    assert body["allocations"][0]["notional_amount"] <= 5_000
+    assert body["allocations"][0]["notional"] <= 5_000
     assert body["allocations"][0]["decision"] == "PAPER_SIZING_CANDIDATE"
     assert body["orders_created"] == 0
 
