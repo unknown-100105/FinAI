@@ -9,6 +9,10 @@ from datetime import datetime, timezone
 from typing import Any, Mapping, Sequence
 
 def _number(value: Any, name: str) -> float:
+    # bool is a subclass of int in Python; accepting True/False as 1/0 can
+    # silently turn malformed JSON financial inputs into plausible amounts.
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be numeric, not boolean")
     try:
         result = float(value)
     except (TypeError, ValueError):
