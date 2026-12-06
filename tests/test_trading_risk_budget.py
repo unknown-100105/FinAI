@@ -1258,3 +1258,32 @@ def test_allocator_response_exposes_complete_budget_snapshot_and_paper_only_boun
     )
     assert result["remaining_gross_exposure_budget"] >= 0
     assert result["remaining_group_exposure_budgets"]["TECH"] >= 0
+
+def test_gross_and_group_exposure_caps_intersect_without_double_spending():
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000,
+        "portfolio_risk_percent": 10,
+        "open_risk_amount": 0,
+        "max_position_percent": 100,
+        "max_new_notional_percent": 100,
+        "max_total_exposure_percent": 50,
+        "existing_exposure_amount": 45_000,
+        "max_group_exposure_percent": 20,
+        "existing_group_exposure_amounts": {"TECH": 18_000},
+        "candidates": [
+            {"symbol": "TECH-A", "exposure_group": "tech",
+             "entry_price": 100, "stop_price": 90, "expected_edge_bps": 200},
+            {"symbol": "TECH-B", "exposure_group": "TECH",
+             "entry_price": 100, "stop_price": 90, "expected_edge_bps": 100},
+        ],
+    })
+
+    first, second = result["allocations"]
+    # The group budget (₹2,000) is tighter than gross headroom (₹5,000).
+    assert first["notional"] == pytest.approx(2_000)
+    assert first["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert second["decision"] == "NO_TRADE"
+    assert second["reason"] == "GROUP_EXPOSURE_CAP_EXHAUSTED"
+    assert result["remaining_group_exposure_budgets"]["TECH"] == pytest.approx(0)
+    assert result["remaining_gross_exposure_budget"] == pytest.approx(3_000)
+    assert sum(row["notional"] for row in result["allocations"]) <= 2_000
