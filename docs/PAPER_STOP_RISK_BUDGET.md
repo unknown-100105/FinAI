@@ -34,3 +34,15 @@ Regression coverage is in:
 - `tests/test_paper_stop_risk_budget_api.py`
 
 Both files are included in the Core Validation workflow. CI status must be checked against the exact commit SHA; previous-head results do not verify later commits.
+
+
+## Persisted sector ceiling in paper risk previews (Dec 7, 2026)
+
+The `POST /api/v1/paper-trading/risk-budget/preview` path now reads the paper ledger's persisted concentration settings and current marked sector exposures before allocating candidates.
+
+- When the sector ceiling is active, every proposed candidate must include a sector label. Missing labels fail closed with `CANDIDATE_SECTOR_REQUIRED`.
+- Existing sector exposure is converted from the ledger's reported percentage back to the current ledger-equity amount and passed to the shared allocator. Multiple candidates in the same sector consume one shared allowance.
+- If an existing sector is already above its configured ceiling, the preview abstains with `EXISTING_SECTOR_EXPOSURE_BREACH`.
+- The response includes `persisted_sector_controls` so callers can inspect the source settings and classification coverage.
+- Sector labels remain manually supplied metadata; this does not authenticate an instrument master, infer issuer/correlation exposure, or atomically reserve capacity for later orders. Preview remains non-binding and creates zero orders.
+- Issuer ceilings continue to be enforced by the ledger's paper-order guard, but are not yet incorporated into the standalone multi-candidate preview allocator. This distinction is intentional and remains a follow-up.
