@@ -1145,3 +1145,52 @@ def test_api_requires_existing_snapshot_for_total_exposure_cap():
             max_total_exposure_percent=50, open_risk_amount=0,
             candidates=[{"symbol": "NEW", "entry_price": 100, "stop_price": 90, "expected_edge_bps": 100, "observed_at": "2026-12-06T00:00:00+00:00"}],
         )
+
+
+
+def test_group_exposure_cap_is_shared_across_candidates_in_rank_order():
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000,
+        "portfolio_risk_percent": 2,
+        "open_risk_amount": 0,
+        "max_position_percent": 100,
+        "max_group_exposure_percent": 10,
+        "existing_group_exposure_amounts": {"BANKS": 8_000},
+        "candidates": [
+            {"symbol": "BANK_B", "exposure_group": "banks", "entry_price": 100,
+             "stop_price": 90, "expected_edge_bps": 80, "quantity_step": 1},
+            {"symbol": "BANK_A", "exposure_group": "BANKS", "entry_price": 100,
+             "stop_price": 90, "expected_edge_bps": 120, "quantity_step": 1},
+        ],
+    })
+    first, second = result["allocations"]
+    assert first["symbol"] == "BANK_A"
+    assert first["notional"] == pytest.approx(2_000)
+    assert first["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert second["decision"] == "NO_TRADE"
+    assert second["reason"] == "GROUP_EXPOSURE_CAP_EXHAUSTED"
+    assert result["remaining_group_exposure_budgets"]["BANKS"] == pytest.approx(0)
+
+
+def test_group_exposure_cap_requires_group_for_every_candidate():
+    with pytest.raises(ValueError, match="exposure_group"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "open_risk_amount": 0, "max_group_exposure_percent": 20,
+            "existing_group_exposure_amounts": {"TECH": 0},
+            "candidates": [{"symbol": "A", "entry_price": 10, "stop_price": 9,
+                            "expected_edge_bps": 100}],
+        })
+
+
+def test_group_exposure_cap_rejects_missing_existing_snapshot_and_invalid_amounts():
+    base = {
+        "account_equity": 10_000, "portfolio_risk_percent": 1,
+        "open_risk_amount": 0, "max_group_exposure_percent": 20,
+        "candidates": [{"symbol": "A", "exposure_group": "TECH",
+                        "entry_price": 10, "stop_price": 9, "expected_edge_bps": 100}],
+    }
+    with pytest.raises(ValueError, match="existing_group_exposure_amounts"):
+        allocate_portfolio_risk(base)
+    with pytest.raises(ValueError, match="non-negative"):
+        allocate_portfolio_risk({**base, "existing_group_exposure_amounts": {"TECH": -1}})
