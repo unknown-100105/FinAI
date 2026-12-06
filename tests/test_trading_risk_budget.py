@@ -1564,3 +1564,38 @@ def test_api_risk_budget_accepts_explicit_boolean_kill_switch():
         }],
     )
     assert request.kill_switch_active is True
+
+
+@pytest.mark.parametrize("value", ["false", "true", "yes", 0, 1, None])
+def test_domain_allocator_rejects_non_boolean_kill_switch_values(value):
+    with pytest.raises(ValueError, match="kill_switch_active must be a boolean"):
+        allocate_portfolio_risk({
+            "account_equity": 100_000,
+            "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "kill_switch_active": value,
+            "candidates": [{
+                "symbol": "STRICT-KILL",
+                "entry_price": 100,
+                "stop_price": 95,
+                "expected_edge_bps": 100,
+            }],
+        })
+
+
+def test_domain_allocator_accepts_explicit_boolean_kill_switch_values():
+    for value in (True, False):
+        result = allocate_portfolio_risk({
+            "account_equity": 100_000,
+            "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "kill_switch_active": value,
+            "candidates": [{
+                "symbol": "STRICT-KILL",
+                "entry_price": 100,
+                "stop_price": 95,
+                "expected_edge_bps": 100,
+            }],
+        })
+        assert result["status"] == ("HALTED" if value else "ALLOCATED")
+        assert result["allocations"][0]["decision"] == ("NO_TRADE" if value else "PAPER_SIZING_CANDIDATE")
