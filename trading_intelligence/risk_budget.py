@@ -33,6 +33,11 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
     max_new_notional_pct = _number(payload.get("max_new_notional_percent", 100), "max_new_notional_percent")
     available_margin_raw = payload.get("available_margin_amount")
     available_margin = None if available_margin_raw is None else _number(available_margin_raw, "available_margin_amount")
+    require_margin_metadata = payload.get("require_margin_metadata", False)
+    if not isinstance(require_margin_metadata, bool):
+        raise ValueError("require_margin_metadata must be a boolean")
+    if require_margin_metadata and available_margin is None:
+        raise ValueError("available_margin_amount is required when require_margin_metadata is true")
     max_total_exposure_pct_raw = payload.get("max_total_exposure_percent")
     max_total_exposure_pct = None if max_total_exposure_pct_raw is None else _number(max_total_exposure_pct_raw, "max_total_exposure_percent")
     existing_exposure_raw = payload.get("existing_exposure_amount")
@@ -122,6 +127,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError("initial_margin_per_unit is required when margin_required is true")
         if margin_required and available_margin is None:
             raise ValueError("available_margin_amount is required when margin_required is true")
+        if require_margin_metadata and margin_per_unit is None:
+            raise ValueError("initial_margin_per_unit is required for every candidate when require_margin_metadata is true")
         exposure_group_raw = item.get("exposure_group")
         exposure_group = None if exposure_group_raw is None else str(exposure_group_raw).strip().upper()
         if max_group_exposure_pct is not None and (not exposure_group or len(exposure_group) > 64):
