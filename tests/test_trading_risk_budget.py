@@ -1194,3 +1194,26 @@ def test_group_exposure_cap_rejects_missing_existing_snapshot_and_invalid_amount
         allocate_portfolio_risk(base)
     with pytest.raises(ValueError, match="non-negative"):
         allocate_portfolio_risk({**base, "existing_group_exposure_amounts": {"TECH": -1}})
+
+
+
+def test_api_exposes_group_exposure_cap_and_echoes_group_budget():
+    from datetime import datetime, timezone
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
+
+    request = PortfolioRiskBudgetRequest(
+        account_equity=100_000,
+        portfolio_risk_percent=2,
+        open_risk_amount=0,
+        max_group_exposure_percent=10,
+        existing_group_exposure_amounts={"BANKS": 8_000},
+        candidates=[{
+            "symbol": "BANK_A", "exposure_group": "banks",
+            "entry_price": 100, "stop_price": 90,
+            "expected_edge_bps": 100, "confidence": 0.8,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        }],
+    )
+    result = portfolio_risk_budget(request)
+    assert result["allocations"][0]["exposure_group"] == "BANKS"
+    assert result["remaining_group_exposure_budgets"]["BANKS"] == pytest.approx(0)
