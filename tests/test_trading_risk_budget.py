@@ -1311,7 +1311,10 @@ def test_api_derives_group_exposure_from_classified_open_positions():
     )
     result = portfolio_risk_budget(request)
     assert result["existing_group_exposure_amounts"] == {"BANKS": 100}
-    assert result["remaining_group_exposure_budgets"]["BANKS"] == pytest.approx(9_900)
+    # Existing ₹100 consumes part of the ₹10,000 group ceiling; the
+    # ₹9,900 headroom is fully consumed by the sized candidate.
+    assert result["remaining_group_exposure_budgets"]["BANKS"] == pytest.approx(0)
+    assert result["allocations"][0]["units"] == pytest.approx(99)
     assert result["allocations"][0]["notional"] == pytest.approx(9_900), result
 
 
