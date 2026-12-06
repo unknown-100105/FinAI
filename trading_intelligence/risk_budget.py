@@ -157,7 +157,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         )
         if not 0 <= stop_execution_cost_bps <= 10000:
             raise ValueError("stop_execution_cost_bps must be in [0, 10000]")
-        confidence = _number(item.get("confidence", 0), "confidence")        data_status = str(item.get("data_status", "VALID")).strip().upper()
+        confidence = _number(item.get("confidence", 0), "confidence")
+        data_status = str(item.get("data_status", "VALID")).strip().upper()
         # Unknown provider/client labels must never be echoed as trusted statuses.
         if data_status not in {"VALID", "STALE", "MISSING", "UNAVAILABLE"}:
             data_status = "UNAVAILABLE"
