@@ -1652,3 +1652,53 @@ def test_boolean_candidate_numbers_are_not_coerced_to_numbers(field, value):
             "open_risk_amount": 0,
             "candidates": [candidate],
         })
+
+
+def test_api_derives_group_exposure_from_open_positions_before_sizing():
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
+
+    request = PortfolioRiskBudgetRequest(
+        account_equity=100_000,
+        portfolio_risk_percent=1,
+        max_position_percent=100,
+        max_group_exposure_percent=1,
+        open_positions=[{
+            "symbol": "HELD", "quantity": 9, "average_cost": 100,
+            "stop_price": 95, "multiplier": 1, "exposure_group": " tech ",
+        }],
+        candidates=[{
+            "symbol": "NEW", "entry_price": 100, "stop_price": 90,
+            "expected_edge_bps": 100, "confidence": 1,
+            "exposure_group": "TECH",
+        }],
+    )
+
+    result = portfolio_risk_budget(request)
+    allocation = result["allocations"][0]
+    assert result["open_stop_risk"]["total_stop_risk"] == 45
+    assert allocation["exposure_group"] == "TECH"
+    assert allocation["units"] == 1
+    assert allocation["notional"] == 100
+
+
+def test_api_rejects_duplicate_normalized_group_snapshot_keys():
+    from fastapi import HTTPException
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
+
+    request = PortfolioRiskBudgetRequest(
+        account_equity=100_000,
+        portfolio_risk_percent=1,
+        max_group_exposure_percent=1,
+        open_positions=[{
+            "symbol": "HELD", "quantity": 10, "average_cost": 100,
+            "stop_price": 95, "multiplier": 1, "exposure_group": "TECH",
+        }],
+        existing_group_exposure_amounts={"TECH": 1_000, " tech ": 1_000},
+        candidates=[{
+            "symbol": "NEW", "entry_price": 100, "stop_price": 90,
+            "expected_edge_bps": 100, "exposure_group": "TECH",
+        }],
+    )
+
+    with pytest.raises(HTTPException, match="duplicate or blank group keys"):
+        portfolio_risk_budget(request)
