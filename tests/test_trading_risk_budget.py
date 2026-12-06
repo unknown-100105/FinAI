@@ -1312,7 +1312,7 @@ def test_api_derives_group_exposure_from_classified_open_positions():
     result = portfolio_risk_budget(request)
     assert result["existing_group_exposure_amounts"] == {"BANKS": 8_000}
     assert result["remaining_group_exposure_budgets"]["BANKS"] == pytest.approx(2_000)
-    assert result["allocations"][0]["notional"] == pytest.approx(2_000)
+    assert result["allocations"][0]["notional"] == pytest.approx(2_000), result
 
 
 def test_api_rejects_unclassified_open_positions_for_group_exposure_cap():
