@@ -1060,7 +1060,7 @@ def test_margin_budget_rounds_contracts_down_and_preserves_cash_candidate_semant
     # A cash instrument explicitly marked as not margin-required is sized
     # against risk/notional budgets, not charged against the margin pool.
     assert cash["decision"] == "PAPER_SIZING_CANDIDATE"
-    assert cash["estimated_initial_margin"] == pytest.approx(0)
+    assert cash["estimated_initial_margin"] is None
     assert result["remaining_margin_budget"] >= 0
 
 
