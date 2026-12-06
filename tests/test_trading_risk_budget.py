@@ -1023,3 +1023,61 @@ def test_margin_required_api_field_is_strict_and_echoed():
             expected_edge_bps=100,
             observed_at="2026-12-06T00:00:00+00:00",
         )
+
+
+
+def test_margin_budget_rounds_contracts_down_and_preserves_cash_candidate_semantics():
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000,
+        "portfolio_risk_percent": 2,
+        "open_risk_amount": 0,
+        "max_position_percent": 100,
+        "available_margin_amount": 1_050,
+        "candidates": [
+            {
+                "symbol": "FUT-MARGIN", "entry_price": 100, "stop_price": 90,
+                "expected_edge_bps": 200, "initial_margin_per_unit": 400,
+                "margin_required": True, "quantity_step": 0.5,
+            },
+            {
+                "symbol": "CASH-EQUITY", "entry_price": 50, "stop_price": 45,
+                "expected_edge_bps": 100, "margin_required": False,
+                "quantity_step": 1,
+            },
+        ],
+    })
+
+    by_symbol = {row["symbol"]: row for row in result["allocations"]}
+    margin = by_symbol["FUT-MARGIN"]
+    cash = by_symbol["CASH-EQUITY"]
+
+    assert margin["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert margin["units"] == pytest.approx(2.5)
+    assert margin["estimated_initial_margin"] == pytest.approx(1_000)
+    assert result["remaining_margin_budget"] == pytest.approx(50)
+    assert margin["units"] / 0.5 == pytest.approx(round(margin["units"] / 0.5))
+
+    # A cash instrument explicitly marked as not margin-required is sized
+    # against risk/notional budgets, not charged against the margin pool.
+    assert cash["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert cash["estimated_initial_margin"] == pytest.approx(0)
+    assert result["remaining_margin_budget"] >= 0
+
+
+def test_margin_budget_zero_fails_closed_for_margin_required_candidate():
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "available_margin_amount": 0,
+        "candidates": [{
+            "symbol": "NO-MARGIN", "entry_price": 100, "stop_price": 90,
+            "expected_edge_bps": 500, "initial_margin_per_unit": 100,
+            "margin_required": True, "quantity_step": 1,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["decision"] == "NO_TRADE"
+    assert allocation["reason"] == "AVAILABLE_MARGIN_EXHAUSTED"
+    assert allocation["units"] == 0
+    assert result["remaining_margin_budget"] == 0
