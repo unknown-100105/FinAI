@@ -1299,8 +1299,8 @@ def test_api_derives_group_exposure_from_classified_open_positions():
         portfolio_risk_percent=2,
         max_group_exposure_percent=10,
         open_positions=[
-            {"symbol": "BANK-OLD", "quantity": 80, "average_cost": 100,
-             "stop_price": 95, "multiplier": 1, "exposure_group": "banks"},
+            {"symbol": "BANK-OLD", "quantity": 1, "average_cost": 100,
+             "stop_price": 99, "multiplier": 1, "exposure_group": "banks"},
         ],
         candidates=[{
             "symbol": "BANK-NEW", "exposure_group": "BANKS",
@@ -1310,9 +1310,9 @@ def test_api_derives_group_exposure_from_classified_open_positions():
         }],
     )
     result = portfolio_risk_budget(request)
-    assert result["existing_group_exposure_amounts"] == {"BANKS": 8_000}
-    assert result["remaining_group_exposure_budgets"]["BANKS"] == pytest.approx(2_000)
-    assert result["allocations"][0]["notional"] == pytest.approx(2_000), result
+    assert result["existing_group_exposure_amounts"] == {"BANKS": 100}
+    assert result["remaining_group_exposure_budgets"]["BANKS"] == pytest.approx(9_900)
+    assert result["allocations"][0]["notional"] == pytest.approx(9_900), result
 
 
 def test_api_rejects_unclassified_open_positions_for_group_exposure_cap():
