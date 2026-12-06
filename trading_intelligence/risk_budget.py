@@ -37,6 +37,18 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
     max_total_exposure_pct = None if max_total_exposure_pct_raw is None else _number(max_total_exposure_pct_raw, "max_total_exposure_percent")
     existing_exposure_raw = payload.get("existing_exposure_amount")
     existing_exposure = None if existing_exposure_raw is None else _number(existing_exposure_raw, "existing_exposure_amount")
+    max_group_exposure_pct_raw = payload.get("max_group_exposure_percent")
+    max_group_exposure_pct = None if max_group_exposure_pct_raw is None else _number(max_group_exposure_pct_raw, "max_group_exposure_percent")
+    existing_group_raw = payload.get("existing_group_exposure_amounts")
+    existing_group_exposure = None
+    if max_group_exposure_pct is not None:
+        if not 0 < max_group_exposure_pct <= 1000:
+            raise ValueError("max_group_exposure_percent must be in (0, 1000]")
+        if not isinstance(existing_group_raw, Mapping) or not existing_group_raw:
+            raise ValueError("existing_group_exposure_amounts is required when max_group_exposure_percent is set")
+        existing_group_exposure = {str(k).strip().upper(): _number(v, "existing group exposure") for k, v in existing_group_raw.items()}
+        if any(not k or len(k) > 64 or v < 0 for k, v in existing_group_exposure.items()):
+            raise ValueError("Existing group exposure keys and values must be valid and non-negative")
     if max_total_exposure_pct is not None:
         if not 0 < max_total_exposure_pct <= 1000:
             raise ValueError("max_total_exposure_percent must be in (0, 1000]")
@@ -100,6 +112,10 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError("initial_margin_per_unit is required when margin_required is true")
         if margin_required and available_margin is None:
             raise ValueError("available_margin_amount is required when margin_required is true")
+        exposure_group_raw = item.get("exposure_group")
+        exposure_group = None if exposure_group_raw is None else str(exposure_group_raw).strip().upper()
+        if max_group_exposure_pct is not None and (not exposure_group or len(exposure_group) > 64):
+            raise ValueError("Every candidate requires exposure_group when max_group_exposure_percent is set")
         candidate_cap = item.get("max_position_percent")
         # model_dump() includes optional fields as None; treat None as omitted.
         candidate_position_pct = _number(
@@ -178,6 +194,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "symbol": symbol, "side": side, "entry": entry, "stop": stop,
             "multiplier": multiplier, "quantity_step": quantity_step, "tick_size": tick_size,
             "max_position_percent": min(max_position_pct, candidate_position_pct),
+            "exposure_group": exposure_group,
             "max_risk_percent": candidate_risk_pct,
             "initial_margin_per_unit": margin_per_unit, "margin_required": margin_required,
             # Reserve an explicit adverse stop-fill cost in the same currency
@@ -194,6 +211,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
 
     normalized.sort(key=lambda x: (-x["edge"], -x["confidence"], x["symbol"]))
     remaining_margin = available_margin
+    remaining_group_exposure = ({key: max(0.0, equity * max_group_exposure_pct / 100 - amount) for key, amount in existing_group_exposure.items()} if existing_group_exposure is not None else None)
     allocations = []
     for item in normalized:
         reason = None
@@ -221,6 +239,9 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
                             max_notional / (item["entry"] * item["multiplier"]))
             if remaining_gross_exposure is not None:
                 raw_units = min(raw_units, remaining_gross_exposure / (item["entry"] * item["multiplier"]))
+            if remaining_group_exposure is not None:
+                group_remaining = remaining_group_exposure.get(item["exposure_group"], max(0.0, equity * max_group_exposure_pct / 100))
+                raw_units = min(raw_units, group_remaining / (item["entry"] * item["multiplier"]))
             if item["initial_margin_per_unit"] is not None:
                 raw_units = min(raw_units, remaining_margin / item["initial_margin_per_unit"])
             step = item["quantity_step"]
@@ -234,6 +255,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
                     reason = "AVAILABLE_MARGIN_EXHAUSTED"
                 elif remaining_gross_exposure is not None and remaining_gross_exposure + 1e-9 < minimum_step_notional:
                     reason = "AGGREGATE_GROSS_EXPOSURE_CAP_EXHAUSTED"
+                elif remaining_group_exposure is not None and remaining_group_exposure.get(item["exposure_group"], max(0.0, equity * max_group_exposure_pct / 100)) + 1e-9 < minimum_step_notional:
+                    reason = "GROUP_EXPOSURE_CAP_EXHAUSTED"
                 elif remaining_new_notional + 1e-9 < minimum_step_notional:
                     reason = "AGGREGATE_NEW_NOTIONAL_CAP_EXHAUSTED"
                 else:
@@ -243,10 +266,12 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
                 remaining_new_notional -= notional
                 if remaining_gross_exposure is not None:
                     remaining_gross_exposure -= notional
+                if remaining_group_exposure is not None:
+                    remaining_group_exposure[item["exposure_group"]] = remaining_group_exposure.get(item["exposure_group"], max(0.0, equity * max_group_exposure_pct / 100)) - notional
                 if item["initial_margin_per_unit"] is not None:
                     remaining_margin -= units * item["initial_margin_per_unit"]
         allocations.append({
-            "symbol": item["symbol"], "side": item["side"],
+            "symbol": item["symbol"], "side": item["side"], "exposure_group": item["exposure_group"],
             "decision": "NO_TRADE" if reason else "PAPER_SIZING_CANDIDATE",
             "reason": reason or "WITHIN_SHARED_STOP_RISK_AND_NOTIONAL_CAPS",
             "entry_price": item["entry"], "stop_price": item["stop"],
@@ -293,6 +318,9 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         "total_exposure_cap": round(total_exposure_cap, 2) if total_exposure_cap is not None else None,
         "existing_exposure_amount": round(existing_exposure, 2) if existing_exposure is not None else None,
         "remaining_gross_exposure_budget": round(remaining_gross_exposure, 2) if remaining_gross_exposure is not None else None,
+        "max_group_exposure_percent": max_group_exposure_pct,
+        "existing_group_exposure_amounts": existing_group_exposure,
+        "remaining_group_exposure_budgets": {k: round(v, 2) for k, v in remaining_group_exposure.items()} if remaining_group_exposure is not None else None,
         "minimum_confidence": minimum_confidence,
         "minimum_net_edge_bps": minimum_net_edge_bps, "allocations": allocations,
         "assumptions": [
@@ -303,7 +331,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "Optional candidate max_risk_percent caps that candidate stop-risk allocation as a percentage of account equity; it can only reduce the shared remaining risk allowance, never increase it. It is not an exchange margin or portfolio concentration control.",
             "Candidates with data_status other than VALID abstain. When observed_at is supplied, timezone-aware timestamp age is checked against max_data_age_seconds (default 300); timestamps over 30 seconds in the future abstain. Without observed_at, VALID remains a caller assertion, not independently verified freshness/provenance.",
             "Optional spread guard requires both observed_spread_bps and max_spread_bps; it abstains when the observed spread exceeds the caller limit. These are caller-supplied, unauthenticated quote inputs.",
-            "The aggregate new-notional cap limits only candidates allocated in this request; it does not include existing holdings and is not issuer/sector/correlation concentration control. Borrow, margin, taxes and venue rules are not inferred.",
+            "The aggregate new-notional cap limits only candidates allocated in this request; it does not include existing holdings. Optional exposure groups are caller-defined buckets (for example sector or issuer), not inferred classifications or correlation estimates; when enabled, every candidate needs a group and explicit existing group exposure snapshots. Groups absent from the snapshot are treated as zero only for that explicitly named group. This does not calculate correlation, beta, delta or portfolio covariance.",
             "Existing open risk is mandatory; omission is rejected rather than silently treated as zero.",
             "Zero max_drawdown_percent disables the optional threshold; positive thresholds halt at or above the limit.",
             "This is a research/paper sizing aid, not a trade recommendation or broker order.",
