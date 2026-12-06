@@ -282,7 +282,11 @@ def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
      item["notional"]=0.0
      item["risk_amount"]=0.0
     return blocked
-   values["open_risk_amount"]=float(stop_risk["total_stop_risk"])
+   derived_open_risk = float(stop_risk["total_stop_risk"])
+   supplied_open_risk = values.get("open_risk_amount")
+   if supplied_open_risk is not None and abs(float(supplied_open_risk) - derived_open_risk) > 0.01:
+    raise ValueError("open_risk_amount does not match the supplied open_positions snapshot")
+   values["open_risk_amount"] = derived_open_risk
    if values.get("max_total_exposure_percent") is not None:
     derived_exposure = sum(float(position["quantity"]) * float(position["average_cost"]) * float(position.get("multiplier") or 1) for position in positions)
     supplied_exposure = values.get("existing_exposure_amount")
