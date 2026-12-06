@@ -1707,3 +1707,61 @@ def test_api_rejects_duplicate_normalized_group_snapshot_keys():
 
     with pytest.raises(HTTPException, match="duplicate or blank group keys"):
         portfolio_risk_budget(request)
+
+
+
+@pytest.mark.parametrize("group", [True, False, 1, 12.5, [], {}])
+def test_domain_allocator_rejects_non_text_candidate_exposure_group(group):
+    with pytest.raises(ValueError, match="exposure_group must be text"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000,
+            "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "max_group_exposure_percent": 25,
+            "existing_group_exposure_amounts": {"TECH": 0},
+            "candidates": [{
+                "symbol": "BAD-GROUP",
+                "exposure_group": group,
+                "entry_price": 100,
+                "stop_price": 95,
+                "expected_edge_bps": 100,
+            }],
+        })
+
+
+@pytest.mark.parametrize("key", [True, 1, 12.5, None])
+def test_domain_allocator_rejects_non_text_existing_group_keys(key):
+    with pytest.raises(ValueError, match="Existing group exposure keys must be text"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000,
+            "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "max_group_exposure_percent": 25,
+            "existing_group_exposure_amounts": {key: 0},
+            "candidates": [{
+                "symbol": "GOOD-GROUP",
+                "exposure_group": "TECH",
+                "entry_price": 100,
+                "stop_price": 95,
+                "expected_edge_bps": 100,
+            }],
+        })
+
+
+def test_domain_allocator_normalizes_text_exposure_groups_without_coercion():
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "max_group_exposure_percent": 25,
+        "existing_group_exposure_amounts": {" tech ": 500},
+        "candidates": [{
+            "symbol": "GOOD-GROUP",
+            "exposure_group": " Tech ",
+            "entry_price": 100,
+            "stop_price": 95,
+            "expected_edge_bps": 100,
+        }],
+    })
+    assert result["allocations"][0]["exposure_group"] == "TECH"
+    assert result["existing_group_exposure_amounts"] == {"TECH": 500.0}
