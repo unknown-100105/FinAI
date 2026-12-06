@@ -119,3 +119,67 @@ def test_paper_risk_preview_rejects_forged_existing_open_risk(tmp_path, monkeypa
     })
     assert response.status_code == 409
     assert "does not match the persisted ledger" in response.json()["detail"]
+
+
+
+def test_paper_risk_preview_applies_persisted_sector_ceiling(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "sector-preview.sqlite3", starting_cash=50_000)
+    ledger.place_order("OLD", "BUY", 50, 100, stop_price=90)
+    ledger.set_instrument_metadata("OLD", sector="BANKS")
+    ledger.configure_concentration_limits(20, 100)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+
+    response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        "portfolio_risk_percent": 1,
+        "max_position_percent": 50,
+        "candidates": [{
+            "symbol": "NEW", "sector": "banks",
+            "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 100, "estimated_cost_bps": 5,
+            "confidence": 0.9,
+        }],
+    })
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["persisted_sector_controls"]["sector_limit_enabled"] is True
+    assert body["allocations"][0]["notional_amount"] <= 5_000
+    assert body["allocations"][0]["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert body["orders_created"] == 0
+
+
+def test_paper_risk_preview_requires_sector_when_persisted_sector_cap_active(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "sector-required.sqlite3", starting_cash=50_000)
+    ledger.configure_concentration_limits(25, 100)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+
+    response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        "portfolio_risk_percent": 1,
+        "candidates": [{
+            "symbol": "NEW", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 100,
+        }],
+    })
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "CANDIDATE_SECTOR_REQUIRED"
+
+
+def test_paper_risk_preview_blocks_new_sizing_when_existing_sector_breached(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "sector-breach.sqlite3", starting_cash=50_000)
+    ledger.place_order("OLD", "BUY", 150, 100, stop_price=90)
+    ledger.set_instrument_metadata("OLD", sector="BANKS")
+    ledger.configure_concentration_limits(20, 100)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+
+    response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        "portfolio_risk_percent": 1,
+        "candidates": [{
+            "symbol": "NEW", "sector": "BANKS",
+            "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 100,
+        }],
+    })
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "EXISTING_SECTOR_EXPOSURE_BREACH"
