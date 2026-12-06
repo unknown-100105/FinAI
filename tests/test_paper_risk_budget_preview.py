@@ -124,7 +124,7 @@ def test_paper_risk_preview_rejects_forged_existing_open_risk(tmp_path, monkeypa
 
 def test_paper_risk_preview_applies_persisted_sector_ceiling(tmp_path, monkeypatch):
     ledger = PaperTradingLedger(tmp_path / "sector-preview.sqlite3", starting_cash=50_000)
-    ledger.place_order("OLD", "BUY", 50, 100, stop_price=90)
+    ledger.place_order("OLD", "BUY", 50, 100, stop_price=99)
     ledger.set_instrument_metadata("OLD", sector="BANKS")
     ledger.configure_concentration_limits(20, 100)
     monkeypatch.setattr(main, "_paper_ledger", ledger)
