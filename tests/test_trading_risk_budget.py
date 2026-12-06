@@ -1287,3 +1287,78 @@ def test_gross_and_group_exposure_caps_intersect_without_double_spending():
     assert result["remaining_group_exposure_budgets"]["TECH"] == pytest.approx(0)
     assert result["remaining_gross_exposure_budget"] == pytest.approx(3_000)
     assert sum(row["notional"] for row in result["allocations"]) <= 2_000
+
+
+
+def test_api_derives_group_exposure_from_classified_open_positions():
+    from datetime import datetime, timezone
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
+
+    request = PortfolioRiskBudgetRequest(
+        account_equity=100_000,
+        portfolio_risk_percent=2,
+        max_group_exposure_percent=10,
+        open_positions=[
+            {"symbol": "BANK-OLD", "quantity": 80, "average_cost": 100,
+             "stop_price": 95, "exposure_group": "banks"},
+        ],
+        candidates=[{
+            "symbol": "BANK-NEW", "exposure_group": "BANKS",
+            "entry_price": 100, "stop_price": 90,
+            "expected_edge_bps": 200,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        }],
+    )
+    result = portfolio_risk_budget(request)
+    assert result["existing_group_exposure_amounts"] == {"BANKS": 8_000}
+    assert result["remaining_group_exposure_budgets"]["BANKS"] == pytest.approx(2_000)
+    assert result["allocations"][0]["notional"] == pytest.approx(2_000)
+
+
+def test_api_rejects_unclassified_open_positions_for_group_exposure_cap():
+    from datetime import datetime, timezone
+    from fastapi import HTTPException
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
+
+    request = PortfolioRiskBudgetRequest(
+        account_equity=100_000,
+        portfolio_risk_percent=2,
+        max_group_exposure_percent=10,
+        open_positions=[
+            {"symbol": "UNKNOWN", "quantity": 10, "average_cost": 100,
+             "stop_price": 95},
+        ],
+        candidates=[{
+            "symbol": "BANK-NEW", "exposure_group": "BANKS",
+            "entry_price": 100, "stop_price": 90,
+            "expected_edge_bps": 200,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        }],
+    )
+    with pytest.raises(HTTPException, match="exposure_group"):
+        portfolio_risk_budget(request)
+
+
+def test_api_rejects_caller_group_snapshot_that_disagrees_with_open_positions():
+    from datetime import datetime, timezone
+    from fastapi import HTTPException
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
+
+    request = PortfolioRiskBudgetRequest(
+        account_equity=100_000,
+        portfolio_risk_percent=2,
+        max_group_exposure_percent=10,
+        existing_group_exposure_amounts={"BANKS": 1},
+        open_positions=[
+            {"symbol": "BANK-OLD", "quantity": 80, "average_cost": 100,
+             "stop_price": 95, "exposure_group": "BANKS"},
+        ],
+        candidates=[{
+            "symbol": "BANK-NEW", "exposure_group": "BANKS",
+            "entry_price": 100, "stop_price": 90,
+            "expected_edge_bps": 200,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        }],
+    )
+    with pytest.raises(HTTPException, match="does not match"):
+        portfolio_risk_budget(request)
