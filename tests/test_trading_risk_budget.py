@@ -1599,3 +1599,56 @@ def test_domain_allocator_accepts_explicit_boolean_kill_switch_values():
         })
         assert result["status"] == ("HALTED" if value else "ALLOCATED")
         assert result["allocations"][0]["decision"] == ("NO_TRADE" if value else "PAPER_SIZING_CANDIDATE")
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("account_equity", True),
+        ("portfolio_risk_percent", False),
+        ("open_risk_amount", True),
+    ],
+)
+def test_boolean_portfolio_amounts_are_not_coerced_to_numbers(field, value):
+    payload = {
+        "account_equity": 10_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "candidates": [{
+            "symbol": "BOOL-AMOUNT",
+            "entry_price": 100,
+            "stop_price": 95,
+            "expected_edge_bps": 100,
+        }],
+    }
+    payload[field] = value
+    with pytest.raises(ValueError, match="not boolean"):
+        allocate_portfolio_risk(payload)
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("entry_price", True),
+        ("stop_price", False),
+        ("multiplier", True),
+        ("quantity_step", False),
+        ("expected_edge_bps", True),
+        ("estimated_cost_bps", False),
+        ("confidence", True),
+    ],
+)
+def test_boolean_candidate_numbers_are_not_coerced_to_numbers(field, value):
+    candidate = {
+        "symbol": "BOOL-CANDIDATE",
+        "entry_price": 100,
+        "stop_price": 95,
+        "expected_edge_bps": 100,
+    }
+    candidate[field] = value
+    with pytest.raises(ValueError, match="not boolean"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000,
+            "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "candidates": [candidate],
+        })
