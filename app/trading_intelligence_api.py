@@ -220,6 +220,7 @@ class PaperOpenPosition(BaseModel):
  average_cost:FiniteFloat=Field(gt=0,le=1e12)
  stop_price:FiniteFloat|None=Field(default=None,gt=0,le=1e12)
  multiplier:FiniteFloat|None=Field(default=None,gt=0,le=1_000_000)
+ exposure_group:str|None=Field(default=None,min_length=1,max_length=64)
 
 class PortfolioRiskBudgetRequest(BaseModel):
  model_config={"extra":"forbid"}
@@ -247,8 +248,10 @@ class PortfolioRiskBudgetRequest(BaseModel):
    raise ValueError("open_risk_amount is required unless open_positions are supplied")
   if self.max_total_exposure_percent is not None and self.existing_exposure_amount is None and self.open_positions is None:
    raise ValueError("existing_exposure_amount or open_positions is required when max_total_exposure_percent is set")
-  if self.max_group_exposure_percent is not None and not self.existing_group_exposure_amounts:
-   raise ValueError("existing_group_exposure_amounts is required when max_group_exposure_percent is set")
+  if (self.max_group_exposure_percent is not None
+      and not self.existing_group_exposure_amounts
+      and self.open_positions is None):
+   raise ValueError("existing_group_exposure_amounts or classified open_positions are required when max_group_exposure_percent is set")
   return self
 
 @router.post("/portfolio/risk-budget")
@@ -284,6 +287,22 @@ def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
     if supplied_exposure is not None and abs(float(supplied_exposure) - derived_exposure) > 0.01:
      raise ValueError("existing_exposure_amount does not match the supplied open_positions snapshot")
     values["existing_exposure_amount"] = derived_exposure
+   if values.get("max_group_exposure_percent") is not None:
+    derived_groups = {}
+    for position in positions:
+     group = str(position.get("exposure_group") or "").strip().upper()
+     if not group:
+      raise ValueError("Every open position requires exposure_group when max_group_exposure_percent is set")
+     market_value = float(position["quantity"]) * float(position["average_cost"]) * float(position.get("multiplier") or 1)
+     derived_groups[group] = derived_groups.get(group, 0.0) + market_value
+    supplied_groups = values.get("existing_group_exposure_amounts")
+    if supplied_groups is not None:
+     normalized_supplied = {str(key).strip().upper(): float(amount) for key, amount in supplied_groups.items()}
+     if set(normalized_supplied) != set(derived_groups) or any(
+      abs(normalized_supplied[key] - derived_groups[key]) > 0.01 for key in derived_groups
+     ):
+      raise ValueError("existing_group_exposure_amounts does not match the classified open_positions snapshot")
+    values["existing_group_exposure_amounts"] = derived_groups
    result=allocate_portfolio_risk(values)
    result["open_stop_risk"]=stop_risk
    return result
