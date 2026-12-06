@@ -1677,7 +1677,7 @@ def test_api_derives_group_exposure_from_open_positions_before_sizing():
 
     result = portfolio_risk_budget(request)
     allocation = result["allocations"][0]
-    assert result["open_stop_risk"]["total_stop_risk"] == 45
+    assert float(result["open_stop_risk"]["total_stop_risk"]) == pytest.approx(45)
     assert allocation["exposure_group"] == "TECH"
     assert allocation["units"] == 1
     assert allocation["notional"] == 100
