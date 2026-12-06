@@ -485,3 +485,12 @@ margin rules.
 - This is an API schema guard only. It does not replace the persistent paper-ledger pause/kill switch and does not enable live execution.
 - Commits: API `2fef186d9335a355d628e9b4ff820d650ccfae19`; tests `86a70925fea81a606510de8964d33204a8fccfde`; documentation `ff8513ef1a638af5753a2d00e80155d257f50169`.
 - Exact-head CI is required; connector-based editing did not execute local tests. Do not mark this tranche tested/verified until the new head's push and PR workflows pass.
+
+
+## Dec 7, 2026 — strict margin-required API gate exact-head CI
+
+- Exact implementation head recorded by PR #27: `a74a18023e552e47b1587e53a023d5dc4da02d38`.
+- The API request now uses strict boolean validation for `margin_required`; coercible strings such as `"yes"` are rejected rather than silently interpreted. Domain and API regressions cover missing margin inputs and invalid boolean values.
+- Exact-head Actions completed successfully on both events. Push: Core Validation #1472, Full Python Regression #1312, Knowledge Substrate #1143. Pull request: Core Validation #1473, Full Python Regression #1313, Knowledge Substrate #1144, Research Schema #865, Concept Bottleneck #556. All returned `completed/success`.
+- This confirms automated CI for this exact code head only. It does not verify exchange margin correctness, real feeds, broker execution, Windows interactive runtime, hosted inference capacity or production readiness. Margin requirements remain caller-declared and estimates remain caller-supplied; no live orders or paid resources.
+- PR #27 remains draft/open/unmerged; `main` untouched. Preserve literal `stair` and `STAI`; keep `EPO` unresolved.
