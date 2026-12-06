@@ -232,6 +232,7 @@ class PortfolioRiskBudgetRequest(BaseModel):
  max_new_notional_percent:FiniteFloat=Field(default=100,gt=0,le=100)
  available_margin_amount:FiniteFloat|None=Field(default=None,ge=0,le=1e12)
  require_margin_metadata:bool=Field(default=False,strict=True)
+ require_freshness_metadata:bool=Field(default=False,strict=True)
  max_total_exposure_percent:FiniteFloat|None=Field(default=None,gt=0,le=1000)
  existing_exposure_amount:FiniteFloat|None=Field(default=None,ge=0,le=1e12)
  max_group_exposure_percent:FiniteFloat|None=Field(default=None,gt=0,le=1000)
