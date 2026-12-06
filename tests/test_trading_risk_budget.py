@@ -1365,3 +1365,60 @@ def test_api_rejects_caller_group_snapshot_that_disagrees_with_open_positions():
     )
     with pytest.raises(HTTPException, match="does not match"):
         portfolio_risk_budget(request)
+
+
+def test_strict_margin_metadata_mode_rejects_unpriced_candidates():
+    payload = {
+        "account_equity": 100_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "available_margin_amount": 10_000,
+        "require_margin_metadata": True,
+        "candidates": [{
+            "symbol": "FUT-UNKNOWN",
+            "entry_price": 100,
+            "stop_price": 95,
+            "expected_edge_bps": 100,
+        }],
+    }
+    with pytest.raises(ValueError, match="initial_margin_per_unit is required for every candidate"):
+        allocate_portfolio_risk(payload)
+
+
+def test_strict_margin_metadata_mode_sizes_only_with_explicit_budget_and_estimate():
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "available_margin_amount": 250,
+        "require_margin_metadata": True,
+        "max_position_percent": 100,
+        "candidates": [{
+            "symbol": "FUT-KNOWN",
+            "entry_price": 100,
+            "stop_price": 95,
+            "initial_margin_per_unit": 100,
+            "expected_edge_bps": 100,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["units"] == 2
+    assert allocation["estimated_initial_margin"] == 200
+    assert result["remaining_margin_budget"] == 50
+
+
+def test_strict_margin_metadata_mode_requires_shared_margin_budget():
+    with pytest.raises(ValueError, match="available_margin_amount is required"):
+        allocate_portfolio_risk({
+            "account_equity": 100_000,
+            "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "require_margin_metadata": True,
+            "candidates": [{
+                "symbol": "FUT-NOBUDGET",
+                "entry_price": 100,
+                "stop_price": 95,
+                "initial_margin_per_unit": 100,
+                "expected_edge_bps": 100,
+            }],
+        })
