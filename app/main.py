@@ -1052,7 +1052,7 @@ def paper_risk_budget_preview(payload: PaperRiskBudgetPreviewRequest) -> dict[st
             })
         equity_amount = Decimal(str(equity))
         existing_sector_amounts = {
-            key: float(equity_amount * Decimal(str(percent)) / Decimal("100"))
+            str(key).strip().upper(): float(equity_amount * Decimal(str(percent)) / Decimal("100"))
             for key, percent in concentration.get("current_sector_exposure_percent", {}).items()
         }
         for item in candidates:
