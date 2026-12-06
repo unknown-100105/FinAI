@@ -327,4 +327,29 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         "available_margin_budget": available_margin,
         "remaining_margin_budget": round(remaining_margin, 2) if remaining_margin is not None else None,
         "max_total_exposure_percent": max_total_exposure_pct,
-        "total_exposure_cap": round(total_exposure_cap, 2) if total_exposure_cap is not None else None,
+        "total_exposure_cap": round(total_exposure_cap, 2) if total_exposure_cap is not None else None,        "existing_exposure_amount": existing_exposure,
+        "remaining_gross_exposure_budget": (
+            round(remaining_gross_exposure, 2)
+            if remaining_gross_exposure is not None else None
+        ),
+        "max_group_exposure_percent": max_group_exposure_pct,
+        "existing_group_exposure_amounts": existing_group_exposure,
+        "remaining_group_exposure_budgets": (
+            {key: round(value, 2) for key, value in remaining_group_exposure.items()}
+            if remaining_group_exposure is not None else None
+        ),
+        "max_position_percent": max_position_pct,
+        "minimum_confidence": minimum_confidence,
+        "minimum_net_edge_bps": minimum_net_edge_bps,
+        "max_drawdown_percent": max_drawdown,
+        "current_drawdown_percent": current_drawdown,
+        "assumptions": [
+            "Confidence is a caller-supplied score and is not calibrated as a probability.",
+            "Expected edge and estimated costs are caller-supplied estimates, not forecasts.",
+            "Market-data status and timestamps are not authenticated provider provenance.",
+            "Multipliers, quantity steps, tick sizes and margin estimates are caller-supplied.",
+            "Exposure groups are caller-defined buckets, not verified issuer/sector/correlation classifications.",
+            "This allocator produces paper-sizing candidates only; it does not submit orders.",
+        ],
+        "allocations": allocations,
+    }
