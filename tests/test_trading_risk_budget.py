@@ -1217,3 +1217,44 @@ def test_api_exposes_group_exposure_cap_and_echoes_group_budget():
     result = portfolio_risk_budget(request)
     assert result["allocations"][0]["exposure_group"] == "BANKS"
     assert result["remaining_group_exposure_budgets"]["BANKS"] == pytest.approx(0)
+
+def test_allocator_response_exposes_complete_budget_snapshot_and_paper_only_boundary():
+    result = allocate_portfolio_risk({
+        "account_equity": 25_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 50,
+        "max_total_exposure_percent": 80,
+        "existing_exposure_amount": 2_000,
+        "max_group_exposure_percent": 20,
+        "existing_group_exposure_amounts": {"TECH": 1_000},
+        "minimum_confidence": 0.6,
+        "minimum_net_edge_bps": 5,
+        "candidates": [{
+            "symbol": "TECH-A", "exposure_group": "tech",
+            "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 50, "estimated_cost_bps": 10,
+            "confidence": 0.8,
+        }],
+    })
+
+    required = {
+        "decision_summary", "tradeable_candidate_count", "live_execution",
+        "portfolio_risk_budget", "existing_open_risk", "new_risk_allocated",
+        "remaining_risk_budget", "max_new_notional_percent",
+        "remaining_new_notional_budget", "max_total_exposure_percent",
+        "total_exposure_cap", "existing_exposure_amount",
+        "remaining_gross_exposure_budget", "max_group_exposure_percent",
+        "existing_group_exposure_amounts", "remaining_group_exposure_budgets",
+        "max_position_percent", "minimum_confidence", "minimum_net_edge_bps",
+        "max_drawdown_percent", "current_drawdown_percent", "assumptions",
+        "allocations",
+    }
+    assert required <= result.keys()
+    assert result["live_execution"] is False
+    assert result["decision_summary"] in {"READY", "NO_TRADE", "HALTED"}
+    assert result["tradeable_candidate_count"] == sum(
+        row["decision"] == "PAPER_SIZING_CANDIDATE"
+        for row in result["allocations"]
+    )
+    assert result["remaining_gross_exposure_budget"] >= 0
+    assert result["remaining_group_exposure_budgets"]["TECH"] >= 0
