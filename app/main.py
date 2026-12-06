@@ -196,6 +196,8 @@ class PaperRiskBudgetCandidate(BaseModel):
     expected_edge_bps: FiniteFloat = Field(ge=-10000, le=100000)
     estimated_cost_bps: FiniteFloat = Field(default=0, ge=0, le=10000)
     confidence: FiniteFloat = Field(default=0, ge=0, le=1)
+    # Optional caller-supplied classification; required when persisted sector caps are active.
+    sector: Optional[str] = Field(default=None, min_length=1, max_length=80)
 
 
 class PaperRiskBudgetPreviewRequest(BaseModel):
@@ -1023,22 +1025,76 @@ def paper_risk_budget_preview(payload: PaperRiskBudgetPreviewRequest) -> dict[st
     equity = guard.get("current_equity")
     if equity is None:
         raise HTTPException(status_code=503, detail="Paper account equity is unavailable.")
+
+    # Apply the ledger's persisted sector ceiling to the preview. The ledger is
+    # the source of existing exposure; candidate labels remain user-supplied and
+    # are explicitly not authenticated instrument-master data.
     try:
-        result = allocate_portfolio_risk({
-            "account_equity": equity,
-            "portfolio_risk_percent": payload.portfolio_risk_percent,
-            "open_risk_amount": float(ledger_open_risk),
-            "max_position_percent": payload.max_position_percent,
-            "current_drawdown_percent": guard.get("current_drawdown_percent", 0),
-            "max_drawdown_percent": guard.get("max_drawdown_percent", 0),
-            "kill_switch_active": not controls.get("enabled", False) or guard.get("status") == "TRIGGERED",
-            "candidates": [item.model_dump() for item in payload.candidates],
-        })
+        concentration = ledger.concentration_status()
+    except LedgerError as exc:
+        raise HTTPException(status_code=503, detail=f"Persisted concentration controls are unavailable: {exc}") from None
+    candidates = [item.model_dump() for item in payload.candidates]
+    if concentration.get("sector_limit_enabled"):
+        if concentration.get("existing_breaches"):
+            sector_breaches = [item for item in concentration["existing_breaches"] if item.get("dimension") == "SECTOR"]
+            if sector_breaches:
+                raise HTTPException(status_code=409, detail={
+                    "code": "EXISTING_SECTOR_EXPOSURE_BREACH",
+                    "message": "Risk preview is blocked while persisted paper holdings exceed the configured sector ceiling.",
+                    "breaches": sector_breaches,
+                })
+        missing = [item["symbol"] for item in candidates if not item.get("sector")]
+        if missing:
+            raise HTTPException(status_code=409, detail={
+                "code": "CANDIDATE_SECTOR_REQUIRED",
+                "message": "Every candidate needs a sector classification while the persisted sector exposure ceiling is enabled.",
+                "symbols": missing,
+            })
+        equity_amount = Decimal(str(equity))
+        existing_sector_amounts = {
+            key: float(equity_amount * Decimal(str(percent)) / Decimal("100"))
+            for key, percent in concentration.get("current_sector_exposure_percent", {}).items()
+        }
+        for item in candidates:
+            existing_sector_amounts.setdefault(str(item["sector"]).strip().upper(), 0.0)
+        # Candidate labels are normalized consistently with persisted groups.
+        for item in candidates:
+            item["exposure_group"] = str(item["sector"]).strip().upper()
+        try:
+            result = allocate_portfolio_risk({
+                "account_equity": equity,
+                "portfolio_risk_percent": payload.portfolio_risk_percent,
+                "open_risk_amount": float(ledger_open_risk),
+                "max_position_percent": payload.max_position_percent,
+                "max_group_exposure_percent": concentration["max_sector_exposure_percent"],
+                "existing_group_exposure_amounts": existing_sector_amounts,
+                "current_drawdown_percent": guard.get("current_drawdown_percent", 0),
+                "max_drawdown_percent": guard.get("max_drawdown_percent", 0),
+                "kill_switch_active": not controls.get("enabled", False) or guard.get("status") == "TRIGGERED",
+                "candidates": candidates,
+            })
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+    else:
+        try:
+            result = allocate_portfolio_risk({
+                "account_equity": equity,
+                "portfolio_risk_percent": payload.portfolio_risk_percent,
+                "open_risk_amount": float(ledger_open_risk),
+                "max_position_percent": payload.max_position_percent,
+                "current_drawdown_percent": guard.get("current_drawdown_percent", 0),
+                "max_drawdown_percent": guard.get("max_drawdown_percent", 0),
+                "kill_switch_active": not controls.get("enabled", False) or guard.get("status") == "TRIGGERED",
+                "candidates": candidates,
+            })
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     result["paper_account_status"] = controls["status"]
     result["drawdown_guard"] = guard
     result["ledger_open_risk"] = risk_snapshot
+    result["persisted_sector_controls"] = concentration
     result["open_risk_source"] = "PERSISTED_PAPER_LEDGER"
     result["preview_only"] = True
     result["orders_created"] = 0
