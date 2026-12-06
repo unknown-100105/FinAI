@@ -36,6 +36,9 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
     require_margin_metadata = payload.get("require_margin_metadata", False)
     if not isinstance(require_margin_metadata, bool):
         raise ValueError("require_margin_metadata must be a boolean")
+    require_freshness_metadata = payload.get("require_freshness_metadata", False)
+    if not isinstance(require_freshness_metadata, bool):
+        raise ValueError("require_freshness_metadata must be a boolean")
     if require_margin_metadata and available_margin is None:
         raise ValueError("available_margin_amount is required when require_margin_metadata is true")
     max_total_exposure_pct_raw = payload.get("max_total_exposure_percent")
@@ -170,6 +173,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         if data_status not in {"VALID", "STALE", "MISSING", "UNAVAILABLE"}:
             data_status = "UNAVAILABLE"
         observed_at = item.get("observed_at")
+        if require_freshness_metadata and observed_at is None:
+            raise ValueError("observed_at is required for every candidate when require_freshness_metadata is true")
         max_data_age_seconds = _number(item.get("max_data_age_seconds", 300), "max_data_age_seconds")
         if max_data_age_seconds <= 0 or max_data_age_seconds > 86400:
             raise ValueError("max_data_age_seconds must be in (0, 86400]")
@@ -332,6 +337,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         "max_new_notional_percent": max_new_notional_pct,
         "remaining_new_notional_budget": round(remaining_new_notional, 2),
         "available_margin_budget": available_margin,
+        "require_margin_metadata": require_margin_metadata,
+        "require_freshness_metadata": require_freshness_metadata,
         "remaining_margin_budget": round(remaining_margin, 2) if remaining_margin is not None else None,
         "max_total_exposure_percent": max_total_exposure_pct,
         "total_exposure_cap": round(total_exposure_cap, 2) if total_exposure_cap is not None else None,
