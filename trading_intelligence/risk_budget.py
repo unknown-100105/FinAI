@@ -327,7 +327,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         "available_margin_budget": available_margin,
         "remaining_margin_budget": round(remaining_margin, 2) if remaining_margin is not None else None,
         "max_total_exposure_percent": max_total_exposure_pct,
-        "total_exposure_cap": round(total_exposure_cap, 2) if total_exposure_cap is not None else None,        "existing_exposure_amount": existing_exposure,
+        "total_exposure_cap": round(total_exposure_cap, 2) if total_exposure_cap is not None else None,
+        "existing_exposure_amount": existing_exposure,
         "remaining_gross_exposure_budget": (
             round(remaining_gross_exposure, 2)
             if remaining_gross_exposure is not None else None
