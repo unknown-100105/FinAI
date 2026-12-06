@@ -454,3 +454,24 @@ The risk-budget candidate now has `margin_required` (strict boolean, default fal
 - Added API regressions for derived group allowance, unclassified-position rejection and mismatched caller-supplied group snapshots.
 - Scope remains bounded: labels and holdings are caller-supplied, one group dimension per request, no trusted issuer/sector master, no broker authentication and no concurrent-order atomicity. This is not yet an end-to-end portfolio pre-trade gate.
 - Commits: `231b929` (API), `4e13325` (tests), `fc78cce` (risk-budget documentation). Exact final branch head and CI must be recorded after all changes; do not infer verification from earlier heads.
+
+
+## Dec 6, 2026 — strict margin metadata sizing gate
+
+The standalone risk-budget API now supports request-level
+`require_margin_metadata=true`. In this mode a shared
+`available_margin_amount` and a positive `initial_margin_per_unit` are
+mandatory for every candidate. This closes the omission path where a leveraged
+candidate could otherwise be sized without consuming the optional shared
+margin budget. The default remains false for backward compatibility; callers
+must explicitly enable it when the batch contains instruments requiring
+margin. This is still based on caller estimates, not authenticated exchange
+margin rules.
+
+- Implementation commits: `f31d4ee` (allocator), `1dfcf5d` (strict API
+  field), `5956354` (domain regression tests), `bc8a64a` (documentation).
+- Exact latest documentation head: `bc8a64a47ea10faf8f4a5a2dc7d633dc79a7959e`.
+- At last exact-head lookup, Knowledge Substrate push and PR checks passed;
+  Core Validation and Full Python Regression were in progress; Research
+  Schema PR check passed; Concept Bottleneck PR check was in progress.
+  **The tranche is pending exact-head completion; no full CI pass is claimed.**
