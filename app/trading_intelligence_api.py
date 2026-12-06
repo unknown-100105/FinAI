@@ -241,7 +241,7 @@ class PortfolioRiskBudgetRequest(BaseModel):
  max_drawdown_percent:FiniteFloat=Field(default=20,ge=0,le=100)
  minimum_confidence:FiniteFloat=Field(default=0,ge=0,le=1)
  minimum_net_edge_bps:FiniteFloat=Field(default=0,ge=0,le=100000)
- kill_switch_active:bool=False
+ kill_switch_active:bool=Field(default=False,strict=True)
  candidates:list[RiskBudgetCandidate]=Field(min_length=1,max_length=100)
 
  @model_validator(mode="after")
