@@ -99,7 +99,10 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
     budget = equity * budget_pct / 100
     remaining = max(0.0, budget - open_risk)
     drawdown_breached = max_drawdown > 0 and current_drawdown >= max_drawdown
-    halted = bool(payload.get("kill_switch_active")) or drawdown_breached
+    kill_switch_active = payload.get("kill_switch_active", False)
+    if not isinstance(kill_switch_active, bool):
+        raise ValueError("kill_switch_active must be a boolean")
+    halted = kill_switch_active or drawdown_breached
     remaining_new_notional = equity * max_new_notional_pct / 100
     total_exposure_cap = equity * max_total_exposure_pct / 100 if max_total_exposure_pct is not None else None
     remaining_gross_exposure = max(0.0, total_exposure_cap - existing_exposure) if total_exposure_cap is not None else None
