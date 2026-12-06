@@ -60,7 +60,9 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError("existing_group_exposure_amounts is required when max_group_exposure_percent is set")
         existing_group_exposure = {}
         for raw_key, raw_value in existing_group_raw.items():
-            key = str(raw_key).strip().upper()
+            if not isinstance(raw_key, str):
+                raise ValueError("Existing group exposure keys must be text")
+            key = raw_key.strip().upper()
             if not key or len(key) > 64:
                 raise ValueError("Existing group exposure keys and values must be valid and non-negative")
             if key in existing_group_exposure:
@@ -140,8 +142,12 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         if require_margin_metadata and margin_per_unit is None:
             raise ValueError("initial_margin_per_unit is required for every candidate when require_margin_metadata is true")
         exposure_group_raw = item.get("exposure_group")
-        exposure_group = None if exposure_group_raw is None else str(exposure_group_raw).strip().upper()
-        if max_group_exposure_pct is not None and (not exposure_group or len(exposure_group) > 64):
+        if exposure_group_raw is not None and not isinstance(exposure_group_raw, str):
+            raise ValueError("exposure_group must be text")
+        exposure_group = None if exposure_group_raw is None else exposure_group_raw.strip().upper()
+        if exposure_group is not None and len(exposure_group) > 64:
+            raise ValueError("exposure_group must be at most 64 characters")
+        if max_group_exposure_pct is not None and not exposure_group:
             raise ValueError("Every candidate requires exposure_group when max_group_exposure_percent is set")
         if max_group_exposure_pct is not None and exposure_group not in existing_group_exposure:
             raise ValueError("existing_group_exposure_amounts must explicitly include every candidate exposure_group, including groups with zero existing exposure")
