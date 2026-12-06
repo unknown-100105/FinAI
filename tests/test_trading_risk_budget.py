@@ -1522,3 +1522,45 @@ def test_strict_freshness_metadata_is_boolean():
                 "expected_edge_bps": 100,
             }],
         })
+
+
+@pytest.mark.parametrize("value", ["false", "true", "yes", 0, 1, None])
+def test_api_risk_budget_kill_switch_requires_an_actual_boolean(value):
+    from datetime import datetime, timezone
+    from pydantic import ValidationError
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest
+
+    with pytest.raises(ValidationError, match="kill_switch_active"):
+        PortfolioRiskBudgetRequest(
+            account_equity=20_000,
+            portfolio_risk_percent=1,
+            open_risk_amount=0,
+            kill_switch_active=value,
+            candidates=[{
+                "symbol": "STRICT-KILL",
+                "entry_price": 100,
+                "stop_price": 95,
+                "expected_edge_bps": 100,
+                "observed_at": datetime.now(timezone.utc).isoformat(),
+            }],
+        )
+
+
+def test_api_risk_budget_accepts_explicit_boolean_kill_switch():
+    from datetime import datetime, timezone
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest
+
+    request = PortfolioRiskBudgetRequest(
+        account_equity=20_000,
+        portfolio_risk_percent=1,
+        open_risk_amount=0,
+        kill_switch_active=True,
+        candidates=[{
+            "symbol": "STRICT-KILL-ON",
+            "entry_price": 100,
+            "stop_price": 95,
+            "expected_edge_bps": 100,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        }],
+    )
+    assert request.kill_switch_active is True
