@@ -1089,8 +1089,6 @@ def paper_risk_budget_preview(payload: PaperRiskBudgetPreviewRequest) -> dict[st
             })
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from None
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from None
     result["paper_account_status"] = controls["status"]
     result["drawdown_guard"] = guard
     result["ledger_open_risk"] = risk_snapshot
