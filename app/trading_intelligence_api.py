@@ -211,6 +211,7 @@ class RiskBudgetCandidate(BaseModel):
  max_data_age_seconds:FiniteFloat=Field(default=300,gt=0,le=86400)
  observed_spread_bps:FiniteFloat|None=Field(default=None,ge=0,le=100000)
  max_spread_bps:FiniteFloat|None=Field(default=None,gt=0,le=100000)
+ exposure_group:str|None=Field(default=None,min_length=1,max_length=64)
 
 class PaperOpenPosition(BaseModel):
  model_config={"extra":"forbid"}
@@ -231,6 +232,8 @@ class PortfolioRiskBudgetRequest(BaseModel):
  available_margin_amount:FiniteFloat|None=Field(default=None,ge=0,le=1e12)
  max_total_exposure_percent:FiniteFloat|None=Field(default=None,gt=0,le=1000)
  existing_exposure_amount:FiniteFloat|None=Field(default=None,ge=0,le=1e12)
+ max_group_exposure_percent:FiniteFloat|None=Field(default=None,gt=0,le=1000)
+ existing_group_exposure_amounts:dict[str,FiniteFloat]|None=Field(default=None)
  current_drawdown_percent:FiniteFloat=Field(default=0,ge=0,le=100)
  max_drawdown_percent:FiniteFloat=Field(default=20,ge=0,le=100)
  minimum_confidence:FiniteFloat=Field(default=0,ge=0,le=1)
@@ -244,6 +247,8 @@ class PortfolioRiskBudgetRequest(BaseModel):
    raise ValueError("open_risk_amount is required unless open_positions are supplied")
   if self.max_total_exposure_percent is not None and self.existing_exposure_amount is None and self.open_positions is None:
    raise ValueError("existing_exposure_amount or open_positions is required when max_total_exposure_percent is set")
+  if self.max_group_exposure_percent is not None and not self.existing_group_exposure_amounts:
+   raise ValueError("existing_group_exposure_amounts is required when max_group_exposure_percent is set")
   return self
 
 @router.post("/portfolio/risk-budget")
