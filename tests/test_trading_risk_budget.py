@@ -1300,7 +1300,7 @@ def test_api_derives_group_exposure_from_classified_open_positions():
         max_group_exposure_percent=10,
         open_positions=[
             {"symbol": "BANK-OLD", "quantity": 80, "average_cost": 100,
-             "stop_price": 95, "exposure_group": "banks"},
+             "stop_price": 95, "multiplier": 1, "exposure_group": "banks"},
         ],
         candidates=[{
             "symbol": "BANK-NEW", "exposure_group": "BANKS",
@@ -1326,7 +1326,7 @@ def test_api_rejects_unclassified_open_positions_for_group_exposure_cap():
         max_group_exposure_percent=10,
         open_positions=[
             {"symbol": "UNKNOWN", "quantity": 10, "average_cost": 100,
-             "stop_price": 95},
+             "stop_price": 95, "multiplier": 1},
         ],
         candidates=[{
             "symbol": "BANK-NEW", "exposure_group": "BANKS",
@@ -1351,7 +1351,7 @@ def test_api_rejects_caller_group_snapshot_that_disagrees_with_open_positions():
         existing_group_exposure_amounts={"BANKS": 1},
         open_positions=[
             {"symbol": "BANK-OLD", "quantity": 80, "average_cost": 100,
-             "stop_price": 95, "exposure_group": "BANKS"},
+             "stop_price": 95, "multiplier": 1, "exposure_group": "BANKS"},
         ],
         candidates=[{
             "symbol": "BANK-NEW", "exposure_group": "BANKS",
