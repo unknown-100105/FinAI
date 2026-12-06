@@ -53,3 +53,20 @@ multiple group dimensions simultaneously, authenticate holdings, or protect
 against concurrent orders. For a multi-dimension portfolio limit, submit a
 separate explicitly classified risk check for each dimension or use a future
 atomic portfolio ledger integration. It is not a broker pre-trade control.
+
+
+## Strict all-candidate margin metadata mode
+
+Set request-level `require_margin_metadata: true` when the candidate batch may
+contain futures, options or other instruments that require margin. The allocator
+then requires both a shared `available_margin_amount` and a positive
+`initial_margin_per_unit` for **every** candidate. A candidate cannot silently
+escape the margin budget merely by omitting its estimate. If the flag is false,
+the prior opt-in behavior remains backward compatible; candidates without
+margin metadata remain unconstrained by this estimate.
+
+This is still a fail-closed completeness check over caller-supplied estimates,
+not a venue rules engine. It does not fetch span/portfolio margin, maintenance
+margin, collateral haircuts, expiry/assignment effects or intraday changes.
+The caller must obtain and timestamp estimates from an authoritative provider
+before relying on them. No live order is submitted.
