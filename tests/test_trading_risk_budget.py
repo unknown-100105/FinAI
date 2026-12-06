@@ -1290,6 +1290,51 @@ def test_gross_and_group_exposure_caps_intersect_without_double_spending():
 
 
 
+def test_api_rejects_open_risk_amount_that_disagrees_with_open_positions():
+    from datetime import datetime, timezone
+    from fastapi import HTTPException
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
+
+    request = PortfolioRiskBudgetRequest(
+        account_equity=100_000,
+        portfolio_risk_percent=2,
+        open_risk_amount=1,
+        open_positions=[
+            {"symbol": "HELD", "quantity": 10, "average_cost": 100,
+             "stop_price": 95, "multiplier": 1},
+        ],
+        candidates=[{
+            "symbol": "NEXT", "entry_price": 100, "stop_price": 90,
+            "expected_edge_bps": 200,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        }],
+    )
+    with pytest.raises(HTTPException, match="open_risk_amount does not match"):
+        portfolio_risk_budget(request)
+
+
+def test_api_accepts_open_risk_amount_matching_open_positions_snapshot():
+    from datetime import datetime, timezone
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
+
+    request = PortfolioRiskBudgetRequest(
+        account_equity=100_000,
+        portfolio_risk_percent=2,
+        open_risk_amount=50,
+        open_positions=[
+            {"symbol": "HELD", "quantity": 10, "average_cost": 100,
+             "stop_price": 95, "multiplier": 1},
+        ],
+        candidates=[{
+            "symbol": "NEXT", "entry_price": 100, "stop_price": 90,
+            "expected_edge_bps": 200,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        }],
+    )
+    result = portfolio_risk_budget(request)
+    assert result["existing_open_risk"] == pytest.approx(50)
+
+
 def test_api_derives_group_exposure_from_classified_open_positions():
     from datetime import datetime, timezone
     from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
