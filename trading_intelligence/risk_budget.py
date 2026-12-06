@@ -75,11 +75,18 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         tick_size = None if tick_raw is None else _number(tick_raw, "tick_size")
         margin_raw = item.get("initial_margin_per_unit")
         margin_per_unit = None if margin_raw is None else _number(margin_raw, "initial_margin_per_unit")
+        margin_required = item.get("margin_required", False)
+        if not isinstance(margin_required, bool):
+            raise ValueError("margin_required must be a boolean")
         if margin_per_unit is not None:
             if margin_per_unit <= 0:
                 raise ValueError("initial_margin_per_unit must be positive")
             if available_margin is None:
                 raise ValueError("available_margin_amount is required when a candidate supplies initial_margin_per_unit")
+        if margin_required and margin_per_unit is None:
+            raise ValueError("initial_margin_per_unit is required when margin_required is true")
+        if margin_required and available_margin is None:
+            raise ValueError("available_margin_amount is required when margin_required is true")
         candidate_cap = item.get("max_position_percent")
         # model_dump() includes optional fields as None; treat None as omitted.
         candidate_position_pct = _number(
@@ -159,7 +166,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "multiplier": multiplier, "quantity_step": quantity_step, "tick_size": tick_size,
             "max_position_percent": min(max_position_pct, candidate_position_pct),
             "max_risk_percent": candidate_risk_pct,
-            "initial_margin_per_unit": margin_per_unit,
+            "initial_margin_per_unit": margin_per_unit, "margin_required": margin_required,
             # Reserve an explicit adverse stop-fill cost in the same currency
             # as stop risk. This is separate from expected round-trip costs used
             # for edge ranking; callers must avoid double-counting the same fee.
@@ -227,7 +234,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "multiplier": item["multiplier"], "quantity_step": item["quantity_step"], "tick_size": item["tick_size"],
             "effective_max_position_percent": item["max_position_percent"],
             "effective_max_risk_percent": item["max_risk_percent"],
-            "initial_margin_per_unit": item["initial_margin_per_unit"],
+            "initial_margin_per_unit": item["initial_margin_per_unit"], "margin_required": item["margin_required"],
             "estimated_initial_margin": round(units * item["initial_margin_per_unit"], 2) if item["initial_margin_per_unit"] is not None else None,
             "risk_per_unit": round(item["risk_per_unit"], 8),
             "stop_execution_cost_bps": item["stop_execution_cost_bps"],
@@ -268,7 +275,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         "assumptions": [
             "Stop risk is absolute entry-stop distance times units times caller-supplied multiplier; gaps/slippage can exceed it.",
             "LONG stops are below entry and SHORT stops above entry; omitted side defaults to LONG for compatibility.",
-            "Multiplier, quantity_step, optional tick_size and optional initial_margin_per_unit are caller-supplied; they are not checked against exchange specifications. When tick_size is supplied, entry and stop prices must align to it. Margin-aware sizing requires available_margin_amount and shares that budget across the candidate batch; it is an estimate, not a venue margin calculation.",
+            "Multiplier, quantity_step, optional tick_size and optional initial_margin_per_unit are caller-supplied; they are not checked against exchange specifications. When tick_size is supplied, entry and stop prices must align to it. Set margin_required=true for an instrument that requires margin; such a candidate must supply initial_margin_per_unit and the request must supply available_margin_amount. Margin-aware sizing shares that budget across the candidate batch; it is an estimate, not a venue margin calculation.",
             "Candidates rank by net expected edge after costs, then confidence and symbol. minimum_net_edge_bps is a caller-defined strict floor: net edge must be greater than the floor. The optional minimum_confidence is a caller-defined score floor; confidence is not calibrated as a probability and is not independently validated.",
             "Optional candidate max_risk_percent caps that candidate stop-risk allocation as a percentage of account equity; it can only reduce the shared remaining risk allowance, never increase it. It is not an exchange margin or portfolio concentration control.",
             "Candidates with data_status other than VALID abstain. When observed_at is supplied, timezone-aware timestamp age is checked against max_data_age_seconds (default 300); timestamps over 30 seconds in the future abstain. Without observed_at, VALID remains a caller assertion, not independently verified freshness/provenance.",

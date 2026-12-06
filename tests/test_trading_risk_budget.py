@@ -964,3 +964,62 @@ def test_margin_budget_rejects_negative_and_non_finite_values():
                     "initial_margin_per_unit": 500, "expected_edge_bps": 100,
                 }],
             })
+
+
+def test_margin_required_without_unit_estimate_fails_closed():
+    with pytest.raises(ValueError, match="initial_margin_per_unit is required"):
+        allocate_portfolio_risk({
+            "account_equity": 100_000,
+            "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "available_margin_amount": 10_000,
+            "candidates": [{
+                "symbol": "MARGIN-MISSING",
+                "entry_price": 100,
+                "stop_price": 90,
+                "margin_required": True,
+                "expected_edge_bps": 100,
+            }],
+        })
+
+
+def test_margin_required_without_shared_budget_fails_closed():
+    with pytest.raises(ValueError, match="available_margin_amount is required"):
+        allocate_portfolio_risk({
+            "account_equity": 100_000,
+            "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "candidates": [{
+                "symbol": "MARGIN-NO-BUDGET",
+                "entry_price": 100,
+                "stop_price": 90,
+                "margin_required": True,
+                "initial_margin_per_unit": 500,
+                "expected_edge_bps": 100,
+            }],
+        })
+
+
+def test_margin_required_api_field_is_strict_and_echoed():
+    from pydantic import ValidationError
+    from app.trading_intelligence_api import RiskBudgetCandidate
+
+    candidate = RiskBudgetCandidate(
+        symbol="MARGIN-API",
+        entry_price=100,
+        stop_price=90,
+        margin_required=True,
+        initial_margin_per_unit=500,
+        expected_edge_bps=100,
+        observed_at="2026-12-06T00:00:00+00:00",
+    )
+    assert candidate.margin_required is True
+    with pytest.raises(ValidationError):
+        RiskBudgetCandidate(
+            symbol="MARGIN-API-BAD",
+            entry_price=100,
+            stop_price=90,
+            margin_required="yes",
+            expected_edge_bps=100,
+            observed_at="2026-12-06T00:00:00+00:00",
+        )

@@ -430,3 +430,8 @@ This is a conservative configurable reserve, not an exchange-derived cost model.
   - Pull request: [Core Validation #1467](https://github.com/unknown-100105/FinAI/actions/runs/47576950687), [Full Python Regression #1307](https://github.com/unknown-100105/FinAI/actions/runs/47576950710), [Knowledge Substrate #1138](https://github.com/unknown-100105/FinAI/actions/runs/47576950762), [Research Schema #862](https://github.com/unknown-100105/FinAI/actions/runs/47576950680), [Concept Bottleneck #553](https://github.com/unknown-100105/FinAI/actions/runs/47576950699). All returned `completed/success`.
 - This verifies the current PR head's automated workflow families; it does not establish Windows interactive runtime, external feeds, broker integration, exchange margin correctness or production readiness. Margin inputs remain caller/provider estimates. Candidates without margin metadata are not constrained by the optional margin budget.
 - Live brokerage remains disabled. No credentials, paid services or live orders were used. `main` remains untouched; PR #27 remains draft and unmerged.
+
+
+### Dec 6 — explicit margin metadata completeness gate
+
+The risk-budget candidate now has `margin_required` (strict boolean, default false for existing cash/legacy callers). If true, missing `initial_margin_per_unit` or missing request-level `available_margin_amount` is rejected before allocation. This closes the accidental path where a caller could mark a derivative as margin-required conceptually but omit both margin inputs and still receive unconstrained sizing. It remains caller-declared metadata, not exchange instrument discovery. Tests added for both missing-input cases and strict API typing; exact-head CI is required before verification.

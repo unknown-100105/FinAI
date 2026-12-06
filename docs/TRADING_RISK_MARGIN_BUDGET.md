@@ -17,3 +17,8 @@ These are user/provider-supplied assumptions, not venue-sourced margin requireme
 ## Evidence
 
 Unit regressions cover shared-budget exhaustion, ranking, missing-budget rejection and invalid/non-finite values in `tests/test_trading_risk_budget.py`. The endpoint uses the strict Pydantic candidate/request schemas in `app/trading_intelligence_api.py`. Exact-head CI is required before treating this tranche as tested; no exchange validation is implied.
+
+
+## Explicit margin-required declaration
+
+A candidate may set `margin_required: true` when the instrument/strategy requires margin. In that case both `initial_margin_per_unit` and request-level `available_margin_amount` are mandatory; otherwise the allocator rejects the request instead of treating missing margin data as unconstrained. Cash instruments may leave the flag false. This is a caller declaration, not automatic instrument classification: incorrect metadata can still produce an unsafe estimate. The strict API schema accepts a boolean only. Regression tests cover both missing-input failure modes and schema typing.

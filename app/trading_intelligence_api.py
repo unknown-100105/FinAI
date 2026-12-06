@@ -201,6 +201,7 @@ class RiskBudgetCandidate(BaseModel):
  max_position_percent:FiniteFloat|None=Field(default=None,gt=0,le=100)
  max_risk_percent:FiniteFloat|None=Field(default=None,gt=0,le=10)
  initial_margin_per_unit:FiniteFloat|None=Field(default=None,gt=0,le=1e12)
+ margin_required:bool=False
  expected_edge_bps:FiniteFloat=Field(ge=-10000,le=100000)
  estimated_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
  stop_execution_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
