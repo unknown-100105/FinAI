@@ -46,9 +46,19 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError("max_group_exposure_percent must be in (0, 1000]")
         if not isinstance(existing_group_raw, Mapping) or not existing_group_raw:
             raise ValueError("existing_group_exposure_amounts is required when max_group_exposure_percent is set")
-        existing_group_exposure = {str(k).strip().upper(): _number(v, "existing group exposure") for k, v in existing_group_raw.items()}
-        if any(not k or len(k) > 64 or v < 0 for k, v in existing_group_exposure.items()):
-            raise ValueError("Existing group exposure keys and values must be valid and non-negative")
+        existing_group_exposure = {}
+        for raw_key, raw_value in existing_group_raw.items():
+            key = str(raw_key).strip().upper()
+            if not key or len(key) > 64:
+                raise ValueError("Existing group exposure keys and values must be valid and non-negative")
+            if key in existing_group_exposure:
+                raise ValueError(
+                    "existing_group_exposure_amounts contains duplicate group keys after normalization"
+                )
+            amount = _number(raw_value, "existing group exposure")
+            if amount < 0:
+                raise ValueError("Existing group exposure keys and values must be valid and non-negative")
+            existing_group_exposure[key] = amount
     if max_total_exposure_pct is not None:
         if not 0 < max_total_exposure_pct <= 1000:
             raise ValueError("max_total_exposure_percent must be in (0, 1000]")
@@ -147,8 +157,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         )
         if not 0 <= stop_execution_cost_bps <= 10000:
             raise ValueError("stop_execution_cost_bps must be in [0, 10000]")
-        confidence = _number(item.get("confidence", 0), "confidence")
-        data_status = str(item.get("data_status", "VALID")).strip().upper()
+        confidence = _number(item.get("confidence", 0), "confidence")        data_status = str(item.get("data_status", "VALID")).strip().upper()
         # Unknown provider/client labels must never be echoed as trusted statuses.
         if data_status not in {"VALID", "STALE", "MISSING", "UNAVAILABLE"}:
             data_status = "UNAVAILABLE"
@@ -318,25 +327,3 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         "remaining_margin_budget": round(remaining_margin, 2) if remaining_margin is not None else None,
         "max_total_exposure_percent": max_total_exposure_pct,
         "total_exposure_cap": round(total_exposure_cap, 2) if total_exposure_cap is not None else None,
-        "existing_exposure_amount": round(existing_exposure, 2) if existing_exposure is not None else None,
-        "remaining_gross_exposure_budget": round(remaining_gross_exposure, 2) if remaining_gross_exposure is not None else None,
-        "max_group_exposure_percent": max_group_exposure_pct,
-        "existing_group_exposure_amounts": existing_group_exposure,
-        "remaining_group_exposure_budgets": {k: round(v, 2) for k, v in remaining_group_exposure.items()} if remaining_group_exposure is not None else None,
-        "minimum_confidence": minimum_confidence,
-        "minimum_net_edge_bps": minimum_net_edge_bps, "allocations": allocations,
-        "assumptions": [
-            "Stop risk is absolute entry-stop distance times units times caller-supplied multiplier; gaps/slippage can exceed it.",
-            "LONG stops are below entry and SHORT stops above entry; omitted side defaults to LONG for compatibility.",
-            "Multiplier, quantity_step, optional tick_size and optional initial_margin_per_unit are caller-supplied; they are not checked against exchange specifications. When tick_size is supplied, entry and stop prices must align to it. Set margin_required=true for an instrument that requires margin; such a candidate must supply initial_margin_per_unit and the request must supply available_margin_amount. Margin-aware sizing shares that budget across the candidate batch; it is an estimate, not a venue margin calculation.",
-            "Candidates rank by net expected edge after costs, then confidence and symbol. minimum_net_edge_bps is a caller-defined strict floor: net edge must be greater than the floor. The optional minimum_confidence is a caller-defined score floor; confidence is not calibrated as a probability and is not independently validated.",
-            "Optional candidate max_risk_percent caps that candidate stop-risk allocation as a percentage of account equity; it can only reduce the shared remaining risk allowance, never increase it. It is not an exchange margin or portfolio concentration control.",
-            "Candidates with data_status other than VALID abstain. When observed_at is supplied, timezone-aware timestamp age is checked against max_data_age_seconds (default 300); timestamps over 30 seconds in the future abstain. Without observed_at, VALID remains a caller assertion, not independently verified freshness/provenance.",
-            "Optional spread guard requires both observed_spread_bps and max_spread_bps; it abstains when the observed spread exceeds the caller limit. These are caller-supplied, unauthenticated quote inputs.",
-            "The aggregate new-notional cap limits only candidates allocated in this request; it does not include existing holdings. Optional exposure groups are caller-defined buckets (for example sector or issuer), not inferred classifications or correlation estimates; when enabled, every candidate needs a group and explicit existing group exposure snapshots. Groups absent from the snapshot are treated as zero only for that explicitly named group. This does not calculate correlation, beta, delta or portfolio covariance.",
-            "Existing open risk is mandatory; omission is rejected rather than silently treated as zero.",
-            "Zero max_drawdown_percent disables the optional threshold; positive thresholds halt at or above the limit.",
-            "This is a research/paper sizing aid, not a trade recommendation or broker order.",
-        ],
-        "disclaimer": "No live orders are created. Revalidate data, liquidity, correlation, costs and instrument constraints before paper trading.",
-    }
