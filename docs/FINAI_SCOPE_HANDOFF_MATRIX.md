@@ -494,3 +494,15 @@ margin rules.
 - Exact-head Actions completed successfully on both events. Push: Core Validation #1472, Full Python Regression #1312, Knowledge Substrate #1143. Pull request: Core Validation #1473, Full Python Regression #1313, Knowledge Substrate #1144, Research Schema #865, Concept Bottleneck #556. All returned `completed/success`.
 - This confirms automated CI for this exact code head only. It does not verify exchange margin correctness, real feeds, broker execution, Windows interactive runtime, hosted inference capacity or production readiness. Margin requirements remain caller-declared and estimates remain caller-supplied; no live orders or paid resources.
 - PR #27 remains draft/open/unmerged; `main` untouched. Preserve literal `stair` and `STAI`; keep `EPO` unresolved.
+
+
+
+## Dec 7 implementation — strict exposure-group identity
+
+- The standalone portfolio risk allocator now requires candidate `exposure_group` values and existing exposure-snapshot keys to be actual text strings. It no longer coerces booleans, numbers, lists or other objects into group labels.
+- Text labels are still trimmed and uppercased before matching, preserving the existing normalization behavior and rejecting collisions after normalization.
+- Why this matters: group caps are caller-declared concentration controls. Coercing a malformed value such as `True` into `"TRUE"` could make an invalid classification appear to match a configured bucket. This change makes the domain boundary fail closed instead.
+- Regression coverage added for six non-text candidate values, four non-text snapshot-key values, and valid normalization.
+- Commits: allocator `0058921ce4acb047ea0366e455daa6e841b4421f`; tests `5caab7dc86c0f7b474c75f66f84baee412fb1050`.
+- Exact implementation/test head at this point: `5caab7dc86c0f7b474c75f66f84baee412fb1050`. CI must complete for this exact head before this tranche is marked CI-verified. No local execution is claimed by the GitHub-only workflow.
+- Boundary: this validates identifier types and normalization only. It does not authenticate sector/issuer membership, derive correlations, or provide a broker pre-trade control. Live brokerage remains disabled.
