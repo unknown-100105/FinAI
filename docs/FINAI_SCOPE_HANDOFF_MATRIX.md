@@ -445,3 +445,12 @@ The risk-budget candidate now has `margin_required` (strict boolean, default fal
 - Regression coverage includes shared headroom, exhausted cap, missing snapshot and API derivation.
 - Boundary: caller-supplied snapshots/multipliers are not authenticated. Gross notional is not correlation/beta/delta/VaR or sector/issuer concentration. Exact-head CI is the verification gate.
 \n\n## Dec 6, 2026 — caller-declared group exposure cap\n\nThe risk-budget allocator now supports an optional shared `max_group_exposure_percent`. Callers must provide an explicit `existing_group_exposure_amounts` map and assign every candidate to a group that is present in that map. The shared group allowance is consumed in the same deterministic net-edge ranking order as the other risk/notional budgets; quantities still round down to the declared step. Missing group snapshots fail closed rather than silently assuming zero. This is a generic caller-defined bucket control, not automated sector classification or a correlation model. Regression coverage is in `tests/test_trading_risk_budget.py`; exact-head CI must complete before marking this tranche CI-verified.\n
+
+
+## Dec 6, 2026 — open-position-derived group exposure
+
+- The standalone risk-budget API now accepts an `exposure_group` label on each supplied open position. When group caps are enabled, it derives existing grouped gross notional from the same open-position snapshot used for stop-risk aggregation.
+- Missing group classification fails closed. A separately supplied group snapshot must exactly cover the same normalized group keys and match derived values within ₹0.01; it cannot understate existing group exposure.
+- Added API regressions for derived group allowance, unclassified-position rejection and mismatched caller-supplied group snapshots.
+- Scope remains bounded: labels and holdings are caller-supplied, one group dimension per request, no trusted issuer/sector master, no broker authentication and no concurrent-order atomicity. This is not yet an end-to-end portfolio pre-trade gate.
+- Commits: `231b929` (API), `4e13325` (tests), `fc78cce` (risk-budget documentation). Exact final branch head and CI must be recorded after all changes; do not infer verification from earlier heads.
