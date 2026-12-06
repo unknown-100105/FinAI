@@ -1655,6 +1655,7 @@ def test_boolean_candidate_numbers_are_not_coerced_to_numbers(field, value):
 
 
 def test_api_derives_group_exposure_from_open_positions_before_sizing():
+    from datetime import datetime, timezone
     from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
 
     request = PortfolioRiskBudgetRequest(
@@ -1669,6 +1670,7 @@ def test_api_derives_group_exposure_from_open_positions_before_sizing():
         candidates=[{
             "symbol": "NEW", "entry_price": 100, "stop_price": 90,
             "expected_edge_bps": 100, "confidence": 1,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
             "exposure_group": "TECH",
         }],
     )
@@ -1682,6 +1684,7 @@ def test_api_derives_group_exposure_from_open_positions_before_sizing():
 
 
 def test_api_rejects_duplicate_normalized_group_snapshot_keys():
+    from datetime import datetime, timezone
     from fastapi import HTTPException
     from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
 
@@ -1696,7 +1699,9 @@ def test_api_rejects_duplicate_normalized_group_snapshot_keys():
         existing_group_exposure_amounts={"TECH": 1_000, " tech ": 1_000},
         candidates=[{
             "symbol": "NEW", "entry_price": 100, "stop_price": 90,
-            "expected_edge_bps": 100, "exposure_group": "TECH",
+            "expected_edge_bps": 100,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+            "exposure_group": "TECH",
         }],
     )
 
