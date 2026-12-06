@@ -22,3 +22,10 @@ Unit regressions cover shared-budget exhaustion, ranking, missing-budget rejecti
 ## Explicit margin-required declaration
 
 A candidate may set `margin_required: true` when the instrument/strategy requires margin. In that case both `initial_margin_per_unit` and request-level `available_margin_amount` are mandatory; otherwise the allocator rejects the request instead of treating missing margin data as unconstrained. Cash instruments may leave the flag false. This is a caller declaration, not automatic instrument classification: incorrect metadata can still produce an unsafe estimate. The strict API schema accepts a boolean only. Regression tests cover both missing-input failure modes and schema typing.
+
+
+## Optional existing-plus-new gross exposure ceiling
+
+Set `max_total_exposure_percent` to cap existing and newly allocated gross notional as a percentage of account equity. The allocator requires explicit `existing_exposure_amount`; the API may derive it from a caller-supplied `open_positions` snapshot using quantity × average cost × caller-supplied multiplier. New candidates share only remaining headroom after existing exposure and the separate new-notional cap. Quantity steps round down. If no step fits, the result is `NO_TRADE / AGGREGATE_GROSS_EXPOSURE_CAP_EXHAUSTED`.
+
+The cap is opt-in and never assumes unknown holdings are zero. The holdings snapshot and multipliers are caller-supplied, potentially stale or incomplete; they are not fetched from or authenticated against a broker or the paper ledger. Gross notional is not delta-adjusted exposure, beta, VaR, correlation, sector/issuer concentration or exchange margin. It is not a broker pre-trade check.

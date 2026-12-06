@@ -435,3 +435,12 @@ This is a conservative configurable reserve, not an exchange-derived cost model.
 ### Dec 6 — explicit margin metadata completeness gate
 
 The risk-budget candidate now has `margin_required` (strict boolean, default false for existing cash/legacy callers). If true, missing `initial_margin_per_unit` or missing request-level `available_margin_amount` is rejected before allocation. This closes the accidental path where a caller could mark a derivative as margin-required conceptually but omit both margin inputs and still receive unconstrained sizing. It remains caller-declared metadata, not exchange instrument discovery. Tests added for both missing-input cases and strict API typing; exact-head CI is required before verification.
+
+
+## Dec 6 implementation — optional existing-plus-new gross exposure ceiling
+
+- The allocator supports an opt-in `max_total_exposure_percent` and requires an explicit existing exposure snapshot; unknown holdings are never treated as zero.
+- The API derives gross exposure from supplied open positions (quantity × average cost × caller-supplied multiplier) and checks any separately supplied amount against that snapshot.
+- New candidates share only remaining gross headroom after existing holdings and the separate new-notional budget; quantity steps round down and exhaustion abstains.
+- Regression coverage includes shared headroom, exhausted cap, missing snapshot and API derivation.
+- Boundary: caller-supplied snapshots/multipliers are not authenticated. Gross notional is not correlation/beta/delta/VaR or sector/issuer concentration. Exact-head CI is the verification gate.

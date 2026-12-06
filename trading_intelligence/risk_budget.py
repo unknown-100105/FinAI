@@ -33,6 +33,17 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
     max_new_notional_pct = _number(payload.get("max_new_notional_percent", 100), "max_new_notional_percent")
     available_margin_raw = payload.get("available_margin_amount")
     available_margin = None if available_margin_raw is None else _number(available_margin_raw, "available_margin_amount")
+    max_total_exposure_pct_raw = payload.get("max_total_exposure_percent")
+    max_total_exposure_pct = None if max_total_exposure_pct_raw is None else _number(max_total_exposure_pct_raw, "max_total_exposure_percent")
+    existing_exposure_raw = payload.get("existing_exposure_amount")
+    existing_exposure = None if existing_exposure_raw is None else _number(existing_exposure_raw, "existing_exposure_amount")
+    if max_total_exposure_pct is not None:
+        if not 0 < max_total_exposure_pct <= 1000:
+            raise ValueError("max_total_exposure_percent must be in (0, 1000]")
+        if existing_exposure is None or existing_exposure < 0:
+            raise ValueError("existing_exposure_amount is required and must be non-negative when max_total_exposure_percent is set")
+    elif existing_exposure is not None and existing_exposure < 0:
+        raise ValueError("existing_exposure_amount must be non-negative")
     if available_margin is not None and available_margin < 0:
         raise ValueError("available_margin_amount must be non-negative")
     minimum_confidence = _number(payload.get("minimum_confidence", 0), "minimum_confidence")
@@ -60,6 +71,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
     drawdown_breached = max_drawdown > 0 and current_drawdown >= max_drawdown
     halted = bool(payload.get("kill_switch_active")) or drawdown_breached
     remaining_new_notional = equity * max_new_notional_pct / 100
+    total_exposure_cap = equity * max_total_exposure_pct / 100 if max_total_exposure_pct is not None else None
+    remaining_gross_exposure = max(0.0, total_exposure_cap - existing_exposure) if total_exposure_cap is not None else None
     normalized = []
     seen_symbols: set[str] = set()
     for item in candidates:
@@ -206,6 +219,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
                 risk_allowance = min(risk_allowance, equity * item["max_risk_percent"] / 100)
             raw_units = min(risk_allowance / item["risk_per_unit"],
                             max_notional / (item["entry"] * item["multiplier"]))
+            if remaining_gross_exposure is not None:
+                raw_units = min(raw_units, remaining_gross_exposure / (item["entry"] * item["multiplier"]))
             if item["initial_margin_per_unit"] is not None:
                 raw_units = min(raw_units, remaining_margin / item["initial_margin_per_unit"])
             step = item["quantity_step"]
@@ -217,6 +232,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
                 minimum_step_notional = item["entry"] * item["multiplier"] * step
                 if item["initial_margin_per_unit"] is not None and remaining_margin + 1e-9 < item["initial_margin_per_unit"] * step:
                     reason = "AVAILABLE_MARGIN_EXHAUSTED"
+                elif remaining_gross_exposure is not None and remaining_gross_exposure + 1e-9 < minimum_step_notional:
+                    reason = "AGGREGATE_GROSS_EXPOSURE_CAP_EXHAUSTED"
                 elif remaining_new_notional + 1e-9 < minimum_step_notional:
                     reason = "AGGREGATE_NEW_NOTIONAL_CAP_EXHAUSTED"
                 else:
@@ -224,6 +241,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             else:
                 remaining -= risk_amount
                 remaining_new_notional -= notional
+                if remaining_gross_exposure is not None:
+                    remaining_gross_exposure -= notional
                 if item["initial_margin_per_unit"] is not None:
                     remaining_margin -= units * item["initial_margin_per_unit"]
         allocations.append({
@@ -270,6 +289,10 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         "remaining_new_notional_budget": round(remaining_new_notional, 2),
         "available_margin_budget": available_margin,
         "remaining_margin_budget": round(remaining_margin, 2) if remaining_margin is not None else None,
+        "max_total_exposure_percent": max_total_exposure_pct,
+        "total_exposure_cap": round(total_exposure_cap, 2) if total_exposure_cap is not None else None,
+        "existing_exposure_amount": round(existing_exposure, 2) if existing_exposure is not None else None,
+        "remaining_gross_exposure_budget": round(remaining_gross_exposure, 2) if remaining_gross_exposure is not None else None,
         "minimum_confidence": minimum_confidence,
         "minimum_net_edge_bps": minimum_net_edge_bps, "allocations": allocations,
         "assumptions": [

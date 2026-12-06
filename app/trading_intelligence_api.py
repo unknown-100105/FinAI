@@ -229,6 +229,8 @@ class PortfolioRiskBudgetRequest(BaseModel):
  max_position_percent:FiniteFloat=Field(default=20,gt=0,le=100)
  max_new_notional_percent:FiniteFloat=Field(default=100,gt=0,le=100)
  available_margin_amount:FiniteFloat|None=Field(default=None,ge=0,le=1e12)
+ max_total_exposure_percent:FiniteFloat|None=Field(default=None,gt=0,le=1000)
+ existing_exposure_amount:FiniteFloat|None=Field(default=None,ge=0,le=1e12)
  current_drawdown_percent:FiniteFloat=Field(default=0,ge=0,le=100)
  max_drawdown_percent:FiniteFloat=Field(default=20,ge=0,le=100)
  minimum_confidence:FiniteFloat=Field(default=0,ge=0,le=1)
@@ -240,6 +242,8 @@ class PortfolioRiskBudgetRequest(BaseModel):
  def require_existing_risk_source(self):
   if self.open_positions is None and self.open_risk_amount is None:
    raise ValueError("open_risk_amount is required unless open_positions are supplied")
+  if self.max_total_exposure_percent is not None and self.existing_exposure_amount is None and self.open_positions is None:
+   raise ValueError("existing_exposure_amount or open_positions is required when max_total_exposure_percent is set")
   return self
 
 @router.post("/portfolio/risk-budget")
@@ -269,6 +273,12 @@ def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
      item["risk_amount"]=0.0
     return blocked
    values["open_risk_amount"]=float(stop_risk["total_stop_risk"])
+   if values.get("max_total_exposure_percent") is not None:
+    derived_exposure = sum(float(position["quantity"]) * float(position["average_cost"]) * float(position.get("multiplier") or 1) for position in positions)
+    supplied_exposure = values.get("existing_exposure_amount")
+    if supplied_exposure is not None and abs(float(supplied_exposure) - derived_exposure) > 0.01:
+     raise ValueError("existing_exposure_amount does not match the supplied open_positions snapshot")
+    values["existing_exposure_amount"] = derived_exposure
    result=allocate_portfolio_risk(values)
    result["open_stop_risk"]=stop_risk
    return result

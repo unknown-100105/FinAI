@@ -1081,3 +1081,67 @@ def test_margin_budget_zero_fails_closed_for_margin_required_candidate():
     assert allocation["reason"] == "AVAILABLE_MARGIN_EXHAUSTED"
     assert allocation["units"] == 0
     assert result["remaining_margin_budget"] == 0
+
+
+def test_total_gross_exposure_cap_shares_headroom_after_existing_exposure():
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000, "portfolio_risk_percent": 5,
+        "open_risk_amount": 0, "max_position_percent": 100,
+        "max_new_notional_percent": 100, "max_total_exposure_percent": 60,
+        "existing_exposure_amount": 50_000,
+        "candidates": [
+            {"symbol": "GROSS-A", "entry_price": 100, "stop_price": 90, "expected_edge_bps": 200},
+            {"symbol": "GROSS-B", "entry_price": 100, "stop_price": 90, "expected_edge_bps": 100},
+        ],
+    })
+    assert result["total_exposure_cap"] == 60_000
+    assert result["existing_exposure_amount"] == 50_000
+    assert sum(row["notional"] for row in result["allocations"]) <= 10_000
+    assert result["remaining_gross_exposure_budget"] >= 0
+
+
+def test_total_gross_exposure_cap_exhaustion_abstains():
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000, "portfolio_risk_percent": 1,
+        "open_risk_amount": 0, "max_total_exposure_percent": 50,
+        "existing_exposure_amount": 5_000,
+        "candidates": [{"symbol": "GROSS-FULL", "entry_price": 100, "stop_price": 95, "expected_edge_bps": 500}],
+    })
+    row = result["allocations"][0]
+    assert row["decision"] == "NO_TRADE"
+    assert row["reason"] == "AGGREGATE_GROSS_EXPOSURE_CAP_EXHAUSTED"
+    assert row["units"] == 0
+
+
+def test_total_gross_exposure_cap_requires_existing_snapshot():
+    with pytest.raises(ValueError, match="existing_exposure_amount is required"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "open_risk_amount": 0, "max_total_exposure_percent": 50,
+            "candidates": [{"symbol": "UNKNOWN", "entry_price": 100, "stop_price": 95, "expected_edge_bps": 100}],
+        })
+
+
+def test_api_derives_existing_gross_exposure_from_open_position_snapshot():
+    from datetime import datetime, timezone
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
+    request = PortfolioRiskBudgetRequest(
+        account_equity=100_000, portfolio_risk_percent=5,
+        max_total_exposure_percent=60,
+        open_positions=[{"symbol": "HELD", "quantity": 100, "average_cost": 100, "stop_price": 95, "multiplier": 2}],
+        candidates=[{"symbol": "NEW", "entry_price": 100, "stop_price": 90, "expected_edge_bps": 200, "observed_at": datetime.now(timezone.utc).isoformat()}],
+    )
+    result = portfolio_risk_budget(request)
+    assert result["existing_exposure_amount"] == 20_000
+    assert result["total_exposure_cap"] == 60_000
+
+
+def test_api_requires_existing_snapshot_for_total_exposure_cap():
+    from pydantic import ValidationError
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest
+    with pytest.raises(ValidationError, match="existing_exposure_amount or open_positions"):
+        PortfolioRiskBudgetRequest(
+            account_equity=100_000, portfolio_risk_percent=1,
+            max_total_exposure_percent=50, open_risk_amount=0,
+            candidates=[{"symbol": "NEW", "entry_price": 100, "stop_price": 90, "expected_edge_bps": 100, "observed_at": "2026-12-06T00:00:00+00:00"}],
+        )
