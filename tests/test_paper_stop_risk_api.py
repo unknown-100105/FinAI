@@ -14,7 +14,7 @@ def _candidate():
 def test_risk_budget_uses_aggregated_existing_position_stop_risk():
     request = PortfolioRiskBudgetRequest(
         account_equity=100_000, portfolio_risk_percent=1,
-        open_risk_amount=999, max_position_percent=100,
+        open_risk_amount=150, max_position_percent=100,
         open_positions=[
             {"symbol": "HELD1", "quantity": 10, "average_cost": 100, "stop_price": 95, "multiplier": 1},
             {"symbol": "HELD2", "quantity": 2, "average_cost": 200, "stop_price": 190, "multiplier": 5},
@@ -91,3 +91,21 @@ def test_incomplete_snapshot_is_returned_for_audit_when_sizing_halts():
     assert result["open_stop_risk"]["complete"] is False
     assert result["open_stop_risk"]["total_stop_risk"] is None
     assert result["open_stop_risk"]["unprotected_symbols"] == ["HELD2"]
+
+
+def test_risk_budget_rejects_conflicting_aggregate_and_position_snapshot():
+    import pytest
+    from fastapi import HTTPException
+
+    request = PortfolioRiskBudgetRequest(
+        account_equity=100_000, portfolio_risk_percent=1,
+        open_risk_amount=999,
+        open_positions=[
+            {"symbol": "HELD1", "quantity": 10, "average_cost": 100, "stop_price": 95, "multiplier": 1},
+        ],
+        candidates=[_candidate()],
+    )
+    with pytest.raises(HTTPException) as exc:
+        portfolio_risk_budget(request)
+    assert exc.value.status_code == 422
+    assert "does not match" in exc.value.detail
