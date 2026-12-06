@@ -80,3 +80,7 @@ The portfolio risk-budget API and deterministic domain allocator both accept `ki
 ## Kill-switch input contract
 
 The deterministic allocator validates `kill_switch_active` as an actual JSON/Python boolean before evaluating candidates. It rejects strings (including `"false"`), integers, and null rather than relying on Python truthiness. `true` halts candidate sizing; `false` leaves other risk gates in force. The API schema and domain allocator both enforce this contract so direct internal callers cannot bypass the stricter HTTP boundary. This remains a paper-sizing decision; it does not send broker orders.
+
+## Numeric input type safety
+
+The domain allocator rejects Python booleans anywhere a numeric financial value is expected. This is intentional because bool subclasses int in Python and float(True) evaluates to 1.0; silently accepting a JSON boolean as equity, price, multiplier, quantity step, edge, cost or confidence could produce a plausible but invalid sizing result. API schema validation is not the only boundary: direct Python callers receive the same fail-closed behavior. Numeric strings remain accepted by the domain helper for backwards compatibility; public API requests should use JSON numbers. This guard does not validate exchange contract metadata or authenticate caller-supplied values.
