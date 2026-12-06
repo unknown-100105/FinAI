@@ -303,7 +303,12 @@ def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
      derived_groups[group] = derived_groups.get(group, 0.0) + market_value
     supplied_groups = values.get("existing_group_exposure_amounts")
     if supplied_groups is not None:
-     normalized_supplied = {str(key).strip().upper(): float(amount) for key, amount in supplied_groups.items()}
+     normalized_supplied = {}
+     for raw_key, raw_amount in supplied_groups.items():
+      group_key = str(raw_key).strip().upper()
+      if not group_key or group_key in normalized_supplied:
+       raise ValueError("existing_group_exposure_amounts contains duplicate or blank group keys after normalization")
+      normalized_supplied[group_key] = float(raw_amount)
      if set(normalized_supplied) != set(derived_groups) or any(
       abs(normalized_supplied[key] - derived_groups[key]) > 0.01 for key in derived_groups
      ):
