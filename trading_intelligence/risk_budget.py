@@ -116,6 +116,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         exposure_group = None if exposure_group_raw is None else str(exposure_group_raw).strip().upper()
         if max_group_exposure_pct is not None and (not exposure_group or len(exposure_group) > 64):
             raise ValueError("Every candidate requires exposure_group when max_group_exposure_percent is set")
+        if max_group_exposure_pct is not None and exposure_group not in existing_group_exposure:
+            raise ValueError("existing_group_exposure_amounts must explicitly include every candidate exposure_group, including groups with zero existing exposure")
         candidate_cap = item.get("max_position_percent")
         # model_dump() includes optional fields as None; treat None as omitted.
         candidate_position_pct = _number(
