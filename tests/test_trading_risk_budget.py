@@ -1422,3 +1422,58 @@ def test_strict_margin_metadata_mode_requires_shared_margin_budget():
                 "expected_edge_bps": 100,
             }],
         })
+
+
+
+def test_strict_freshness_metadata_mode_rejects_candidates_without_observed_at():
+    with pytest.raises(ValueError, match="observed_at is required for every candidate"):
+        allocate_portfolio_risk({
+            "account_equity": 100_000,
+            "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "require_freshness_metadata": True,
+            "candidates": [{
+                "symbol": "NO-TIMESTAMP",
+                "entry_price": 100,
+                "stop_price": 95,
+                "expected_edge_bps": 100,
+            }],
+        })
+
+
+def test_strict_freshness_metadata_mode_accepts_recent_timestamp_and_echoes_policy():
+    from datetime import datetime, timezone
+
+    result = allocate_portfolio_risk({
+        "account_equity": 100_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "require_freshness_metadata": True,
+        "candidates": [{
+            "symbol": "FRESH",
+            "entry_price": 100,
+            "stop_price": 95,
+            "expected_edge_bps": 100,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        }],
+    })
+
+    assert result["require_freshness_metadata"] is True
+    assert result["allocations"][0]["data_status"] == "VALID"
+    assert result["allocations"][0]["units"] > 0
+
+
+def test_strict_freshness_metadata_is_boolean():
+    with pytest.raises(ValueError, match="require_freshness_metadata must be a boolean"):
+        allocate_portfolio_risk({
+            "account_equity": 100_000,
+            "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "require_freshness_metadata": "yes",
+            "candidates": [{
+                "symbol": "BAD-POLICY",
+                "entry_price": 100,
+                "stop_price": 95,
+                "expected_edge_bps": 100,
+            }],
+        })
