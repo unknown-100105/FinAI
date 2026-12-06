@@ -475,3 +475,12 @@ margin rules.
   Core Validation and Full Python Regression were in progress; Research
   Schema PR check passed; Concept Bottleneck PR check was in progress.
   **The tranche is pending exact-head completion; no full CI pass is claimed.**
+
+
+## Dec 6, 2026 — risk-budget kill-switch input contract
+
+- `PortfolioRiskBudgetRequest.kill_switch_active` is now strict-boolean validated. String and integer coercion is rejected; explicit JSON `true`/`false` values remain accepted.
+- Regression coverage includes `"false"`, `"true"`, `"yes"`, `0`, `1`, `null`, and explicit boolean acceptance.
+- This is an API schema guard only. It does not replace the persistent paper-ledger pause/kill switch and does not enable live execution.
+- Commits: API `2fef186d9335a355d628e9b4ff820d650ccfae19`; tests `86a70925fea81a606510de8964d33204a8fccfde`; documentation `ff8513ef1a638af5753a2d00e80155d257f50169`.
+- Exact-head CI is required; connector-based editing did not execute local tests. Do not mark this tranche tested/verified until the new head's push and PR workflows pass.
