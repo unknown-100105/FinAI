@@ -310,12 +310,17 @@ class PaperTradingLedger:
         for row in rows:
             value = _money(Decimal(row["quantity"]) * Decimal(row["last_simulated_price"]))
             market_value += value
-            if row["sector"]:
-                sectors[row["sector"]] = sectors.get(row["sector"], Decimal("0.00")) + value
+            # Canonicalize persisted values on read as well as on write. This
+            # protects older SQLite ledgers created before canonical keys were
+            # enforced and prevents mixed-case legacy rows splitting exposure.
+            sector_key = self._normalize_classification_label(row["sector"], "Sector")
+            issuer_key = self._normalize_classification_label(row["issuer"], "Issuer")
+            if sector_key:
+                sectors[sector_key] = sectors.get(sector_key, Decimal("0.00")) + value
             else:
                 unclassified_sector += 1
-            if row["issuer"]:
-                issuers[row["issuer"]] = issuers.get(row["issuer"], Decimal("0.00")) + value
+            if issuer_key:
+                issuers[issuer_key] = issuers.get(issuer_key, Decimal("0.00")) + value
             else:
                 unclassified_issuer += 1
         equity = _money(cash + market_value)
@@ -493,10 +498,12 @@ class PaperTradingLedger:
             else:
                 value = _money(Decimal(row["quantity"]) * Decimal(row["last_simulated_price"]))
             market_value += value
-            if current_sector:
-                sector_values[current_sector] = sector_values.get(current_sector, Decimal("0.00")) + value
-            if current_issuer:
-                issuer_values[current_issuer] = issuer_values.get(current_issuer, Decimal("0.00")) + value
+            sector_key = self._normalize_classification_label(current_sector, "Sector")
+            issuer_key = self._normalize_classification_label(current_issuer, "Issuer")
+            if sector_key:
+                sector_values[sector_key] = sector_values.get(sector_key, Decimal("0.00")) + value
+            if issuer_key:
+                issuer_values[issuer_key] = issuer_values.get(issuer_key, Decimal("0.00")) + value
         if not target_seen:
             value = _money(quantity * price)
             market_value += value
