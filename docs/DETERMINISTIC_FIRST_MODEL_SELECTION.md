@@ -19,8 +19,18 @@ The endpoint returns the selected engine family, alternatives, rationale, valida
 - Volatility uses statistical/econometric baselines before GARCH or deep sequence models.
 - Portfolio optimization uses constrained operations-research methods with deterministic feasibility checks.
 - Causal/graph and Monte Carlo methods remain research paths until identification, calibration and ablation evidence exists.
-- Multilingual explanations use evidence-grounded templates without hosted inference. A hosted multilingual LLM is selected only when the caller explicitly indicates a provider is available and the profile is BALANCED or RESEARCH; this is a routing decision, not proof that a provider is configured or healthy.
+- Multilingual explanations use evidence-grounded templates without hosted inference. A hosted multilingual LLM is selected only when a server-side provider capability is available and the profile is BALANCED or RESEARCH; this is a routing decision, not proof that a provider is configured or healthy.
 - Offline mode never selects remote inference. Failure degrades to templates or unavailable capability, not fabricated output.
+
+## Rationale surface contract (Dec 7)
+
+The selector response now exposes:
+- `selection_criteria`: task fit, safety/auditability, quality and calibration evidence, latency/resource footprint, reliability/maintainability, privacy/security, offline/keyless availability, licensing and total cost.
+- `profile_tradeoff`: the primary optimization priority and the known compromise for FAST, BALANCED, RESEARCH and OFFLINE.
+- `override_policy`: a bounded list of primary/registered alternative engines. This is a visible research choice contract only; it cannot bypass policy/risk controls and is not an execution switch.
+- `resource_measurement`: explicit `NOT_MEASURED` with null CPU/RAM/VRAM/latency fields until a reproducible hardware benchmark exists.
+
+The override list is not permission to route financial calculations to generative models. The risk-sizing task remains pinned to the deterministic engine in every profile. Research alternatives require their own validation and integration gates.
 
 ## Hardware and cost policy
 
@@ -28,7 +38,7 @@ The profile records the target Windows 11 / i5-12450HX / RTX 4060 8GB / 16GB RAM
 
 ## Evidence and limitations
 
-The unit/API contract tests verify task registration, defaults, profile behavior, hosted-provider gating, offline behavior, unknown-task rejection and the deterministic risk boundary. No latency, accuracy, calibration, throughput or memory benchmark is claimed. The public API does not accept a caller-declared provider-health flag. Until a server-side provider health/capability registry is integrated, hosted inference remains unavailable through this selector and multilingual explanations degrade to evidence-grounded templates. A future provider router must derive readiness server-side, never from browser input.
+The unit/API contract tests verify task registration, defaults, profile behavior, hosted-provider gating, offline behavior, unknown-task rejection, deterministic risk boundary, rationale metadata, bounded override choices and honest unmeasured resource fields. No latency, accuracy, calibration, throughput or memory benchmark is claimed. The public API does not accept a caller-declared provider-health flag. Until a server-side provider health/capability registry is integrated, hosted inference remains unavailable through this selector and multilingual explanations degrade to evidence-grounded templates. A future provider router must derive readiness server-side, never from browser input.
 
 The full 32-category taxonomy remains a reference catalogue, not an implementation checklist. This first selector covers only justified task families; computer vision, audio, robotics/control, biological-inspired and other unrelated families remain out of scope unless a concrete FinAI use case is accepted. Trading strategies (trend, pairs, options spreads, arbitrage, etc.) are separate from AI model families.
 
