@@ -592,3 +592,13 @@ The earlier Dec 7 model-selector pending note above is superseded by subsequent 
 - This verifies the configured CI workflows on this exact documentation head. It is not a claim of Windows interactive runtime verification, live-feed correctness, exchange contract/margin validation, hosted inference availability, profitability, or production readiness.
 - Existing paper risk preview is still a preview: it does not reserve exposure for later orders. Paper BUY enforcement remains a separate ledger transaction path; classification labels and margin inputs remain user/caller supplied rather than exchange-authenticated.
 - Keep PR #27 draft/open/unmerged; `main` untouched. No live brokerage activity, paid resources or provider credentials.
+
+
+## Dec 7 implementation — mathematically valid correlation matrices
+
+- Added positive-semidefinite (PSD) validation to the caller-supplied portfolio correlation guard. Symmetry, finite bounds and unit diagonal are not sufficient: pairwise-valid coefficients can still describe an impossible joint correlation matrix.
+- Uses a dependency-free Cholesky-style PSD check with a documented floating-point tolerance; valid singular PSD matrices remain accepted.
+- Regression coverage includes an indefinite 3×3 matrix and a singular PSD matrix.
+- Commits: `c768965571d5e316d01d1631e5397976b671de62` (domain), `7ec9c8d7abe80fe100f49303624ab98fae4c324d` (tests), `22ddc27c57f824052d354cc74844ac963637e3f8` (documentation).
+- Exact current head: `22ddc27c57f824052d354cc74844ac963637e3f8`. Push and PR Core/Full Regression are queued or running; Knowledge Substrate has passed. Do not mark this change fully verified until every required exact-head workflow completes.
+- The guard still consumes caller-supplied estimates. PSD validity does not establish freshness, point-in-time alignment, sample adequacy, provenance, causality or portfolio safety; no order is placed.
