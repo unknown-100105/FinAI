@@ -28,7 +28,7 @@ The profile records the target Windows 11 / i5-12450HX / RTX 4060 8GB / 16GB RAM
 
 ## Evidence and limitations
 
-The unit/API contract tests verify task registration, defaults, profile behavior, hosted-provider gating, offline behavior, unknown-task rejection and the deterministic risk boundary. No latency, accuracy, calibration, throughput or memory benchmark is claimed. The API parameter `hosted_provider_available` is caller-declared metadata; production orchestration must replace it with server-side health/capability state and must never trust browser input for provider readiness.
+The unit/API contract tests verify task registration, defaults, profile behavior, hosted-provider gating, offline behavior, unknown-task rejection and the deterministic risk boundary. No latency, accuracy, calibration, throughput or memory benchmark is claimed. The public API does not accept a caller-declared provider-health flag. Until a server-side provider health/capability registry is integrated, hosted inference remains unavailable through this selector and multilingual explanations degrade to evidence-grounded templates. A future provider router must derive readiness server-side, never from browser input.
 
 The full 32-category taxonomy remains a reference catalogue, not an implementation checklist. This first selector covers only justified task families; computer vision, audio, robotics/control, biological-inspired and other unrelated families remain out of scope unless a concrete FinAI use case is accepted. Trading strategies (trend, pairs, options spreads, arbitrage, etc.) are separate from AI model families.
 
