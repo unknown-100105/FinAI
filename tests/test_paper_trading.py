@@ -34,6 +34,30 @@ def test_api_order_idempotency_and_conflict(tmp_path, monkeypatch):
     assert conflict.status_code == 409
 
 
+def test_api_order_idempotency_conflicts_when_classification_changes(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "api-classification-idempotency.sqlite3", 50000)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+    payload = {
+        "symbol": "NIFTYETF", "side": "BUY", "quantity": 2, "price": 100,
+        "client_order_id": "api-classification-01",
+        "sector": "Technology", "issuer": "Example Holdings",
+    }
+
+    first = client.post("/api/v1/paper-trading/orders", json=payload)
+    replay = client.post("/api/v1/paper-trading/orders", json=payload)
+    changed_classification = client.post(
+        "/api/v1/paper-trading/orders",
+        json={**payload, "issuer": "Different Issuer"},
+    )
+
+    assert first.status_code == 200, first.text
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["order"]["idempotency_replayed"] is True
+    assert changed_classification.status_code == 409
+    assert len(ledger.orders(200)) == 1
+    assert ledger.portfolio()["positions"][0]["symbol"] == "NIFTYETF"
+
+
 def test_api_rejects_invalid_client_order_id(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "_paper_ledger", PaperTradingLedger(tmp_path / "invalid-id-api.sqlite3", 1000))
     response = client.post("/api/v1/paper-trading/orders", json={"symbol": "ABC", "side": "BUY", "quantity": 1, "price": 10, "client_order_id": "bad id"})
