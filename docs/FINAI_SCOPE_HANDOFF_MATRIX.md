@@ -616,3 +616,13 @@ The documentation head `22ddc27c57f824052d354cc74844ac963637e3f8` exposed a test
 - The exact-head Core and Full Python Regression workflows must be rerun on the next branch head before this correction is considered verified. No local test run is claimed.
 
 Do not remove PSD validation or loosen its numerical tolerance to accommodate an impossible fixture. This remains a screening guard over caller-provided estimates, not an authenticated correlation estimator or atomic portfolio exposure control.
+
+
+## Dec 8 — paper-order idempotency includes classification intent
+
+- Paper-order idempotency now includes optional normalized sector/issuer labels in the request fingerprint, in addition to the existing symbol, side, quantity, price, fee and protective-stop identity.
+- A true retry with identical metadata remains an idempotent replay. Reusing the same client order ID while changing issuer or sector now returns the existing conflict response (HTTP 409) instead of silently replaying an order while ignoring the changed classification.
+- Legacy fingerprint compatibility is preserved for orders that do not provide classification metadata; the established stop-only fingerprint remains unchanged.
+- Regression coverage is in `tests/test_paper_trading.py::test_api_order_idempotency_conflicts_when_classification_changes`.
+- This is request-intent consistency, not verification that user-supplied classifications are authoritative. Sector/issuer authenticity and point-in-time reference data remain external.
+- Code/test commits: `1e12ffcb4247197bc4d338902a3a5c5fd34b289e`, `2ce9a9189e14d7c4a372ab4dc96c08b0578806ea`. Exact-head CI is pending; no pass is claimed yet.
