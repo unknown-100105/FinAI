@@ -1,0 +1,57 @@
+import pytest
+
+from finai_intelligence.model_selection import PROFILES, TASKS, select_engine
+
+
+def test_all_registered_tasks_have_primary_and_validation_contracts():
+    assert len(TASKS) == 7
+    for task, spec in TASKS.items():
+        assert spec["primary"]
+        assert spec["validation"]
+        assert isinstance(spec["alternatives"], list)
+
+
+def test_balanced_profile_is_recommended_default_and_deterministic_for_risk():
+    result = select_engine("risk_sizing")
+    assert result["profile"] == "BALANCED"
+    assert result["profile_label"] == "Recommended / Best for Me"
+    assert result["selected_engine"] == "DETERMINISTIC_RULE_ENGINE"
+    assert result["live_trading_enabled"] is False
+    assert result["hardware_policy"]["client_model_downloads"] is False
+
+
+def test_hosted_llm_only_used_for_multilingual_explanation_when_available():
+    unavailable = select_engine("multilingual_explanation")
+    available = select_engine("multilingual_explanation", hosted_provider_available=True)
+    assert unavailable["availability"] == "DEGRADED_TEMPLATE_ONLY"
+    assert unavailable["selected_engine"] == "EVIDENCE_GROUNDED_TEMPLATE"
+    assert available["selected_engine"] == "HOSTED_MULTILINGUAL_LLM"
+    assert "deterministic values" in available["reason"]
+
+
+@pytest.mark.parametrize("profile", list(PROFILES))
+def test_profiles_preserve_task_safety_boundary(profile):
+    result = select_engine("risk_sizing", profile)
+    assert result["selected_engine"] == "DETERMINISTIC_RULE_ENGINE"
+    assert result["live_trading_enabled"] is False
+
+
+def test_offline_profile_never_selects_remote_language_model():
+    result = select_engine("multilingual_explanation", "OFFLINE", hosted_provider_available=True)
+    assert result["selected_engine"] == "EVIDENCE_GROUNDED_TEMPLATE"
+    assert result["availability"] == "OFFLINE_ONLY"
+
+
+@pytest.mark.parametrize("task,profile", [("unknown", "BALANCED"), ("RISK_SIZING", "UNKNOWN")])
+def test_unknown_task_or_profile_fails_closed(task, profile):
+    with pytest.raises(ValueError):
+        select_engine(task, profile)
+
+
+def test_api_exposes_selection_and_rejects_unknown_task():
+    from app.trading_intelligence_api import trading_model_selection
+
+    result = trading_model_selection("risk_sizing", "BALANCED", False)
+    assert result["selected_engine"] == "DETERMINISTIC_RULE_ENGINE"
+    with pytest.raises(Exception):
+        trading_model_selection("unknown", "BALANCED", False)
