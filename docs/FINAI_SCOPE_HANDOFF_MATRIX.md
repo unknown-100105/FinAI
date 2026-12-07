@@ -561,3 +561,13 @@ The latest branch head recorded in PR #27 is `a74a18023e552e47b1587e53a023d5dc4d
 This verifies the repository's configured workflow set on this exact head; it does not verify real market data, exchange metadata, broker integration, hosted inference capacity, performance profitability, or an interactive Windows 11 runtime. The connector provides workflow status but not a local execution environment, so no local test run is claimed. Continue to keep the PR draft/unmerged and `main` untouched.
 
 The Dec 7 risk-preview and margin work remains subject to the limitations recorded above: caller-supplied classifications and margin estimates are not authoritative exchange data; no atomic reservation for multiple independent previews; live brokerage disabled. Preserve literal `stair` and `STAI` unresolved; `EPO` remains unresolved.
+
+
+## Dec 7 CI triage — model-selection package resolution
+
+- Exact head `6657b10c2ef5a3456f32eb6ee90cc4bdbf6d032a` passed Core Validation, Knowledge Substrate, Research Schema and Concept Bottleneck workflows, but Full Python Regression failed 3 model-selection tests (1,037 passed).
+- All failures were `KeyError: availability`. The repository selector source did return this field; investigation identified a packaging hazard: `finai_intelligence` was an implicit namespace package and could lose import precedence to an installed distribution with the same top-level name.
+- Added explicit `finai_intelligence/__init__.py` exporting the repository selector, then added a regression asserting that the imported module resolves to this checkout's source file.
+- Fix commit: `a2e3cd023f288d7647ef37b1fe031344cd887c29`; regression commit: `a43ebb8d04847c4e012090894fd491fb56c68bf8`.
+- At the time of this update, exact-head Actions runs for `a43ebb8d04847c4e012090894fd491fb56c68bf8` had not yet appeared. **Do not mark the fix CI-verified until the new Full Python Regression and other required workflows complete successfully.**
+- No local test execution is claimed. The model selector remains a deterministic-first routing contract; no hosted inference provider, health registry, capacity or performance benchmarks are thereby implemented.
