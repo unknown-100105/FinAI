@@ -472,11 +472,12 @@ def cancel_trading_alert(alert_id:int):
 def trading_model_selection(
  task:str=Query(...,min_length=2,max_length=40),
  profile:str=Query(default="BALANCED",min_length=3,max_length=16),
- hosted_provider_available:bool=Query(default=False),
 ):
- """Explain the selected model/engine family; never starts inference or trading."""
+ """Explain selection; provider readiness is server-owned and not caller asserted."""
  from finai_intelligence.model_selection import select_engine
  try:
-  return select_engine(task,profile,hosted_provider_available=hosted_provider_available)
+  # Never trust a browser/query parameter to claim hosted capacity is healthy.
+  # Until a server-side provider health registry is wired, hosted inference is unavailable.
+  return select_engine(task,profile,hosted_provider_available=False)
  except ValueError as exc:
   raise HTTPException(status_code=422,detail=str(exc)) from None
