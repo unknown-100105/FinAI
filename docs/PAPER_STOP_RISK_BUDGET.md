@@ -59,3 +59,17 @@ The preview now applies the paper ledger's persisted issuer cap as well as its s
 - Response includes `persisted_issuer_controls` with the ledger's issuer cap, current exposure and classification source.
 
 Issuer labels remain user-supplied metadata, not exchange-verified legal-entity mappings. The preview is still non-binding, creates no orders, and does not reserve capacity atomically for a later order. The paper order path retains its own ledger transaction checks.
+
+
+## Duplicate-instrument batch guard
+
+The paper risk-preview endpoint normalizes candidate symbols (trim + uppercase)
+and rejects a batch containing the same instrument more than once. This applies
+even when sector/issuer ceilings are disabled. Without this guard, one instrument
+could appear as multiple nominal candidates and independently consume a
+per-position ceiling in the preview. The endpoint returns HTTP 409 with
+`DUPLICATE_CANDIDATE_SYMBOL` and the normalized duplicate symbols.
+
+This is a preview integrity guard only: previews do not reserve budget, create
+orders, or make a later order atomic with the preview. The paper ledger remains
+the authoritative enforcement point for its persisted order-entry controls.
