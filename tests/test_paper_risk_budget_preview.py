@@ -183,3 +183,101 @@ def test_paper_risk_preview_blocks_new_sizing_when_existing_sector_breached(tmp_
 
     assert response.status_code == 409
     assert response.json()["detail"]["code"] == "EXISTING_SECTOR_EXPOSURE_BREACH"
+
+
+def test_paper_risk_preview_applies_persisted_issuer_ceiling(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "issuer-preview.sqlite3", starting_cash=50_000)
+    ledger.place_order("OLD", "BUY", 40, 100, stop_price=99)
+    ledger.set_instrument_metadata("OLD", issuer="ACME")
+    ledger.configure_concentration_limits(100, 10)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+
+    response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        "portfolio_risk_percent": 1,
+        "max_position_percent": 50,
+        "candidates": [{
+            "symbol": "NEW", "issuer": "acme",
+            "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 100, "estimated_cost_bps": 5,
+            "confidence": 0.9,
+        }],
+    })
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["persisted_issuer_controls"]["enabled"] is True
+    assert body["allocations"][0]["effective_max_position_percent"] <= 2.0
+    assert body["allocations"][0]["notional"] <= 1_000
+    assert body["allocations"][0]["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert body["orders_created"] == 0
+
+
+def test_paper_risk_preview_requires_issuer_when_persisted_issuer_cap_active(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "issuer-required.sqlite3", starting_cash=50_000)
+    ledger.configure_concentration_limits(100, 15)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+
+    response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        "portfolio_risk_percent": 1,
+        "candidates": [{
+            "symbol": "NEW", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 100,
+        }],
+    })
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "CANDIDATE_ISSUER_REQUIRED"
+
+
+def test_paper_risk_preview_blocks_existing_issuer_breach(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "issuer-breach.sqlite3", starting_cash=50_000)
+    ledger.place_order("OLD", "BUY", 100, 100, stop_price=90)
+    ledger.set_instrument_metadata("OLD", issuer="ACME")
+    ledger.configure_concentration_limits(100, 10)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+
+    response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        "portfolio_risk_percent": 1,
+        "candidates": [{
+            "symbol": "NEW", "issuer": "ACME",
+            "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 100,
+        }],
+    })
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "EXISTING_ISSUER_EXPOSURE_BREACH"
+
+
+def test_paper_risk_preview_rejects_duplicate_candidate_issuers(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "issuer-duplicates.sqlite3", starting_cash=50_000)
+    ledger.configure_concentration_limits(100, 20)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+
+    response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        "portfolio_risk_percent": 1,
+        "candidates": [
+            {"symbol": "AAA", "issuer": "ACME", "entry_price": 100, "stop_price": 95, "expected_edge_bps": 100},
+            {"symbol": "BBB", "issuer": "acme", "entry_price": 100, "stop_price": 95, "expected_edge_bps": 90},
+        ],
+    })
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "DUPLICATE_CANDIDATE_ISSUER"
+
+
+def test_paper_risk_preview_candidate_cap_can_only_tighten_request_cap(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "candidate-cap-preview.sqlite3", starting_cash=50_000)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+
+    response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        "portfolio_risk_percent": 1,
+        "max_position_percent": 20,
+        "candidates": [{
+            "symbol": "AAA", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 100, "max_position_percent": 5,
+        }],
+    })
+
+    assert response.status_code == 200, response.text
+    assert response.json()["allocations"][0]["effective_max_position_percent"] == 5
