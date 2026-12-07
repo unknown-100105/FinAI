@@ -664,3 +664,16 @@ Push-event Core Validation, Full Python Regression and Knowledge Substrate also 
 - Commits: implementation `0fb63cc8b67ffc239c70a0732cb3dccebdf23a59`; tests `5bd3dc72adacdd9a69cc9ce7a428976a94b4342c`; Core CI inclusion `df8e5a1d06a14e9bf705b4bb586423c9d5197135`.
 - Exact current branch head at documentation update: pending the documentation commit below. CI for the new source/test/CI changes must be checked on the final exact head; no pass is claimed yet.
 - Boundary: classifications remain user-supplied, not exchange-verified. This prevents case-variant bucket splitting; it does not establish correct issuer/sector identity, historical classification, or correlation-aware risk. Paper trading only; no live broker execution.
+
+
+### Dec 8 follow-up — legacy SQLite classification normalization
+
+The paper ledger now canonicalizes persisted sector/issuer labels while calculating both displayed concentration and projected BUY enforcement. This is deliberately done on read, not only at metadata-write time, because databases created by older releases may contain mixed-case labels that bypass newer write normalization.
+
+Regression `test_legacy_mixed_case_metadata_is_aggregated_for_status_and_buy_gate` injects legacy rows directly, confirms that `Technology` and ` technology ` are one exposure bucket (and case variants of an issuer are one bucket), then verifies that the aggregate breaches a 15% configured cap and blocks a further BUY.
+
+- Source commit: `5fbf60ef4ee63bef0a114c9f5def9228b62cc1d2`
+- Regression commit: `e1a8991e781f5507088bef9871f1ec444ad49eaf`
+- Core Validation already includes `tests/test_paper_trading.py`.
+- Exact-head CI is pending; no local runtime execution is claimed.
+- This remains user-supplied classification data. It does not authenticate issuer/sector identity, derive correlations, or reserve risk atomically across independent concurrent order requests.
