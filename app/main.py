@@ -1038,6 +1038,22 @@ def paper_risk_budget_preview(payload: PaperRiskBudgetPreviewRequest) -> dict[st
         raise HTTPException(status_code=503, detail=f"Persisted concentration controls are unavailable: {exc}") from None
     candidates = [item.model_dump(exclude_none=True) for item in payload.candidates]
 
+    # A preview is one allocation batch. Duplicate instruments would otherwise
+    # be treated as independent candidates and could each consume a per-position
+    # ceiling before the resulting orders are placed. Reject ambiguity here;
+    # this is still a preview, not a reservation or order transaction.
+    normalized_symbols = [str(item["symbol"]).strip().upper() for item in candidates]
+    duplicate_symbols = sorted({
+        symbol for symbol in normalized_symbols
+        if normalized_symbols.count(symbol) > 1
+    })
+    if duplicate_symbols:
+        raise HTTPException(status_code=409, detail={
+            "code": "DUPLICATE_CANDIDATE_SYMBOL",
+            "message": "Submit at most one candidate per instrument in a risk preview so position-level limits cannot be counted more than once.",
+            "symbols": duplicate_symbols,
+        })
+
     # Apply the persisted issuer ceiling in the same preview pass as sector
     # sizing. The generic allocator accepts a candidate-level notional cap;
     # derive that cap from ledger equity less the existing issuer exposure.
