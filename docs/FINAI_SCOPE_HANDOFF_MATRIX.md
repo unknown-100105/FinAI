@@ -653,3 +653,14 @@ The implementation head `066fb32bae926bbc9311758a8b99d9258fb70e13` completed all
 Push-event Core Validation, Full Python Regression and Knowledge Substrate also passed (runs 47913323347, 47913323337 and 47913323384). This verifies the gross group concentration regression on that exact implementation head. It does not verify any subsequent documentation-only commit.
 
 **Boundary remains:** exposure groups and existing group exposure are supplied by the caller. This allocator does not authenticate sector/issuer membership, calculate correlations from holdings, or atomically reserve exposure across concurrent orders. Opposing LONG/SHORT directions are conservatively counted gross, not assumed to hedge.
+
+
+### Dec 8 implementation — canonical paper concentration labels
+
+- Paper-ledger sector and issuer labels are now canonicalized to uppercase after whitespace normalization. Case variants such as `Technology`, `technology`, and ` TECHNOLOGY ` resolve to one grouping key instead of appearing as separate concentration buckets.
+- This affects persisted paper-position concentration aggregation and the existing concentration-limit enforcement path, which already reads the same normalized metadata during the order transaction.
+- Added focused regressions for aggregation across differently cased sector/issuer labels and Unicode case normalization.
+- Added the regression file to Core Validation so it is exercised in the keyless CI workflow.
+- Commits: implementation `0fb63cc8b67ffc239c70a0732cb3dccebdf23a59`; tests `5bd3dc72adacdd9a69cc9ce7a428976a94b4342c`; Core CI inclusion `df8e5a1d06a14e9bf705b4bb586423c9d5197135`.
+- Exact current branch head at documentation update: pending the documentation commit below. CI for the new source/test/CI changes must be checked on the final exact head; no pass is claimed yet.
+- Boundary: classifications remain user-supplied, not exchange-verified. This prevents case-variant bucket splitting; it does not establish correct issuer/sector identity, historical classification, or correlation-aware risk. Paper trading only; no live broker execution.
