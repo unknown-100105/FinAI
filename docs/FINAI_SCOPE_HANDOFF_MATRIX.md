@@ -638,3 +638,18 @@ Do not remove PSD validation or loosen its numerical tolerance to accommodate an
 ### Dec 8 — opposing positions retain gross group concentration
 
 Added a regression proving that LONG and SHORT candidates assigned to the same normalized exposure group consume one shared gross-notional ceiling. A higher-ranked long can exhaust the group's allowance; the short is then explicitly `NO_TRADE / GROUP_EXPOSURE_CAP_EXHAUSTED`. The allocator does not net opposing legs or infer hedge effectiveness from direction. This remains a caller-declared grouping, not an authenticated issuer/sector classification or correlation model. The test is committed; exact-head CI is required before marking it verified.
+
+
+### Dec 8 exact-head verification — gross group concentration regression
+
+The implementation head `066fb32bae926bbc9311758a8b99d9258fb70e13` completed all five applicable PR workflow families successfully:
+
+- [Core Validation](https://github.com/unknown-100105/FinAI/actions/runs/47913331671): success.
+- [Full Python Regression](https://github.com/unknown-100105/FinAI/actions/runs/47913331690): success.
+- [Knowledge Substrate Research](https://github.com/unknown-100105/FinAI/actions/runs/47913331682): success.
+- [Research Schema Checks](https://github.com/unknown-100105/FinAI/actions/runs/47913331675): success.
+- [Concept Bottleneck Research](https://github.com/unknown-100105/FinAI/actions/runs/47913331807): success.
+
+Push-event Core Validation, Full Python Regression and Knowledge Substrate also passed (runs 47913323347, 47913323337 and 47913323384). This verifies the gross group concentration regression on that exact implementation head. It does not verify any subsequent documentation-only commit.
+
+**Boundary remains:** exposure groups and existing group exposure are supplied by the caller. This allocator does not authenticate sector/issuer membership, calculate correlations from holdings, or atomically reserve exposure across concurrent orders. Opposing LONG/SHORT directions are conservatively counted gross, not assumed to hedge.
