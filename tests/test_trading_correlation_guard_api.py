@@ -27,3 +27,26 @@ def test_correlation_guard_api_rejects_dimension_mismatch():
         CorrelationGuardRequest(
             symbols=["A", "B"], correlations=[[1, 0]],
         )
+
+
+def test_correlation_guard_api_rejects_boolean_matrix_entries_before_float_coercion():
+    import pytest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError, match="not boolean"):
+        CorrelationGuardRequest(
+            symbols=["A", "B"],
+            correlations=[[1, True], [True, 1]],
+        )
+
+
+def test_correlation_guard_api_rejects_boolean_threshold_before_float_coercion():
+    import pytest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError, match="not boolean"):
+        CorrelationGuardRequest(
+            symbols=["A", "B"],
+            correlations=[[1, 0], [0, 1]],
+            max_absolute_correlation=True,
+        )
