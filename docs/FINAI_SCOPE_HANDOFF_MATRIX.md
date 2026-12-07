@@ -542,3 +542,22 @@ margin rules.
 | Optional hosted language specialist | Routing contract only | Provider-availability branch tests added | Model-selection response | Caller-supplied availability is not a health check; no provider adapter/capacity is supplied |
 
 The new selector does not resolve the full hosted model-orchestration requirement, 32-category taxonomy evaluation, technology explorer UI, multilingual evaluation corpus, or measured resource/quality benchmarks. No benchmark claims are made. `stair`, `STAI` and `EPO` remain preserved as unresolved terminology.
+
+## Dec 7 exact-head CI reconciliation — `a74a18023e552e47b1587e53a023d5dc4da02d38`
+
+The latest branch head recorded in PR #27 is `a74a18023e552e47b1587e53a023d5dc4da02d38` (strict boolean validation for `margin_required`). GitHub Actions was re-queried for this exact SHA:
+
+| Event | Workflow | Result |
+|---|---|---|
+| push | Core Validation | success |
+| push | Full Python Regression | success |
+| push | Knowledge Substrate Research | success |
+| pull_request | Core Validation | success |
+| pull_request | Full Python Regression | success |
+| pull_request | Knowledge Substrate Research | success |
+| pull_request | Research Schema Checks | success |
+| pull_request | Concept Bottleneck Research | success |
+
+This verifies the repository's configured workflow set on this exact head; it does not verify real market data, exchange metadata, broker integration, hosted inference capacity, performance profitability, or an interactive Windows 11 runtime. The connector provides workflow status but not a local execution environment, so no local test run is claimed. Continue to keep the PR draft/unmerged and `main` untouched.
+
+The Dec 7 risk-preview and margin work remains subject to the limitations recorded above: caller-supplied classifications and margin estimates are not authoritative exchange data; no atomic reservation for multiple independent previews; live brokerage disabled. Preserve literal `stair` and `STAI` unresolved; `EPO` remains unresolved.
