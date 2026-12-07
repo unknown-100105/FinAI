@@ -45,15 +45,20 @@ def test_api_order_idempotency_conflicts_when_classification_changes(tmp_path, m
 
     first = client.post("/api/v1/paper-trading/orders", json=payload)
     replay = client.post("/api/v1/paper-trading/orders", json=payload)
-    changed_classification = client.post(
+    changed_issuer = client.post(
         "/api/v1/paper-trading/orders",
         json={**payload, "issuer": "Different Issuer"},
+    )
+    changed_sector = client.post(
+        "/api/v1/paper-trading/orders",
+        json={**payload, "sector": "Healthcare"},
     )
 
     assert first.status_code == 200, first.text
     assert replay.status_code == 200, replay.text
     assert replay.json()["order"]["idempotency_replayed"] is True
-    assert changed_classification.status_code == 409
+    assert changed_issuer.status_code == 409
+    assert changed_sector.status_code == 409
     assert len(ledger.orders(200)) == 1
     assert ledger.portfolio()["positions"][0]["symbol"] == "NIFTYETF"
 
