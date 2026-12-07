@@ -45,3 +45,26 @@ def test_boolean_and_invalid_threshold_are_rejected():
         screen_correlated_exposure(["A", "B"], [[1, 0], [0, 1]], max_absolute_correlation=True)
     with pytest.raises(ValueError):
         screen_correlated_exposure(["A", "B"], [[1, 0], [0, 1]], max_absolute_correlation=1.1)
+
+
+def test_pairwise_valid_but_indefinite_matrix_is_rejected():
+    # Every coefficient is individually within [-1, 1] and the matrix is
+    # symmetric with a unit diagonal, but the joint estimates are impossible.
+    matrix = [
+        [1.0, 0.9, 0.9],
+        [0.9, 1.0, -0.9],
+        [0.9, -0.9, 1.0],
+    ]
+    with pytest.raises(ValueError, match="positive semidefinite"):
+        screen_correlated_exposure(
+            ["AAA", "BBB", "CCC"], matrix, max_absolute_correlation=1.0
+        )
+
+
+def test_positive_semidefinite_singular_correlation_matrix_is_accepted():
+    result = screen_correlated_exposure(
+        ["AAA", "BBB", "CCC"],
+        [[1.0, 1.0, 0.0], [1.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+        max_absolute_correlation=1.0,
+    )
+    assert result["status"] == "SCREENED"
