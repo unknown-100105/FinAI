@@ -18,7 +18,7 @@ returns `SCREENED`.
 - Values must be finite and within [-1, 1].
 - The matrix must be symmetric, have a unit diagonal and be positive semidefinite.
 A tolerance of 1e-10 is used for floating-point semidefinite checks.
-- Booleans, missing entries, malformed shapes and invalid limits are rejected.
+- Booleans, missing entries, malformed shapes and invalid limits are rejected. The API checks raw JSON values before Pydantic numeric coercion, so `true`/`false` cannot silently become `1.0`/`0.0` in matrix entries or the threshold.
 - The result records that the matrix came from caller-supplied estimates and
   explicitly warns that screening is not a portfolio risk guarantee.
 
