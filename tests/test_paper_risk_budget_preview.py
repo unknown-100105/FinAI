@@ -281,3 +281,41 @@ def test_paper_risk_preview_candidate_cap_can_only_tighten_request_cap(tmp_path,
 
     assert response.status_code == 200, response.text
     assert response.json()["allocations"][0]["effective_max_position_percent"] == 5
+
+
+
+def test_paper_risk_preview_applies_sector_and_issuer_caps_together(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "combined-concentration.sqlite3", starting_cash=50_000)
+    ledger.place_order("OLD", "BUY", 40, 100, stop_price=99)
+    ledger.set_instrument_metadata("OLD", sector="BANKS", issuer="ACME")
+    ledger.configure_concentration_limits(20, 10)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+
+    response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        "portfolio_risk_percent": 1,
+        "max_position_percent": 50,
+        "candidates": [{
+            "symbol": "NEW",
+            "sector": "banks",
+            "issuer": " acme ",
+            "entry_price": 100,
+            "stop_price": 95,
+            "expected_edge_bps": 100,
+            "estimated_cost_bps": 5,
+            "confidence": 0.9,
+        }],
+    })
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    allocation = body["allocations"][0]
+    # Existing issuer exposure is 8% of approximately ₹50k, leaving 2%
+    # (about ₹1,000) under the 10% issuer cap. The sector cap leaves more.
+    assert body["persisted_sector_controls"]["sector_limit_enabled"] is True
+    assert body["persisted_issuer_controls"]["enabled"] is True
+    assert allocation["effective_max_position_percent"] <= 2.01
+    assert allocation["notional"] <= 1_000
+    assert allocation["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert body["preview_only"] is True
+    assert body["orders_created"] == 0
+    assert len(ledger.orders(100)) == 1
