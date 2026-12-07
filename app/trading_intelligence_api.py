@@ -18,6 +18,7 @@ from trading_intelligence.pairs_discovery import discover_pairs
 from trading_intelligence.pairs_backtest import run_pairs_backtest
 from trading_intelligence.alerts import TradingAlertStore, TradingAlertError, TradingAlertNotFoundError, TradingAlertConflictError
 from trading_intelligence.risk_budget import allocate_portfolio_risk
+from trading_intelligence.correlation_guard import screen_correlated_exposure
 from paper_trading.stop_risk import StopRiskError, summarize_open_stop_risk
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
 class Candle(BaseModel):
@@ -213,6 +214,18 @@ class RiskBudgetCandidate(BaseModel):
  max_spread_bps:FiniteFloat|None=Field(default=None,gt=0,le=100000)
  exposure_group:str|None=Field(default=None,min_length=1,max_length=64,strict=True)
 
+class CorrelationGuardRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ symbols:list[str]=Field(min_length=2,max_length=100)
+ correlations:list[list[FiniteFloat]]=Field(min_length=2,max_length=100)
+ max_absolute_correlation:FiniteFloat=Field(default=0.90,ge=0,le=1)
+
+ @model_validator(mode="after")
+ def validate_matrix_dimensions(self):
+  if len(self.correlations)!=len(self.symbols) or any(len(row)!=len(self.symbols) for row in self.correlations):
+   raise ValueError("correlation matrix dimensions must match symbols")
+  return self
+
 class PaperOpenPosition(BaseModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
@@ -264,6 +277,17 @@ class PortfolioRiskBudgetRequest(BaseModel):
       and self.open_positions is None):
    raise ValueError("existing_group_exposure_amounts or classified open_positions are required when max_group_exposure_percent is set")
   return self
+
+@router.post("/portfolio/correlation-guard")
+def portfolio_correlation_guard(payload:CorrelationGuardRequest):
+ """Screen proposed instruments for excessive absolute pairwise correlation."""
+ try:
+  return screen_correlated_exposure(
+   payload.symbols, payload.correlations,
+   max_absolute_correlation=payload.max_absolute_correlation,
+  )
+ except ValueError as exc:
+  raise HTTPException(status_code=422,detail=str(exc)) from exc
 
 @router.post("/portfolio/risk-budget")
 def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
