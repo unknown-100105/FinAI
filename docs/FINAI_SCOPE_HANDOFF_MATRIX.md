@@ -506,3 +506,15 @@ margin rules.
 - Commits: allocator `0058921ce4acb047ea0366e455daa6e841b4421f`; tests `5caab7dc86c0f7b474c75f66f84baee412fb1050`.
 - Exact implementation/test head at this point: `5caab7dc86c0f7b474c75f66f84baee412fb1050`. CI must complete for this exact head before this tranche is marked CI-verified. No local execution is claimed by the GitHub-only workflow.
 - Boundary: this validates identifier types and normalization only. It does not authenticate sector/issuer membership, derive correlations, or provide a broker pre-trade control. Live brokerage remains disabled.
+
+
+## Dec 7 follow-up — strict API boundary for exposure-group identifiers
+
+- The domain allocator already rejected non-text exposure-group labels, but the FastAPI/Pydantic boundary could coerce malformed values before the domain validator saw them.
+- RiskBudgetCandidate.exposure_group and PaperOpenPosition.exposure_group now use strict string validation.
+- PortfolioRiskBudgetRequest now inspects the raw existing_group_exposure_amounts mapping before Pydantic key coercion and rejects non-string keys. This prevents boolean/numeric keys from being silently converted into textual group identifiers.
+- Added API regression cases for booleans, integers, floats, lists/dicts in candidate and open-position group fields, and booleans/numeric/null snapshot keys.
+- Implementation commit: d0940818b7f122286efa2bf3602020c4c91d8ffd.
+- Test commit: 19f5e8fd5860feed49b76cfbf962c98981ee84be.
+- Exact test-head Actions lookup: push Knowledge Substrate Research is in progress (run 47723432832); no pull_request run was returned at lookup. Combined commit status returned no statuses. This change is committed but not yet CI-verified. No local test execution is claimed.
+- Boundary: this validates the representation/type of a caller-declared group label only. It does not authenticate group membership or establish issuer/sector/correlation exposure. No broker execution or external data source is involved.
