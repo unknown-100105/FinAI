@@ -466,3 +466,17 @@ def cancel_trading_alert(alert_id:int):
   return {"status":"CANCELLED","alert":_trading_alert_store().cancel(alert_id)}
  except TradingAlertError as exc:
   _alert_error(exc)
+
+
+@router.get("/model-selection")
+def trading_model_selection(
+ task:str=Query(...,min_length=2,max_length=40),
+ profile:str=Query(default="BALANCED",min_length=3,max_length=16),
+ hosted_provider_available:bool=Query(default=False),
+):
+ """Explain the selected model/engine family; never starts inference or trading."""
+ from finai_intelligence.model_selection import select_engine
+ try:
+  return select_engine(task,profile,hosted_provider_available=hosted_provider_available)
+ except ValueError as exc:
+  raise HTTPException(status_code=422,detail=str(exc)) from None
