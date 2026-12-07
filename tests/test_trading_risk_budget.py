@@ -1834,3 +1834,41 @@ def test_api_rejects_non_text_existing_group_snapshot_keys_before_coercion(key):
                 "expected_edge_bps": 100,
             }],
         )
+
+def test_group_exposure_cap_is_shared_across_long_and_short_candidates():
+    # A hedge is not a reason to net away gross concentration. Both legs
+    # consume the same conservative group-notional allowance.
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000,
+        "portfolio_risk_percent": 2,
+        "open_risk_amount": 0,
+        "max_position_percent": 100,
+        "max_group_exposure_percent": 10,
+        "existing_group_exposure_amounts": {"BANKING": 0},
+        "candidates": [
+            {
+                "symbol": "BANK-LONG",
+                "side": "LONG",
+                "entry_price": 100,
+                "stop_price": 95,
+                "expected_edge_bps": 200,
+                "exposure_group": " banking ",
+            },
+            {
+                "symbol": "BANK-SHORT",
+                "side": "SHORT",
+                "entry_price": 100,
+                "stop_price": 105,
+                "expected_edge_bps": 100,
+                "exposure_group": "BANKING",
+            },
+        ],
+    })
+
+    allocations = {item["symbol"]: item for item in result["allocations"]}
+    assert allocations["BANK-LONG"]["units"] == 10
+    assert allocations["BANK-LONG"]["notional"] == 1_000
+    assert allocations["BANK-SHORT"]["decision"] == "NO_TRADE"
+    assert allocations["BANK-SHORT"]["reason"] == "GROUP_EXPOSURE_CAP_EXHAUSTED"
+    assert allocations["BANK-SHORT"]["units"] == 0
+    assert result["remaining_group_exposure_budgets"]["BANKING"] == 0
