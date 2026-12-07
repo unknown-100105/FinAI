@@ -14,6 +14,25 @@ PROFILES = {
     "OFFLINE": "No remote inference; deterministic and locally available non-generative engines only.",
 }
 
+PROFILE_TRADEOFFS = {
+    "FAST": {
+        "priority": "latency_and_low_resource",
+        "tradeoff": "Prefers transparent deterministic baselines; specialist breadth is reduced.",
+    },
+    "BALANCED": {
+        "priority": "reliability_quality_cost",
+        "tradeoff": "Uses the smallest justified engine; hosted language generation is optional and server-side.",
+    },
+    "RESEARCH": {
+        "priority": "comparative_evidence",
+        "tradeoff": "Exposes research alternatives but does not promote experimental engines to production decisions.",
+    },
+    "OFFLINE": {
+        "priority": "availability_and_privacy",
+        "tradeoff": "No remote inference; generated-language capability degrades to evidence-grounded templates.",
+    },
+}
+
 TASKS: dict[str, dict[str, Any]] = {
     "RISK_SIZING": {
         "primary": "DETERMINISTIC_RULE_ENGINE",
@@ -66,6 +85,7 @@ TASKS: dict[str, dict[str, Any]] = {
     },
 }
 
+
 def select_engine(task: str, profile: str = "BALANCED", *, hosted_provider_available: bool = False) -> dict[str, Any]:
     """Return an explainable selection; unknown tasks fail closed."""
     task_key = str(task).strip().upper()
@@ -97,7 +117,24 @@ def select_engine(task: str, profile: str = "BALANCED", *, hosted_provider_avail
         "selected_engine": selected,
         "primary_engine": primary,
         "alternatives": list(spec["alternatives"]),
-        "availability": availability,
+        "override_policy": {
+            "allowed": True,
+            "choices": [primary, *spec["alternatives"]],
+            "requires_server_side_validation": True,
+            "may_bypass_policy_or_risk_controls": False,
+            "note": "This is a visible research/selection override list, not permission to replace deterministic financial controls.",
+        },
+        "selection_criteria": [
+            "task_fit",
+            "safety_and_auditability",
+            "quality_and_calibration_evidence",
+            "latency_and_resource_footprint",
+            "reliability_and_maintainability",
+            "privacy_and_security",
+            "offline_and_keyless_availability",
+            "license_and_total_cost",
+        ],
+        "profile_tradeoff": dict(PROFILE_TRADEOFFS[profile_key]),
         "reason": reason,
         "validation_required": spec["validation"],
         "hardware_policy": {
@@ -106,6 +143,14 @@ def select_engine(task: str, profile: str = "BALANCED", *, hosted_provider_avail
             "local_inference_runtime_required": False,
             "remote_inference_optional": True,
             "cpu_fallback": "Deterministic/statistical paths remain available; hosted inference failure degrades to templates or unavailable status.",
+        },
+        "resource_measurement": {
+            "status": "NOT_MEASURED",
+            "cpu": None,
+            "ram_mb": None,
+            "vram_mb": None,
+            "latency_ms": None,
+            "note": "No hardware benchmark has been run for this selector; null means unknown, not zero.",
         },
         "evidence": "No performance benchmark is asserted by this selector. See repository tests and model/technology decision records.",
         "live_trading_enabled": False,
