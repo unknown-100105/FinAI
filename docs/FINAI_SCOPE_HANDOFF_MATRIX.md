@@ -604,3 +604,15 @@ The earlier Dec 7 model-selector pending note above is superseded by subsequent 
 - Commits: `c768965571d5e316d01d1631e5397976b671de62` (domain), `7ec9c8d7abe80fe100f49303624ab98fae4c324d` (tests), `22ddc27c57f824052d354cc74844ac963637e3f8` (documentation).
 - Exact current head: `22ddc27c57f824052d354cc74844ac963637e3f8`. Push and PR Core/Full Regression are queued or running; Knowledge Substrate has passed. Do not mark this change fully verified until every required exact-head workflow completes.
 - The guard still consumes caller-supplied estimates. PSD validity does not establish freshness, point-in-time alignment, sample adequacy, provenance, causality or portfolio safety; no order is placed.
+
+## Dec 7 PSD fixture CI triage
+
+The documentation head `22ddc27c57f824052d354cc74844ac963637e3f8` exposed a test-fixture defect, not a reason to weaken the PSD guard:
+
+- Core Validation failed in `tests/test_trading_correlation_guard.py::test_correlation_guard_blocks_high_positive_and_negative_pairs`.
+- Full Python Regression failed the same test (1,055 passed, 1 failed); Core's backend-keyless job reported 793 passed, 1 failed.
+- The fixture used pairwise coefficients `[[1, .95, .1], [.95, 1, -.97], [.1, -.97, 1]]`. Although each pair lies in [-1, 1], the matrix is not positive semidefinite, so rejection is correct.
+- The current branch test fixture has been corrected to `[[1, .95, -.89], [.95, 1, -.97], [-.89, -.97, 1]]`, which preserves the intended high-positive/high-negative pair assertions while satisfying the joint PSD constraint. The separate indefinite-matrix test remains and must continue to reject impossible inputs.
+- The exact-head Core and Full Python Regression workflows must be rerun on the next branch head before this correction is considered verified. No local test run is claimed.
+
+Do not remove PSD validation or loosen its numerical tolerance to accommodate an impossible fixture. This remains a screening guard over caller-provided estimates, not an authenticated correlation estimator or atomic portfolio exposure control.
