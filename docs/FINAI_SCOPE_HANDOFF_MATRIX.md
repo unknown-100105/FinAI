@@ -530,3 +530,15 @@ margin rules.
 - Files: `app/main.py`, `tests/test_paper_risk_budget_preview.py`, `docs/PAPER_STOP_RISK_BUDGET.md`.
 - Exact code/test/doc commits: `eb30f95170cd9d456ceaa36495a86813b20d9d3d`, `d792e6a030414fc635b0da36a51e6e36444f648a`, `16ac0a253220c66a720322e28cc24a58fd5a2026`.
 - Exact-head CI is pending; no test pass or Windows runtime verification is claimed. Issuer metadata remains user-supplied and non-authoritative; this preview does not reserve risk atomically for subsequent orders.
+
+
+## Dec 7 addition — task-based model selector
+
+| Capability | Implemented | Tested | Integrated | Verified / limitation |
+|---|---|---|---|---|
+| Task-based engine selection API | Yes: `GET /api/v1/trading-intelligence/model-selection` | Regression file added: `tests/test_model_selection.py` | Trading Intelligence API router | Exact-head CI has not yet returned for this tranche |
+| Recommended / Best for Me profile | Yes: BALANCED default; FAST, RESEARCH and OFFLINE profiles | Profile/safety contract cases added | API response includes rationale and hardware policy | No dynamic hardware probe, no benchmark evidence and no model inference |
+| Deterministic-first task families | Yes: risk, screening, volatility, optimization, causal/graph research, multilingual explanation, anomaly research | Registration and selection tests added | Read-only selector endpoint | Statistical/ML/causal families are registry choices or research alternatives, not all trained production models |
+| Optional hosted language specialist | Routing contract only | Provider-availability branch tests added | Model-selection response | Caller-supplied availability is not a health check; no provider adapter/capacity is supplied |
+
+The new selector does not resolve the full hosted model-orchestration requirement, 32-category taxonomy evaluation, technology explorer UI, multilingual evaluation corpus, or measured resource/quality benchmarks. No benchmark claims are made. `stair`, `STAI` and `EPO` remain preserved as unresolved terminology.
