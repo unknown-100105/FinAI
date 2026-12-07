@@ -380,3 +380,8 @@ Added `GET /api/v1/trading-intelligence/model-selection` and a deterministic-fir
 The selector is intentionally separate from the trading strategy registry. Risk sizing cannot be delegated to an LLM. Hosted multilingual generation is only selected for the explanation task when the caller indicates provider availability; the endpoint does not perform inference and caller-declared availability is not a health check. Offline mode never selects remote inference. See [DETERMINISTIC_FIRST_MODEL_SELECTION.md](DETERMINISTIC_FIRST_MODEL_SELECTION.md).
 
 Regression tests: `tests/test_model_selection.py`. No performance/accuracy/resource benchmark is claimed; no local model is downloaded and no live execution is enabled.
+
+
+## Correlation input overflow handling
+
+The correlation screening boundary treats integer-to-float overflow the same as any other malformed numeric input. Extremely large integer coefficients or thresholds now raise a controlled validation error instead of leaking an uncaught `OverflowError` into an HTTP 500 response. This is input validation only: the correlation matrix remains caller-supplied, must be symmetric/PSD, and requires point-in-time provenance before risk use.
