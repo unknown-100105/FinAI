@@ -16,7 +16,8 @@ returns `SCREENED`.
 - Symbols are normalized to uppercase and must be unique.
 - Matrix dimensions must match the symbol list.
 - Values must be finite and within [-1, 1].
-- The matrix must be symmetric and have a unit diagonal.
+- The matrix must be symmetric, have a unit diagonal and be positive semidefinite.
+A tolerance of 1e-10 is used for floating-point semidefinite checks.
 - Booleans, missing entries, malformed shapes and invalid limits are rejected.
 - The result records that the matrix came from caller-supplied estimates and
   explicitly warns that screening is not a portfolio risk guarantee.
@@ -35,6 +36,7 @@ atomic paper-order reservation. No live brokerage action is available here.
 
 Regression tests cover positive and negative high-correlation pairs,
 diversified pairs, asymmetric and malformed matrices, non-finite/out-of-range
-values, duplicate symbols, booleans, API response and schema dimension checks.
+values, impossible non-PSD matrices, valid singular PSD matrices, duplicate
+symbols, booleans, API response and schema dimension checks.
 The tests are included in FinAI Core Validation. Exact-head Actions must pass
 before this tranche is considered CI-verified.
