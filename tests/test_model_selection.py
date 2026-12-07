@@ -65,3 +65,25 @@ def test_api_does_not_accept_caller_asserted_provider_health():
     result = trading_model_selection("multilingual_explanation", "BALANCED")
     assert result["availability"] == "DEGRADED_TEMPLATE_ONLY"
     assert result["selected_engine"] == "EVIDENCE_GROUNDED_TEMPLATE"
+
+
+def test_selection_exposes_auditable_tradeoffs_and_safe_override_choices():
+    result = select_engine("risk_sizing", "BALANCED")
+    assert result["override_policy"]["allowed"] is True
+    assert result["override_policy"]["choices"] == [
+        "DETERMINISTIC_RULE_ENGINE",
+        "CONVEX_OPTIMIZATION_RESEARCH",
+    ]
+    assert result["override_policy"]["may_bypass_policy_or_risk_controls"] is False
+    assert "quality_and_calibration_evidence" in result["selection_criteria"]
+    assert result["profile_tradeoff"]["priority"] == "reliability_quality_cost"
+
+
+def test_selection_never_fabricates_resource_benchmarks():
+    result = select_engine("technical_screening")
+    measurement = result["resource_measurement"]
+    assert measurement["status"] == "NOT_MEASURED"
+    assert measurement["cpu"] is None
+    assert measurement["ram_mb"] is None
+    assert measurement["vram_mb"] is None
+    assert measurement["latency_ms"] is None
