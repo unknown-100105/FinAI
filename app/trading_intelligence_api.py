@@ -211,7 +211,7 @@ class RiskBudgetCandidate(BaseModel):
  max_data_age_seconds:FiniteFloat=Field(default=300,gt=0,le=86400)
  observed_spread_bps:FiniteFloat|None=Field(default=None,ge=0,le=100000)
  max_spread_bps:FiniteFloat|None=Field(default=None,gt=0,le=100000)
- exposure_group:str|None=Field(default=None,min_length=1,max_length=64)
+ exposure_group:str|None=Field(default=None,min_length=1,max_length=64,strict=True)
 
 class PaperOpenPosition(BaseModel):
  model_config={"extra":"forbid"}
@@ -220,7 +220,7 @@ class PaperOpenPosition(BaseModel):
  average_cost:FiniteFloat=Field(gt=0,le=1e12)
  stop_price:FiniteFloat|None=Field(default=None,gt=0,le=1e12)
  multiplier:FiniteFloat|None=Field(default=None,gt=0,le=1_000_000)
- exposure_group:str|None=Field(default=None,min_length=1,max_length=64)
+ exposure_group:str|None=Field(default=None,min_length=1,max_length=64,strict=True)
 
 class PortfolioRiskBudgetRequest(BaseModel):
  model_config={"extra":"forbid"}
@@ -243,6 +243,15 @@ class PortfolioRiskBudgetRequest(BaseModel):
  minimum_net_edge_bps:FiniteFloat=Field(default=0,ge=0,le=100000)
  kill_switch_active:bool=Field(default=False,strict=True)
  candidates:list[RiskBudgetCandidate]=Field(min_length=1,max_length=100)
+
+ @model_validator(mode="before")
+ @classmethod
+ def reject_non_text_group_snapshot_keys(cls, values):
+  if isinstance(values, dict):
+   groups = values.get("existing_group_exposure_amounts")
+   if isinstance(groups, dict) and any(not isinstance(key, str) for key in groups):
+    raise ValueError("existing_group_exposure_amounts keys must be text strings")
+  return values
 
  @model_validator(mode="after")
  def require_existing_risk_source(self):
