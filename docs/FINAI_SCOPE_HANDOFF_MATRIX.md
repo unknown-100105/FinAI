@@ -626,3 +626,11 @@ Do not remove PSD validation or loosen its numerical tolerance to accommodate an
 - Regression coverage is in `tests/test_paper_trading.py::test_api_order_idempotency_conflicts_when_classification_changes`.
 - This is request-intent consistency, not verification that user-supplied classifications are authoritative. Sector/issuer authenticity and point-in-time reference data remain external.
 - Code/test commits: `1e12ffcb4247197bc4d338902a3a5c5fd34b289e`, `2ce9a9189e14d7c4a372ab4dc96c08b0578806ea`. Exact-head CI is pending; no pass is claimed yet.
+
+
+## Dec 8 CI startup failure — exact head 49371bc977c1e1d7ca9ead13544bd348b1da76d7
+
+- PR-event Core Validation run [47900219231](https://github.com/unknown-100105/FinAI/actions/runs/47900219231) and Research Schema run [47900212795](https://github.com/unknown-100105/FinAI/actions/runs/47900212795) both completed with `startup_failure` and returned zero jobs. This is not a test failure and provides no code verification.
+- Push-event Knowledge Substrate run [47900001068](https://github.com/unknown-100105/FinAI/actions/runs/47900001068) was queued at inspection time.
+- The implementation commits `1e12ffcb4247197bc4d338902a3a5c5fd34b289e` and `2ce9a9189e14d7c4a372ab4dc96c08b0578806ea` add classification-aware idempotency and an API regression. The regression currently covers changed issuer; the follow-up extends it to changed sector as well.
+- No exact-head Core/Full regression success is claimed. Inspect GitHub Actions startup configuration/availability before interpreting an empty job list as a pass. No local test run is claimed.
