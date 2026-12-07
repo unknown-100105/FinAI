@@ -51,7 +51,17 @@ def test_unknown_task_or_profile_fails_closed(task, profile):
 def test_api_exposes_selection_and_rejects_unknown_task():
     from app.trading_intelligence_api import trading_model_selection
 
-    result = trading_model_selection("risk_sizing", "BALANCED", False)
+    result = trading_model_selection("risk_sizing", "BALANCED")
     assert result["selected_engine"] == "DETERMINISTIC_RULE_ENGINE"
     with pytest.raises(Exception):
-        trading_model_selection("unknown", "BALANCED", False)
+        trading_model_selection("unknown", "BALANCED")
+
+
+def test_api_does_not_accept_caller_asserted_provider_health():
+    import inspect
+    from app.trading_intelligence_api import trading_model_selection
+
+    assert "hosted_provider_available" not in inspect.signature(trading_model_selection).parameters
+    result = trading_model_selection("multilingual_explanation", "BALANCED")
+    assert result["availability"] == "DEGRADED_TEMPLATE_ONLY"
+    assert result["selected_engine"] == "EVIDENCE_GROUNDED_TEMPLATE"
