@@ -1765,3 +1765,72 @@ def test_domain_allocator_normalizes_text_exposure_groups_without_coercion():
     })
     assert result["allocations"][0]["exposure_group"] == "TECH"
     assert result["existing_group_exposure_amounts"] == {"TECH": 500.0}
+
+
+
+@pytest.mark.parametrize("value", [True, False, 1, 12.5, [], {}])
+def test_api_rejects_coerced_candidate_exposure_group(value):
+    from datetime import datetime, timezone
+    from pydantic import ValidationError
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest
+
+    with pytest.raises(ValidationError, match="exposure_group"):
+        PortfolioRiskBudgetRequest(
+            account_equity=10_000,
+            portfolio_risk_percent=1,
+            open_risk_amount=0,
+            candidates=[{
+                "symbol": "STRICT-GROUP",
+                "entry_price": 100,
+                "stop_price": 95,
+                "expected_edge_bps": 100,
+                "observed_at": datetime.now(timezone.utc).isoformat(),
+                "exposure_group": value,
+            }],
+        )
+
+
+@pytest.mark.parametrize("value", [True, False, 1, 12.5, [], {}])
+def test_api_rejects_coerced_open_position_exposure_group(value):
+    from pydantic import ValidationError
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest
+
+    with pytest.raises(ValidationError, match="exposure_group"):
+        PortfolioRiskBudgetRequest(
+            account_equity=10_000,
+            portfolio_risk_percent=1,
+            open_positions=[{
+                "symbol": "HELD",
+                "quantity": 1,
+                "average_cost": 100,
+                "stop_price": 95,
+                "exposure_group": value,
+            }],
+            candidates=[{
+                "symbol": "NEW",
+                "entry_price": 100,
+                "stop_price": 95,
+                "expected_edge_bps": 100,
+            }],
+        )
+
+
+@pytest.mark.parametrize("key", [True, 1, 12.5, None])
+def test_api_rejects_non_text_existing_group_snapshot_keys_before_coercion(key):
+    from pydantic import ValidationError
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest
+
+    with pytest.raises(ValidationError, match="keys must be text strings"):
+        PortfolioRiskBudgetRequest(
+            account_equity=10_000,
+            portfolio_risk_percent=1,
+            open_risk_amount=0,
+            max_group_exposure_percent=25,
+            existing_group_exposure_amounts={key: 0},
+            candidates=[{
+                "symbol": "NEW",
+                "entry_price": 100,
+                "stop_price": 95,
+                "expected_edge_bps": 100,
+            }],
+        )
