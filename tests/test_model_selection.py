@@ -87,3 +87,11 @@ def test_selection_never_fabricates_resource_benchmarks():
     assert measurement["ram_mb"] is None
     assert measurement["vram_mb"] is None
     assert measurement["latency_ms"] is None
+
+
+def test_repository_package_is_not_shadowed_by_an_installed_distribution():
+    from pathlib import Path
+    import finai_intelligence.model_selection as model_selection
+
+    expected = Path(__file__).resolve().parents[1] / "finai_intelligence" / "model_selection.py"
+    assert Path(model_selection.__file__).resolve() == expected
