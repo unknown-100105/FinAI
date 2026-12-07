@@ -571,3 +571,24 @@ The Dec 7 risk-preview and margin work remains subject to the limitations record
 - Fix commit: `a2e3cd023f288d7647ef37b1fe031344cd887c29`; regression commit: `a43ebb8d04847c4e012090894fd491fb56c68bf8`.
 - At the time of this update, exact-head Actions runs for `a43ebb8d04847c4e012090894fd491fb56c68bf8` had not yet appeared. **Do not mark the fix CI-verified until the new Full Python Regression and other required workflows complete successfully.**
 - No local test execution is claimed. The model selector remains a deterministic-first routing contract; no hosted inference provider, health registry, capacity or performance benchmarks are thereby implemented.
+
+
+## Dec 7 exact-head reconciliation — `d58171b86f7016f8460bc822419a1d71f306c292`
+
+The earlier Dec 7 model-selector pending note above is superseded by subsequent branch history and this exact-head evidence.
+
+- Latest confirmed PR branch head at reconciliation: `d58171b86f7016f8460bc822419a1d71f306c292` (documentation-only commit recording the paper risk-preview syntax repair; its parent contains the source repair).
+- Source repair: `6e60cee419ce1b352550c9cc2ebfc860644690ec` removed a dangling outer `except ValueError` from `app/main.py`. The sector and non-sector preview branches retain their local exception translation to HTTP 422. The invalid handler had prevented Python parsing and caused collection failures; the repair does not alter sizing logic.
+- Exact-head push workflows all completed successfully:
+  - [Core Validation #1588](https://github.com/unknown-100105/FinAI/actions/runs/47704940771)
+  - [Full Python Regression #1428](https://github.com/unknown-100105/FinAI/actions/runs/47704940800)
+  - [Knowledge Substrate #1259](https://github.com/unknown-100105/FinAI/actions/runs/47704940830)
+- Exact-head pull_request workflows all completed successfully:
+  - [Core Validation #1589](https://github.com/unknown-100105/FinAI/actions/runs/47704947268)
+  - [Full Python Regression #1429](https://github.com/unknown-100105/FinAI/actions/runs/47704947262)
+  - [Knowledge Substrate #1260](https://github.com/unknown-100105/FinAI/actions/runs/47704947246)
+  - [Research Schema Checks #920](https://github.com/unknown-100105/FinAI/actions/runs/47704947256)
+  - [Concept Bottleneck Research #611](https://github.com/unknown-100105/FinAI/actions/runs/47704947305)
+- This verifies the configured CI workflows on this exact documentation head. It is not a claim of Windows interactive runtime verification, live-feed correctness, exchange contract/margin validation, hosted inference availability, profitability, or production readiness.
+- Existing paper risk preview is still a preview: it does not reserve exposure for later orders. Paper BUY enforcement remains a separate ledger transaction path; classification labels and margin inputs remain user/caller supplied rather than exchange-authenticated.
+- Keep PR #27 draft/open/unmerged; `main` untouched. No live brokerage activity, paid resources or provider credentials.
