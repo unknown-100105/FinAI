@@ -6,7 +6,7 @@ from trading_intelligence.correlation_guard import screen_correlated_exposure
 def test_correlation_guard_blocks_high_positive_and_negative_pairs():
     result = screen_correlated_exposure(
         ["AAA", "BBB", "CCC"],
-        [[1, .95, .1], [.95, 1, -.97], [.1, -.97, 1]],
+        [[1, .95, -.89], [.95, 1, -.97], [-.89, -.97, 1]],
         max_absolute_correlation=.9,
     )
     assert result["status"] == "NO_TRADE"
