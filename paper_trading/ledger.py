@@ -811,13 +811,19 @@ class PaperTradingLedger:
             raise LedgerError("Client order id must be 1–64 ASCII letters, digits, dots, hyphens, underscores or colons.")
         try:
             request_hash = order_request_fingerprint(symbol, side, qty, unit_price, rate) if client_order_id is not None else None
-            if request_hash is not None and stop_price is not None:
-                # A protective stop changes the risk of the order and therefore
-                # must be part of the idempotency identity. Preserve the legacy
-                # fingerprint for orders that do not supply a stop.
+            if request_hash is not None:
+                # Risk and classification metadata are part of the order intent.
+                # Preserve legacy hashes for orders without these optional fields,
+                # including the established stop-only hash format.
                 import hashlib
-                stop_identity = str(_money(_decimal(stop_price, "Stop price")))
-                request_hash = hashlib.sha256(f"{request_hash}|stop={stop_identity}".encode("utf-8")).hexdigest()
+                if stop_price is not None:
+                    stop_identity = str(_money(_decimal(stop_price, "Stop price")))
+                    request_hash = hashlib.sha256(f"{request_hash}|stop={stop_identity}".encode("utf-8")).hexdigest()
+                if incoming_sector is not None or incoming_issuer is not None:
+                    classification_identity = (
+                        f"{request_hash}|sector={incoming_sector or ''}|issuer={incoming_issuer or ''}"
+                    )
+                    request_hash = hashlib.sha256(classification_identity.encode("utf-8")).hexdigest()
         except (ValueError, LedgerError) as exc:
             raise LedgerError(str(exc)) from None
         stored_fee_rate = format(rate.normalize(), "f") if client_order_id is not None and rate else ("0" if client_order_id is not None else None)
