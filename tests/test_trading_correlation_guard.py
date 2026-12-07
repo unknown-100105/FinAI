@@ -68,3 +68,17 @@ def test_positive_semidefinite_singular_correlation_matrix_is_accepted():
         max_absolute_correlation=1.0,
     )
     assert result["status"] == "SCREENED"
+
+
+
+def test_correlation_guard_rejects_integer_overflow_as_validation_error():
+    huge_integer = 10 ** 10000
+    with pytest.raises(ValueError, match="numeric"):
+        screen_correlated_exposure(
+            ["AAA", "BBB"], [[1, 0], [0, 1]],
+            max_absolute_correlation=huge_integer,
+        )
+    with pytest.raises(ValueError, match="numeric"):
+        screen_correlated_exposure(
+            ["AAA", "BBB"], [[1, huge_integer], [huge_integer, 1]],
+        )
