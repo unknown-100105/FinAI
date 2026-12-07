@@ -24,6 +24,7 @@ Status meanings: **Implemented** = code exists; **Tested** = automated contract/
 | Cross-exchange, basis, calendar and funding arbitrage | Not complete | — | Simulated/research status only | No live synchronized feeds, funding/borrow or execution legs |
 | Portfolio-level allocation, correlated exposure, stress budgets | Partial | Existing portfolio tests | Portfolio workspace | Research stress DAGs are not calibrated causal risk |
 | Paper trading | Implemented simulator; BUYs atomically gated by ledger-derived stop-risk budget when enabled | Yes (ledger/API regressions) | UI/API | Simulated prices/orders only; long-only stops, caller-supplied multiplier, no brokerage execution |
+| Persisted issuer concentration in paper risk preview | Implemented for one candidate per issuer per preview; candidate cap is tightened by ledger-derived remaining issuer allowance | New API regressions added; exact-head CI pending | Paper risk preview API | User-supplied issuer labels are unauthenticated; duplicate issuer candidates are rejected rather than jointly ranked; preview does not reserve capacity for later orders |
 | Alerts, journal and attribution | Partial / existing foundations | Partial | Partial | End-to-end strategy-to-alert-to-journal workflow remains outstanding |
 | Live broker execution | Intentionally disabled | Safety contracts only | Not exposed | Requires separate explicit authorization, provider credentials, environment checks and kill-switch work |
 
@@ -518,3 +519,14 @@ margin rules.
 - Test commit: 19f5e8fd5860feed49b76cfbf962c98981ee84be.
 - Exact test-head Actions lookup: push Knowledge Substrate Research is in progress (run 47723432832); no pull_request run was returned at lookup. Combined commit status returned no statuses. This change is committed but not yet CI-verified. No local test execution is claimed.
 - Boundary: this validates the representation/type of a caller-declared group label only. It does not authenticate group membership or establish issuer/sector/correlation exposure. No broker execution or external data source is involved.
+
+## Dec 7 implementation — issuer-aware paper risk preview
+
+- Added optional candidate-specific `max_position_percent` (tightening only) and `issuer` fields to the paper risk-preview contract.
+- When the persisted issuer ceiling is active, missing issuer labels fail closed, existing issuer breaches block the preview, and remaining issuer headroom becomes a per-candidate notional ceiling.
+- Duplicate candidates for the same normalized issuer are rejected for this tranche so two candidates cannot independently consume the same issuer allowance.
+- Response exposes persisted issuer controls. The endpoint remains preview-only and creates zero orders.
+- Regression coverage added for issuer headroom, missing classification, existing breach, duplicate issuer candidates and candidate cap tightening.
+- Files: `app/main.py`, `tests/test_paper_risk_budget_preview.py`, `docs/PAPER_STOP_RISK_BUDGET.md`.
+- Exact code/test/doc commits: `eb30f95170cd9d456ceaa36495a86813b20d9d3d`, `d792e6a030414fc635b0da36a51e6e36444f648a`, `16ac0a253220c66a720322e28cc24a58fd5a2026`.
+- Exact-head CI is pending; no test pass or Windows runtime verification is claimed. Issuer metadata remains user-supplied and non-authoritative; this preview does not reserve risk atomically for subsequent orders.
