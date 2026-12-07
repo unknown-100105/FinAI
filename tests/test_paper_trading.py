@@ -169,3 +169,36 @@ def test_paper_mark_to_market_evaluates_matching_alerts_for_every_mark(tmp_path,
     assert len(events) == 2
     assert {event["source"] for event in events} == {"user_provided"}
     assert {event["observed_at"] for event in events} == {body["risk_controls"]["last_marked_at"]}
+
+
+def test_legacy_mixed_case_metadata_is_aggregated_for_status_and_buy_gate(tmp_path):
+    """Old databases must not bypass concentration caps via pre-normalized labels."""
+    from paper_trading.ledger import LedgerError
+
+    ledger = PaperTradingLedger(tmp_path / "legacy-concentration.sqlite3", 10000)
+    ledger.place_order("AAA", "BUY", 10, 100)
+    ledger.place_order("BBB", "BUY", 10, 100)
+
+    # Simulate rows written by an older release before canonicalization on write.
+    con = ledger._connect()
+    try:
+        con.execute(
+            "INSERT INTO paper_instrument_metadata(symbol, sector, issuer, classification_source, updated_at) VALUES (?, ?, ?, 'USER_SUPPLIED', 'legacy')",
+            ("AAA", "Technology", "Example Group"),
+        )
+        con.execute(
+            "INSERT INTO paper_instrument_metadata(symbol, sector, issuer, classification_source, updated_at) VALUES (?, ?, ?, 'USER_SUPPLIED', 'legacy')",
+            ("BBB", " technology ", "EXAMPLE GROUP"),
+        )
+        con.commit()
+    finally:
+        con.close()
+
+    status = ledger.concentration_status()
+    assert status["current_sector_exposure_percent"] == {"TECHNOLOGY": "20.00"}
+    assert status["current_issuer_exposure_percent"] == {"EXAMPLE GROUP": "20.00"}
+
+    ledger.configure_concentration_limits(15, 15)
+    with pytest.raises(LedgerError, match="Projected sector exposure"):
+        ledger.place_order("CCC", "BUY", 1, 100, sector="TECHNOLOGY", issuer="EXAMPLE GROUP")
+    assert len(ledger.orders(100)) == 2
