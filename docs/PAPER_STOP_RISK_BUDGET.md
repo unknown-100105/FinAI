@@ -46,3 +46,16 @@ The `POST /api/v1/paper-trading/risk-budget/preview` path now reads the paper le
 - The response includes `persisted_sector_controls` so callers can inspect the source settings and classification coverage.
 - Sector labels remain manually supplied metadata; this does not authenticate an instrument master, infer issuer/correlation exposure, or atomically reserve capacity for later orders. Preview remains non-binding and creates zero orders.
 - Issuer ceilings continue to be enforced by the ledger's paper-order guard, but are not yet incorporated into the standalone multi-candidate preview allocator. This distinction is intentional and remains a follow-up.
+
+
+## Persisted issuer ceiling in paper risk previews (Dec 7, 2026)
+
+The preview now applies the paper ledger's persisted issuer cap as well as its sector cap.
+
+- When the issuer ceiling is active, every candidate must carry an issuer label; missing labels fail closed with `CANDIDATE_ISSUER_REQUIRED`.
+- Existing issuer exposure is read from the ledger's concentration snapshot. A pre-existing breach blocks the preview with `EXISTING_ISSUER_EXPOSURE_BREACH`.
+- For a unique issuer candidate, the remaining issuer allowance is converted into a candidate-level notional percentage cap. This is combined with (never allowed to loosen) the request-wide and optional candidate-specific position caps by the deterministic allocator.
+- Duplicate issuer candidates in one batch are rejected with `DUPLICATE_CANDIDATE_ISSUER` rather than being independently sized against the same remaining allowance. Submit one candidate per issuer per preview.
+- Response includes `persisted_issuer_controls` with the ledger's issuer cap, current exposure and classification source.
+
+Issuer labels remain user-supplied metadata, not exchange-verified legal-entity mappings. The preview is still non-binding, creates no orders, and does not reserve capacity atomically for a later order. The paper order path retains its own ledger transaction checks.
