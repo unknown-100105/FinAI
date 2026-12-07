@@ -1,0 +1,47 @@
+import pytest
+
+from trading_intelligence.correlation_guard import screen_correlated_exposure
+
+
+def test_correlation_guard_blocks_high_positive_and_negative_pairs():
+    result = screen_correlated_exposure(
+        ["AAA", "BBB", "CCC"],
+        [[1, .95, .1], [.95, 1, -.97], [.1, -.97, 1]],
+        max_absolute_correlation=.9,
+    )
+    assert result["status"] == "NO_TRADE"
+    assert {(p["symbol_a"], p["symbol_b"]) for p in result["blocked_pairs"]} == {
+        ("AAA", "BBB"), ("BBB", "CCC")
+    }
+
+
+def test_correlation_guard_allows_diversified_pair():
+    result = screen_correlated_exposure(
+        ["AAA", "BBB"], [[1, .25], [.25, 1]], max_absolute_correlation=.9
+    )
+    assert result["status"] == "SCREENED"
+    assert result["blocked_pairs"] == []
+
+
+@pytest.mark.parametrize("matrix", [
+    [[1, .2], [.3, 1]],       # asymmetric
+    [[.9, .2], [.2, 1]],      # invalid diagonal
+    [[1, float("nan")], [float("nan"), 1]],
+    [[1, 1.2], [1.2, 1]],
+    [[1], [1]],               # non-square relative to symbols
+])
+def test_invalid_correlation_matrices_fail_closed(matrix):
+    with pytest.raises(ValueError):
+        screen_correlated_exposure(["AAA", "BBB"], matrix)
+
+
+def test_duplicate_symbols_after_normalization_are_rejected():
+    with pytest.raises(ValueError, match="unique"):
+        screen_correlated_exposure([" aaa ", "AAA"], [[1, 0], [0, 1]])
+
+
+def test_boolean_and_invalid_threshold_are_rejected():
+    with pytest.raises(ValueError):
+        screen_correlated_exposure(["A", "B"], [[1, 0], [0, 1]], max_absolute_correlation=True)
+    with pytest.raises(ValueError):
+        screen_correlated_exposure(["A", "B"], [[1, 0], [0, 1]], max_absolute_correlation=1.1)
