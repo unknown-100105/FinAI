@@ -115,6 +115,7 @@ def select_engine(task: str, profile: str = "BALANCED", *, hosted_provider_avail
         "profile": profile_key,
         "profile_label": "Recommended / Best for Me" if profile_key == "BALANCED" else profile_key.title(),
         "selected_engine": selected,
+        "availability": availability,
         "primary_engine": primary,
         "alternatives": list(spec["alternatives"]),
         "override_policy": {
