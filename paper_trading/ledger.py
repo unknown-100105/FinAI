@@ -91,7 +91,10 @@ class PaperTradingLedger:
             return None
         if len(cleaned) > 80 or any(ord(ch) < 32 for ch in cleaned):
             raise LedgerError(f"{label} must be at most 80 printable characters.")
-        return cleaned
+        # Sector and issuer labels are grouping keys, not display names. Canonicalize
+        # case so "Technology", "technology" and " TECHNOLOGY " cannot bypass
+        # concentration aggregation by creating separate buckets.
+        return cleaned.casefold().upper()
 
     def _connect(self) -> sqlite3.Connection:
         con = sqlite3.connect(str(self.db_path), timeout=10)
