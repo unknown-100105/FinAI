@@ -1,3 +1,5 @@
+import pytest
+
 from fastapi.testclient import TestClient
 from app import main
 from paper_trading.ledger import PaperTradingLedger
