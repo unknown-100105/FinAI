@@ -319,3 +319,32 @@ def test_paper_risk_preview_applies_sector_and_issuer_caps_together(tmp_path, mo
     assert body["preview_only"] is True
     assert body["orders_created"] == 0
     assert len(ledger.orders(100)) == 1
+
+
+def test_paper_risk_preview_rejects_duplicate_candidate_symbols_even_without_issuer_caps(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "duplicate-symbol-preview.sqlite3", starting_cash=50_000)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+
+    response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        "portfolio_risk_percent": 1,
+        "max_position_percent": 20,
+        "candidates": [
+            {
+                "symbol": "ACME",
+                "entry_price": 100,
+                "stop_price": 95,
+                "expected_edge_bps": 100,
+            },
+            {
+                "symbol": " acme ",
+                "entry_price": 100,
+                "stop_price": 90,
+                "expected_edge_bps": 90,
+            },
+        ],
+    })
+
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "DUPLICATE_CANDIDATE_SYMBOL"
+    assert response.json()["detail"]["symbols"] == ["ACME"]
+    assert ledger.orders(100) == []
