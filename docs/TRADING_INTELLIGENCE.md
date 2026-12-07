@@ -371,3 +371,12 @@ The standalone risk-budget endpoint now accepts an optional shared `available_ma
 This is an assumption-based sizing ceiling, **not** an exchange margin engine: no venue contract master, span/portfolio offsets, maintenance margin, collateral haircuts, currency conversion, expiry/settlement or margin-call simulation is implied. Candidates that omit margin metadata are not constrained by this optional budget. See [TRADING_RISK_MARGIN_BUDGET.md](TRADING_RISK_MARGIN_BUDGET.md).
 
 Regression coverage: shared margin exhaustion, ranked allocation, missing budget and invalid/non-finite values. Exact-head CI must pass before this tranche is called tested.
+
+
+## Task-based model selection endpoint (Dec 7)
+
+Added `GET /api/v1/trading-intelligence/model-selection` and a deterministic-first task selector. The default `BALANCED` profile is labeled **Recommended / Best for Me**. Supported task categories cover deterministic risk sizing, signal-processing technical screening, statistical volatility estimation, constrained portfolio optimization, isolated causal/graph research, evidence-grounded multilingual explanation, and robust statistical anomaly research.
+
+The selector is intentionally separate from the trading strategy registry. Risk sizing cannot be delegated to an LLM. Hosted multilingual generation is only selected for the explanation task when the caller indicates provider availability; the endpoint does not perform inference and caller-declared availability is not a health check. Offline mode never selects remote inference. See [DETERMINISTIC_FIRST_MODEL_SELECTION.md](DETERMINISTIC_FIRST_MODEL_SELECTION.md).
+
+Regression tests: `tests/test_model_selection.py`. No performance/accuracy/resource benchmark is claimed; no local model is downloaded and no live execution is enabled.
