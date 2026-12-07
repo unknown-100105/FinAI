@@ -634,3 +634,7 @@ Do not remove PSD validation or loosen its numerical tolerance to accommodate an
 - Push-event Knowledge Substrate run [47900001068](https://github.com/unknown-100105/FinAI/actions/runs/47900001068) was queued at inspection time.
 - The implementation commits `1e12ffcb4247197bc4d338902a3a5c5fd34b289e` and `2ce9a9189e14d7c4a372ab4dc96c08b0578806ea` add classification-aware idempotency and an API regression. The regression currently covers changed issuer; the follow-up extends it to changed sector as well.
 - No exact-head Core/Full regression success is claimed. Inspect GitHub Actions startup configuration/availability before interpreting an empty job list as a pass. No local test run is claimed.
+
+### Dec 8 — opposing positions retain gross group concentration
+
+Added a regression proving that LONG and SHORT candidates assigned to the same normalized exposure group consume one shared gross-notional ceiling. A higher-ranked long can exhaust the group's allowance; the short is then explicitly `NO_TRADE / GROUP_EXPOSURE_CAP_EXHAUSTED`. The allocator does not net opposing legs or infer hedge effectiveness from direction. This remains a caller-declared grouping, not an authenticated issuer/sector classification or correlation model. The test is committed; exact-head CI is required before marking it verified.
