@@ -196,8 +196,11 @@ class PaperRiskBudgetCandidate(BaseModel):
     expected_edge_bps: FiniteFloat = Field(ge=-10000, le=100000)
     estimated_cost_bps: FiniteFloat = Field(default=0, ge=0, le=10000)
     confidence: FiniteFloat = Field(default=0, ge=0, le=1)
-    # Optional caller-supplied classification; required when persisted sector caps are active.
+    # Candidate-specific cap can only tighten the request-wide ceiling.
+    max_position_percent: Optional[FiniteFloat] = Field(default=None, gt=0, le=100)
+    # Classifications are user-supplied; required when the corresponding persisted cap is active.
     sector: Optional[str] = Field(default=None, min_length=1, max_length=80)
+    issuer: Optional[str] = Field(default=None, min_length=1, max_length=80)
 
 
 class PaperRiskBudgetPreviewRequest(BaseModel):
@@ -1033,7 +1036,56 @@ def paper_risk_budget_preview(payload: PaperRiskBudgetPreviewRequest) -> dict[st
         concentration = ledger.concentration_status()
     except LedgerError as exc:
         raise HTTPException(status_code=503, detail=f"Persisted concentration controls are unavailable: {exc}") from None
-    candidates = [item.model_dump() for item in payload.candidates]
+    candidates = [item.model_dump(exclude_none=True) for item in payload.candidates]
+
+    # Apply the persisted issuer ceiling in the same preview pass as sector
+    # sizing. The generic allocator accepts a candidate-level notional cap;
+    # derive that cap from ledger equity less the existing issuer exposure.
+    # To avoid order-dependent over-allocation inside one issuer, this version
+    # deliberately rejects duplicate issuer candidates in a single batch.
+    if concentration.get("issuer_limit_enabled"):
+        issuer_breaches = [
+            item for item in concentration.get("existing_breaches", [])
+            if item.get("dimension") == "ISSUER"
+        ]
+        if issuer_breaches:
+            raise HTTPException(status_code=409, detail={
+                "code": "EXISTING_ISSUER_EXPOSURE_BREACH",
+                "message": "Risk preview is blocked while persisted paper holdings exceed the configured issuer ceiling.",
+                "breaches": issuer_breaches,
+            })
+        missing_issuers = [item["symbol"] for item in candidates if not item.get("issuer")]
+        if missing_issuers:
+            raise HTTPException(status_code=409, detail={
+                "code": "CANDIDATE_ISSUER_REQUIRED",
+                "message": "Every candidate needs an issuer classification while the persisted issuer exposure ceiling is enabled.",
+                "symbols": missing_issuers,
+            })
+        issuer_keys = [str(item["issuer"]).strip().upper() for item in candidates]
+        duplicate_issuers = sorted({key for key in issuer_keys if issuer_keys.count(key) > 1})
+        if duplicate_issuers:
+            raise HTTPException(status_code=409, detail={
+                "code": "DUPLICATE_CANDIDATE_ISSUER",
+                "message": "Submit at most one candidate per issuer in a risk preview; split batches only after reviewing the first preview.",
+                "issuers": duplicate_issuers,
+            })
+        equity_amount = Decimal(str(equity))
+        issuer_exposure = concentration.get("current_issuer_exposure_percent", {})
+        issuer_cap = Decimal(str(concentration["max_issuer_exposure_percent"]))
+        for item in candidates:
+            key = str(item["issuer"]).strip().upper()
+            existing_percent = Decimal(str(issuer_exposure.get(key, "0")))
+            remaining_amount = max(
+                Decimal("0"),
+                equity_amount * issuer_cap / Decimal("100")
+                - equity_amount * existing_percent / Decimal("100"),
+            )
+            issuer_position_cap = float(remaining_amount / equity_amount * Decimal("100"))
+            if issuer_position_cap <= 0:
+                issuer_position_cap = 1e-9  # positive schema/domain cap; quantity rounds down to zero
+            requested_cap = item.get("max_position_percent", payload.max_position_percent)
+            item["max_position_percent"] = min(float(requested_cap), issuer_position_cap)
+
     if concentration.get("sector_limit_enabled"):
         if concentration.get("existing_breaches"):
             sector_breaches = [item for item in concentration["existing_breaches"] if item.get("dimension") == "SECTOR"]
@@ -1093,6 +1145,13 @@ def paper_risk_budget_preview(payload: PaperRiskBudgetPreviewRequest) -> dict[st
     result["drawdown_guard"] = guard
     result["ledger_open_risk"] = risk_snapshot
     result["persisted_sector_controls"] = concentration
+    result["persisted_issuer_controls"] = {
+        "enabled": concentration.get("issuer_limit_enabled", False),
+        "max_issuer_exposure_percent": concentration.get("max_issuer_exposure_percent"),
+        "current_issuer_exposure_percent": concentration.get("current_issuer_exposure_percent", {}),
+        "classification_source": concentration.get("classification_source"),
+        "valuation_note": concentration.get("valuation_note"),
+    }
     result["open_risk_source"] = "PERSISTED_PAPER_LEDGER"
     result["preview_only"] = True
     result["orders_created"] = 0
