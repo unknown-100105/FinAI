@@ -65,6 +65,23 @@ def screen_correlated_exposure(
         for j in range(i + 1, n):
             if abs(matrix[i][j] - matrix[j][i]) > 1e-6:
                 raise ValueError("correlation matrix must be symmetric")
+    # Pairwise-valid values do not necessarily form a mathematically valid
+    # correlation matrix. Enforce positive semidefiniteness before using it
+    # for portfolio screening; inconsistent pair estimates must fail closed.
+    lower = [[0.0] * n for _ in range(n)]
+    tolerance = 1e-10
+    for i in range(n):
+        for j in range(i + 1):
+            residual = matrix[i][j] - sum(lower[i][k] * lower[j][k] for k in range(j))
+            if i == j:
+                if residual < -tolerance:
+                    raise ValueError("correlation matrix must be positive semidefinite")
+                lower[i][j] = residual ** 0.5 if residual > tolerance else 0.0
+            elif lower[j][j] > tolerance:
+                lower[i][j] = residual / lower[j][j]
+            elif abs(residual) > tolerance:
+                raise ValueError("correlation matrix must be positive semidefinite")
+
     pairs = []
     for i in range(n):
         for j in range(i + 1, n):
