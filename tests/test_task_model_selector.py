@@ -39,3 +39,9 @@ def test_offline_profile_never_claims_hosted_sentiment():
 def test_unknown_task_or_profile_rejected(task, profile):
     with pytest.raises(ValueError):
         recommend_engine(task, profile)
+
+
+def test_recommendation_exposes_consistent_availability_contract():
+    assert recommend_engine("risk")["availability"] == "READY"
+    assert recommend_engine("explanation")["availability"] == "DEGRADED_TEMPLATE_ONLY"
+    assert recommend_engine("sentiment", "offline", hosted_inference_available=True)["availability"] == "OFFLINE_ONLY"
