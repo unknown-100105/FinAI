@@ -50,3 +50,55 @@ def test_correlation_guard_api_rejects_boolean_threshold_before_float_coercion()
             correlations=[[1, 0], [0, 1]],
             max_absolute_correlation=True,
         )
+
+
+def test_correlation_guard_api_rejects_pairwise_valid_but_non_psd_matrix():
+    import pytest
+    from fastapi import HTTPException
+
+    payload = CorrelationGuardRequest(
+        symbols=["A", "B", "C"],
+        correlations=[
+            [1, .9, .9],
+            [.9, 1, -.9],
+            [.9, -.9, 1],
+        ],
+    )
+    with pytest.raises(HTTPException) as error:
+        portfolio_correlation_guard(payload)
+    assert error.value.status_code == 422
+    assert "positive semidefinite" in error.value.detail
+
+
+def test_correlation_guard_api_accepts_singular_positive_semidefinite_matrix():
+    result = portfolio_correlation_guard(CorrelationGuardRequest(
+        symbols=["A", "B", "C"],
+        correlations=[[1, 1, 1], [1, 1, 1], [1, 1, 1]],
+        max_absolute_correlation=1,
+    ))
+    assert result["status"] == "SCREENED"
+    assert len(result["pairs"]) == 3
+
+
+def test_correlation_guard_api_uses_absolute_correlation_and_strict_limit():
+    result = portfolio_correlation_guard(CorrelationGuardRequest(
+        symbols=["A", "B"],
+        correlations=[[1, -.9], [-.9, 1]],
+        max_absolute_correlation=.9,
+    ))
+    assert result["status"] == "SCREENED"
+    assert result["pairs"][0]["decision"] == "WITHIN_LIMIT"
+
+
+def test_correlation_guard_api_rejects_duplicate_symbols_after_normalization():
+    import pytest
+    from fastapi import HTTPException
+
+    payload = CorrelationGuardRequest(
+        symbols=["nifty", " NIFTY "],
+        correlations=[[1, 0], [0, 1]],
+    )
+    with pytest.raises(HTTPException) as error:
+        portfolio_correlation_guard(payload)
+    assert error.value.status_code == 422
+    assert "unique" in error.value.detail
