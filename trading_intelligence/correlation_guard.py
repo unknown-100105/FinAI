@@ -23,7 +23,10 @@ def screen_correlated_exposure(
     """
     if isinstance(max_absolute_correlation, bool):
         raise ValueError("max_absolute_correlation must be numeric")
-    limit = float(max_absolute_correlation)
+    try:
+        limit = float(max_absolute_correlation)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError("max_absolute_correlation must be numeric") from None
     if not isfinite(limit) or not 0 <= limit <= 1:
         raise ValueError("max_absolute_correlation must be in [0, 1]")
     if not isinstance(symbols, Sequence) or isinstance(symbols, (str, bytes)):
@@ -53,7 +56,7 @@ def screen_correlated_exposure(
                 raise ValueError("correlations must be numeric, not boolean")
             try:
                 value = float(raw)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, OverflowError):
                 raise ValueError("correlations must be numeric") from None
             if not isfinite(value) or not -1 <= value <= 1:
                 raise ValueError("correlations must be finite and in [-1, 1]")
