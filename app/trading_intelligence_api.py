@@ -220,6 +220,21 @@ class CorrelationGuardRequest(BaseModel):
  correlations:list[list[FiniteFloat]]=Field(min_length=2,max_length=100)
  max_absolute_correlation:FiniteFloat=Field(default=0.90,ge=0,le=1)
 
+ @model_validator(mode="before")
+ @classmethod
+ def reject_boolean_numeric_inputs(cls, values):
+  # Pydantic normally coerces bool to float (True -> 1.0). For risk
+  # screening this is ambiguous input and must fail before coercion.
+  if isinstance(values, dict):
+   limit = values.get("max_absolute_correlation", 0.90)
+   if isinstance(limit, bool):
+    raise ValueError("max_absolute_correlation must be numeric, not boolean")
+   matrix = values.get("correlations")
+   if isinstance(matrix, list):
+    if any(isinstance(value, bool) for row in matrix if isinstance(row, list) for value in row):
+     raise ValueError("correlations must be numeric, not boolean")
+  return values
+
  @model_validator(mode="after")
  def validate_matrix_dimensions(self):
   if len(self.correlations)!=len(self.symbols) or any(len(row)!=len(self.symbols) for row in self.correlations):
