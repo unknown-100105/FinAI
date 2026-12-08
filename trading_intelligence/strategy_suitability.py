@@ -76,6 +76,9 @@ def rank_strategy_candidates(
         raise ValueError("candidates must be a sequence")
     if len(candidates) > 100:
         raise ValueError("at most 100 candidates are supported")
+    require_mtf = context.get("require_multi_timeframe_confirmation", False)
+    if not isinstance(require_mtf, bool):
+        raise ValueError("require_multi_timeframe_confirmation must be boolean")
 
     asset = str(context.get("asset_class", "")).strip().lower()
     regime = str(context.get("regime", "unknown")).strip().lower()
@@ -137,6 +140,8 @@ def rank_strategy_candidates(
             local_reasons.append("STRATEGY_STYLE_UNSUPPORTED")
         if style == "scalping_research":
             local_reasons.append("RESEARCH_SIMULATION_ONLY")
+        if require_mtf and style in {"trend_following", "momentum", "breakout", "futures_directional"} and candidate.get("multi_timeframe_confirmed") is not True:
+            local_reasons.append("MULTI_TIMEFRAME_CONFIRMATION_MISSING")
         if style == "options_multi_leg" and asset != "options":
             local_reasons.append("OPTIONS_STRATEGY_REQUIRES_OPTIONS_ASSET")
         if style == "ipo_event_driven" and asset != "equity":
