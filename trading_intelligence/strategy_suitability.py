@@ -121,7 +121,9 @@ def rank_strategy_candidates(
             raise ValueError("costs must be non-negative; confidence and liquidity in [0, 1]")
         net_edge = edge - costs
         supported_style = style in SUPPORTED_STYLES
-        fit = STYLE_REGIME_FIT[style].get(regime, 0.0) if supported_style else 0.0
+        # A newly registered strategy must remain visible even before its regime
+        # matrix is populated; missing fit evidence is zero, never a dropped candidate.
+        fit = STYLE_REGIME_FIT.get(style, {}).get(regime, 0.0) if supported_style else 0.0
         score = round(0.40 * fit + 0.30 * confidence + 0.20 * liquidity + 0.10 * min(max(net_edge, 0) / 20, 1), 6)
         local_reasons = []
         if not supported_style:
