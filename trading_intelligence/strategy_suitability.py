@@ -13,6 +13,7 @@ SUPPORTED_STYLES = {
     "trend_following", "momentum", "mean_reversion", "breakout",
     "pairs", "market_neutral", "hedging", "scalping_research",
     "futures_directional", "options_multi_leg", "long_term_investing",
+    "swing_trading", "intraday_trading",
     "event_driven", "ipo_event_driven", "cross_venue_arbitrage",
     "calendar_arbitrage", "basis_arbitrage", "funding_arbitrage",
 }
@@ -32,6 +33,8 @@ STYLE_REGIME_FIT = {
     "futures_directional": {"trending": 0.9, "ranging": 0.35, "volatile": 0.25},
     "options_multi_leg": {"trending": 0.55, "ranging": 0.75, "volatile": 0.45},
     "long_term_investing": {"trending": 0.85, "ranging": 0.65, "volatile": 0.35},
+    "swing_trading": {"trending": 0.9, "ranging": 0.55, "volatile": 0.3},
+    "intraday_trading": {"trending": 0.75, "ranging": 0.65, "volatile": 0.25},
     "event_driven": {"trending": 0.55, "ranging": 0.55, "volatile": 0.55},
     "ipo_event_driven": {"trending": 0.55, "ranging": 0.55, "volatile": 0.45},
     "cross_venue_arbitrage": {"trending": 0.5, "ranging": 0.8, "volatile": 0.3},
@@ -140,7 +143,7 @@ def rank_strategy_candidates(
             local_reasons.append("STRATEGY_STYLE_UNSUPPORTED")
         if style == "scalping_research":
             local_reasons.append("RESEARCH_SIMULATION_ONLY")
-        if require_mtf and style in {"trend_following", "momentum", "breakout", "futures_directional"} and candidate.get("multi_timeframe_confirmed") is not True:
+        if require_mtf and style in {"trend_following", "momentum", "breakout", "futures_directional", "swing_trading", "intraday_trading"} and candidate.get("multi_timeframe_confirmed") is not True:
             local_reasons.append("MULTI_TIMEFRAME_CONFIRMATION_MISSING")
         if style == "options_multi_leg" and asset != "options":
             local_reasons.append("OPTIONS_STRATEGY_REQUIRES_OPTIONS_ASSET")
