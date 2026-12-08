@@ -12,7 +12,7 @@ SUPPORTED_STYLES = {
     "trend_following", "momentum", "mean_reversion", "breakout",
     "pairs", "market_neutral", "hedging", "scalping_research",
 }
-SUPPORTED_ASSET_CLASSES = {"equity", "etf", "index", "commodity", "fx", "crypto"}
+SUPPORTED_ASSET_CLASSES = {"equity", "etf", "index", "commodity", "fx", "crypto", "futures", "options"}
 SUPPORTED_REGIMES = {"trending", "ranging", "volatile", "unknown"}
 STYLE_REGIME_FIT = {
     "trend_following": {"trending": 1.0, "ranging": 0.2, "volatile": 0.35},
@@ -23,6 +23,8 @@ STYLE_REGIME_FIT = {
     "market_neutral": {"trending": 0.65, "ranging": 0.8, "volatile": 0.4},
     "hedging": {"trending": 0.6, "ranging": 0.6, "volatile": 1.0},
     "scalping_research": {"trending": 0.4, "ranging": 0.4, "volatile": 0.15},
+    "futures_directional": {"trending": 0.9, "ranging": 0.35, "volatile": 0.25},
+    "options_multi_leg": {"trending": 0.55, "ranging": 0.75, "volatile": 0.45},
 }
 
 
@@ -72,6 +74,10 @@ def rank_strategy_candidates(
         reasons.append("MARKET_REGIME_UNKNOWN")
     if status != "VALID":
         reasons.append("MARKET_DATA_NOT_VALID")
+    # Derivative prices are not sufficient to establish a tradable contract.
+    # Require explicit upstream validation of the contract master before ranking.
+    if asset in {"futures", "options"} and context.get("contract_metadata_valid") is not True:
+        reasons.append("DERIVATIVE_CONTRACT_METADATA_UNVERIFIED")
     try:
         age = _finite(context.get("observed_age_seconds"), "observed_age_seconds")
         max_age = _finite(context.get("max_data_age_seconds"), "max_data_age_seconds")
@@ -99,6 +105,10 @@ def rank_strategy_candidates(
         local_reasons = []
         if style == "scalping_research":
             local_reasons.append("RESEARCH_SIMULATION_ONLY")
+        if style == "options_multi_leg" and asset != "options":
+            local_reasons.append("OPTIONS_STRATEGY_REQUIRES_OPTIONS_ASSET")
+        if style == "futures_directional" and asset != "futures":
+            local_reasons.append("FUTURES_STRATEGY_REQUIRES_FUTURES_ASSET")
         if candidate.get("risk_approved") is not True:
             local_reasons.append("RISK_NOT_APPROVED")
         if net_edge <= min_edge:
