@@ -81,7 +81,7 @@ def test_boolean_numeric_input_is_not_coerced_to_float():
 
 def test_correlation_risk_reports_signed_component_contributions_for_hedges():
     data = payload()
-    data["positions"][1]["weight"] = -0.20
+    data["positions"][1]["weight"] = -0.04
     data["correlations"] = {
         "AAA": {"AAA": 1.0, "BBB": 0.5},
         "BBB": {"AAA": 0.5, "BBB": 1.0},
@@ -90,8 +90,9 @@ def test_correlation_risk_reports_signed_component_contributions_for_hedges():
     assert response.status_code == 200, response.text
     result = response.json()
     assert result["component_contributions_sum_to_portfolio_volatility"] is True
+    assert any(row["component_volatility_contribution"] < 0 for row in result["component_contributions"])
     assert abs(sum(row["component_contribution_percent"] for row in result["component_contributions"]) - 100.0) < 1e-6
-    assert result["diversification_ratio"] >= 1.0
+    assert result["diversification_ratio"] > 1.0
 
 
 def test_zero_volatility_portfolio_has_no_undefined_diversification_ratio():
