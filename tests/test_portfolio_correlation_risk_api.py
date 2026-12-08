@@ -15,9 +15,8 @@ def payload():
             {"symbol": "BBB", "weight": 0.20, "annualized_volatility": 0.25},
         ],
         "correlations": {
-            "AAA": {"AAA": 1.0, "BBB": 0.0, "CCC": 0.0},
-            "BBB": {"AAA": 0.0, "BBB": 1.0, "CCC": 0.0},
-            "CCC": {"AAA": 0.0, "BBB": 0.0, "CCC": 1.0},
+            "AAA": {"AAA": 1.0, "BBB": 0.0},
+            "BBB": {"AAA": 0.0, "BBB": 1.0},
         },
         "max_annualized_volatility": 0.30,
     }
@@ -37,6 +36,11 @@ def test_candidate_is_included_in_volatility_limit_and_abstains_on_breach():
     data = payload()
     data["candidate"] = {
         "symbol": "CCC", "weight": 0.50, "annualized_volatility": 0.80
+    }
+    data["correlations"] = {
+        "AAA": {"AAA": 1.0, "BBB": 0.0, "CCC": 0.0},
+        "BBB": {"AAA": 0.0, "BBB": 1.0, "CCC": 0.0},
+        "CCC": {"AAA": 0.0, "BBB": 0.0, "CCC": 1.0},
     }
     response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=data)
     assert response.status_code == 200, response.text
