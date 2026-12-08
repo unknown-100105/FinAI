@@ -1,0 +1,39 @@
+"""API for explicit-input correlation-aware portfolio risk diagnostics."""
+from __future__ import annotations
+
+from typing import Any
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+
+from trading_intelligence.correlation_risk import assess_portfolio_volatility
+
+router = APIRouter(prefix="/api/v1/portfolio-risk", tags=["portfolio-risk"])
+
+
+class CorrelationRiskRequest(BaseModel):
+    positions: list[dict[str, Any]] = Field(min_length=1, max_length=200)
+    correlations: dict[str, dict[str, Any]]
+    max_annualized_volatility: Any
+
+
+@router.post("/correlation-preview")
+def correlation_risk_preview(payload: CorrelationRiskRequest) -> dict[str, Any]:
+    """Evaluate supplied holdings and optional candidate without creating orders."""
+    positions = list(payload.positions)
+    candidate = None
+    if positions and positions[-1].get("candidate") is True:
+        candidate = positions.pop()
+        candidate.pop("candidate", None)
+    try:
+        result = assess_portfolio_volatility(
+            positions,
+            payload.correlations,
+            max_annualized_volatility=payload.max_annualized_volatility,
+            candidate=candidate,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    result["preview_only"] = True
+    result["orders_created"] = 0
+    result["live_execution"] = False
+    return result
