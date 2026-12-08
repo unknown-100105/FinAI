@@ -60,10 +60,14 @@ def test_scalping_is_explicitly_research_only():
     assert "RESEARCH_SIMULATION_ONLY" in result["ranked_candidates"][0]["reasons"]
 
 
-def test_unknown_strategy_is_not_silently_ranked():
+def test_unknown_strategy_is_retained_as_explicit_no_trade():
     result = rank_strategy_candidates(context(), [candidate(style="mystery")])
     assert result["decision"] == "NO_TRADE"
-    assert result["ranked_candidates"] == []
+    assert len(result["ranked_candidates"]) == 1
+    item = result["ranked_candidates"][0]
+    assert item["style"] == "mystery"
+    assert item["status"] == "NO_TRADE"
+    assert "STRATEGY_STYLE_UNSUPPORTED" in item["reasons"]
 
 
 @pytest.mark.parametrize("payload", [
