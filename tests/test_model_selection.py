@@ -4,7 +4,7 @@ from finai_intelligence.model_selection import PROFILES, TASKS, select_engine
 
 
 def test_all_registered_tasks_have_primary_and_validation_contracts():
-    assert len(TASKS) == 7
+    assert len(TASKS) == 12
     for task, spec in TASKS.items():
         assert spec["primary"]
         assert spec["validation"]
@@ -95,3 +95,30 @@ def test_repository_package_is_not_shadowed_by_an_installed_distribution():
 
     expected = Path(__file__).resolve().parents[1] / "finai_intelligence" / "model_selection.py"
     assert Path(model_selection.__file__).resolve() == expected
+
+@pytest.mark.parametrize("task,engine", [
+    ("strategy_suitability", "DETERMINISTIC_MULTI_FACTOR_RANKER"),
+    ("options_risk_analysis", "DETERMINISTIC_OPTION_PRICING_AND_GREEKS"),
+    ("arbitrage_screening", "DETERMINISTIC_NET_EDGE_AND_DATA_QUALITY_GATE"),
+    ("backtest_validation", "CHRONOLOGICAL_VALIDATION_ENGINE"),
+])
+def test_trading_specialist_tasks_select_deterministic_auditable_engines(task, engine):
+    result = select_engine(task)
+    assert result["selected_engine"] == engine
+    assert result["live_trading_enabled"] is False
+    assert result["resource_measurement"]["status"] == "NOT_MEASURED"
+    assert result["override_policy"]["may_bypass_policy_or_risk_controls"] is False
+
+
+def test_event_context_never_fabricates_a_news_or_sentiment_feed():
+    result = select_engine("event_context")
+    assert result["selected_engine"] == "UNAVAILABLE_WITHOUT_CONFIGURED_EVENT_SOURCE"
+    assert result["availability"] == "LOCAL_DETERMINISTIC_OR_RESEARCH"
+    assert "No news or event feed is assumed" in result["reason"]
+
+
+def test_new_trading_tasks_fail_closed_in_offline_profile():
+    for task in ("strategy_suitability", "options_risk_analysis", "arbitrage_screening", "backtest_validation", "event_context"):
+        result = select_engine(task, "OFFLINE", hosted_provider_available=True)
+        assert result["profile"] == "OFFLINE"
+        assert result["live_trading_enabled"] is False
