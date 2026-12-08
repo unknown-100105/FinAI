@@ -677,3 +677,8 @@ Regression `test_legacy_mixed_case_metadata_is_aggregated_for_status_and_buy_gat
 - Core Validation already includes `tests/test_paper_trading.py`.
 - Exact-head CI is pending; no local runtime execution is claimed.
 - This remains user-supplied classification data. It does not authenticate issuer/sector identity, derive correlations, or reserve risk atomically across independent concurrent order requests.
+
+
+## Dec 8 CI repair — canonical paper concentration labels
+
+The exact head `520b94c7088d96142813be833c7fee553a3d2b45` exposed three stale assertions in the paper backup/risk tests: concentration labels are intentionally stored and returned as canonical uppercase grouping keys, so expecting display-case strings was inconsistent with the case-insensitive aggregation contract. Updated restore, persistence and API assertions to expect canonical values (`TECHNOLOGY`, `ABC HOLDINGS`, `ABC LTD`). This changes test expectations only; it does not weaken or alter the concentration guard. The previous head had 803 passed and 3 failed in Full Python Regression; Core failed on the same three assertions, while frontend build, Windows launcher parse, RAG and Knowledge Substrate passed. The new test-only head requires fresh exact-head Core and Full Regression CI before it is marked tested/verified. Labels remain caller-supplied and unauthenticated; canonicalization prevents case-based bucket splitting, not false classification.
