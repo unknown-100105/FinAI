@@ -1,6 +1,6 @@
 # Correlation-aware portfolio volatility preview
 
-FinAI now exposes `POST /api/v1/portfolio-risk/correlation-preview` as a deterministic,
+FinAI exposes `POST /api/v1/portfolio-risk/correlation-preview` as a deterministic,
 explicit-input risk diagnostic. It complements (does not replace) stop-risk,
 gross-notional, issuer/sector and margin checks.
 
@@ -22,11 +22,14 @@ gross-notional, issuer/sector and margin checks.
 }
 ```
 
-Mark at most one final position with `candidate: true` to obtain a candidate-included
-NO_TRADE decision. Otherwise the endpoint reports current portfolio volatility.
-Weights are signed fractions of equity; short weights are negative. Volatility is an
-annualized fraction. Correlation rows must be complete, symmetric, bounded and
-positive semidefinite. Invalid or incomplete matrices return HTTP 422.
+Mark exactly one final position with `candidate: true` to obtain a candidate-included
+NO_TRADE decision. A candidate marker on any earlier row is rejected with HTTP 422;
+multiple markers are also rejected. This avoids silently treating a proposed trade as
+an existing holding. Without a candidate marker, the endpoint reports current
+portfolio volatility. Weights are signed fractions of equity; short weights are
+negative. Volatility is an annualized fraction. Correlation rows must be complete,
+symmetric, bounded and positive semidefinite. Invalid or incomplete matrices return
+HTTP 422.
 
 ## Important boundaries
 
@@ -46,4 +49,5 @@ The implementation intentionally uses standard-library Python only. A future
 integration must source trusted returns, apply shrinkage/robust estimation and
 time-window controls, then reserve correlated risk inside the same transaction
 that enforces paper-order placement. No performance or predictive benchmark is
-claimed; this change is covered by deterministic unit and API regression tests.
+claimed. Unit and API regression tests cover the covariance calculation, invalid
+matrices, candidate abstention and fail-closed candidate-marker placement.
