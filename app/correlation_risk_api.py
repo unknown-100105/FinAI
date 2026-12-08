@@ -11,6 +11,7 @@ router = APIRouter(prefix="/api/v1/portfolio-risk", tags=["portfolio-risk"])
 
 
 class CorrelationRiskRequest(BaseModel):
+    model_config = {"extra": "forbid"}
     positions: list[dict[str, Any]] = Field(min_length=1, max_length=200)
     correlations: dict[str, dict[str, Any]]
     max_annualized_volatility: Any
