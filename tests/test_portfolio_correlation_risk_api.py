@@ -1,0 +1,72 @@
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from app.trading_intelligence_api import router
+
+app = FastAPI()
+app.include_router(router)
+client = TestClient(app)
+
+
+def payload():
+    return {
+        "positions": [
+            {"symbol": "AAA", "weight": 0.20, "annualized_volatility": 0.20},
+            {"symbol": "BBB", "weight": 0.20, "annualized_volatility": 0.25},
+        ],
+        "correlations": {
+            "AAA": {"AAA": 1.0, "BBB": 0.0, "CCC": 0.0},
+            "BBB": {"AAA": 0.0, "BBB": 1.0, "CCC": 0.0},
+            "CCC": {"AAA": 0.0, "BBB": 0.0, "CCC": 1.0},
+        },
+        "max_annualized_volatility": 0.30,
+    }
+
+
+def test_correlation_risk_endpoint_returns_portfolio_volatility_and_components():
+    response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=payload())
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["decision"] == "WITHIN_VOLATILITY_LIMIT"
+    assert result["candidate_included"] is False
+    assert result["annualized_portfolio_volatility"] > 0
+    assert {row["symbol"] for row in result["component_contributions"]} == {"AAA", "BBB"}
+
+
+def test_candidate_is_included_in_volatility_limit_and_abstains_on_breach():
+    data = payload()
+    data["candidate"] = {
+        "symbol": "CCC", "weight": 0.50, "annualized_volatility": 0.80
+    }
+    response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=data)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["candidate_included"] is True
+    assert result["limit_breached"] is True
+    assert result["decision"] == "NO_TRADE"
+    assert result["reason"] == "CORRELATED_PORTFOLIO_VOLATILITY_LIMIT"
+
+
+def test_incomplete_correlation_matrix_fails_closed():
+    data = payload()
+    del data["correlations"]["BBB"]["AAA"]
+    response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=data)
+    assert response.status_code == 422
+
+
+def test_non_psd_correlation_matrix_fails_closed():
+    data = payload()
+    data["correlations"] = {
+        "AAA": {"AAA": 1.0, "BBB": 0.9, "CCC": -0.9},
+        "BBB": {"AAA": 0.9, "BBB": 1.0, "CCC": 0.9},
+        "CCC": {"AAA": -0.9, "BBB": 0.9, "CCC": 1.0},
+    }
+    response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=data)
+    assert response.status_code == 422
+
+
+def test_boolean_numeric_input_is_not_coerced_to_float():
+    data = payload()
+    data["positions"][0]["weight"] = True
+    response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=data)
+    assert response.status_code == 422
