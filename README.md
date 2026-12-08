@@ -27,6 +27,7 @@ Quick launch on Windows 11: run `powershell -ExecutionPolicy Bypass -File .\scri
 - Portfolio: `POST /api/v1/portfolio/analyze`, `POST /api/v1/portfolio/rebalance-plan` (target-weight planner with optional basis-point cost estimates; suggestions only)
 - Trading Intelligence: GET /api/v1/trading-intelligence/strategies, /catalog, /status; POST /analyze, /scan and /pairs/analyze (caller-supplied candles only; no live feed or broker execution).
 - Trading Intelligence: GET /api/v1/trading-intelligence/strategies, /catalog, /status; POST /analyze, /scan and /pairs/analyze (caller-supplied candles only; no live feed or broker execution).
+- Correlation-aware risk preview: `POST /api/v1/portfolio-risk/correlation-preview` (explicit caller-supplied weights, volatilities and complete PSD correlation matrix; preview only, no orders). See [risk preview limits](docs/CORRELATION_AWARE_RISK_PREVIEW.md).
 - Paper trading: `GET /api/v1/paper-trading/portfolio`, `GET/POST /api/v1/paper-trading/orders`, `POST /api/v1/paper-trading/reset`; statistics: `GET /api/v1/paper-trading/summary`; export: `GET /api/v1/paper-trading/export`; confirmed restore: `POST /api/v1/paper-trading/import`
 - Catalogs: `GET /api/v1/resources`, `/api/v1/compliance/catalog`
 - Knowledge search: `POST /api/v1/knowledge/search` (local RAG, lexical fallback)
