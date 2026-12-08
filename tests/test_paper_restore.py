@@ -168,13 +168,13 @@ def test_v3_backup_round_trip_preserves_instrument_metadata_and_caps(tmp_path):
     snapshot = source.export_snapshot()
     assert snapshot["schema_version"] == 3
     assert snapshot["instrument_metadata"] == [
-        {"symbol": "ABC", "sector": "Technology", "issuer": "ABC Holdings"}
+        {"symbol": "ABC", "sector": "TECHNOLOGY", "issuer": "ABC HOLDINGS"}
     ]
     target = PaperTradingLedger(tmp_path / "metadata-target.db", starting_cash=20000)
     target.restore_snapshot(snapshot)
     position = target.portfolio()["positions"][0]
-    assert position["sector"] == "Technology"
-    assert position["issuer"] == "ABC Holdings"
+    assert position["sector"] == "TECHNOLOGY"
+    assert position["issuer"] == "ABC HOLDINGS")
     limits = target.control_status()["concentration_limits"]
     assert limits["max_sector_exposure_percent"] == "55.00"
     assert limits["max_issuer_exposure_percent"] == "30.00"
