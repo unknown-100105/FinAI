@@ -385,3 +385,15 @@ Regression tests: `tests/test_model_selection.py`. No performance/accuracy/resou
 ## Correlation input overflow handling
 
 The correlation screening boundary treats integer-to-float overflow the same as any other malformed numeric input. Extremely large integer coefficients or thresholds now raise a controlled validation error instead of leaking an uncaught `OverflowError` into an HTTP 500 response. This is input validation only: the correlation matrix remains caller-supplied, must be symmetric/PSD, and requires point-in-time provenance before risk use.
+
+
+## Correlation-aware volatility contribution diagnostics
+
+`POST /api/v1/trading-intelligence/portfolio/correlation-risk` now returns a covariance-style component decomposition in addition to total annualized portfolio volatility:
+
+- Each position includes signed component volatility contribution and its percentage of total portfolio volatility. Hedge positions may have negative contributions; percentages therefore need not all be positive.
+- `gross_standalone_volatility` is the sum of absolute weighted standalone volatilities.
+- `diversification_ratio` is gross standalone volatility divided by portfolio volatility. It is `null` for a zero-volatility portfolio rather than emitting an undefined/infinite value.
+- `component_contributions_sum_to_portfolio_volatility` is a numerical decomposition invariant, not a quality score.
+
+This remains a diagnostic over caller-supplied weights, annualized volatilities and a complete PSD correlation matrix. It is not a holdings feed, covariance estimator, authenticated data service, order reservation, or execution gate. Inputs must share compatible point-in-time horizons; missing provenance or stale inputs must be resolved upstream before relying on the result.
