@@ -92,8 +92,6 @@ def rank_strategy_candidates(
         if not isinstance(candidate, Mapping):
             raise ValueError("each candidate must be an object")
         style = str(candidate.get("style", "")).strip().lower()
-        if style not in SUPPORTED_STYLES:
-            continue
         edge = _finite(candidate.get("expected_edge_bps"), "expected_edge_bps")
         costs = _finite(candidate.get("estimated_cost_bps"), "estimated_cost_bps")
         confidence = _finite(candidate.get("confidence"), "confidence")
@@ -101,9 +99,12 @@ def rank_strategy_candidates(
         if costs < 0 or not 0 <= confidence <= 1 or not 0 <= liquidity <= 1:
             raise ValueError("costs must be non-negative; confidence and liquidity in [0, 1]")
         net_edge = edge - costs
-        fit = STYLE_REGIME_FIT[style].get(regime, 0.0)
+        supported_style = style in SUPPORTED_STYLES
+        fit = STYLE_REGIME_FIT[style].get(regime, 0.0) if supported_style else 0.0
         score = round(0.40 * fit + 0.30 * confidence + 0.20 * liquidity + 0.10 * min(max(net_edge, 0) / 20, 1), 6)
         local_reasons = []
+        if not supported_style:
+            local_reasons.append("STRATEGY_STYLE_UNSUPPORTED")
         if style == "scalping_research":
             local_reasons.append("RESEARCH_SIMULATION_ONLY")
         if style == "options_multi_leg" and asset != "options":
@@ -120,7 +121,7 @@ def rank_strategy_candidates(
             local_reasons.extend(reasons)
         ranked.append({
             "candidate_index": index,
-            "style": style,
+            "style": style or None,
             "gross_edge_bps": edge,
             "estimated_cost_bps": costs,
             "net_edge_bps": round(net_edge, 6),
