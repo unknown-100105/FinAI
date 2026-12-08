@@ -745,3 +745,13 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Added API regressions for decomposition, signed hedge contributions and the zero-volatility boundary.
 - Exact implementation commits: `0a06ae44c36745949b0764d6ab0beed35882c95b`, `9d026dd097c6386a268666db161d7edfec1a71a4`, `92b063a43a19fc8787523fc34f2f51e4b64d83b`, documentation `caebc2180c5167b26e1aa32bb02ac4f94fdcc123`.
 - These are diagnostics from caller-supplied, unauthenticated inputs. They do not enforce portfolio risk limits during paper-order placement and are not a real holdings/covariance integration. Exact-head CI must pass before the new tests are marked tested/verified.
+
+
+## Dec 9 — strict top-level correlation-risk API schema
+
+- The standalone correlation-risk preview request now forbids unknown top-level fields through Pydantic's `extra=forbid` contract. Previously, a misspelled top-level key could be silently ignored while the request proceeded using a default/other field.
+- Added an API regression that submits `max_annualised_volatility` alongside the valid `max_annualized_volatility` and expects HTTP 422.
+- Added `tests/test_correlation_risk_api.py` to the Core Validation test command so this API contract is exercised by the focused keyless workflow.
+- Commits: API `f2c4d0133c3d5107b3a28039468acb23e222f2ca`; regression `6a4ba5a6585f97f852ec2c22319f8150b7e86a8b`; CI inclusion / current head `96253515df1cbc0ed6a842756e1dfdefedd56ce4`.
+- Exact-head push and PR workflow lookups currently return no runs; this tranche is committed but **not yet CI-verified**. Do not infer success from the prior head.
+- Scope boundary: strict request validation does not authenticate supplied volatility/correlation estimates, derive them from trusted returns, or make the preview an atomic paper-order gate. No live execution.
