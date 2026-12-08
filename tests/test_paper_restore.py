@@ -174,7 +174,7 @@ def test_v3_backup_round_trip_preserves_instrument_metadata_and_caps(tmp_path):
     target.restore_snapshot(snapshot)
     position = target.portfolio()["positions"][0]
     assert position["sector"] == "TECHNOLOGY"
-    assert position["issuer"] == "ABC HOLDINGS")
+    assert position["issuer"] == "ABC HOLDINGS"
     limits = target.control_status()["concentration_limits"]
     assert limits["max_sector_exposure_percent"] == "55.00"
     assert limits["max_issuer_exposure_percent"] == "30.00"
