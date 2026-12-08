@@ -29,8 +29,6 @@ STYLE_REGIME_FIT = {
     # These values only describe regime fit after that independent gate passes.
     "futures_directional": {"trending": 0.9, "ranging": 0.35, "volatile": 0.25},
     "options_multi_leg": {"trending": 0.55, "ranging": 0.75, "volatile": 0.45},
-    "futures_directional": {"trending": 0.9, "ranging": 0.35, "volatile": 0.25},
-    "options_multi_leg": {"trending": 0.55, "ranging": 0.75, "volatile": 0.45},
 }
 
 
