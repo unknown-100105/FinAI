@@ -1,0 +1,134 @@
+"""Deterministic, fail-closed strategy suitability ranking.
+
+This is a research/scanner decision aid, not a price predictor or order router.
+All market facts must be supplied with provenance by an upstream data adapter.
+"""
+from __future__ import annotations
+
+from math import isfinite
+from typing import Any, Mapping, Sequence
+
+SUPPORTED_STYLES = {
+    "trend_following", "momentum", "mean_reversion", "breakout",
+    "pairs", "market_neutral", "hedging", "scalping_research",
+}
+SUPPORTED_ASSET_CLASSES = {"equity", "etf", "index", "commodity", "fx", "crypto"}
+SUPPORTED_REGIMES = {"trending", "ranging", "volatile", "unknown"}
+STYLE_REGIME_FIT = {
+    "trend_following": {"trending": 1.0, "ranging": 0.2, "volatile": 0.35},
+    "momentum": {"trending": 1.0, "ranging": 0.3, "volatile": 0.45},
+    "mean_reversion": {"trending": 0.25, "ranging": 1.0, "volatile": 0.2},
+    "breakout": {"trending": 0.8, "ranging": 0.65, "volatile": 0.35},
+    "pairs": {"trending": 0.55, "ranging": 0.85, "volatile": 0.25},
+    "market_neutral": {"trending": 0.65, "ranging": 0.8, "volatile": 0.4},
+    "hedging": {"trending": 0.6, "ranging": 0.6, "volatile": 1.0},
+    "scalping_research": {"trending": 0.4, "ranging": 0.4, "volatile": 0.15},
+}
+
+
+def _finite(value: Any, field: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{field} must be numeric")
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{field} must be numeric") from None
+    if not isfinite(number):
+        raise ValueError(f"{field} must be finite")
+    return number
+
+
+def rank_strategy_candidates(
+    context: Mapping[str, Any],
+    candidates: Sequence[Mapping[str, Any]],
+    *,
+    minimum_net_edge_bps: float = 0.0,
+    minimum_score: float = 0.55,
+) -> dict[str, Any]:
+    """Rank declared strategies; return NO_TRADE unless every safety gate passes.
+
+    Required context: asset_class, regime, data_status, observed_age_seconds,
+    max_data_age_seconds. Each candidate needs style, expected_edge_bps,
+    estimated_cost_bps, confidence, liquidity_score and risk_approved.
+    Scores are transparent heuristic suitability scores, not calibrated
+    probabilities. Event/news inputs are intentionally not inferred here.
+    """
+    min_edge = _finite(minimum_net_edge_bps, "minimum_net_edge_bps")
+    min_score = _finite(minimum_score, "minimum_score")
+    if min_edge < 0 or not 0 <= min_score <= 1:
+        raise ValueError("minimum edge must be non-negative and minimum score in [0, 1]")
+    if not isinstance(candidates, Sequence) or isinstance(candidates, (str, bytes)):
+        raise ValueError("candidates must be a sequence")
+    if len(candidates) > 100:
+        raise ValueError("at most 100 candidates are supported")
+
+    asset = str(context.get("asset_class", "")).strip().lower()
+    regime = str(context.get("regime", "unknown")).strip().lower()
+    status = str(context.get("data_status", "")).strip().upper()
+    reasons: list[str] = []
+    if asset not in SUPPORTED_ASSET_CLASSES:
+        reasons.append("ASSET_CLASS_UNSUPPORTED_OR_UNKNOWN")
+    if regime not in SUPPORTED_REGIMES or regime == "unknown":
+        reasons.append("MARKET_REGIME_UNKNOWN")
+    if status != "VALID":
+        reasons.append("MARKET_DATA_NOT_VALID")
+    try:
+        age = _finite(context.get("observed_age_seconds"), "observed_age_seconds")
+        max_age = _finite(context.get("max_data_age_seconds"), "max_data_age_seconds")
+        if age < 0 or max_age <= 0 or age > max_age:
+            reasons.append("MARKET_DATA_STALE_OR_INVALID")
+    except ValueError:
+        reasons.append("MARKET_DATA_FRESHNESS_MISSING_OR_INVALID")
+
+    ranked = []
+    for index, candidate in enumerate(candidates):
+        if not isinstance(candidate, Mapping):
+            raise ValueError("each candidate must be an object")
+        style = str(candidate.get("style", "")).strip().lower()
+        if style not in SUPPORTED_STYLES:
+            continue
+        edge = _finite(candidate.get("expected_edge_bps"), "expected_edge_bps")
+        costs = _finite(candidate.get("estimated_cost_bps"), "estimated_cost_bps")
+        confidence = _finite(candidate.get("confidence"), "confidence")
+        liquidity = _finite(candidate.get("liquidity_score"), "liquidity_score")
+        if costs < 0 or not 0 <= confidence <= 1 or not 0 <= liquidity <= 1:
+            raise ValueError("costs must be non-negative; confidence and liquidity in [0, 1]")
+        net_edge = edge - costs
+        fit = STYLE_REGIME_FIT[style].get(regime, 0.0)
+        score = round(0.40 * fit + 0.30 * confidence + 0.20 * liquidity + 0.10 * min(max(net_edge, 0) / 20, 1), 6)
+        local_reasons = []
+        if style == "scalping_research":
+            local_reasons.append("RESEARCH_SIMULATION_ONLY")
+        if candidate.get("risk_approved") is not True:
+            local_reasons.append("RISK_NOT_APPROVED")
+        if net_edge <= min_edge:
+            local_reasons.append("NET_EDGE_INSUFFICIENT_AFTER_COSTS")
+        if score < min_score:
+            local_reasons.append("SUITABILITY_SCORE_BELOW_FLOOR")
+        if reasons:
+            local_reasons.extend(reasons)
+        ranked.append({
+            "candidate_index": index,
+            "style": style,
+            "gross_edge_bps": edge,
+            "estimated_cost_bps": costs,
+            "net_edge_bps": round(net_edge, 6),
+            "suitability_score": score,
+            "confidence": confidence,
+            "status": "NO_TRADE" if local_reasons else "SUITABLE_FOR_REVIEW",
+            "reasons": list(dict.fromkeys(local_reasons)),
+        })
+
+    ranked.sort(key=lambda item: (item["status"] == "SUITABLE_FOR_REVIEW", item["suitability_score"], item["net_edge_bps"]), reverse=True)
+    selected = next((item for item in ranked if item["status"] == "SUITABLE_FOR_REVIEW"), None)
+    return {
+        "decision": "CANDIDATE_FOR_REVIEW" if selected else "NO_TRADE",
+        "selected_candidate_index": selected["candidate_index"] if selected else None,
+        "ranked_candidates": ranked,
+        "context_gates": reasons,
+        "limitations": [
+            "Heuristic score is not a calibrated probability or expected return.",
+            "No live prices, news, event feed, exchange rules or broker margin are fetched.",
+            "This output never authorizes an order; independent risk and paper-order controls remain mandatory.",
+        ],
+    }
