@@ -12,7 +12,9 @@ from typing import Any, Mapping, Sequence
 SUPPORTED_STYLES = {
     "trend_following", "momentum", "mean_reversion", "breakout",
     "pairs", "market_neutral", "hedging", "scalping_research",
-    "futures_directional", "options_multi_leg",
+    "futures_directional", "options_multi_leg", "long_term_investing",
+    "event_driven", "ipo_event_driven", "cross_venue_arbitrage",
+    "calendar_arbitrage", "basis_arbitrage", "funding_arbitrage",
 }
 SUPPORTED_ASSET_CLASSES = {"equity", "etf", "index", "commodity", "fx", "crypto", "futures", "options"}
 SUPPORTED_REGIMES = {"trending", "ranging", "volatile", "unknown"}
@@ -29,6 +31,13 @@ STYLE_REGIME_FIT = {
     # These values only describe regime fit after that independent gate passes.
     "futures_directional": {"trending": 0.9, "ranging": 0.35, "volatile": 0.25},
     "options_multi_leg": {"trending": 0.55, "ranging": 0.75, "volatile": 0.45},
+    "long_term_investing": {"trending": 0.85, "ranging": 0.65, "volatile": 0.35},
+    "event_driven": {"trending": 0.55, "ranging": 0.55, "volatile": 0.55},
+    "ipo_event_driven": {"trending": 0.55, "ranging": 0.55, "volatile": 0.45},
+    "cross_venue_arbitrage": {"trending": 0.5, "ranging": 0.8, "volatile": 0.3},
+    "calendar_arbitrage": {"trending": 0.5, "ranging": 0.75, "volatile": 0.35},
+    "basis_arbitrage": {"trending": 0.55, "ranging": 0.75, "volatile": 0.3},
+    "funding_arbitrage": {"trending": 0.45, "ranging": 0.7, "volatile": 0.25},
 }
 
 
@@ -130,6 +139,18 @@ def rank_strategy_candidates(
             local_reasons.append("RESEARCH_SIMULATION_ONLY")
         if style == "options_multi_leg" and asset != "options":
             local_reasons.append("OPTIONS_STRATEGY_REQUIRES_OPTIONS_ASSET")
+        if style == "ipo_event_driven" and asset != "equity":
+            local_reasons.append("IPO_ANALYSIS_REQUIRES_EQUITY_ASSET")
+        if style in {"event_driven", "ipo_event_driven"} and candidate.get("event_source_verified") is not True:
+            local_reasons.append("EVENT_CONTEXT_SOURCE_UNVERIFIED")
+        if style in {"cross_venue_arbitrage", "calendar_arbitrage", "basis_arbitrage", "funding_arbitrage"} and candidate.get("synchronized_quotes_valid") is not True:
+            local_reasons.append("ARBITRAGE_QUOTES_NOT_SYNCHRONIZED_OR_VERIFIED")
+        if style == "funding_arbitrage" and asset != "crypto":
+            local_reasons.append("FUNDING_ARBITRAGE_REQUIRES_CRYPTO_ASSET")
+        if style == "calendar_arbitrage" and asset not in {"futures", "options"}:
+            local_reasons.append("CALENDAR_ARBITRAGE_REQUIRES_DERIVATIVE_ASSET")
+        if style == "basis_arbitrage" and asset not in {"futures", "crypto"}:
+            local_reasons.append("BASIS_ARBITRAGE_REQUIRES_FUTURES_OR_CRYPTO_ASSET")
         if style == "futures_directional" and asset != "futures":
             local_reasons.append("FUTURES_STRATEGY_REQUIRES_FUTURES_ASSET")
         if candidate.get("risk_approved") is not True:
