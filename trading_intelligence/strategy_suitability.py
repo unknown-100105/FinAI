@@ -25,6 +25,10 @@ STYLE_REGIME_FIT = {
     "market_neutral": {"trending": 0.65, "ranging": 0.8, "volatile": 0.4},
     "hedging": {"trending": 0.6, "ranging": 0.6, "volatile": 1.0},
     "scalping_research": {"trending": 0.4, "ranging": 0.4, "volatile": 0.15},
+    # Derivatives remain blocked until upstream contract metadata is explicitly verified.
+    # These values only describe regime fit after that independent gate passes.
+    "futures_directional": {"trending": 0.9, "ranging": 0.35, "volatile": 0.25},
+    "options_multi_leg": {"trending": 0.55, "ranging": 0.75, "volatile": 0.45},
     "futures_directional": {"trending": 0.9, "ranging": 0.35, "volatile": 0.25},
     "options_multi_leg": {"trending": 0.55, "ranging": 0.75, "volatile": 0.45},
 }
