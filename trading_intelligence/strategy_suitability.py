@@ -11,6 +11,7 @@ from typing import Any, Mapping, Sequence
 SUPPORTED_STYLES = {
     "trend_following", "momentum", "mean_reversion", "breakout",
     "pairs", "market_neutral", "hedging", "scalping_research",
+    "futures_directional", "options_multi_leg",
 }
 SUPPORTED_ASSET_CLASSES = {"equity", "etf", "index", "commodity", "fx", "crypto", "futures", "options"}
 SUPPORTED_REGIMES = {"trending", "ranging", "volatile", "unknown"}
