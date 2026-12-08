@@ -49,3 +49,35 @@ def test_correlation_preview_rejects_non_psd_matrix():
         "max_annualized_volatility": 0.3,
     })
     assert response.status_code == 422
+
+
+def test_correlation_preview_rejects_candidate_marker_before_final_row():
+    response = client.post("/api/v1/portfolio-risk/correlation-preview", json={
+        "positions": [
+            {"symbol": "AAA", "weight": 0.2, "annualized_volatility": 0.2, "candidate": True},
+            {"symbol": "BBB", "weight": 0.2, "annualized_volatility": 0.2},
+        ],
+        "correlations": {
+            "AAA": {"AAA": 1, "BBB": 0},
+            "BBB": {"AAA": 0, "BBB": 1},
+        },
+        "max_annualized_volatility": 0.3,
+    })
+    assert response.status_code == 422
+    assert "exactly one final position" in response.json()["detail"]
+
+
+def test_correlation_preview_rejects_multiple_candidate_markers():
+    response = client.post("/api/v1/portfolio-risk/correlation-preview", json={
+        "positions": [
+            {"symbol": "AAA", "weight": 0.2, "annualized_volatility": 0.2, "candidate": True},
+            {"symbol": "BBB", "weight": 0.2, "annualized_volatility": 0.2, "candidate": True},
+        ],
+        "correlations": {
+            "AAA": {"AAA": 1, "BBB": 0},
+            "BBB": {"AAA": 0, "BBB": 1},
+        },
+        "max_annualized_volatility": 0.3,
+    })
+    assert response.status_code == 422
+    assert "exactly one final position" in response.json()["detail"]
