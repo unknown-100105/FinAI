@@ -697,3 +697,14 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Exact-head PR workflow results: Core Validation [47913331671](https://github.com/unknown-100105/FinAI/actions/runs/47913331671), Full Python Regression [47913331690](https://github.com/unknown-100105/FinAI/actions/runs/47913331690), Knowledge Substrate [47913331682](https://github.com/unknown-100105/FinAI/actions/runs/47913331682), Research Schema [47913331675](https://github.com/unknown-100105/FinAI/actions/runs/47913331675), Concept Bottleneck [47913331807](https://github.com/unknown-100105/FinAI/actions/runs/47913331807): **all completed successfully**.
 - This is automated CI evidence for the exact code/test head, not local Windows runtime verification or real-market validation. Exposure-group membership and existing balances remain caller-declared/unverified. Correlation-adjusted holdings risk and atomic allocation-to-order reservation remain outstanding.
 - No live brokerage execution, paid infrastructure or credentials. Keep PR #27 draft/open/unmerged and `main` untouched.
+
+
+### Dec 8 — event-aware and arbitrage suitability gates
+
+- Extended the deterministic strategy suitability registry with distinct long-term investing, event-driven, IPO event-driven, cross-venue, calendar, basis and funding-arbitrage styles. These are strategy styles, not AI model families.
+- Event/IPO candidates abstain unless the candidate carries an explicit verified event-source assertion; IPO analysis is restricted to equity rather than being conflated with options.
+- Arbitrage candidates abstain unless synchronized quotes are explicitly asserted valid. Funding arbitrage is crypto-only; calendar arbitrage is futures/options-only and remains subject to the existing derivative contract-metadata gate; basis arbitrage is futures/crypto-only.
+- Added regressions for absent event/quote evidence, IPO asset separation, funding asset restrictions, calendar derivative gates and long-term style registration.
+- Commits: implementation `2719be9`; regression tests `1228e4c`.
+- These are caller/upstream assertions, not feed authentication. No live event/news source, venue synchronization, funding stream, contract master, margin, borrow, settlement or order routing is added by this tranche. Arbitrage and event strategies remain research/suitability candidates only.
+- Exact-head CI for `1228e4c` must be checked before marking this tranche tested/verified; no local execution is claimed.
