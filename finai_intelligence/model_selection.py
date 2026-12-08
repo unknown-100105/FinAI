@@ -136,6 +136,8 @@ def select_engine(task: str, profile: str = "BALANCED", *, hosted_provider_avail
     reason = spec["reason"]
     if profile_key == "OFFLINE":
         availability = "OFFLINE_ONLY"
+    elif task_key == "EVENT_CONTEXT":
+        availability = "SOURCE_UNAVAILABLE"
     elif task_key == "MULTILINGUAL_EXPLANATION" and hosted_provider_available and profile_key in {"BALANCED", "RESEARCH"}:
         selected = spec["remote_specialist"]
         availability = "HOSTED_PROVIDER_AVAILABLE"
