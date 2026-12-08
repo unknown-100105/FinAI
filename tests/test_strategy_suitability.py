@@ -164,3 +164,16 @@ def test_derivative_style_mismatch_is_retained_as_no_trade_not_dropped():
     ]
     assert result["decision"] == "NO_TRADE"
     assert all(item["status"] == "NO_TRADE" for item in result["ranked_candidates"])
+
+
+def test_every_supported_style_is_retained_even_without_regime_fit_entry(monkeypatch):
+    from trading_intelligence import strategy_suitability as module
+
+    monkeypatch.setitem(module.STYLE_REGIME_FIT, "options_multi_leg", {})
+    result = rank_strategy_candidates(
+        context(asset_class="options", contract_metadata_valid=True),
+        [candidate(style="options_multi_leg")],
+    )
+    assert len(result["ranked_candidates"]) == 1
+    assert result["ranked_candidates"][0]["style"] == "options_multi_leg"
+    assert result["ranked_candidates"][0]["suitability_score"] == 0.30 * 0.8 + 0.20 * 0.9 + 0.10 * 1.0
