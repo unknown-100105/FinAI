@@ -30,6 +30,9 @@ def test_correlation_risk_endpoint_returns_portfolio_volatility_and_components()
     assert result["candidate_included"] is False
     assert result["annualized_portfolio_volatility"] > 0
     assert {row["symbol"] for row in result["component_contributions"]} == {"AAA", "BBB"}
+    assert result["component_contributions_sum_to_portfolio_volatility"] is True
+    assert sum(row["component_contribution_percent"] for row in result["component_contributions"]) == 100.0
+    assert result["diversification_ratio"] >= 1.0
 
 
 def test_candidate_is_included_in_volatility_limit_and_abstains_on_breach():
@@ -74,3 +77,30 @@ def test_boolean_numeric_input_is_not_coerced_to_float():
     data["positions"][0]["weight"] = True
     response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=data)
     assert response.status_code == 422
+
+
+def test_correlation_risk_reports_signed_component_contributions_for_hedges():
+    data = payload()
+    data["positions"][1]["weight"] = -0.20
+    data["correlations"] = {
+        "AAA": {"AAA": 1.0, "BBB": 0.5},
+        "BBB": {"AAA": 0.5, "BBB": 1.0},
+    }
+    response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=data)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["component_contributions_sum_to_portfolio_volatility"] is True
+    assert abs(sum(row["component_contribution_percent"] for row in result["component_contributions"]) - 100.0) < 1e-6
+    assert result["diversification_ratio"] >= 1.0
+
+
+def test_zero_volatility_portfolio_has_no_undefined_diversification_ratio():
+    data = payload()
+    data["positions"] = [{"symbol": "CASH", "weight": 0.0, "annualized_volatility": 0.0}]
+    data["correlations"] = {"CASH": {"CASH": 1.0}}
+    response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=data)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["annualized_portfolio_volatility"] == 0.0
+    assert result["diversification_ratio"] is None
+    assert result["component_contributions_sum_to_portfolio_volatility"] is True
