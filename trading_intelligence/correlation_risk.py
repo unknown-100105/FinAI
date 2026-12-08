@@ -1,0 +1,134 @@
+"""Deterministic correlation-aware portfolio volatility checks.
+
+This module consumes explicitly supplied, point-in-time volatility estimates and
+a complete correlation matrix. It never estimates correlations from incomplete
+prices and never treats missing pairs as zero correlation.
+"""
+from __future__ import annotations
+
+from math import isfinite, sqrt
+from typing import Mapping, Sequence
+
+
+def _finite(value: object, label: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{label} must be numeric, not boolean")
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{label} must be numeric") from None
+    if not isfinite(number):
+        raise ValueError(f"{label} must be finite")
+    return number
+
+
+def _validate_correlation_matrix(
+    symbols: Sequence[str], matrix: Mapping[str, Mapping[str, object]]
+) -> list[list[float]]:
+    if len(set(symbols)) != len(symbols) or not symbols:
+        raise ValueError("symbols must be non-empty and unique")
+    if set(matrix) != set(symbols):
+        raise ValueError("correlation matrix must contain exactly the portfolio symbols")
+    values: list[list[float]] = []
+    for left in symbols:
+        row = matrix.get(left)
+        if not isinstance(row, Mapping) or set(row) != set(symbols):
+            raise ValueError(f"correlation row {left} must contain every portfolio symbol")
+        values.append([_finite(row[right], f"correlation[{left},{right}]") for right in symbols])
+    n = len(symbols)
+    for i in range(n):
+        if abs(values[i][i] - 1.0) > 1e-8:
+            raise ValueError("correlation matrix diagonal must equal one")
+        for j in range(n):
+            if not -1.0 <= values[i][j] <= 1.0:
+                raise ValueError("correlations must be in [-1, 1]")
+            if abs(values[i][j] - values[j][i]) > 1e-8:
+                raise ValueError("correlation matrix must be symmetric")
+    # Cholesky-style PSD check with a tolerance for singular matrices.
+    lower = [[0.0] * n for _ in range(n)]
+    for i in range(n):
+        for j in range(i + 1):
+            residual = values[i][j] - sum(lower[i][k] * lower[j][k] for k in range(j))
+            if i == j:
+                if residual < -1e-8:
+                    raise ValueError("correlation matrix must be positive semidefinite")
+                lower[i][j] = sqrt(max(0.0, residual))
+            elif lower[j][j] > 1e-12:
+                lower[i][j] = residual / lower[j][j]
+            elif abs(residual) > 1e-8:
+                raise ValueError("correlation matrix must be positive semidefinite")
+    return values
+
+
+def assess_portfolio_volatility(
+    positions: Sequence[Mapping[str, object]],
+    correlations: Mapping[str, Mapping[str, object]],
+    *,
+    max_annualized_volatility: object,
+    candidate: Mapping[str, object] | None = None,
+) -> dict[str, object]:
+    """Return volatility and an optional fail-closed candidate decision.
+
+    Each position requires symbol, signed portfolio weight (fraction of equity),
+    and annualized volatility (fraction, e.g. 0.25 for 25%). The candidate uses
+    the same fields. Weights are not normalized: cash/unallocated equity may
+    therefore remain outside the risky portfolio.
+    """
+    cap = _finite(max_annualized_volatility, "max_annualized_volatility")
+    if not 0 < cap <= 10:
+        raise ValueError("max_annualized_volatility must be in (0, 10]")
+    rows = list(positions)
+    if candidate is not None:
+        rows.append(candidate)
+    if not rows or len(rows) > 200:
+        raise ValueError("one to 200 positions are required")
+    normalized = []
+    for row in rows:
+        if not isinstance(row, Mapping):
+            raise ValueError("each position must be an object")
+        symbol = row.get("symbol")
+        if not isinstance(symbol, str) or not symbol.strip():
+            raise ValueError("position symbol is required")
+        normalized.append({
+            "symbol": symbol.strip().upper(),
+            "weight": _finite(row.get("weight"), "weight"),
+            "volatility": _finite(row.get("annualized_volatility"), "annualized_volatility"),
+        })
+    symbols = [row["symbol"] for row in normalized]
+    if len(set(symbols)) != len(symbols):
+        raise ValueError("duplicate symbols are not allowed")
+    if any(row["volatility"] < 0 or row["volatility"] > 10 for row in normalized):
+        raise ValueError("annualized volatility must be in [0, 10]")
+    corr = _validate_correlation_matrix(symbols, correlations)
+    exposures = [row["weight"] * row["volatility"] for row in normalized]
+    variance = sum(
+        exposures[i] * corr[i][j] * exposures[j]
+        for i in range(len(rows)) for j in range(len(rows))
+    )
+    if variance < -1e-10:
+        raise ValueError("computed portfolio variance is invalid")
+    portfolio_vol = sqrt(max(0.0, variance))
+    component = []
+    for i, row in enumerate(normalized):
+        covariance_exposure = sum(corr[i][j] * exposures[j] for j in range(len(rows)))
+        contribution = exposures[i] * covariance_exposure / portfolio_vol if portfolio_vol > 1e-12 else 0.0
+        component.append({
+            "symbol": row["symbol"],
+            "component_volatility_contribution": round(contribution, 10),
+        })
+    breached = portfolio_vol > cap + 1e-12
+    return {
+        "decision": "NO_TRADE" if candidate is not None and breached else "WITHIN_VOLATILITY_LIMIT",
+        "reason": "CORRELATED_PORTFOLIO_VOLATILITY_LIMIT" if candidate is not None and breached else None,
+        "annualized_portfolio_volatility": round(portfolio_vol, 10),
+        "max_annualized_volatility": cap,
+        "limit_breached": breached,
+        "candidate_included": candidate is not None,
+        "component_contributions": component,
+        "assumptions": [
+            "Weights are signed fractions of account equity and are not normalized.",
+            "Volatility estimates and correlations are caller-supplied, not authenticated or calibrated here.",
+            "All values must refer to compatible horizons and point-in-time windows.",
+            "This check is a risk diagnostic, not an order reservation or execution gate.",
+        ],
+    }
