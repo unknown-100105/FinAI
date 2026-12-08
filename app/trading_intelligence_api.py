@@ -19,6 +19,7 @@ from trading_intelligence.pairs_backtest import run_pairs_backtest
 from trading_intelligence.alerts import TradingAlertStore, TradingAlertError, TradingAlertNotFoundError, TradingAlertConflictError
 from trading_intelligence.risk_budget import allocate_portfolio_risk
 from trading_intelligence.correlation_guard import screen_correlated_exposure
+from trading_intelligence.correlation_risk import assess_portfolio_volatility
 from paper_trading.stop_risk import StopRiskError, summarize_open_stop_risk
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
 class Candle(BaseModel):
@@ -214,6 +215,37 @@ class RiskBudgetCandidate(BaseModel):
  max_spread_bps:FiniteFloat|None=Field(default=None,gt=0,le=100000)
  exposure_group:str|None=Field(default=None,min_length=1,max_length=64,strict=True)
 
+class PortfolioVolatilityPosition(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ weight:FiniteFloat=Field(ge=-10,le=10)
+ annualized_volatility:FiniteFloat=Field(ge=0,le=10)
+
+class PortfolioCorrelationRiskRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ positions:list[PortfolioVolatilityPosition]=Field(min_length=1,max_length=200)
+ correlations:dict[str,dict[str,FiniteFloat]]
+ max_annualized_volatility:FiniteFloat=Field(gt=0,le=10)
+ candidate:PortfolioVolatilityPosition|None=None
+
+ @model_validator(mode="before")
+ @classmethod
+ def reject_boolean_estimates(cls, values):
+  if isinstance(values,dict):
+   rows=list(values.get("positions") or [])
+   if values.get("candidate") is not None: rows.append(values["candidate"])
+   for row in rows:
+    if isinstance(row,dict) and any(isinstance(row.get(key),bool) for key in ("weight","annualized_volatility")):
+     raise ValueError("position weights and volatilities must be numeric, not boolean")
+   matrix=values.get("correlations")
+   if isinstance(matrix,dict):
+    for row in matrix.values():
+     if isinstance(row,dict) and any(isinstance(value,bool) for value in row.values()):
+      raise ValueError("correlations must be numeric, not boolean")
+   if isinstance(values.get("max_annualized_volatility"),bool):
+    raise ValueError("max_annualized_volatility must be numeric, not boolean")
+  return values
+
 class CorrelationGuardRequest(BaseModel):
  model_config={"extra":"forbid"}
  symbols:list[str]=Field(min_length=2,max_length=100)
@@ -292,6 +324,19 @@ class PortfolioRiskBudgetRequest(BaseModel):
       and self.open_positions is None):
    raise ValueError("existing_group_exposure_amounts or classified open_positions are required when max_group_exposure_percent is set")
   return self
+
+@router.post("/portfolio/correlation-risk")
+def portfolio_correlation_risk(payload:PortfolioCorrelationRiskRequest):
+ """Assess supplied holdings and optional candidate against a volatility ceiling."""
+ try:
+  return assess_portfolio_volatility(
+   [item.model_dump() for item in payload.positions],
+   payload.correlations,
+   max_annualized_volatility=payload.max_annualized_volatility,
+   candidate=payload.candidate.model_dump() if payload.candidate else None,
+  )
+ except ValueError as exc:
+  raise HTTPException(status_code=422,detail=str(exc)) from None
 
 @router.post("/portfolio/correlation-guard")
 def portfolio_correlation_guard(payload:CorrelationGuardRequest):
