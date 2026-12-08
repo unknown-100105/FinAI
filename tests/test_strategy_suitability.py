@@ -177,3 +177,61 @@ def test_every_supported_style_is_retained_even_without_regime_fit_entry(monkeyp
     assert len(result["ranked_candidates"]) == 1
     assert result["ranked_candidates"][0]["style"] == "options_multi_leg"
     assert result["ranked_candidates"][0]["suitability_score"] == 0.30 * 0.8 + 0.20 * 0.9 + 0.10 * 1.0
+
+
+@pytest.mark.parametrize("style,asset,extra,reason", [
+    ("event_driven", "equity", {}, "EVENT_CONTEXT_SOURCE_UNVERIFIED"),
+    ("ipo_event_driven", "equity", {}, "EVENT_CONTEXT_SOURCE_UNVERIFIED"),
+    ("cross_venue_arbitrage", "crypto", {}, "ARBITRAGE_QUOTES_NOT_SYNCHRONIZED_OR_VERIFIED"),
+    ("funding_arbitrage", "crypto", {}, "ARBITRAGE_QUOTES_NOT_SYNCHRONIZED_OR_VERIFIED"),
+])
+def test_event_and_arbitrage_styles_fail_closed_without_verified_sources(style, asset, extra, reason):
+    result = rank_strategy_candidates(
+        context(asset_class=asset),
+        [candidate(style=style, **extra)],
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert reason in result["ranked_candidates"][0]["reasons"]
+
+
+def test_event_driven_candidate_requires_verified_event_source():
+    result = rank_strategy_candidates(
+        context(asset_class="equity"),
+        [candidate(style="event_driven", event_source_verified=True)],
+    )
+    assert result["decision"] == "CANDIDATE_FOR_REVIEW"
+
+
+def test_ipo_analysis_is_separate_from_options_and_requires_equity():
+    wrong_asset = rank_strategy_candidates(
+        context(asset_class="options"),
+        [candidate(style="ipo_event_driven", event_source_verified=True)],
+    )
+    assert wrong_asset["decision"] == "NO_TRADE"
+    assert "IPO_ANALYSIS_REQUIRES_EQUITY_ASSET" in wrong_asset["ranked_candidates"][0]["reasons"]
+
+
+def test_funding_arbitrage_is_crypto_only_and_requires_synchronized_quotes():
+    wrong_asset = rank_strategy_candidates(
+        context(asset_class="futures"),
+        [candidate(style="funding_arbitrage", synchronized_quotes_valid=True)],
+    )
+    assert wrong_asset["decision"] == "NO_TRADE"
+    assert "FUNDING_ARBITRAGE_REQUIRES_CRYPTO_ASSET" in wrong_asset["ranked_candidates"][0]["reasons"]
+
+
+def test_calendar_arbitrage_requires_derivative_contract_metadata_and_synchronized_quotes():
+    result = rank_strategy_candidates(
+        context(asset_class="futures", contract_metadata_valid=True),
+        [candidate(style="calendar_arbitrage", synchronized_quotes_valid=True)],
+    )
+    assert result["decision"] == "CANDIDATE_FOR_REVIEW"
+
+
+def test_long_term_investing_is_a_distinct_supported_style():
+    result = rank_strategy_candidates(
+        context(asset_class="equity"),
+        [candidate(style="long_term_investing")],
+    )
+    assert result["decision"] == "CANDIDATE_FOR_REVIEW"
+    assert result["ranked_candidates"][0]["style"] == "long_term_investing"
