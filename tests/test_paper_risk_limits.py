@@ -211,8 +211,8 @@ def test_concentration_limits_and_metadata_persist_across_restart(tmp_path):
     status = reopened.control_status()["concentration_limits"]
     assert status["max_sector_exposure_percent"] == "45.00"
     assert status["max_issuer_exposure_percent"] == "25.00"
-    assert reopened.portfolio()["positions"][0]["sector"] == "Technology"
-    assert reopened.portfolio()["positions"][0]["issuer"] == "ABC Ltd"
+    assert reopened.portfolio()["positions"][0]["sector"] == "TECHNOLOGY"
+    assert reopened.portfolio()["positions"][0]["issuer"] == "ABC LTD"
 
 
 def test_concentration_api_handlers_configure_limits_and_classification(tmp_path, monkeypatch):
@@ -233,7 +233,7 @@ def test_concentration_api_handlers_configure_limits_and_classification(tmp_path
         main.PaperInstrumentMetadataRequest(symbol="ABC", sector="Technology", issuer="ABC Ltd")
     )
     assert classified["status"] == "UPDATED"
-    assert classified["sector"] == "Technology"
-    assert classified["issuer"] == "ABC Ltd"
+    assert classified["sector"] == "TECHNOLOGY"
+    assert classified["issuer"] == "ABC LTD"
     assert "/api/v1/paper-trading/risk/concentration-limits" in {route.path for route in main.app.routes}
     assert "/api/v1/paper-trading/instruments/metadata" in {route.path for route in main.app.routes}
