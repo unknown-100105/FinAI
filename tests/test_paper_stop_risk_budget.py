@@ -208,3 +208,35 @@ def test_multiplier_cannot_increase_when_any_open_stop_risk_is_unknown(tmp_path)
 
     assert ledger.open_position_stop_risk()["complete"] is False
     assert ledger.open_position_stop_risk()["protected_positions"][0]["symbol"] == "FUT"
+
+
+def test_concurrent_buys_on_distinct_symbols_share_one_atomic_stop_risk_budget(tmp_path):
+    """Different symbols must not each spend the same remaining portfolio risk."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    ledger = make_ledger(tmp_path)
+    ledger.configure_stop_risk_budget("51")
+
+    def submit(symbol):
+        try:
+            return ledger.place_order(
+                symbol, "BUY", 10, 100, stop_price=95,
+                client_order_id=f"portfolio-risk-{symbol.lower()}",
+            )
+        except LedgerError as exc:
+            return exc
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(submit, ("AAA", "BBB")))
+
+    accepted = [item for item in results if isinstance(item, dict)]
+    rejected = [item for item in results if isinstance(item, LedgerError)]
+    assert len(accepted) == 1
+    assert len(rejected) == 1
+    portfolio = ledger.portfolio()
+    assert len(portfolio["positions"]) == 1
+    assert portfolio["positions"][0]["quantity"] == "10.00000000"
+    summary = ledger.open_position_stop_risk()
+    assert summary["complete"] is True
+    assert summary["total_stop_risk"] == "51.00"
+    assert ledger.stop_risk_budget_status()["within_budget"] is True
