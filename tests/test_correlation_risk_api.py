@@ -81,3 +81,27 @@ def test_correlation_preview_rejects_multiple_candidate_markers():
     })
     assert response.status_code == 422
     assert "exactly one final position" in response.json()["detail"]
+
+
+def test_correlation_preview_rejects_non_boolean_candidate_marker():
+    response = client.post("/api/v1/portfolio-risk/correlation-preview", json={
+        "positions": [
+            {"symbol": "AAA", "weight": 0.2, "annualized_volatility": 0.2, "candidate": "true"},
+        ],
+        "correlations": {"AAA": {"AAA": 1}},
+        "max_annualized_volatility": 0.3,
+    })
+    assert response.status_code == 422
+    assert "candidate marker must be a boolean" in response.json()["detail"]
+
+
+def test_correlation_preview_rejects_misspelled_position_fields():
+    response = client.post("/api/v1/portfolio-risk/correlation-preview", json={
+        "positions": [
+            {"symbol": "AAA", "weight": 0.2, "annualized_volatility": 0.2, "annualized_volatiltiy": 0.2},
+        ],
+        "correlations": {"AAA": {"AAA": 1}},
+        "max_annualized_volatility": 0.3,
+    })
+    assert response.status_code == 422
+    assert "unsupported fields" in response.json()["detail"]
