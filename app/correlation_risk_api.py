@@ -20,6 +20,19 @@ class CorrelationRiskRequest(BaseModel):
 def correlation_risk_preview(payload: CorrelationRiskRequest) -> dict[str, Any]:
     """Evaluate supplied holdings and optional candidate without creating orders."""
     positions = list(payload.positions)
+    allowed_position_keys = {"symbol", "weight", "annualized_volatility", "candidate"}
+    for index, position in enumerate(positions):
+        unknown = set(position) - allowed_position_keys
+        if unknown:
+            raise HTTPException(
+                status_code=422,
+                detail=f"position {index} contains unsupported fields: {', '.join(sorted(unknown))}",
+            )
+        if "candidate" in position and not isinstance(position["candidate"], bool):
+            raise HTTPException(
+                status_code=422,
+                detail=f"position {index} candidate marker must be a boolean",
+            )
     candidate_flags = [
         index for index, position in enumerate(positions)
         if position.get("candidate") is True
