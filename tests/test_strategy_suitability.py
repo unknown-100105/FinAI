@@ -270,3 +270,31 @@ def test_multi_timeframe_policy_requires_a_boolean(value):
         rank_strategy_candidates(
             context(require_multi_timeframe_confirmation=value), [candidate()]
         )
+
+
+@pytest.mark.parametrize("style", ["swing_trading", "intraday_trading"])
+@pytest.mark.parametrize("regime", ["trending", "ranging", "volatile"])
+def test_swing_and_intraday_styles_are_registered_across_regimes(style, regime):
+    result = rank_strategy_candidates(
+        context(regime=regime),
+        [candidate(style=style)],
+    )
+    assert len(result["ranked_candidates"]) == 1
+    assert result["ranked_candidates"][0]["style"] == style
+    assert result["ranked_candidates"][0]["status"] == "SUITABLE_FOR_REVIEW"
+
+
+@pytest.mark.parametrize("style", ["swing_trading", "intraday_trading"])
+def test_swing_and_intraday_can_require_multi_timeframe_confirmation(style):
+    result = rank_strategy_candidates(
+        context(require_multi_timeframe_confirmation=True),
+        [candidate(style=style)],
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert "MULTI_TIMEFRAME_CONFIRMATION_MISSING" in result["ranked_candidates"][0]["reasons"]
+
+    confirmed = rank_strategy_candidates(
+        context(require_multi_timeframe_confirmation=True),
+        [candidate(style=style, multi_timeframe_confirmed=True)],
+    )
+    assert confirmed["decision"] == "CANDIDATE_FOR_REVIEW"
