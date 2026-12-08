@@ -113,7 +113,7 @@ def test_trading_specialist_tasks_select_deterministic_auditable_engines(task, e
 def test_event_context_never_fabricates_a_news_or_sentiment_feed():
     result = select_engine("event_context")
     assert result["selected_engine"] == "UNAVAILABLE_WITHOUT_CONFIGURED_EVENT_SOURCE"
-    assert result["availability"] == "LOCAL_DETERMINISTIC_OR_RESEARCH"
+    assert result["availability"] == "SOURCE_UNAVAILABLE"
     assert "No news or event feed is assumed" in result["reason"]
 
 
