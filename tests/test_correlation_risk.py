@@ -45,7 +45,6 @@ def test_negative_correlation_reduces_volatility_but_does_not_net_weights():
 @pytest.mark.parametrize("matrix", [
     {"AAA": {"AAA": 1}, "BBB": {"AAA": 0, "BBB": 1}},
     {"AAA": {"AAA": 1, "BBB": 0.2}, "BBB": {"AAA": 0.1, "BBB": 1}},
-    {"AAA": {"AAA": 1, "BBB": 1}, "BBB": {"AAA": 1, "BBB": 1}},
 ])
 def test_incomplete_asymmetric_or_non_psd_matrix_fails_closed(matrix):
     positions = [
@@ -70,3 +69,16 @@ def test_invalid_numbers_and_duplicate_symbols_are_rejected():
             ],
             {"AAA": {"AAA": 1}}, max_annualized_volatility=0.3,
         )
+
+def test_non_positive_semidefinite_three_asset_matrix_is_rejected():
+    positions = [
+        {"symbol": symbol, "weight": 0.2, "annualized_volatility": 0.2}
+        for symbol in ("AAA", "BBB", "CCC")
+    ]
+    matrix = {
+        "AAA": {"AAA": 1, "BBB": 0.9, "CCC": 0.9},
+        "BBB": {"AAA": 0.9, "BBB": 1, "CCC": -0.9},
+        "CCC": {"AAA": 0.9, "BBB": -0.9, "CCC": 1},
+    }
+    with pytest.raises(ValueError, match="positive semidefinite"):
+        assess_portfolio_volatility(positions, matrix, max_annualized_volatility=0.3)
