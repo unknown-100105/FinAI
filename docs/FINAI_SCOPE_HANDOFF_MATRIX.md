@@ -715,3 +715,14 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Commits: implementation `2719be9`; regression tests `1228e4c`.
 - These are caller/upstream assertions, not feed authentication. No live event/news source, venue synchronization, funding stream, contract master, margin, borrow, settlement or order routing is added by this tranche. Arbitrage and event strategies remain research/suitability candidates only.
 - Exact-head CI for `1228e4c` must be checked before marking this tranche tested/verified; no local execution is claimed.
+
+
+### Dec 9 — API integration for correlation-aware portfolio volatility
+
+- Exposed the existing deterministic covariance/volatility diagnostic as `POST /api/v1/trading-intelligence/portfolio/correlation-risk`.
+- Request contract accepts explicit signed portfolio weights, annualized volatility estimates, a complete symbol-keyed correlation matrix, an optional proposed candidate, and a maximum annualized portfolio-volatility ceiling.
+- Candidate is evaluated together with existing positions; a breached ceiling returns `NO_TRADE` and identifies component volatility contributions.
+- API rejects boolean numeric inputs; the domain engine rejects incomplete, asymmetric, out-of-range and non-positive-semidefinite matrices rather than imputing missing correlations.
+- Added API tests for ordinary portfolio diagnostics, candidate-triggered limit breach, incomplete and non-PSD matrices, and boolean coercion.
+- Evidence is caller-supplied research data only. It is not estimated from prices, fetched from the paper ledger, authenticated, calibrated, or atomically reserved against an order. It is an exposed risk-analysis endpoint, not yet a mandatory gate inside risk-budget allocation or paper-order commit.
+- Exact-head CI must complete before this tranche is marked tested/verified. Live market data, exchange margin and brokerage execution remain unavailable/disabled.
