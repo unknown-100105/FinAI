@@ -235,3 +235,38 @@ def test_long_term_investing_is_a_distinct_supported_style():
     )
     assert result["decision"] == "CANDIDATE_FOR_REVIEW"
     assert result["ranked_candidates"][0]["style"] == "long_term_investing"
+
+
+
+@pytest.mark.parametrize("style", ["trend_following", "momentum", "breakout", "futures_directional"])
+def test_opt_in_multi_timeframe_gate_abstains_without_explicit_confirmation(style):
+    asset = "futures" if style == "futures_directional" else "equity"
+    ctx = context(
+        asset_class=asset,
+        contract_metadata_valid=True,
+        require_multi_timeframe_confirmation=True,
+    )
+    result = rank_strategy_candidates(ctx, [candidate(style=style)])
+    assert result["decision"] == "NO_TRADE"
+    assert "MULTI_TIMEFRAME_CONFIRMATION_MISSING" in result["ranked_candidates"][0]["reasons"]
+
+
+def test_opt_in_multi_timeframe_gate_accepts_explicit_confirmation_for_review():
+    result = rank_strategy_candidates(
+        context(require_multi_timeframe_confirmation=True),
+        [candidate(style="momentum", multi_timeframe_confirmed=True)],
+    )
+    assert result["decision"] == "CANDIDATE_FOR_REVIEW"
+
+
+def test_multi_timeframe_gate_is_opt_in_for_legacy_candidates():
+    result = rank_strategy_candidates(context(), [candidate(style="momentum")])
+    assert result["decision"] == "CANDIDATE_FOR_REVIEW"
+
+
+@pytest.mark.parametrize("value", [1, "true", None])
+def test_multi_timeframe_policy_requires_a_boolean(value):
+    with pytest.raises(ValueError, match="must be boolean"):
+        rank_strategy_candidates(
+            context(require_multi_timeframe_confirmation=value), [candidate()]
+        )
