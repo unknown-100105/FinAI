@@ -20,8 +20,20 @@ class CorrelationRiskRequest(BaseModel):
 def correlation_risk_preview(payload: CorrelationRiskRequest) -> dict[str, Any]:
     """Evaluate supplied holdings and optional candidate without creating orders."""
     positions = list(payload.positions)
+    candidate_flags = [
+        index for index, position in enumerate(positions)
+        if position.get("candidate") is True
+    ]
+    # A candidate is represented by exactly one final row. Silently treating an
+    # earlier candidate marker as an existing holding could produce a misleading
+    # preview and bypass the intended candidate-included decision.
+    if candidate_flags and candidate_flags != [len(positions) - 1]:
+        raise HTTPException(
+            status_code=422,
+            detail="candidate must be marked on exactly one final position",
+        )
     candidate = None
-    if positions and positions[-1].get("candidate") is True:
+    if candidate_flags:
         candidate = positions.pop()
         candidate.pop("candidate", None)
     try:
