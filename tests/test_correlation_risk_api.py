@@ -105,3 +105,14 @@ def test_correlation_preview_rejects_misspelled_position_fields():
     })
     assert response.status_code == 422
     assert "unsupported fields" in response.json()["detail"]
+
+
+def test_correlation_preview_rejects_unknown_top_level_fields():
+    data = {
+        "positions": [{"symbol": "AAA", "weight": 0.2, "annualized_volatility": 0.2}],
+        "correlations": {"AAA": {"AAA": 1.0}},
+        "max_annualized_volatility": 0.3,
+        "max_annualised_volatility": 0.3,
+    }
+    response = client.post("/api/v1/portfolio-risk/correlation-preview", json=data)
+    assert response.status_code == 422
