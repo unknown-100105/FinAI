@@ -78,3 +78,35 @@ def test_score_threshold_can_force_abstention():
     result = rank_strategy_candidates(context(), [candidate()], minimum_score=0.99)
     assert result["decision"] == "NO_TRADE"
     assert "SUITABILITY_SCORE_BELOW_FLOOR" in result["ranked_candidates"][0]["reasons"]
+
+
+def test_futures_candidates_require_verified_contract_metadata():
+    candidate_futures = candidate(style="futures_directional")
+    blocked = rank_strategy_candidates(context(asset_class="futures"), [candidate_futures])
+    assert blocked["decision"] == "NO_TRADE"
+    assert "DERIVATIVE_CONTRACT_METADATA_UNVERIFIED" in blocked["ranked_candidates"][0]["reasons"]
+
+    allowed_for_review = rank_strategy_candidates(
+        context(asset_class="futures", contract_metadata_valid=True),
+        [candidate_futures],
+    )
+    assert allowed_for_review["decision"] == "CANDIDATE_FOR_REVIEW"
+
+
+def test_options_multi_leg_candidates_require_verified_contract_metadata():
+    options_candidate = candidate(style="options_multi_leg")
+    blocked = rank_strategy_candidates(context(asset_class="options"), [options_candidate])
+    assert blocked["decision"] == "NO_TRADE"
+    assert "DERIVATIVE_CONTRACT_METADATA_UNVERIFIED" in blocked["ranked_candidates"][0]["reasons"]
+
+    allowed_for_review = rank_strategy_candidates(
+        context(asset_class="options", contract_metadata_valid=True),
+        [options_candidate],
+    )
+    assert allowed_for_review["decision"] == "CANDIDATE_FOR_REVIEW"
+
+
+def test_options_strategy_cannot_be_ranked_for_cash_equity_context():
+    result = rank_strategy_candidates(context(asset_class="equity"), [candidate(style="options_multi_leg")])
+    assert result["decision"] == "NO_TRADE"
+    assert "OPTIONS_STRATEGY_REQUIRES_OPTIONS_ASSET" in result["ranked_candidates"][0]["reasons"]
