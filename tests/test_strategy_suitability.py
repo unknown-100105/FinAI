@@ -5,11 +5,8 @@ from trading_intelligence.strategy_suitability import rank_strategy_candidates
 
 def context(**overrides):
     value = {
-        "asset_class": "equity",
-        "regime": "trending",
-        "data_status": "VALID",
-        "observed_age_seconds": 10,
-        "max_data_age_seconds": 60,
+        "asset_class": "equity", "regime": "trending", "data_status": "VALID",
+        "observed_age_seconds": 10, "max_data_age_seconds": 60,
     }
     value.update(overrides)
     return value
@@ -17,12 +14,9 @@ def context(**overrides):
 
 def candidate(**overrides):
     value = {
-        "style": "trend_following",
-        "expected_edge_bps": 30,
-        "estimated_cost_bps": 5,
-        "confidence": 0.8,
-        "liquidity_score": 0.9,
-        "risk_approved": True,
+        "style": "trend_following", "expected_edge_bps": 30,
+        "estimated_cost_bps": 5, "confidence": 0.8,
+        "liquidity_score": 0.9, "risk_approved": True,
     }
     value.update(overrides)
     return value
@@ -55,8 +49,9 @@ def test_costs_overwhelm_edge_and_risk_denial_force_no_trade():
         [candidate(expected_edge_bps=8, estimated_cost_bps=9), candidate(risk_approved=False)],
     )
     assert result["decision"] == "NO_TRADE"
-    assert "NET_EDGE_INSUFFICIENT_AFTER_COSTS" in result["ranked_candidates"][0]["reasons"]
-    assert "RISK_NOT_APPROVED" in result["ranked_candidates"][1]["reasons"]
+    by_style = {item["candidate_index"]: item for item in result["ranked_candidates"]}
+    assert "NET_EDGE_INSUFFICIENT_AFTER_COSTS" in by_style[0]["reasons"]
+    assert "RISK_NOT_APPROVED" in by_style[1]["reasons"]
 
 
 def test_scalping_is_explicitly_research_only():
@@ -72,9 +67,7 @@ def test_unknown_strategy_is_not_silently_ranked():
 
 
 @pytest.mark.parametrize("payload", [
-    {"confidence": True},
-    {"liquidity_score": float("nan")},
-    {"estimated_cost_bps": -1},
+    {"confidence": True}, {"liquidity_score": float("nan")}, {"estimated_cost_bps": -1},
 ])
 def test_malformed_candidate_values_rejected(payload):
     with pytest.raises(ValueError):
