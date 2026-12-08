@@ -9,7 +9,7 @@ def test_perfectly_correlated_positions_add_volatility_and_block_candidate():
     ]
     candidate = {"symbol": "BBB", "weight": 0.5, "annualized_volatility": 0.2}
     result = assess_portfolio_volatility(
-        positions, {"AAA": {"AAA": 1}, "BBB": {"AAA": 1, "BBB": 1}},
+        positions, {"AAA": {"AAA": 1, "BBB": 1}, "BBB": {"AAA": 1, "BBB": 1}},
         max_annualized_volatility=0.15, candidate=candidate,
     )
     assert result["decision"] == "NO_TRADE"
