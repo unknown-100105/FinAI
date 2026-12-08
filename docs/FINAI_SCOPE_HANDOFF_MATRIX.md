@@ -30,6 +30,13 @@ Status meanings: **Implemented** = code exists; **Tested** = automated contract/
 | Alerts, journal and attribution | Partial / existing foundations | Partial | Partial | End-to-end strategy-to-alert-to-journal workflow remains outstanding |
 | Live broker execution | Intentionally disabled | Safety contracts only | Not exposed | Requires separate explicit authorization, provider credentials, environment checks and kill-switch work |
 
+### Dec 8 — opt-in multi-timeframe confirmation gate
+
+- The strategy suitability domain function now supports the explicit policy flag `require_multi_timeframe_confirmation`.
+- When enabled, trend-following, momentum, breakout and futures-directional candidates require `multi_timeframe_confirmed: true`; otherwise they remain visible but abstain with `MULTI_TIMEFRAME_CONFIRMATION_MISSING`.
+- The policy flag is strict boolean and defaults off for backward compatibility. The confirmation value is still an upstream assertion, not independently calculated from candles or authenticated timeframe data. This change does not claim a multi-timeframe signal engine.
+- Focused domain regressions cover missing/explicit confirmation, opt-in compatibility and invalid policy types. Exact-head CI is pending.
+
 ## AI/model and technology scope
 
 The authoritative 32-category catalog and selected/deferred rationale are in [AI_MODEL_TECHNOLOGY_MATRIX.md](AI_MODEL_TECHNOLOGY_MATRIX.md). The reference categories are: Language & Reasoning; Transformer architectures; Classical ML; Deep Learning; Sequential & Time-Series; Statistical Forecasting; Graph & Network; Causal AI; Bayesian & Probabilistic; Reinforcement Learning; Multi-Agent; Anomaly & Fraud; Clustering & Unsupervised; Dimensionality Reduction & Representation; Generative AI; Computer Vision; Speech & Audio; Multimodal; Embedding & Retrieval; Memory & Knowledge; Optimization & Search; Robotics & Control; Symbolic & Logic; Decision Intelligence; Game Theory; Digital Twin & Simulation; Financial & Quantitative; Biological-Inspired; Self-Learning & Adaptive; AI Architecture & Intelligence Frameworks; Non-model Intelligence Engines; Meta-intelligence.
