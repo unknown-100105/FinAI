@@ -51,3 +51,7 @@ time-window controls, then reserve correlated risk inside the same transaction
 that enforces paper-order placement. No performance or predictive benchmark is
 claimed. Unit and API regression tests cover the covariance calculation, invalid
 matrices, candidate abstention and fail-closed candidate-marker placement.
+
+## Request validation
+
+Each position accepts only `symbol`, `weight`, `annualized_volatility`, and the optional `candidate` marker. Unknown keys (including common misspellings) are rejected with HTTP 422 rather than silently ignored. If supplied, `candidate` must be a JSON boolean; strings such as `"true"` are rejected rather than being interpreted as an existing holding. This keeps the candidate boundary explicit and fail-closed.
