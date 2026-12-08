@@ -5,6 +5,7 @@ All market facts must be supplied with provenance by an upstream data adapter.
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from math import isfinite
 from typing import Any, Mapping, Sequence
 
@@ -80,11 +81,27 @@ def rank_strategy_candidates(
     if asset in {"futures", "options"} and context.get("contract_metadata_valid") is not True:
         reasons.append("DERIVATIVE_CONTRACT_METADATA_UNVERIFIED")
     try:
-        age = _finite(context.get("observed_age_seconds"), "observed_age_seconds")
         max_age = _finite(context.get("max_data_age_seconds"), "max_data_age_seconds")
-        if age < 0 or max_age <= 0 or age > max_age:
-            reasons.append("MARKET_DATA_STALE_OR_INVALID")
-    except ValueError:
+        if max_age <= 0:
+            raise ValueError("max_data_age_seconds must be positive")
+        observed_at = context.get("observed_at")
+        if observed_at is not None:
+            if not isinstance(observed_at, str):
+                raise ValueError("observed_at must be an ISO-8601 string")
+            parsed = datetime.fromisoformat(observed_at.replace("Z", "+00:00"))
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                raise ValueError("observed_at must include a timezone")
+            age = (datetime.now(timezone.utc) - parsed.astimezone(timezone.utc)).total_seconds()
+            if age < -30:
+                reasons.append("MARKET_DATA_FRESHNESS_UNVERIFIED")
+            elif age < 0 or age > max_age:
+                reasons.append("MARKET_DATA_STALE_OR_INVALID")
+        else:
+            # Compatibility fallback: this value is a caller assertion, not trusted provenance.
+            age = _finite(context.get("observed_age_seconds"), "observed_age_seconds")
+            if age < 0 or age > max_age:
+                reasons.append("MARKET_DATA_STALE_OR_INVALID")
+    except (ValueError, TypeError, OverflowError):
         reasons.append("MARKET_DATA_FRESHNESS_MISSING_OR_INVALID")
 
     ranked = []
