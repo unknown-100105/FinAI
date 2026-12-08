@@ -115,12 +115,16 @@ def assess_portfolio_volatility(
         component.append({
             "symbol": row["symbol"],
             "component_volatility_contribution": round(contribution, 10),
+            "component_contribution_percent": round(100.0 * contribution / portfolio_vol, 8) if portfolio_vol > 1e-12 else 0.0,
         })
     breached = portfolio_vol > cap + 1e-12
     return {
         "decision": "NO_TRADE" if candidate is not None and breached else "WITHIN_VOLATILITY_LIMIT",
         "reason": "CORRELATED_PORTFOLIO_VOLATILITY_LIMIT" if candidate is not None and breached else None,
         "annualized_portfolio_volatility": round(portfolio_vol, 10),
+        "gross_standalone_volatility": round(sum(abs(value) for value in exposures), 10),
+        "diversification_ratio": round(sum(abs(value) for value in exposures) / portfolio_vol, 10) if portfolio_vol > 1e-12 else None,
+        "component_contributions_sum_to_portfolio_volatility": abs(sum(item["component_volatility_contribution"] for item in component) - portfolio_vol) <= 1e-7,
         "max_annualized_volatility": cap,
         "limit_breached": breached,
         "candidate_included": candidate is not None,
