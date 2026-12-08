@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 import pytest
 
 from trading_intelligence.strategy_suitability import rank_strategy_candidates
@@ -41,6 +42,28 @@ def test_global_data_and_context_gates_force_no_trade(changes, reason):
     result = rank_strategy_candidates(context(**changes), [candidate()])
     assert result["decision"] == "NO_TRADE"
     assert reason in result["ranked_candidates"][0]["reasons"]
+
+
+@pytest.mark.parametrize("observed_at,reason", [
+    ((datetime.now(timezone.utc) - timedelta(seconds=120)).isoformat(), "MARKET_DATA_STALE_OR_INVALID"),
+    ((datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat(), "MARKET_DATA_FRESHNESS_UNVERIFIED"),
+    ("2026-12-08T12:00:00", "MARKET_DATA_FRESHNESS_MISSING_OR_INVALID"),
+    ("not-a-timestamp", "MARKET_DATA_FRESHNESS_MISSING_OR_INVALID"),
+])
+def test_observation_timestamp_overrides_caller_age_assertion(observed_at, reason):
+    result = rank_strategy_candidates(
+        context(observed_at=observed_at, observed_age_seconds=1), [candidate()]
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert reason in result["ranked_candidates"][0]["reasons"]
+
+
+def test_fresh_observation_timestamp_is_accepted():
+    observed_at = datetime.now(timezone.utc).isoformat()
+    result = rank_strategy_candidates(
+        context(observed_at=observed_at, observed_age_seconds=9999), [candidate()]
+    )
+    assert result["decision"] == "CANDIDATE_FOR_REVIEW"
 
 
 def test_costs_overwhelm_edge_and_risk_denial_force_no_trade():
