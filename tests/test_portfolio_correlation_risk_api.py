@@ -31,7 +31,7 @@ def test_correlation_risk_endpoint_returns_portfolio_volatility_and_components()
     assert result["annualized_portfolio_volatility"] > 0
     assert {row["symbol"] for row in result["component_contributions"]} == {"AAA", "BBB"}
     assert result["component_contributions_sum_to_portfolio_volatility"] is True
-    assert sum(row["component_contribution_percent"] for row in result["component_contributions"]) == 100.0
+    assert abs(sum(row["component_contribution_percent"] for row in result["component_contributions"]) - 100.0) < 1e-6
     assert result["diversification_ratio"] >= 1.0
 
 
