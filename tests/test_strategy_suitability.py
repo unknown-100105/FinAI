@@ -110,3 +110,30 @@ def test_options_strategy_cannot_be_ranked_for_cash_equity_context():
     result = rank_strategy_candidates(context(asset_class="equity"), [candidate(style="options_multi_leg")])
     assert result["decision"] == "NO_TRADE"
     assert "OPTIONS_STRATEGY_REQUIRES_OPTIONS_ASSET" in result["ranked_candidates"][0]["reasons"]
+
+
+@pytest.mark.parametrize("asset,style", [
+    ("futures", "futures_directional"),
+    ("options", "options_multi_leg"),
+])
+@pytest.mark.parametrize("regime", ["trending", "ranging", "volatile"])
+def test_derivative_styles_are_ranked_across_supported_regimes(asset, style, regime):
+    result = rank_strategy_candidates(
+        context(asset_class=asset, regime=regime, contract_metadata_valid=True),
+        [candidate(style=style)],
+    )
+    assert len(result["ranked_candidates"]) == 1
+    assert result["ranked_candidates"][0]["style"] == style
+    assert result["ranked_candidates"][0]["status"] == "SUITABLE_FOR_REVIEW"
+
+
+def test_derivative_style_mismatch_is_retained_as_no_trade_not_dropped():
+    result = rank_strategy_candidates(context(asset_class="equity"), [
+        candidate(style="futures_directional"),
+        candidate(style="options_multi_leg"),
+    ])
+    assert [item["style"] for item in result["ranked_candidates"]] == [
+        "futures_directional", "options_multi_leg"
+    ]
+    assert result["decision"] == "NO_TRADE"
+    assert all(item["status"] == "NO_TRADE" for item in result["ranked_candidates"])
