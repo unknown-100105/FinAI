@@ -736,3 +736,12 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Commits: API validation `4287b0b6fcc1516d16552ecdfd39a5f92bcadb91`; tests `b4f46ae6f7f5157431a55bc06e2b1b97cb52ac25`; documentation `59db5b232cfabc1ef68272f84ed0c0baea979955`.
 - Exact current head: `59db5b232cfabc1ef68272f84ed0c0baea979955`. The Actions workflow-run lookup returned no push or pull-request runs for this SHA; this tranche is committed but **not CI-verified**. Do not infer test success from the parent head.
 - This remains a preview endpoint: no trusted market-data source, holdings/ledger integration, risk reservation, atomic paper-order enforcement or live execution. No live orders or paid services.
+
+
+### Dec 9 — correlation contribution decomposition
+
+- Added signed per-position volatility contributions and contribution percentages to the correlation-risk preview. Contributions are allowed to be negative for hedges; they sum to total portfolio volatility within a numerical tolerance.
+- Added gross standalone volatility and the diversification ratio (gross standalone volatility / portfolio volatility); the ratio is explicitly `null` when total volatility is zero.
+- Added API regressions for decomposition, signed hedge contributions and the zero-volatility boundary.
+- Exact implementation commits: `0a06ae44c36745949b0764d6ab0beed35882c95b`, `9d026dd097c6386a268666db161d7edfec1a71a4`, `92b063a43a19fc8787523fc34f2f51e4b64d83b`, documentation `caebc2180c5167b26e1aa32bb02ac4f94fdcc123`.
+- These are diagnostics from caller-supplied, unauthenticated inputs. They do not enforce portfolio risk limits during paper-order placement and are not a real holdings/covariance integration. Exact-head CI must pass before the new tests are marked tested/verified.
