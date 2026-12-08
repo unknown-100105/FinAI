@@ -726,3 +726,13 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Added API tests for ordinary portfolio diagnostics, candidate-triggered limit breach, incomplete and non-PSD matrices, and boolean coercion.
 - Evidence is caller-supplied research data only. It is not estimated from prices, fetched from the paper ledger, authenticated, calibrated, or atomically reserved against an order. It is an exposed risk-analysis endpoint, not yet a mandatory gate inside risk-budget allocation or paper-order commit.
 - Exact-head CI must complete before this tranche is marked tested/verified. Live market data, exchange margin and brokerage execution remain unavailable/disabled.
+
+
+### Dec 9 — strict correlation-preview request validation
+
+- The correlation preview API now rejects unknown per-position keys (including misspellings) with HTTP 422 rather than silently ignoring them.
+- If present, `candidate` must be a JSON boolean; string values such as `"true"` are rejected. This prevents ambiguous candidate markers from being silently treated as existing holdings.
+- Added two API regression tests and documented the request contract in `docs/CORRELATION_AWARE_RISK_PREVIEW.md`.
+- Commits: API validation `4287b0b6fcc1516d16552ecdfd39a5f92bcadb91`; tests `b4f46ae6f7f5157431a55bc06e2b1b97cb52ac25`; documentation `59db5b232cfabc1ef68272f84ed0c0baea979955`.
+- Exact current head: `59db5b232cfabc1ef68272f84ed0c0baea979955`. The Actions workflow-run lookup returned no push or pull-request runs for this SHA; this tranche is committed but **not CI-verified**. Do not infer test success from the parent head.
+- This remains a preview endpoint: no trusted market-data source, holdings/ledger integration, risk reservation, atomic paper-order enforcement or live execution. No live orders or paid services.
