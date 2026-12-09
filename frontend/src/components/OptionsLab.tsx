@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { api, type TradingOptionAnalysisResponse, type TradingOptionLegInput } from "../api/client";
+import { useEffect, useState, type FormEvent } from "react";
+import { api, type TradingOptionAnalysisResponse, type TradingOptionLegInput, type TradingOptionStrategyCatalogEntry } from "../api/client";
 import "./OptionsLab.css";
 
 type LegForm={instrument_type:"OPTION"|"UNDERLYING";side:"LONG"|"SHORT";quantity:string;multiplier:string;option_type:"CALL"|"PUT";strike:string;implied_volatility_percent:string;market_premium:string;days_to_expiry:string};
@@ -19,6 +19,8 @@ export default function OptionsLab() {
   const [symbol,setSymbol]=useState("NIFTY"),[spot,setSpot]=useState("24000"),[days,setDays]=useState("30");
   const [rate,setRate]=useState("6.5"),[dividend,setDividend]=useState("0"),[range,setRange]=useState("30"),[fee,setFee]=useState("0");
   const [legs,setLegs]=useState<LegForm[]>([freshLeg()]);
+  const [catalog,setCatalog]=useState<TradingOptionStrategyCatalogEntry[]>([]),[catalogStatus,setCatalogStatus]=useState<"loading"|"ready"|"unavailable">("loading");
+  useEffect(()=>{let active=true;api.tradingOptionsCatalog().then(response=>{if(active){setCatalog(response.strategies);setCatalogStatus("ready");}}).catch(()=>{if(active)setCatalogStatus("unavailable");});return()=>{active=false;};},[]);
   const [result,setResult]=useState<TradingOptionAnalysisResponse|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
   function changeLeg(index:number,key:keyof LegForm,value:string){setLegs(current=>current.map((leg,i)=>i===index?{...leg,[key]:value}:leg));setResult(null);}
   async function analyze(event:FormEvent){
@@ -70,11 +72,10 @@ export default function OptionsLab() {
       <div className="panel"><p className="eyebrow">THEORETICAL GREEKS</p><h2>Signed portfolio sensitivities</h2><div className="result-grid">{Object.entries(result.aggregate_greeks).map(([key,value])=><div className="result-tile" key={key}><span>{key.replaceAll("_"," ")}</span><strong>{value===null?"Undefined":Number(value).toFixed(6)}</strong></div>)}</div><p className="disclaimer-text">{result.greeks_note}</p></div>
       <div className="panel"><p className="eyebrow">LEG AUDIT</p><h2>Model value versus entry premium</h2><div className="table-wrap"><table><thead><tr><th>Leg</th><th>Side</th><th>Type</th><th>Days to expiry</th><th>Qty × multiplier</th><th>Entry premium</th><th>Theoretical value</th><th>Model − entry</th></tr></thead><tbody>{result.legs.map(leg=><tr key={leg.leg}><td>{leg.leg}</td><td>{leg.side}</td><td>{leg.instrument_type==="UNDERLYING"?"Underlying":leg.option_type+" "+leg.strike}</td><td>{leg.instrument_type==="UNDERLYING"?"—":leg.days_to_expiry}</td><td>{leg.quantity} × {leg.multiplier}</td><td>{money(leg.entry_premium)}</td><td>{money(leg.theoretical_value)}</td><td>{money(leg.model_minus_entry)}</td></tr>)}</tbody></table></div><ul className="options-assumptions">{result.assumptions.map(item=><li key={item}>{item}</li>)}</ul><p className="disclaimer-text">{result.disclaimer}</p></div>
     </div>}
-    <div className="panel options-catalog"><p className="eyebrow">STRATEGY CATALOG</p><h2>Supported and deferred structures</h2><div className="options-catalog-grid">{[
-      ["Long calls / puts","Supported · single-leg"],["Covered calls / protective puts / collars","Supported · underlying coverage required"],
-      ["Vertical spreads","Supported · same expiry"],["Straddles / strangles","Supported · same expiry"],
-      ["Iron condors / butterflies","Supported · same expiry"],["Calendar / diagonal spreads","Supported · European nearest-expiry mark-to-model; constant per-leg IV assumption"],
-      ["Ratio backspreads","Custom legs · verify payoff and margin independently"]
-    ].map(([name,detail])=><div className="options-catalog-item" key={name}><strong>{name}</strong><span>{detail}</span></div>)}</div></div>
+    <div className="panel options-catalog"><p className="eyebrow">SERVER-OWNED STRATEGY REGISTRY</p><h2>Options structures</h2>
+      {catalogStatus==="loading"&&<p className="muted" role="status">Loading supported structures…</p>}
+      {catalogStatus==="unavailable"&&<p className="disclaimer-text" role="status">The strategy registry is unavailable. Existing payoff analysis remains available; no support status is guessed.</p>}
+      {catalogStatus==="ready"&&<div className="options-catalog-grid">{catalog.map(item=><div className="options-catalog-item" key={item.id}><strong>{item.name}</strong><span>{item.status.replaceAll("_"," ")} · {item.legs}</span></div>)}</div>}
+    </div>
   </section>;
 }
