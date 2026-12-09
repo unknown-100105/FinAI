@@ -478,3 +478,22 @@ def test_rejected_arbitrage_quote_does_not_display_caller_edge_as_validated():
     assert ranked["estimated_cost_bps"] == 0
     assert ranked["net_edge_bps"] == 0
     assert "ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT" in ranked["reasons"]
+
+
+def test_arbitrage_suitability_score_uses_quote_validated_net_edge():
+    # A misleadingly negative caller estimate must not suppress a real,
+    # independently evidenced edge in the suitability score.
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(
+            style="cross_venue_arbitrage",
+            expected_edge_bps=-1_000,
+            estimated_cost_bps=0,
+            quote_evidence=_two_fresh_quotes(),
+        )],
+    )
+    ranked = result["ranked_candidates"][0]
+    assert ranked["gross_edge_bps"] == pytest.approx(100)
+    assert ranked["net_edge_bps"] == pytest.approx(98)
+    # 0.40 regime fit + 0.30 confidence + 0.20 liquidity + 0.10 capped edge.
+    assert ranked["suitability_score"] == pytest.approx(1.0)
