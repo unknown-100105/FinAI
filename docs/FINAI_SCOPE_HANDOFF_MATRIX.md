@@ -763,3 +763,13 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Added API regressions for a future observation (must return `NO_TRADE / MARKET_DATA_FRESHNESS_UNVERIFIED`, `FUTURE`) and a boolean age limit (HTTP 422).
 - This is input-contract hardening only. The timestamp and all volatility/correlation estimates remain caller-supplied; the endpoint does not authenticate the source, independently calculate returns/covariance, or reserve portfolio risk atomically with paper orders.
 - Exact implementation/test commits: `0236bcc2b33fd025067d1adb1ef113fe7be7ec84`, `928faf3c31c3e80bbed57578c69a0cc66347233e`. Exact-head CI must complete before these changes are marked tested/verified.
+
+
+### Dec 9 — dependency-free historical covariance estimator
+
+- Added `trading_intelligence/correlation_estimation.py` and `POST /api/v1/portfolio-risk/estimate-correlation`.
+- The endpoint computes sample covariance from complete, aligned caller-supplied simple returns, annualizes volatility, and shrinks off-diagonal covariance toward a diagonal target using an explicit intensity in [0, 1]. It accepts 2–30 symbols and 20–5,000 observations per symbol; malformed, non-finite, boolean, misaligned and <= -100% returns fail closed.
+- Added seven focused domain/API tests for matrix symmetry/diagonal, shrinkage behavior, constant series, invalid values and strict request fields.
+- This provides a concrete statistical/econometric component rather than only an AI-model catalogue entry. It uses the Python standard library; no extra dependency, model download, GPU, provider key or recurring service.
+- Limitation: caller-supplied returns are not authenticated or corporate-action adjusted; no missing-data imputation, optimal shrinkage fitting, regime stability, forecast, holdout validation, feed connection or atomic order gate is claimed. No benchmark or predictive-accuracy claim is made.
+- Exact implementation commits: `9aff3bd92c91563fc233ec3bb1606480e7e83767`, `4e9b99e2458e766d12fde12b06b45f7a41f2fa28`, `0fe8866414dec2e51e39b71840d10ba37ca33598`, `3096d9bb2630fa381509b93f5836cafbaf81824b`. Exact-head CI must pass before this tranche is marked tested/verified.
