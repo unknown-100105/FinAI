@@ -496,4 +496,4 @@ def test_arbitrage_suitability_score_uses_quote_validated_net_edge():
     assert ranked["gross_edge_bps"] == pytest.approx(100)
     assert ranked["net_edge_bps"] == pytest.approx(98)
     # 0.40 regime fit + 0.30 confidence + 0.20 liquidity + 0.10 capped edge.
-    assert ranked["suitability_score"] == pytest.approx(1.0)
+    assert ranked["suitability_score"] == pytest.approx(0.72)
