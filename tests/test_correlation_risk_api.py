@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -16,7 +17,7 @@ def test_correlation_preview_exposes_candidate_abstention_without_order():
             "BBB": {"AAA": 1, "BBB": 1},
         },
         "max_annualized_volatility": 0.15,
-        "observed_at": "2026-12-09T17:59:00+05:30",
+        "observed_at": datetime.now(timezone.utc).isoformat(),
     })
     assert response.status_code == 200
     body = response.json()
