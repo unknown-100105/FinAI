@@ -16,6 +16,8 @@ class CorrelationRiskRequest(BaseModel):
     positions: list[dict[str, Any]] = Field(min_length=1, max_length=200)
     correlations: dict[str, dict[str, Any]]
     max_annualized_volatility: Any
+    observed_at: str | None = None
+    max_data_age_seconds: Any = 300
 
 
 @router.post("/correlation-preview")
@@ -63,6 +65,42 @@ def correlation_risk_preview(payload: CorrelationRiskRequest) -> dict[str, Any]:
     result["preview_only"] = True
     result["orders_created"] = 0
     result["live_execution"] = False
+    if candidate is None:
+        result["freshness"] = "NOT_APPLICABLE_EXISTING_HOLDINGS_ONLY"
+    else:
+        max_age = payload.max_data_age_seconds
+        if isinstance(max_age, bool):
+            raise HTTPException(status_code=422, detail="max_data_age_seconds must be numeric, not boolean")
+        try:
+            max_age = float(max_age)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="max_data_age_seconds must be numeric") from None
+        if not 0 < max_age <= 86400:
+            raise HTTPException(status_code=422, detail="max_data_age_seconds must be in (0, 86400]")
+        result["max_data_age_seconds"] = max_age
+        if payload.observed_at is None:
+            result["freshness"] = "UNVERIFIED_TIMESTAMP_NOT_SUPPLIED"
+            result["decision"] = "NO_TRADE"
+            result["reason"] = "MARKET_DATA_FRESHNESS_UNVERIFIED"
+        else:
+            try:
+                observed = datetime.fromisoformat(payload.observed_at.replace("Z", "+00:00"))
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=422, detail="observed_at must be an ISO-8601 timestamp") from None
+            if observed.tzinfo is None or observed.utcoffset() is None:
+                raise HTTPException(status_code=422, detail="observed_at must include a timezone offset")
+            age = (datetime.now(timezone.utc) - observed.astimezone(timezone.utc)).total_seconds()
+            if age < -30:
+                raise HTTPException(status_code=422, detail="observed_at is too far in the future")
+            result["observed_at"] = payload.observed_at
+            result["data_age_seconds"] = round(max(0.0, age), 3)
+            if age > max_age:
+                result["freshness"] = "STALE"
+                result["decision"] = "NO_TRADE"
+                result["reason"] = "MARKET_DATA_STALE_OR_MISSING"
+            else:
+                result["freshness"] = "RECENT_CALLER_ASSERTION"
+    result["freshness_is_authenticated"] = False
     return result
 
 
