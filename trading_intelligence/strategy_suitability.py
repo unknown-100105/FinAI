@@ -282,6 +282,10 @@ def rank_strategy_candidates(
             quote_reason = _arbitrage_quote_evidence(candidate, context, style)
             if quote_reason:
                 local_reasons.append(quote_reason)
+                # Invalid quote evidence has no defensible edge or cost
+                # estimate. Do not display caller claims as if they were
+                # validated arbitrage economics.
+                edge = costs = net_edge = 0.0
             else:
                 # Apply quote-derived economics only after the quote validator
                 # has populated them. Caller-declared edge/costs are never a
