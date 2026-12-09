@@ -40,6 +40,8 @@ def test_candidate_is_included_in_volatility_limit_and_abstains_on_breach():
     data["candidate"] = {
         "symbol": "CCC", "weight": 0.50, "annualized_volatility": 0.80
     }
+    from datetime import datetime, timezone
+    data["observed_at"] = datetime.now(timezone.utc).isoformat()
     data["correlations"] = {
         "AAA": {"AAA": 1.0, "BBB": 0.0, "CCC": 0.0},
         "BBB": {"AAA": 0.0, "BBB": 1.0, "CCC": 0.0},
@@ -105,3 +107,51 @@ def test_zero_volatility_portfolio_has_no_undefined_diversification_ratio():
     assert result["annualized_portfolio_volatility"] == 0.0
     assert result["diversification_ratio"] is None
     assert result["component_contributions_sum_to_portfolio_volatility"] is True
+
+def test_candidate_correlation_preview_abstains_when_observation_is_stale():
+    from datetime import datetime, timedelta, timezone
+    data = payload()
+    data["candidate"] = {"symbol": "CCC", "weight": 0.05, "annualized_volatility": 0.20}
+    data["correlations"] = {
+        "AAA": {"AAA": 1.0, "BBB": 0.0, "CCC": 0.0},
+        "BBB": {"AAA": 0.0, "BBB": 1.0, "CCC": 0.0},
+        "CCC": {"AAA": 0.0, "BBB": 0.0, "CCC": 1.0},
+    }
+    data["observed_at"] = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
+    response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=data)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["decision"] == "NO_TRADE"
+    assert result["reason"] == "MARKET_DATA_STALE"
+    assert result["freshness_status"] == "STALE"
+    assert result["orders_created"] == 0
+    assert result["live_execution"] is False
+
+
+def test_candidate_correlation_preview_abstains_when_timestamp_is_missing():
+    data = payload()
+    data["candidate"] = {"symbol": "CCC", "weight": 0.05, "annualized_volatility": 0.20}
+    data["correlations"] = {
+        "AAA": {"AAA": 1.0, "BBB": 0.0, "CCC": 0.0},
+        "BBB": {"AAA": 0.0, "BBB": 1.0, "CCC": 0.0},
+        "CCC": {"AAA": 0.0, "BBB": 0.0, "CCC": 1.0},
+    }
+    response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=data)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["decision"] == "NO_TRADE"
+    assert result["reason"] == "MARKET_DATA_FRESHNESS_UNVERIFIED"
+    assert result["freshness_status"] == "UNVERIFIED"
+
+
+def test_candidate_correlation_preview_rejects_timezone_naive_timestamp():
+    data = payload()
+    data["candidate"] = {"symbol": "CCC", "weight": 0.05, "annualized_volatility": 0.20}
+    data["correlations"] = {
+        "AAA": {"AAA": 1.0, "BBB": 0.0, "CCC": 0.0},
+        "BBB": {"AAA": 0.0, "BBB": 1.0, "CCC": 0.0},
+        "CCC": {"AAA": 0.0, "BBB": 0.0, "CCC": 1.0},
+    }
+    data["observed_at"] = "2026-12-09T00:00:00"
+    response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=data)
+    assert response.status_code == 422
