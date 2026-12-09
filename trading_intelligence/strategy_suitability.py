@@ -245,6 +245,9 @@ def rank_strategy_candidates(
     for index, candidate in enumerate(candidates):
         if not isinstance(candidate, Mapping):
             raise ValueError("each candidate must be an object")
+        # The quote validator annotates only this per-request copy with its
+        # independently derived economics; never mutate caller-owned mappings.
+        candidate = dict(candidate)
         style = str(candidate.get("style", "")).strip().lower()
         edge = _finite(candidate.get("expected_edge_bps"), "expected_edge_bps")
         costs = _finite(candidate.get("estimated_cost_bps"), "estimated_cost_bps")
