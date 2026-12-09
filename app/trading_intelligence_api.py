@@ -246,6 +246,8 @@ class PortfolioCorrelationRiskRequest(BaseModel):
       raise ValueError("correlations must be numeric, not boolean")
    if isinstance(values.get("max_annualized_volatility"),bool):
     raise ValueError("max_annualized_volatility must be numeric, not boolean")
+   if isinstance(values.get("max_data_age_seconds",300),bool):
+    raise ValueError("max_data_age_seconds must be numeric, not boolean")
   return values
 
 class CorrelationGuardRequest(BaseModel):
