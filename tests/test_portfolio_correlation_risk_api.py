@@ -182,3 +182,14 @@ def test_correlation_preview_rejects_boolean_freshness_age_limit():
     response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=data)
     assert response.status_code == 422
     assert "max_data_age_seconds" in response.text
+
+def test_existing_portfolio_volatility_breach_is_not_reported_as_within_limit():
+    data = payload()
+    data["max_annualized_volatility"] = 0.05
+    response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=data)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["limit_breached"] is True
+    assert result["candidate_included"] is False
+    assert result["decision"] == "LIMIT_BREACHED"
+    assert result["reason"] == "EXISTING_PORTFOLIO_VOLATILITY_LIMIT"
