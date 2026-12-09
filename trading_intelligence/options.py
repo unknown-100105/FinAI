@@ -28,6 +28,10 @@ OPTIONS_STRATEGY_CATALOG = [
 
 
 def _finite(value: Any, label: str) -> float:
+    # bool is an int subclass in Python; accepting True/False as 1/0 can
+    # silently turn malformed option inputs into plausible prices or Greeks.
+    if isinstance(value, bool):
+        raise ValueError(f"{label} must be numeric, not boolean.")
     try:
         number = float(value)
     except (TypeError, ValueError):
