@@ -79,6 +79,52 @@ def _finite(value: Any, field: str) -> float:
     return number
 
 
+def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str, Any], style: str) -> str | None:
+    """Require two independently timestamped executable quote snapshots.
+
+    A caller boolean is not evidence of synchronization. Each leg must identify
+    its venue and contract, expose a valid bid/ask, and carry a timezone-aware
+    observation timestamp. This still cannot authenticate a feed signature.
+    """
+    evidence = candidate.get("quote_evidence")
+    if not isinstance(evidence, Sequence) or isinstance(evidence, (str, bytes)) or len(evidence) != 2:
+        return "ARBITRAGE_QUOTE_EVIDENCE_MISSING"
+    try:
+        max_age = _finite(context.get("max_data_age_seconds"), "max_data_age_seconds")
+        max_skew = _finite(context.get("max_quote_skew_seconds", 2.0), "max_quote_skew_seconds")
+        if max_age <= 0 or max_skew < 0:
+            return "ARBITRAGE_QUOTE_POLICY_INVALID"
+        parsed = []
+        for quote in evidence:
+            if not isinstance(quote, Mapping):
+                return "ARBITRAGE_QUOTE_EVIDENCE_INVALID"
+            venue = str(quote.get("venue", "")).strip()
+            contract = str(quote.get("contract_id", "")).strip()
+            bid = _finite(quote.get("bid"), "quote bid")
+            ask = _finite(quote.get("ask"), "quote ask")
+            stamp = quote.get("observed_at")
+            if not venue or not contract or bid <= 0 or ask < bid or not isinstance(stamp, str):
+                return "ARBITRAGE_QUOTE_EVIDENCE_INVALID"
+            observed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            if observed.tzinfo is None or observed.utcoffset() is None:
+                return "ARBITRAGE_QUOTE_EVIDENCE_INVALID"
+            parsed.append((venue, contract, observed.astimezone(timezone.utc)))
+        now = datetime.now(timezone.utc)
+        ages = [(now - item[2]).total_seconds() for item in parsed]
+        if any(age < -30 for age in ages):
+            return "ARBITRAGE_QUOTE_FUTURE_TIMESTAMP"
+        if any(age < 0 or age > max_age for age in ages):
+            return "ARBITRAGE_QUOTES_STALE"
+        if abs((parsed[0][2] - parsed[1][2]).total_seconds()) > max_skew:
+            return "ARBITRAGE_QUOTES_NOT_SYNCHRONIZED"
+        if style == "cross_venue_arbitrage" and parsed[0][0] == parsed[1][0]:
+            return "CROSS_VENUE_QUOTES_REQUIRE_DISTINCT_VENUES"
+        if style == "calendar_arbitrage" and parsed[0][1] == parsed[1][1]:
+            return "CALENDAR_QUOTES_REQUIRE_DISTINCT_CONTRACTS"
+    except (ValueError, TypeError, OverflowError):
+        return "ARBITRAGE_QUOTE_EVIDENCE_INVALID"
+    return None
+
 def rank_strategy_candidates(
     context: Mapping[str, Any],
     candidates: Sequence[Mapping[str, Any]],
@@ -176,8 +222,10 @@ def rank_strategy_candidates(
             local_reasons.append("IPO_ANALYSIS_REQUIRES_EQUITY_ASSET")
         if style in {"event_driven", "ipo_event_driven"} and candidate.get("event_source_verified") is not True:
             local_reasons.append("EVENT_CONTEXT_SOURCE_UNVERIFIED")
-        if style in {"cross_venue_arbitrage", "calendar_arbitrage", "basis_arbitrage", "funding_arbitrage"} and candidate.get("synchronized_quotes_valid") is not True:
-            local_reasons.append("ARBITRAGE_QUOTES_NOT_SYNCHRONIZED_OR_VERIFIED")
+        if style in {"cross_venue_arbitrage", "calendar_arbitrage", "basis_arbitrage", "funding_arbitrage"}:
+            quote_reason = _arbitrage_quote_evidence(candidate, context, style)
+            if quote_reason:
+                local_reasons.append(quote_reason)
         if style == "funding_arbitrage" and asset != "crypto":
             local_reasons.append("FUNDING_ARBITRAGE_REQUIRES_CRYPTO_ASSET")
         if style == "calendar_arbitrage" and asset not in {"futures", "options"}:
