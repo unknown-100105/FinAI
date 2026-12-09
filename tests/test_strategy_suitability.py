@@ -182,8 +182,8 @@ def test_every_supported_style_is_retained_even_without_regime_fit_entry(monkeyp
 @pytest.mark.parametrize("style,asset,extra,reason", [
     ("event_driven", "equity", {}, "EVENT_CONTEXT_SOURCE_UNVERIFIED"),
     ("ipo_event_driven", "equity", {}, "EVENT_CONTEXT_SOURCE_UNVERIFIED"),
-    ("cross_venue_arbitrage", "crypto", {}, "ARBITRAGE_QUOTES_NOT_SYNCHRONIZED_OR_VERIFIED"),
-    ("funding_arbitrage", "crypto", {}, "ARBITRAGE_QUOTES_NOT_SYNCHRONIZED_OR_VERIFIED"),
+    ("cross_venue_arbitrage", "crypto", {}, "ARBITRAGE_QUOTE_EVIDENCE_MISSING"),
+    ("funding_arbitrage", "crypto", {}, "ARBITRAGE_QUOTE_EVIDENCE_MISSING"),
 ])
 def test_event_and_arbitrage_styles_fail_closed_without_verified_sources(style, asset, extra, reason):
     result = rank_strategy_candidates(
@@ -223,7 +223,10 @@ def test_funding_arbitrage_is_crypto_only_and_requires_synchronized_quotes():
 def test_calendar_arbitrage_requires_derivative_contract_metadata_and_synchronized_quotes():
     result = rank_strategy_candidates(
         context(asset_class="futures", contract_metadata_valid=True),
-        [candidate(style="calendar_arbitrage", synchronized_quotes_valid=True)],
+        [candidate(style="calendar_arbitrage", synchronized_quotes_valid=True, quote_evidence=[
+            {"venue": "NSE", "contract_id": "NIFTY-2027-01", "bid": 100, "ask": 101, "observed_at": datetime.now(timezone.utc).isoformat()},
+            {"venue": "NSE", "contract_id": "NIFTY-2027-02", "bid": 102, "ask": 103, "observed_at": datetime.now(timezone.utc).isoformat()},
+        ])],
     )
     assert result["decision"] == "CANDIDATE_FOR_REVIEW"
 
@@ -298,3 +301,41 @@ def test_swing_and_intraday_can_require_multi_timeframe_confirmation(style):
         [candidate(style=style, multi_timeframe_confirmed=True)],
     )
     assert confirmed["decision"] == "CANDIDATE_FOR_REVIEW"
+
+
+def _two_fresh_quotes(*, venue_b="VENUE_B", contract_b="CONTRACT_B", age_b=0):
+    from datetime import timedelta
+    now = datetime.now(timezone.utc)
+    return [
+        {"venue": "VENUE_A", "contract_id": "CONTRACT_A", "bid": 99, "ask": 100, "observed_at": now.isoformat()},
+        {"venue": venue_b, "contract_id": contract_b, "bid": 101, "ask": 102, "observed_at": (now - timedelta(seconds=age_b)).isoformat()},
+    ]
+
+
+def test_arbitrage_boolean_cannot_substitute_for_timestamped_quote_evidence():
+    result = rank_strategy_candidates(context(asset_class="crypto"), [candidate(style="cross_venue_arbitrage", synchronized_quotes_valid=True)])
+    assert result["decision"] == "NO_TRADE"
+    assert "ARBITRAGE_QUOTE_EVIDENCE_MISSING" in result["ranked_candidates"][0]["reasons"]
+
+
+def test_cross_venue_requires_distinct_venues_and_fresh_synchronized_quotes():
+    accepted = rank_strategy_candidates(context(asset_class="crypto"), [candidate(style="cross_venue_arbitrage", quote_evidence=_two_fresh_quotes())])
+    assert accepted["decision"] == "CANDIDATE_FOR_REVIEW"
+    same_venue = rank_strategy_candidates(context(asset_class="crypto"), [candidate(style="cross_venue_arbitrage", quote_evidence=_two_fresh_quotes(venue_b="VENUE_A"))])
+    assert "CROSS_VENUE_QUOTES_REQUIRE_DISTINCT_VENUES" in same_venue["ranked_candidates"][0]["reasons"]
+
+
+def test_arbitrage_quotes_fail_closed_when_stale_or_not_synchronized():
+    stale = rank_strategy_candidates(context(asset_class="crypto", max_data_age_seconds=30), [candidate(style="cross_venue_arbitrage", quote_evidence=_two_fresh_quotes(age_b=60))])
+    assert "ARBITRAGE_QUOTES_STALE" in stale["ranked_candidates"][0]["reasons"]
+    from datetime import timedelta
+    now = datetime.now(timezone.utc)
+    skewed = _two_fresh_quotes()
+    skewed[1]["observed_at"] = (now - timedelta(seconds=8)).isoformat()
+    skew = rank_strategy_candidates(context(asset_class="crypto", max_quote_skew_seconds=2), [candidate(style="cross_venue_arbitrage", quote_evidence=skewed)])
+    assert "ARBITRAGE_QUOTES_NOT_SYNCHRONIZED" in skew["ranked_candidates"][0]["reasons"]
+
+
+def test_calendar_arbitrage_requires_distinct_contract_identifiers():
+    result = rank_strategy_candidates(context(asset_class="futures", contract_metadata_valid=True), [candidate(style="calendar_arbitrage", quote_evidence=_two_fresh_quotes(venue_b="NSE", contract_b="CONTRACT_A"))])
+    assert "CALENDAR_QUOTES_REQUIRE_DISTINCT_CONTRACTS" in result["ranked_candidates"][0]["reasons"]
