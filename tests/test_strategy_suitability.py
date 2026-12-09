@@ -378,3 +378,28 @@ def test_arbitrage_requires_explicit_underlying_identity_on_each_leg():
     )
     assert result["decision"] == "NO_TRADE"
     assert "ARBITRAGE_QUOTE_EVIDENCE_INVALID" in result["ranked_candidates"][0]["reasons"]
+
+
+def test_arbitrage_requires_positive_executable_top_of_book_spread():
+    # The candidate claims a positive expected edge, but neither direction
+    # can buy at one ask and sell at the other bid for a gross spread.
+    quotes = _two_fresh_quotes()
+    quotes[1]["bid"] = 99.5
+    quotes[1]["ask"] = 100.5
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(style="cross_venue_arbitrage", quote_evidence=quotes)],
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert "ARBITRAGE_NO_EXECUTABLE_CROSS_SPREAD" in result["ranked_candidates"][0]["reasons"]
+
+
+def test_arbitrage_accepts_positive_executable_spread_in_either_leg_direction():
+    quotes = _two_fresh_quotes()
+    quotes[0]["bid"], quotes[0]["ask"] = 103, 104
+    quotes[1]["bid"], quotes[1]["ask"] = 99, 100
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(style="cross_venue_arbitrage", quote_evidence=quotes)],
+    )
+    assert result["decision"] == "CANDIDATE_FOR_REVIEW"
