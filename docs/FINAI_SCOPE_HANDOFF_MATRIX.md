@@ -837,3 +837,11 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Implementation commit: `4c7f72264a8300a614ecd57db5771f41aec56c71`; regression commit: `2ea3013c481646d99402bf6bb532127329d7a751`.
 - Status: implemented; automated CI for this exact head has not yet returned. Do not mark tested/verified until the Core and full regression workflows pass.
 - Boundary: caller-supplied returns and timestamps remain unauthenticated; this is validation of metadata shape/range, not a trusted feed adapter or order gate.
+
+
+### Dec 9 — correlation estimate decision contract
+
+- `POST /api/v1/portfolio-risk/estimate-correlation` now returns an explicit decision alongside freshness: missing timestamp => `NO_TRADE / MARKET_DATA_FRESHNESS_UNVERIFIED`; stale timestamp => `NO_TRADE / MARKET_DATA_STALE_OR_MISSING`; recent caller timestamp => `REVIEW_ONLY / FRESHNESS_IS_NOT_AUTHENTICATED`.
+- Every response labels the result `preview_only: true`, `orders_created: 0` and `live_execution: false`. A recent caller timestamp never authorizes an order.
+- Regression tests assert all three decision states. Exact-head CI is required before this change is marked tested/verified.
+- Boundary: return values and timestamps remain caller-supplied and unauthenticated; no exchange feed, corporate-action adjustment, holdings reconciliation or atomic paper-order reservation is implied.
