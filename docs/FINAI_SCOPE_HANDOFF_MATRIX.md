@@ -782,3 +782,13 @@ This is a selection registry only. It does not claim that calibrated suitability
 - The endpoint explicitly returns zero orders and live execution disabled. This is a diagnostic freshness signal, not authenticated feed provenance or order authorization.
 - Regression tests cover missing/stale/recent timestamp semantics, invalid timestamps and invalid age windows; the test file is now included in FinAI Core Validation.
 - Status at authoring: implemented and CI-triggered; exact-head CI and full regression status must be confirmed before marking tested/verified.
+
+
+### Dec 9 — exact-head CI regression triage and correction
+
+- Exact branch head before correction: `0343569706d7245f4643520cca94b662f768b18d`.
+- Exact-head push and PR Core Validation and Full Python Regression both failed on the same single assertion in `tests/test_correlation_estimation.py::test_estimator_api_exposes_method_and_no_live_execution_claim`. Core: 892 passed, 1 failed; Full Python Regression: 1,167 passed, 1 failed. Frontend build, Windows launcher parse and keyless RAG jobs passed; Knowledge Substrate, Research Schema and Concept Bottleneck passed.
+- Root cause: the API's limitation text said the source was unauthenticated, while the regression expected the explicit phrase "not authenticated". The semantics were already correct, but the contract wording did not satisfy the asserted public response wording.
+- Corrected the estimator limitation to state explicitly that the caller-supplied return source is not authenticated. No calculations or acceptance gates were changed.
+- Fix commit: `a3af6ff1e94ad8d5587c7dd0741d2e91f271e69c`. Exact-head Actions must be rechecked; this correction is committed but not yet CI-verified.
+- This fix does not authenticate feed provenance or make correlation estimates an atomic paper-order risk gate. No live execution.
