@@ -58,12 +58,16 @@ Each position accepts only `symbol`, `weight`, `annualized_volatility`, and the 
 
 ## Candidate freshness abstention (Dec 9)
 
-The candidate-included volatility preview now accepts a timezone-aware
+The candidate-included volatility preview accepts an optional timezone-aware
 `observed_at` timestamp and a bounded `max_data_age_seconds` (default 300s).
-A candidate preview returns `NO_TRADE` when its observation timestamp is absent,
-older than the limit, or more than 30 seconds in the future. A naive timestamp
-is rejected with HTTP 422. Existing-holdings-only diagnostics remain available
-without a candidate timestamp and report freshness as not applicable.
+For backward-compatible requests, a missing timestamp is explicitly fail-closed:
+the response is `NO_TRADE / MARKET_DATA_FRESHNESS_UNVERIFIED`. A timestamp older
+than the limit returns `NO_TRADE / MARKET_DATA_STALE_OR_MISSING`. A naive or
+more-than-30-seconds-future timestamp is rejected with HTTP 422. Non-finite,
+boolean, non-positive or over-24-hour age windows are rejected. Existing-holdings-only
+diagnostics remain available without a candidate timestamp and report freshness
+as not applicable. Recent timestamps are labeled `RECENT_CALLER_ASSERTION`, never
+as authenticated feed data.
 
 This is a caller-observation freshness check, not feed authentication: the API
 cannot prove who supplied the timestamp, the correlation window's point-in-time
@@ -90,3 +94,16 @@ VaR/ES, validated trading edge or order gate. The existing correlation preview
 can consume its volatility and correlation outputs, but atomic paper-order
 reservation remains a separate integration requirement. No benchmark or
 performance claim is made.
+
+
+## Dec 9 candidate freshness API enforcement
+
+The correlation preview API now applies the documented candidate freshness policy
+rather than merely carrying the timestamp in the research estimator endpoint.
+A proposed candidate without `observed_at` abstains with
+`MARKET_DATA_FRESHNESS_UNVERIFIED`; stale data abstains with
+`MARKET_DATA_STALE_OR_MISSING`. Recent timestamps remain caller assertions and
+are not authenticated. Existing-holdings-only diagnostics do not require a new
+candidate timestamp. Regression coverage includes missing/stale timestamps,
+naive/future timestamps, boolean and non-finite age limits. This remains a
+preview-only check and does not reserve risk or create orders.
