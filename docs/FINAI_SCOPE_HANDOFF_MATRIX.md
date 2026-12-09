@@ -22,7 +22,7 @@ Status meanings: **Implemented** = code exists; **Tested** = automated contract/
 | Pair reproducibility manifests | Yes | Yes | UI | Submitted-input hashes only; provenance is USER_SUPPLIED_UNVERIFIED |
 | Pair HAC midpoint structural-break gate | Yes | Yes | Analysis/backtest gate | Fixed midpoint test, not arbitrary break discovery; non-rejection is not proof of stability |
 | Reproducible paired backtest | Partial | Focused tests | Pairs UI/API | Costs/gates are not a complete exchange microstructure simulator |
-| Options payoff/Greeks/multi-leg margin and expiry | Not complete | — | — | Strategy abstention remains safer than fabricated coverage |
+| Options strategy suitability registry (covered calls, protective puts, collars, straddles/strangles, iron condors, butterflies, calendars/diagonals, vertical spreads) | Implemented as explicit strategy identifiers and qualitative regime-fit priors | New parametrized domain tests added; exact-head CI pending | Strategy suitability ranker | Every named structure requires options asset context, caller-declared valid leg metadata and verified contract metadata; ranking is not a payoff/Greeks/margin/expiry/assignment/settlement calculation. Existing option analytics remain separate. |
 | Cross-exchange, basis, calendar and funding arbitrage | Not complete | — | Simulated/research status only | No live synchronized feeds, funding/borrow or execution legs |
 | Portfolio-level allocation, correlated exposure, stress budgets | Partial | Existing portfolio tests | Portfolio workspace | Research stress DAGs are not calibrated causal risk |
 | Paper trading | Implemented simulator; BUYs atomically gated by ledger-derived stop-risk budget when enabled | Yes (ledger/API regressions) | UI/API | Simulated prices/orders only; long-only stops, caller-supplied multiplier, no brokerage execution |
@@ -792,3 +792,12 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Corrected the estimator limitation to state explicitly that the caller-supplied return source is not authenticated. No calculations or acceptance gates were changed.
 - Fix commit: `a3af6ff1e94ad8d5587c7dd0741d2e91f271e69c`. Exact-head Actions must be rechecked; this correction is committed but not yet CI-verified.
 - This fix does not authenticate feed provenance or make correlation estimates an atomic paper-order risk gate. No live execution.
+
+
+### Dec 9 — explicit multi-leg options suitability identifiers
+
+- Added a distinct options strategy registry for covered calls, protective puts, collars, long/short straddles and strangles, iron condors, butterflies, calendar/diagonal spreads and vertical spreads.
+- These are trading structures, not AI model families. The suitability ranker uses qualitative regime-fit priors only; no accuracy or profitability claim is implied.
+- Each named structure fails closed unless the request is in the OPTIONS asset class, contract metadata is verified, and the upstream leg-validation flag is explicitly true. This flag is still a caller assertion; exchange contract-master validation is outstanding.
+- Added parametrized tests for all registered structures, missing leg metadata and cash-equity mismatch. CI must pass on the exact new head before this tranche is marked verified.
+- Still outstanding: per-structure payoff/Greeks integration, assignment/exercise, margin offsets, expiry/settlement and exchange-specific contract validation.
