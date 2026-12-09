@@ -403,3 +403,10 @@ This remains a diagnostic over caller-supplied weights, annualized volatilities 
 The strategy suitability ranker no longer treats `synchronized_quotes_valid: true` as sufficient evidence. Cross-venue, calendar, basis and funding arbitrage candidates must include exactly two `quote_evidence` records. Each record carries `venue`, `contract_id`, positive `bid`/`ask` with `ask >= bid`, and a timezone-aware `observed_at` timestamp. Both quotes must be within `context.max_data_age_seconds`; their timestamp skew must not exceed `context.max_quote_skew_seconds` (default 2 seconds). Cross-venue candidates require distinct venue identifiers; calendar candidates require distinct contract identifiers.
 
 This is a conservative data-quality gate, not an execution guarantee: caller-supplied records are not cryptographically authenticated, sizes/depth/fees/funding/borrow/latency and venue trading permissions are not established by this check. The ranker still returns a review candidate only; paper-order and portfolio risk gates remain separate. Missing or invalid quote evidence produces `NO_TRADE`.
+
+ 
+### Arbitrage quote identity hardening
+
+Each of the two quote snapshots must now include an explicit `underlying_id`, in addition to venue, contract identifier, bid/ask and timestamp. The two legs must refer to the same underlying before cross-venue, calendar, basis or funding screening can proceed. This prevents a superficially fresh/synchronized pair of unrelated instruments (for example BTC and ETH) from being treated as an arbitrage relationship.
+
+This is still caller-supplied identity, not a trusted instrument master. It does not prove economic equivalence, contract conversion ratio, deliverable, settlement currency, order-book depth, executable size, fee schedule, borrow/funding availability or fillability. Missing or mismatched identity forces `NO_TRADE`.
