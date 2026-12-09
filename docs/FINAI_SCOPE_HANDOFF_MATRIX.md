@@ -817,3 +817,14 @@ This is a selection registry only. It does not claim that calibrated suitability
 - It now returns `LIMIT_BREACHED` with reason `EXISTING_PORTFOLIO_VOLATILITY_LIMIT` for an already-breached portfolio; candidate-inclusive breaches continue to return `NO_TRADE / CORRELATED_PORTFOLIO_VOLATILITY_LIMIT`.
 - Added an API regression for the no-candidate breached state. This is a diagnostic-state correction only: it does not liquidate, reserve risk, or enforce an atomic paper-order gate.
 - The underlying volatilities/correlations remain caller-supplied, unauthenticated estimates; compatible windows and point-in-time provenance remain caller responsibilities. Await exact-head CI before marking this tranche tested/verified.
+
+
+### Dec 9 — correlation candidate freshness is now enforced by the API
+
+- `POST /api/v1/portfolio-risk/correlation-preview` accepts `observed_at` and `max_data_age_seconds` for a marked candidate.
+- Missing candidate timestamp fails closed as `NO_TRADE / MARKET_DATA_FRESHNESS_UNVERIFIED`; stale data fails closed as `NO_TRADE / MARKET_DATA_STALE_OR_MISSING`.
+- Naive/far-future timestamps and boolean, non-finite, non-positive or over-24-hour age windows are rejected. Existing-holdings-only diagnostics remain available without a candidate timestamp.
+- Recent timestamps are caller assertions only; source identity, exchange sequence, aligned return windows and data authenticity remain unverified.
+- Regression coverage added for missing/stale/future/naive timestamps and invalid age limits. The endpoint remains preview-only and is not an atomic paper-order gate.
+- Commits: API `bc69f89`, test coverage `a810694`, deterministic test timestamps `f39d977`, non-finite hardening `ac63eab`, non-finite regression `17d0287`, documentation `c6ec048`.
+- Exact latest documentation head `c6ec0487c185546bb98439287d56d332234ff087`. Actions lookup currently returns no push or PR runs for this head; this tranche is committed but not CI-verified. Prior green CI for `ff7eabb` does not verify these changes.
