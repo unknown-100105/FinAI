@@ -828,3 +828,12 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Regression coverage added for missing/stale/future/naive timestamps and invalid age limits. The endpoint remains preview-only and is not an atomic paper-order gate.
 - Commits: API `bc69f89`, test coverage `a810694`, deterministic test timestamps `f39d977`, non-finite hardening `ac63eab`, non-finite regression `17d0287`, documentation `c6ec048`.
 - Exact latest documentation head `c6ec0487c185546bb98439287d56d332234ff087`. Actions lookup currently returns no push or PR runs for this head; this tranche is committed but not CI-verified. Prior green CI for `ff7eabb` does not verify these changes.
+
+
+### Dec 9 — correlation estimator freshness validation hardening
+
+- The historical-return correlation estimator now rejects boolean, non-numeric, non-finite, non-positive and over-24-hour freshness windows; timezone-naive and materially future timestamps reject with HTTP 422.
+- Added API regressions for boolean/NaN/infinity/range errors and invalid observation timestamps. The test file is already part of Core Validation.
+- Implementation commit: `4c7f72264a8300a614ecd57db5771f41aec56c71`; regression commit: `2ea3013c481646d99402bf6bb532127329d7a751`.
+- Status: implemented; automated CI for this exact head has not yet returned. Do not mark tested/verified until the Core and full regression workflows pass.
+- Boundary: caller-supplied returns and timestamps remain unauthenticated; this is validation of metadata shape/range, not a trusted feed adapter or order gate.
