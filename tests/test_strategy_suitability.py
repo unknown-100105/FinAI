@@ -440,3 +440,20 @@ def test_arbitrage_rejects_when_displayed_depth_is_below_requested_quantity():
     )
     assert result["decision"] == "NO_TRADE"
     assert "ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT" in result["ranked_candidates"][0]["reasons"]
+
+
+def test_arbitrage_rank_uses_quote_derived_edge_not_caller_claim_and_does_not_mutate_input():
+    supplied = candidate(
+        style="cross_venue_arbitrage",
+        expected_edge_bps=10_000,
+        estimated_cost_bps=0,
+        quote_evidence=_two_fresh_quotes(),
+    )
+    before = dict(supplied)
+    result = rank_strategy_candidates(context(asset_class="crypto"), [supplied])
+    ranked = result["ranked_candidates"][0]
+    # Buy A at 100, sell B at 101: 100 bps gross, less 1+1 bps fees.
+    assert ranked["gross_edge_bps"] == pytest.approx(100)
+    assert ranked["estimated_cost_bps"] == pytest.approx(2)
+    assert ranked["net_edge_bps"] == pytest.approx(98)
+    assert supplied == before
