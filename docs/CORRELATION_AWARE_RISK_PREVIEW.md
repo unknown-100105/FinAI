@@ -107,3 +107,17 @@ are not authenticated. Existing-holdings-only diagnostics do not require a new
 candidate timestamp. Regression coverage includes missing/stale timestamps,
 naive/future timestamps, boolean and non-finite age limits. This remains a
 preview-only check and does not reserve risk or create orders.
+
+
+## Dec 9 follow-up — estimator freshness-window validation
+
+The historical-return estimator now rejects boolean, non-finite, non-numeric,
+non-positive and over-24-hour `max_data_age_seconds` values consistently with
+the correlation preview. Naive timestamps and timestamps more than 30 seconds in
+the future return HTTP 422. This validation is deliberately separate from
+statistical estimation: a timestamp is still caller-asserted and does not
+authenticate the return series or establish point-in-time alignment.
+
+Regression coverage was added for boolean values, NaN/infinities, numeric bounds,
+naive timestamps and far-future timestamps. Exact-head CI is pending; no test
+execution is claimed by the GitHub file-edit operation.
