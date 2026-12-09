@@ -417,3 +417,10 @@ This is still caller-supplied identity, not a trusted instrument master. It does
 The quote-evidence gate additionally requires at least one displayed direction to cross: buy at one leg's ask and sell at the other leg's bid must produce a positive gross spread. Two fresh, synchronized, same-underlying quotes that do not cross now return `NO_TRADE / ARBITRAGE_NO_EXECUTABLE_CROSS_SPREAD`, even if a caller supplies a positive expected-edge estimate. Either leg orientation may provide the positive spread.
 
 This is only a top-of-book sanity check. It does not establish available size/depth, fees, funding/borrow, latency, queue priority, venue permissions, partial fills or net profitability; those must be modeled before any execution decision. Suitability remains review-only and does not authorize paper or live orders.
+
+
+## Depth-, fee- and size-aware arbitrage admission (Dec 10)
+
+The review-only arbitrage gate now requires each quote snapshot to include bid/ask displayed sizes and a fee estimate in basis points. The candidate must state a positive desired quantity and a non-negative slippage estimate. At least one buy-ask/sell-bid direction must have sufficient displayed size on both legs and a positive spread after both venue fee estimates and candidate slippage. Missing cost/depth fields, insufficient size, or costs that erase the spread force explicit NO_TRADE reasons.
+
+This is still a conservative top-of-book admission check, not a fill simulator: sizes may disappear, fee tiers/rebates may differ, slippage is supplied rather than inferred from depth, and funding, borrow, latency, queue priority, partial fills, transfer/settlement, taxes and venue permissions are not established. No order is submitted or authorized.
