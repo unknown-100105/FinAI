@@ -128,9 +128,12 @@ def estimate_correlation(payload: ReturnRiskEstimateRequest) -> dict[str, Any]:
         max_age = payload.max_data_age_seconds
         if isinstance(max_age, bool):
             raise ValueError("max_data_age_seconds must be numeric, not boolean")
-        max_age = float(max_age)
-        if not 0 < max_age <= 86400:
-            raise ValueError("max_data_age_seconds must be in (0, 86400]")
+        try:
+            max_age = float(max_age)
+        except (TypeError, ValueError):
+            raise ValueError("max_data_age_seconds must be numeric") from None
+        if not isfinite(max_age) or not 0 < max_age <= 86400:
+            raise ValueError("max_data_age_seconds must be finite and in (0, 86400]")
         if payload.observed_at is None:
             result["freshness"] = "UNVERIFIED_TIMESTAMP_NOT_SUPPLIED"
             result["freshness_warning"] = "Caller-supplied returns have no observation timestamp; do not use this estimate to authorize orders."
