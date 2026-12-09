@@ -801,3 +801,11 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Each named structure fails closed unless the request is in the OPTIONS asset class, contract metadata is verified, and the upstream leg-validation flag is explicitly true. This flag is still a caller assertion; exchange contract-master validation is outstanding.
 - Added parametrized tests for all registered structures, missing leg metadata and cash-equity mismatch. CI must pass on the exact new head before this tranche is marked verified.
 - Still outstanding: per-structure payoff/Greeks integration, assignment/exercise, margin offsets, expiry/settlement and exchange-specific contract validation.
+
+
+## Dec 9 — option analytics numeric type hardening
+
+- `trading_intelligence/options.py::_finite` now rejects Python booleans before float conversion. Python treats `bool` as a subclass of `int`; without this guard, `True` could be interpreted as a spot, strike, rate, expiry, volatility, fee or leg quantity of `1`.
+- Direct-call regression tests cover all six numeric Black–Scholes arguments and the option strategy analyzer's numeric inputs, including an option-leg quantity.
+- This is input-contract hardening only. It does not validate exchange contract metadata, exercise/assignment, margin offsets, market-data provenance or strategy profitability.
+- Status: implemented and included in automated regression suites; exact-head CI must pass before marking tested. No local test execution is claimed.
