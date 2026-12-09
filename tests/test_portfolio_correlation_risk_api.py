@@ -155,3 +155,30 @@ def test_candidate_correlation_preview_rejects_timezone_naive_timestamp():
     data["observed_at"] = "2026-12-09T00:00:00"
     response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=data)
     assert response.status_code == 422
+
+
+def test_candidate_correlation_preview_abstains_on_future_observation():
+    from datetime import datetime, timedelta, timezone
+    data = payload()
+    data["candidate"] = {"symbol": "CCC", "weight": 0.05, "annualized_volatility": 0.20}
+    data["correlations"] = {
+        "AAA": {"AAA": 1.0, "BBB": 0.0, "CCC": 0.0},
+        "BBB": {"AAA": 0.0, "BBB": 1.0, "CCC": 0.0},
+        "CCC": {"AAA": 0.0, "BBB": 0.0, "CCC": 1.0},
+    }
+    data["observed_at"] = (datetime.now(timezone.utc) + timedelta(minutes=2)).isoformat()
+    response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=data)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["decision"] == "NO_TRADE"
+    assert result["reason"] == "MARKET_DATA_FRESHNESS_UNVERIFIED"
+    assert result["freshness_status"] == "FUTURE"
+    assert result["orders_created"] == 0
+
+
+def test_correlation_preview_rejects_boolean_freshness_age_limit():
+    data = payload()
+    data["max_data_age_seconds"] = True
+    response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=data)
+    assert response.status_code == 422
+    assert "max_data_age_seconds" in response.text
