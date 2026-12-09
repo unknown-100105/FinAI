@@ -121,6 +121,42 @@ TASKS: dict[str, dict[str, Any]] = {
 }
 
 
+# Model families are deliberately separate from trading strategy identifiers.
+# This catalog describes the computational method selected for a task; it does
+# not claim that every listed research alternative has been implemented.
+ENGINE_FAMILIES = {
+    "DETERMINISTIC_RULE_ENGINE": "Non-model intelligence engines",
+    "SIGNAL_PROCESSING": "Financial & quantitative / signal processing",
+    "STATISTICAL_ECONOMETRIC": "Statistical forecasting",
+    "OPTIMIZATION_OPERATIONS_RESEARCH": "Optimization & search",
+    "CAUSAL_AND_GRAPH_RESEARCH": "Causal AI / graph & network",
+    "EVIDENCE_GROUNDED_TEMPLATE": "Language & reasoning (template-based)",
+    "DETERMINISTIC_MULTI_FACTOR_RANKER": "Decision intelligence / deterministic scoring",
+    "DETERMINISTIC_OPTION_PRICING_AND_GREEKS": "Financial & quantitative",
+    "DETERMINISTIC_NET_EDGE_AND_DATA_QUALITY_GATE": "Non-model intelligence engines",
+    "CHRONOLOGICAL_VALIDATION_ENGINE": "Digital twin & simulation / financial & quantitative",
+    "UNAVAILABLE_WITHOUT_CONFIGURED_EVENT_SOURCE": "NLP & sentiment (source unavailable)",
+    "ROBUST_STATISTICAL_ANOMALY": "Anomaly & fraud",
+    "HOSTED_MULTILINGUAL_LLM": "Language & reasoning / transformer architectures",
+}
+
+ENGINE_EVIDENCE_LEVEL = {
+    "DETERMINISTIC_RULE_ENGINE": "IMPLEMENTED_BASELINE",
+    "SIGNAL_PROCESSING": "IMPLEMENTED_BASELINE",
+    "STATISTICAL_ECONOMETRIC": "PARTIAL_BASELINE",
+    "OPTIMIZATION_OPERATIONS_RESEARCH": "RESEARCH_OR_CONSTRAINT_BASELINE",
+    "CAUSAL_AND_GRAPH_RESEARCH": "RESEARCH_ONLY",
+    "EVIDENCE_GROUNDED_TEMPLATE": "IMPLEMENTED_FALLBACK",
+    "DETERMINISTIC_MULTI_FACTOR_RANKER": "IMPLEMENTED_HEURISTIC_NOT_CALIBRATED",
+    "DETERMINISTIC_OPTION_PRICING_AND_GREEKS": "IMPLEMENTED_MODEL_ASSUMPTIONS_APPLY",
+    "DETERMINISTIC_NET_EDGE_AND_DATA_QUALITY_GATE": "IMPLEMENTED_FAIL_CLOSED_GATE",
+    "CHRONOLOGICAL_VALIDATION_ENGINE": "IMPLEMENTED_VALIDATION_TOOL_NOT_PROOF_OF_EDGE",
+    "UNAVAILABLE_WITHOUT_CONFIGURED_EVENT_SOURCE": "UNAVAILABLE",
+    "ROBUST_STATISTICAL_ANOMALY": "BASELINE_ONLY",
+    "HOSTED_MULTILINGUAL_LLM": "OPTIONAL_PROVIDER_DEPENDENT",
+}
+
+
 def select_engine(task: str, profile: str = "BALANCED", *, hosted_provider_available: bool = False) -> dict[str, Any]:
     """Return an explainable selection; unknown tasks fail closed."""
     task_key = str(task).strip().upper()
@@ -152,6 +188,13 @@ def select_engine(task: str, profile: str = "BALANCED", *, hosted_provider_avail
         "profile": profile_key,
         "profile_label": "Recommended / Best for Me" if profile_key == "BALANCED" else profile_key.title(),
         "selected_engine": selected,
+        "engine_family": ENGINE_FAMILIES.get(selected, "UNCLASSIFIED_RESEARCH_ENGINE"),
+        "evidence_level": ENGINE_EVIDENCE_LEVEL.get(selected, "NOT_ASSESSED"),
+        "model_vs_strategy": {
+            "selected_engine_is_computational_family": True,
+            "trading_strategy_is_separate_registry": True,
+            "strategy_selection_authority": "TRADING_INTELLIGENCE_SUITABILITY_AND_RISK_GATES",
+        },
         "availability": availability,
         "primary_engine": primary,
         "alternatives": list(spec["alternatives"]),
