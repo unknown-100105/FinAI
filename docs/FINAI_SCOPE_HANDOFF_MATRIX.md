@@ -853,3 +853,11 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Corrected only the successful recent-timestamp test fixture to provide 20 aligned observations per symbol. The estimator's minimum-sample contract and production implementation were not weakened.
 - Fix commit: `db9acf7f703746ed08b702f067c2751fc8025077`. Exact-head CI is pending; this correction is committed but not yet tested/verified by CI. Recheck both Core Validation and Full Python Regression before promoting status.
 - This does not change the caller-supplied/unauthenticated nature of returns or timestamps, and does not add holdings integration or atomic paper-order risk reservation.
+
+## Dec 10 — calendar-arbitrage fixture corrected for underlying identity
+
+- Exact preceding head `1fd6ceb3f661b3c842e8268d0178692577e0ed9c` failed Core Validation and Full Python Regression on one regression fixture: the calendar-arbitrage test supplied two distinct contract IDs but omitted the now-required `underlying_id` on both legs. The ranker correctly failed closed; the test's expected review candidate was stale relative to the newer evidence contract.
+- Updated only the test fixture to supply the same explicit `underlying_id: NIFTY` on both dated contracts. The production identity gate was not weakened.
+- Test commit: `c155498975ec4b3733d39fbccd7ead83f04119c0`.
+- Exact-head Actions lookup immediately after the commit returned no push/PR runs. Treat as committed, CI pending; do not inherit the preceding head's failures or the older green runs as verification of this fix.
+- The evidence remains caller-supplied, not instrument-master authenticated. Distinct contract IDs and shared underlying identity do not establish deliverable equivalence, conversion factors, executable depth, costs, financing, settlement or fillability. No live orders.
