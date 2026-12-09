@@ -176,3 +176,29 @@ The initial baseline used standard-library OLS on log prices, an AR(1) residual 
 - The endpoint is a catalogue, not an installation or implementation claim. It separates selected deterministic/retrieval/quantitative families from research candidates, research-only, conditional and not-applicable families.
 - Literal `stair`, `STAI` and `EPO` remain unresolved in the returned contract. Equity, IPO and options are not conflated.
 - Regression coverage is included in Core Validation and the full Python suite. Exact-head CI must pass before this addition is called verified.
+
+
+## Dec 9 selector integration — computational family provenance
+
+The `GET /api/v1/trading-intelligence/model-selection` response now includes
+`engine_family`, `evidence_level`, and `model_vs_strategy`. These fields
+make the distinction machine-readable: an engine family (for example,
+statistical forecasting or financial/quantitative pricing) is not a trading
+style (for example, momentum, iron condor or pairs). Strategy suitability and
+risk gates remain authoritative; model selection cannot authorize an order.
+
+Evidence labels are intentionally conservative:
+- `IMPLEMENTED_BASELINE`, `IMPLEMENTED_FAIL_CLOSED_GATE`: an implemented
+  deterministic path, not a claim of predictive alpha.
+- `IMPLEMENTED_HEURISTIC_NOT_CALIBRATED`: ranking exists but its score is
+  not a probability.
+- `PARTIAL_BASELINE`, `BASELINE_ONLY`, `RESEARCH_ONLY`: partial or
+  experimental capability; do not present as validated.
+- `OPTIONAL_PROVIDER_DEPENDENT`, `UNAVAILABLE`: external capacity/source
+  is absent unless separately configured and health-checked.
+
+The selector continues to return `NOT_MEASURED` for CPU/RAM/VRAM/latency
+until an actual benchmark is recorded. This release adds provenance labels,
+not new model performance. The hosted multilingual branch remains unavailable
+through the public API until a server-owned provider health/authorization
+registry exists.
