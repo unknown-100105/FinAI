@@ -201,3 +201,24 @@ def test_candidate_correlation_preview_rejects_boolean_age_limit():
         "max_data_age_seconds": True,
     })
     assert response.status_code == 422
+
+
+
+def test_candidate_correlation_preview_rejects_non_finite_age_limit():
+    base = {
+        "positions": [
+            {"symbol": "AAA", "weight": 0.2, "annualized_volatility": 0.2},
+            {"symbol": "BBB", "weight": 0.2, "annualized_volatility": 0.2, "candidate": True},
+        ],
+        "correlations": {
+            "AAA": {"AAA": 1, "BBB": 0},
+            "BBB": {"AAA": 0, "BBB": 1},
+        },
+        "max_annualized_volatility": 0.5,
+        "observed_at": datetime.now(timezone.utc).isoformat(),
+    }
+    for invalid in ("nan", "inf", "-inf"):
+        response = client.post("/api/v1/portfolio-risk/correlation-preview", json={
+            **base, "max_data_age_seconds": invalid
+        })
+        assert response.status_code == 422
