@@ -118,9 +118,19 @@ def assess_portfolio_volatility(
             "component_contribution_percent": round(100.0 * contribution / portfolio_vol, 8) if portfolio_vol > 1e-12 else 0.0,
         })
     breached = portfolio_vol > cap + 1e-12
+    decision = (
+        "NO_TRADE" if candidate is not None and breached
+        else "LIMIT_BREACHED" if breached
+        else "WITHIN_VOLATILITY_LIMIT"
+    )
+    reason = (
+        "CORRELATED_PORTFOLIO_VOLATILITY_LIMIT" if candidate is not None and breached
+        else "EXISTING_PORTFOLIO_VOLATILITY_LIMIT" if breached
+        else None
+    )
     return {
-        "decision": "NO_TRADE" if candidate is not None and breached else "WITHIN_VOLATILITY_LIMIT",
-        "reason": "CORRELATED_PORTFOLIO_VOLATILITY_LIMIT" if candidate is not None and breached else None,
+        "decision": decision,
+        "reason": reason,
         "annualized_portfolio_volatility": round(portfolio_vol, 10),
         "gross_standalone_volatility": round(sum(abs(value) for value in exposures), 10),
         "diversification_ratio": round(sum(abs(value) for value in exposures) / portfolio_vol, 10) if portfolio_vol > 1e-12 else None,
