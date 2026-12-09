@@ -883,3 +883,14 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Added a regression that supplies a deliberately inflated caller edge with insufficient displayed depth and asserts zero displayed economics plus `ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT`. Existing regression checks the 100/2/98 bps valid fixture and input immutability.
 - Exact latest head after these changes: `e4b150f628215ebac81a98fb7e99cbfbdd8ea304`. GitHub Actions lookup returned no runs/status for this head at the time of handoff; committed, **not CI-verified**. No local test execution is claimed.
 - Remaining limitations are unchanged: quote identity, timestamps, sizes, fees and slippage are caller-supplied/untrusted; displayed size can disappear; no authenticated feed, depth-walk/market-impact, funding/borrow, queue/latency, partial-fill, venue permission, settlement or tax model. This is not a fill simulator and never authorizes an order.
+
+
+### Dec 10 — arbitrage suitability score uses validated net edge (CI in progress)
+
+- Found a second-order ranking defect: the previous correction changed the reported arbitrage economics after quote validation, but the suitability score had already been calculated from the caller's unvalidated edge. That could still mis-rank a quote-validated candidate.
+- Moved score calculation until after arbitrage quote validation. The score now uses the final validated net edge for arbitrage and the existing declared net edge for non-arbitrage strategies.
+- Added a regression where the caller supplies a negative edge while synchronized, depth-qualified quote evidence implies 100 bps gross, 2 bps cost and 98 bps net. The expected heuristic score is 0.72 (0.20 trending fit + 0.24 confidence + 0.18 liquidity + 0.10 capped validated edge).
+- Commits: `44d370f2e40222f9cf6f2e47d98b286d12a0ddea`, `9ee2ec8a4d24bd9ea42c6a53a007dd02aac06595`, `c83442cc482c96531310b1866b42962a661ad04e`.
+- Previous exact head `0bc1862b27aab8ea50cae70feb25663b066062b4`: Core Validation and Full Python Regression failed; Knowledge Substrate, Research Schema, Concept Bottleneck, frontend build, Windows launcher parse and RAG-keyless jobs passed. The backend-keyless job and full-suite test step failed; their failure output still requires detailed triage. Do not call the previous head green.
+- Current exact head `c83442cc482c96531310b1866b42962a661ad04e`: push Core Validation #2008 queued; Full Python Regression #1845 and Knowledge Substrate #1678 in progress at the latest lookup. No PR-event run returned yet. No pass is claimed for this head.
+- Limitations: quote evidence remains caller-supplied and unauthenticated; no authenticated feed, depth-walk, partial fills, queue/latency, market impact, borrow/funding, venue permissions or live execution. Heuristic suitability scores are not calibrated probabilities.
