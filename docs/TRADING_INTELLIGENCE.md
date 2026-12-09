@@ -397,3 +397,9 @@ The correlation screening boundary treats integer-to-float overflow the same as 
 - `component_contributions_sum_to_portfolio_volatility` is a numerical decomposition invariant, not a quality score.
 
 This remains a diagnostic over caller-supplied weights, annualized volatilities and a complete PSD correlation matrix. It is not a holdings feed, covariance estimator, authenticated data service, order reservation, or execution gate. Inputs must share compatible point-in-time horizons; missing provenance or stale inputs must be resolved upstream before relying on the result.
+
+## Arbitrage quote-evidence admission (Dec 9)
+
+The strategy suitability ranker no longer treats `synchronized_quotes_valid: true` as sufficient evidence. Cross-venue, calendar, basis and funding arbitrage candidates must include exactly two `quote_evidence` records. Each record carries `venue`, `contract_id`, positive `bid`/`ask` with `ask >= bid`, and a timezone-aware `observed_at` timestamp. Both quotes must be within `context.max_data_age_seconds`; their timestamp skew must not exceed `context.max_quote_skew_seconds` (default 2 seconds). Cross-venue candidates require distinct venue identifiers; calendar candidates require distinct contract identifiers.
+
+This is a conservative data-quality gate, not an execution guarantee: caller-supplied records are not cryptographically authenticated, sizes/depth/fees/funding/borrow/latency and venue trading permissions are not established by this check. The ranker still returns a review candidate only; paper-order and portfolio risk gates remain separate. Missing or invalid quote evidence produces `NO_TRADE`.
