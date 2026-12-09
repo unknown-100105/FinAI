@@ -224,8 +224,8 @@ def test_calendar_arbitrage_requires_derivative_contract_metadata_and_synchroniz
     result = rank_strategy_candidates(
         context(asset_class="futures", contract_metadata_valid=True),
         [candidate(style="calendar_arbitrage", synchronized_quotes_valid=True, quote_evidence=[
-            {"venue": "NSE", "contract_id": "NIFTY-2027-01", "bid": 100, "ask": 101, "observed_at": datetime.now(timezone.utc).isoformat()},
-            {"venue": "NSE", "contract_id": "NIFTY-2027-02", "bid": 102, "ask": 103, "observed_at": datetime.now(timezone.utc).isoformat()},
+            {"venue": "NSE", "contract_id": "NIFTY-2027-01", "underlying_id": "NIFTY", "bid": 100, "ask": 101, "observed_at": datetime.now(timezone.utc).isoformat()},
+            {"venue": "NSE", "contract_id": "NIFTY-2027-02", "underlying_id": "NIFTY", "bid": 102, "ask": 103, "observed_at": datetime.now(timezone.utc).isoformat()},
         ])],
     )
     assert result["decision"] == "CANDIDATE_FOR_REVIEW"
