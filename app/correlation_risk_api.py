@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 from datetime import datetime, timezone
+from math import isfinite
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -75,7 +76,7 @@ def correlation_risk_preview(payload: CorrelationRiskRequest) -> dict[str, Any]:
             max_age = float(max_age)
         except (TypeError, ValueError):
             raise HTTPException(status_code=422, detail="max_data_age_seconds must be numeric") from None
-        if not 0 < max_age <= 86400:
+        if not isfinite(max_age) or not 0 < max_age <= 86400:
             raise HTTPException(status_code=422, detail="max_data_age_seconds must be in (0, 86400]")
         result["max_data_age_seconds"] = max_age
         if payload.observed_at is None:
