@@ -307,8 +307,8 @@ def _two_fresh_quotes(*, venue_b="VENUE_B", contract_b="CONTRACT_B", age_b=0):
     from datetime import timedelta
     now = datetime.now(timezone.utc)
     return [
-        {"venue": "VENUE_A", "contract_id": "CONTRACT_A", "bid": 99, "ask": 100, "observed_at": now.isoformat()},
-        {"venue": venue_b, "contract_id": contract_b, "bid": 101, "ask": 102, "observed_at": (now - timedelta(seconds=age_b)).isoformat()},
+        {"venue": "VENUE_A", "contract_id": "CONTRACT_A", "underlying_id": "BTC-USD", "bid": 99, "ask": 100, "observed_at": now.isoformat()},
+        {"venue": venue_b, "contract_id": contract_b, "underlying_id": "BTC-USD", "bid": 101, "ask": 102, "observed_at": (now - timedelta(seconds=age_b)).isoformat()},
     ]
 
 
@@ -356,3 +356,25 @@ def test_calendar_arbitrage_accepts_distinct_contract_identifiers():
         [candidate(style="calendar_arbitrage", quote_evidence=_two_fresh_quotes(venue_b="NSE", contract_b="CONTRACT_B"))],
     )
     assert result["decision"] == "CANDIDATE_FOR_REVIEW"
+
+ 
+def test_arbitrage_rejects_quotes_for_different_underlyings():
+    evidence = _two_fresh_quotes()
+    evidence[1]["underlying_id"] = "ETH-USD"
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(style="cross_venue_arbitrage", quote_evidence=evidence)],
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert "ARBITRAGE_QUOTES_REQUIRE_SAME_UNDERLYING" in result["ranked_candidates"][0]["reasons"]
+
+
+def test_arbitrage_requires_explicit_underlying_identity_on_each_leg():
+    evidence = _two_fresh_quotes()
+    evidence[1].pop("underlying_id")
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(style="cross_venue_arbitrage", quote_evidence=evidence)],
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert "ARBITRAGE_QUOTE_EVIDENCE_INVALID" in result["ranked_candidates"][0]["reasons"]
