@@ -336,6 +336,23 @@ def test_arbitrage_quotes_fail_closed_when_stale_or_not_synchronized():
     assert "ARBITRAGE_QUOTES_NOT_SYNCHRONIZED" in skew["ranked_candidates"][0]["reasons"]
 
 
-def test_calendar_arbitrage_requires_distinct_contract_identifiers():
-    result = rank_strategy_candidates(context(asset_class="futures", contract_metadata_valid=True), [candidate(style="calendar_arbitrage", quote_evidence=_two_fresh_quotes(venue_b="NSE", contract_b="CONTRACT_A"))])
-    assert "CALENDAR_QUOTES_REQUIRE_DISTINCT_CONTRACTS" in result["ranked_candidates"][0]["reasons"]
+@pytest.mark.parametrize("style,asset,reason", [
+    ("calendar_arbitrage", "futures", "ARBITRAGE_QUOTES_REQUIRE_DISTINCT_CONTRACTS"),
+    ("basis_arbitrage", "futures", "ARBITRAGE_QUOTES_REQUIRE_DISTINCT_CONTRACTS"),
+    ("funding_arbitrage", "crypto", "CROSS_VENUE_QUOTES_REQUIRE_DISTINCT_VENUES"),
+])
+def test_two_leg_arbitrage_requires_distinct_underlying_legs(style, asset, reason):
+    result = rank_strategy_candidates(
+        context(asset_class=asset, contract_metadata_valid=True),
+        [candidate(style=style, quote_evidence=_two_fresh_quotes(venue_b="VENUE_A", contract_b="CONTRACT_A"))],
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert reason in result["ranked_candidates"][0]["reasons"]
+
+
+def test_calendar_arbitrage_accepts_distinct_contract_identifiers():
+    result = rank_strategy_candidates(
+        context(asset_class="futures", contract_metadata_valid=True),
+        [candidate(style="calendar_arbitrage", quote_evidence=_two_fresh_quotes(venue_b="NSE", contract_b="CONTRACT_B"))],
+    )
+    assert result["decision"] == "CANDIDATE_FOR_REVIEW"
