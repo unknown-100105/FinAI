@@ -16,6 +16,7 @@ def test_correlation_preview_exposes_candidate_abstention_without_order():
             "BBB": {"AAA": 1, "BBB": 1},
         },
         "max_annualized_volatility": 0.15,
+        "observed_at": "2026-12-09T17:59:00+05:30",
     })
     assert response.status_code == 200
     body = response.json()
@@ -115,4 +116,87 @@ def test_correlation_preview_rejects_unknown_top_level_fields():
         "max_annualised_volatility": 0.3,
     }
     response = client.post("/api/v1/portfolio-risk/correlation-preview", json=data)
+    assert response.status_code == 422
+
+
+
+def test_candidate_correlation_preview_fails_closed_without_timestamp():
+    response = client.post("/api/v1/portfolio-risk/correlation-preview", json={
+        "positions": [
+            {"symbol": "AAA", "weight": 0.2, "annualized_volatility": 0.2},
+            {"symbol": "BBB", "weight": 0.2, "annualized_volatility": 0.2, "candidate": True},
+        ],
+        "correlations": {
+            "AAA": {"AAA": 1, "BBB": 0},
+            "BBB": {"AAA": 0, "BBB": 1},
+        },
+        "max_annualized_volatility": 0.5,
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["decision"] == "NO_TRADE"
+    assert body["reason"] == "MARKET_DATA_FRESHNESS_UNVERIFIED"
+    assert body["freshness"] == "UNVERIFIED_TIMESTAMP_NOT_SUPPLIED"
+    assert body["freshness_is_authenticated"] is False
+    assert body["orders_created"] == 0
+
+
+def test_candidate_correlation_preview_fails_closed_when_timestamp_is_stale():
+    response = client.post("/api/v1/portfolio-risk/correlation-preview", json={
+        "positions": [
+            {"symbol": "AAA", "weight": 0.2, "annualized_volatility": 0.2},
+            {"symbol": "BBB", "weight": 0.2, "annualized_volatility": 0.2, "candidate": True},
+        ],
+        "correlations": {
+            "AAA": {"AAA": 1, "BBB": 0},
+            "BBB": {"AAA": 0, "BBB": 1},
+        },
+        "max_annualized_volatility": 0.5,
+        "observed_at": "2020-01-01T00:00:00Z",
+        "max_data_age_seconds": 300,
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["decision"] == "NO_TRADE"
+    assert body["reason"] == "MARKET_DATA_STALE_OR_MISSING"
+    assert body["freshness"] == "STALE"
+    assert body["data_age_seconds"] > 300
+
+
+def test_candidate_correlation_preview_rejects_naive_and_future_timestamps():
+    base = {
+        "positions": [
+            {"symbol": "AAA", "weight": 0.2, "annualized_volatility": 0.2},
+            {"symbol": "BBB", "weight": 0.2, "annualized_volatility": 0.2, "candidate": True},
+        ],
+        "correlations": {
+            "AAA": {"AAA": 1, "BBB": 0},
+            "BBB": {"AAA": 0, "BBB": 1},
+        },
+        "max_annualized_volatility": 0.5,
+    }
+    naive = client.post("/api/v1/portfolio-risk/correlation-preview", json={
+        **base, "observed_at": "2026-12-09T17:00:00"
+    })
+    assert naive.status_code == 422
+    future = client.post("/api/v1/portfolio-risk/correlation-preview", json={
+        **base, "observed_at": "2099-01-01T00:00:00Z"
+    })
+    assert future.status_code == 422
+
+
+def test_candidate_correlation_preview_rejects_boolean_age_limit():
+    response = client.post("/api/v1/portfolio-risk/correlation-preview", json={
+        "positions": [
+            {"symbol": "AAA", "weight": 0.2, "annualized_volatility": 0.2},
+            {"symbol": "BBB", "weight": 0.2, "annualized_volatility": 0.2, "candidate": True},
+        ],
+        "correlations": {
+            "AAA": {"AAA": 1, "BBB": 0},
+            "BBB": {"AAA": 0, "BBB": 1},
+        },
+        "max_annualized_volatility": 0.5,
+        "observed_at": "2026-12-09T17:59:00+05:30",
+        "max_data_age_seconds": True,
+    })
     assert response.status_code == 422
