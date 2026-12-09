@@ -117,10 +117,10 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
             return "ARBITRAGE_QUOTES_STALE"
         if abs((parsed[0][2] - parsed[1][2]).total_seconds()) > max_skew:
             return "ARBITRAGE_QUOTES_NOT_SYNCHRONIZED"
-        if style == "cross_venue_arbitrage" and parsed[0][0] == parsed[1][0]:
+        if style in {"cross_venue_arbitrage", "funding_arbitrage"} and parsed[0][0] == parsed[1][0]:
             return "CROSS_VENUE_QUOTES_REQUIRE_DISTINCT_VENUES"
-        if style == "calendar_arbitrage" and parsed[0][1] == parsed[1][1]:
-            return "CALENDAR_QUOTES_REQUIRE_DISTINCT_CONTRACTS"
+        if style in {"calendar_arbitrage", "basis_arbitrage"} and parsed[0][1] == parsed[1][1]:
+            return "ARBITRAGE_QUOTES_REQUIRE_DISTINCT_CONTRACTS"
     except (ValueError, TypeError, OverflowError):
         return "ARBITRAGE_QUOTE_EVIDENCE_INVALID"
     return None
