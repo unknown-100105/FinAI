@@ -70,3 +70,23 @@ cannot prove who supplied the timestamp, the correlation window's point-in-time
 alignment, or the statistical quality of the estimates. Production feed adapters
 must attach server-observed timestamps and provenance. The preview still creates
 no orders and does not reserve risk atomically.
+
+
+## Historical return estimator (Dec 9)
+
+`POST /api/v1/portfolio-risk/estimate-correlation` accepts 20–5,000 aligned
+simple-return observations for 2–30 symbols. It calculates sample covariance
+(`ddof=1`), annualized volatility and a correlation matrix after shrinking
+off-diagonal covariance toward a diagonal target by a caller-selected intensity
+in [0, 1]. The endpoint is dependency-free and rejects unequal lengths, non-finite
+or boolean values, returns at/below -100%, duplicate normalized symbols and
+invalid shrinkage/annualization settings.
+
+This is an estimator over supplied returns, not a feed adapter: it does not
+authenticate prices, adjust corporate actions, fill missing observations, select
+a window or optimize shrinkage. The fixed intensity is a sensitivity parameter,
+not a statistically learned optimum. It must not be interpreted as a forecast,
+VaR/ES, validated trading edge or order gate. The existing correlation preview
+can consume its volatility and correlation outputs, but atomic paper-order
+reservation remains a separate integration requirement. No benchmark or
+performance claim is made.
