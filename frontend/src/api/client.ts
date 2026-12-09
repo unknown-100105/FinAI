@@ -482,6 +482,13 @@ export type TradingScannerResponse = {
   candidates:TradingScannerCandidate[];disclaimer:string;
 };
 export type TradingOptionLegInput={instrument_type:"OPTION"|"UNDERLYING";side:"LONG"|"SHORT";quantity:number;multiplier:number;option_type?:"CALL"|"PUT";strike?:number;implied_volatility_percent?:number;market_premium?:number;days_to_expiry?:number};
+export type TradingOptionStrategyCatalogEntry = {
+  id: string;
+  name: string;
+  status: "supported" | "supported_limited" | "custom_legs" | string;
+  legs: string;
+};
+
 export type TradingOptionAnalysisResponse={status:"ANALYZED";symbol:string;strategy_classification:string;expiry_days:number;valuation_horizon_days:number;payoff_curve_kind:"AT_EXPIRY"|"AT_NEAREST_EXPIRY";payoff_curve_note:string;underlying_spot:number;pricing_model:"BLACK_SCHOLES_MERTON_EUROPEAN";theoretical_value_source:string;net_initial_cashflow:number;net_debit:number;net_credit:number;estimated_fees:number;aggregate_greeks:{delta:number|null;gamma:number|null;vega_per_vol_point:number|null;theta_per_day:number|null;rho_per_rate_point:number|null};greeks_note:string;legs:Array<{leg:number;instrument_type:"OPTION"|"UNDERLYING";side:"LONG"|"SHORT";quantity:number;multiplier:number;option_type:"CALL"|"PUT"|null;strike:number|null;implied_volatility_percent:number|null;days_to_expiry:number|null;entry_premium:number;theoretical_value:number;model_minus_entry:number;greeks_per_leg:Record<string,number|null>}>;breakeven_estimates:number[];display_range:{low:number;high:number;points:number};expiry_payoff_curve:Array<{terminal_spot:number;profit_loss:number}>;display_range_summary:{best_profit_in_display_range:number;worst_loss_in_display_range:number;best_terminal_spot_in_display_range:number;worst_terminal_spot_in_display_range:number;warning:string};assumptions:string[];live_quotes:false;broker_execution:false;disclaimer:string};
 export type TradingBacktestStrategy = "trend_following"|"momentum"|"mean_reversion"|"breakout";
 export type TradingBacktestTrade = {side:"LONG"|"SHORT";entry_timestamp:string;exit_timestamp:string;entry_price:number;exit_price:number;quantity:number;entry_equity:number;entry_notional:number;position_cap_notional:number;risk_budget:number;risk_distance:number;entry_slippage:number;exit_slippage:number;trade_costs:number;gross_pnl:number;entry_fee:number;exit_fee:number;net_pnl:number;return_percent_on_entry_notional:number;holding_bars:number;exit_reason:"STOP"|"TARGET"|"STRATEGY_EXIT"|"END_OF_DATA"};
@@ -558,6 +565,7 @@ export const api = {
   tradingAlertEvaluate: (payload:{symbol:string;price:number;observed_at:string;source:"user_provided"|"synthetic_demo"}) => request<TradingAlertEvaluation>("/api/v1/trading-intelligence/alerts/evaluate",payload),
   tradingAlertRearm: (alertId:number) => request<{status:string;alert:TradingAlert;disclaimer:string}>("/api/v1/trading-intelligence/alerts/"+alertId+"/rearm",{}),
   tradingAlertCancel: (alertId:number) => request<{status:string;alert:TradingAlert}>("/api/v1/trading-intelligence/alerts/"+alertId+"/cancel",{}),
+  tradingOptionsCatalog: () => request<{strategies:TradingOptionStrategyCatalogEntry[]}>("/api/v1/trading-intelligence/options/strategies"),
   tradingOptionsAnalyze:(payload:{symbol:string;spot:number;days_to_expiry:number;risk_free_rate_percent:number;dividend_yield_percent:number;display_range_percent:number;curve_points:number;fee_per_unit:number;legs:TradingOptionLegInput[]})=>request<TradingOptionAnalysisResponse>("/api/v1/trading-intelligence/options/analyze",payload),
   tradingPairsAnalyze: (payload:TradingPairsAnalysisPayload) => request<TradingPairsAnalysisResponse>("/api/v1/trading-intelligence/pairs/analyze", payload),
   tradingPairsDiscover: (payload:TradingPairsDiscoveryPayload) => request<TradingPairsDiscoveryResponse>("/api/v1/trading-intelligence/pairs/discover", payload),
