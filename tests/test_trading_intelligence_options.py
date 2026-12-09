@@ -264,3 +264,27 @@ def test_named_options_strategies_are_discoverable_with_explicit_boundaries():
         assert strategy["risk_disclosure"]
     assert "margin" in " ".join(strategies["iron_condor"]["prerequisites"]).lower()
     assert "assignment" in strategies["covered_call"]["risk_disclosure"].lower()
+
+
+@pytest.mark.parametrize("index", range(6))
+def test_black_scholes_rejects_boolean_numeric_arguments(index):
+    args = [100, 100, 1, .05, 0, .2, "CALL"]
+    args[index] = True
+    with pytest.raises(ValueError, match="not boolean"):
+        black_scholes(*args)
+
+
+@pytest.mark.parametrize("change", [
+    {"spot": True},
+    {"days_to_expiry": True},
+    {"risk_free_rate_percent": True},
+    {"dividend_yield_percent": True},
+    {"display_range_percent": True},
+    {"fee_per_unit": True},
+    {"legs": [{"instrument_type": "OPTION", "side": "LONG", "quantity": True,
+               "multiplier": 1, "option_type": "CALL", "strike": 100,
+               "implied_volatility_percent": 20}]},
+])
+def test_options_strategy_rejects_boolean_numeric_inputs(change):
+    with pytest.raises(ValueError, match="not boolean"):
+        analyze_options_strategy(base(**change))
