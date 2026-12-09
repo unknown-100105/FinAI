@@ -873,3 +873,13 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Commits in this tranche: e280b136 (quote-derived economics), 13c2a9e (request-local copy), 979c186 (regression), fbb6b86 (trading-intelligence docs). The handoff matrix update is this follow-on documentation commit.
 - Exact latest head CI must be checked after the branch update. No local test execution is claimed. Prior failed CI is explicitly recorded; no success inferred from earlier heads.
 - Remaining execution limitations are unchanged: displayed depth can disappear; fee/slippage inputs are not authenticated; no depth-walk, market impact, borrow/funding, latency/queue/partial-fill, settlement or venue-permission model; no live orders.
+
+
+### Dec 10 — arbitrage ranker now uses quote-derived economics (CI pending)
+
+- Fixed the ordering defect where the ranker selected caller-declared expected edge/cost before the quote-evidence validator populated independently derived values.
+- A valid arbitrage quote pair now supplies gross edge, combined per-leg fees plus slippage, and net edge to the rank. The caller's generic edge cannot inflate the result.
+- Invalid/rejected quote evidence (including inadequate displayed depth) now reports zero gross/cost/net economics rather than echoing caller claims as if validated. The specific quote rejection reason is retained without a misleading generic edge rejection.
+- Added a regression that supplies a deliberately inflated caller edge with insufficient displayed depth and asserts zero displayed economics plus `ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT`. Existing regression checks the 100/2/98 bps valid fixture and input immutability.
+- Exact latest head after these changes: `e4b150f628215ebac81a98fb7e99cbfbdd8ea304`. GitHub Actions lookup returned no runs/status for this head at the time of handoff; committed, **not CI-verified**. No local test execution is claimed.
+- Remaining limitations are unchanged: quote identity, timestamps, sizes, fees and slippage are caller-supplied/untrusted; displayed size can disappear; no authenticated feed, depth-walk/market-impact, funding/borrow, queue/latency, partial-fill, venue permission, settlement or tax model. This is not a fill simulator and never authorizes an order.
