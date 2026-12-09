@@ -424,3 +424,21 @@ This is only a top-of-book sanity check. It does not establish available size/de
 The review-only arbitrage gate now requires each quote snapshot to include bid/ask displayed sizes and a fee estimate in basis points. The candidate must state a positive desired quantity and a non-negative slippage estimate. At least one buy-ask/sell-bid direction must have sufficient displayed size on both legs and a positive spread after both venue fee estimates and candidate slippage. Missing cost/depth fields, insufficient size, or costs that erase the spread force explicit NO_TRADE reasons.
 
 This is still a conservative top-of-book admission check, not a fill simulator: sizes may disappear, fee tiers/rebates may differ, slippage is supplied rather than inferred from depth, and funding, borrow, latency, queue priority, partial fills, transfer/settlement, taxes and venue permissions are not established. No order is submitted or authorized.
+
+
+## Arbitrage ranking economics are quote-derived
+
+The two-leg quote admission gate now carries its validated executable economics into
+candidate ranking. For each direction it computes buy-at-ask / sell-at-bid gross
+spread, subtracts both leg fee estimates and the supplied conservative slippage
+estimate, and checks the requested quantity against the corresponding ask/bid
+displayed sizes. The best depth-qualified positive net direction supplies the
+candidate's reported gross edge, estimated costs and net edge. Caller-provided
+generic `expected_edge_bps` and `estimated_cost_bps` cannot inflate or replace
+those quote-derived values for arbitrage styles.
+
+This closes a ranking/evidence mismatch; it does **not** turn top-of-book evidence
+into a fill guarantee. Displayed depth can disappear, fee inputs remain caller
+supplied, and no depth-walk, market impact, funding/borrow, latency, queue,
+partial-fill, venue permission, settlement or authenticated feed model is claimed.
+The ranker annotates a request-local copy and does not mutate caller-owned input.
