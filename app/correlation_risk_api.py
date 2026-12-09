@@ -63,3 +63,25 @@ def correlation_risk_preview(payload: CorrelationRiskRequest) -> dict[str, Any]:
     result["orders_created"] = 0
     result["live_execution"] = False
     return result
+
+
+class ReturnRiskEstimateRequest(BaseModel):
+    model_config = {"extra": "forbid"}
+    returns: dict[str, list[Any]] = Field(min_length=2, max_length=30)
+    periods_per_year: Any = 252
+    shrinkage: Any = 0.10
+
+
+@router.post("/estimate-correlation")
+def estimate_correlation(payload: ReturnRiskEstimateRequest) -> dict[str, Any]:
+    """Estimate historical risk from aligned, caller-supplied simple returns."""
+    from trading_intelligence.correlation_estimation import estimate_return_risk
+
+    try:
+        return estimate_return_risk(
+            payload.returns,
+            periods_per_year=payload.periods_per_year,
+            shrinkage=payload.shrinkage,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
