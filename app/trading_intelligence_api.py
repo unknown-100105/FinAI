@@ -227,6 +227,8 @@ class PortfolioCorrelationRiskRequest(BaseModel):
  correlations:dict[str,dict[str,FiniteFloat]]
  max_annualized_volatility:FiniteFloat=Field(gt=0,le=10)
  candidate:PortfolioVolatilityPosition|None=None
+ observed_at:str|None=Field(default=None,min_length=20,max_length=64)
+ max_data_age_seconds:FiniteFloat=Field(default=300,gt=0,le=86400)
 
  @model_validator(mode="before")
  @classmethod
@@ -327,14 +329,43 @@ class PortfolioRiskBudgetRequest(BaseModel):
 
 @router.post("/portfolio/correlation-risk")
 def portfolio_correlation_risk(payload:PortfolioCorrelationRiskRequest):
- """Assess supplied holdings and optional candidate against a volatility ceiling."""
+ """Assess supplied holdings and abstain on candidate freshness uncertainty."""
+ from datetime import datetime, timezone
  try:
-  return assess_portfolio_volatility(
+  result=assess_portfolio_volatility(
    [item.model_dump() for item in payload.positions],
    payload.correlations,
    max_annualized_volatility=payload.max_annualized_volatility,
    candidate=payload.candidate.model_dump() if payload.candidate else None,
   )
+  freshness="NOT_APPLICABLE"
+  age_seconds=None
+  if payload.candidate is not None:
+   freshness="UNVERIFIED"
+   if payload.observed_at is not None:
+    try:
+     observed=datetime.fromisoformat(payload.observed_at.replace("Z","+00:00"))
+    except ValueError:
+     raise ValueError("observed_at must be a valid ISO-8601 timestamp") from None
+    if observed.tzinfo is None or observed.utcoffset() is None:
+     raise ValueError("observed_at must include a timezone offset")
+    age_seconds=(datetime.now(timezone.utc)-observed.astimezone(timezone.utc)).total_seconds()
+    if age_seconds < -30:
+     freshness="FUTURE"
+    elif age_seconds > payload.max_data_age_seconds:
+     freshness="STALE"
+    else:
+     freshness="FRESH"
+   if freshness != "FRESH":
+    result["decision"]="NO_TRADE"
+    result["reason"]="MARKET_DATA_FRESHNESS_UNVERIFIED" if freshness in ("UNVERIFIED","FUTURE") else "MARKET_DATA_STALE"
+  result["freshness_status"]=freshness
+  result["observed_at"]=payload.observed_at
+  result["data_age_seconds"]=round(age_seconds,3) if age_seconds is not None else None
+  result["max_data_age_seconds"]=payload.max_data_age_seconds
+  result["orders_created"]=0
+  result["live_execution"]=False
+  return result
  except ValueError as exc:
   raise HTTPException(status_code=422,detail=str(exc)) from None
 
