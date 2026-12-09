@@ -136,6 +136,8 @@ def estimate_correlation(payload: ReturnRiskEstimateRequest) -> dict[str, Any]:
             raise ValueError("max_data_age_seconds must be finite and in (0, 86400]")
         if payload.observed_at is None:
             result["freshness"] = "UNVERIFIED_TIMESTAMP_NOT_SUPPLIED"
+            result["decision"] = "NO_TRADE"
+            result["reason"] = "MARKET_DATA_FRESHNESS_UNVERIFIED"
             result["freshness_warning"] = "Caller-supplied returns have no observation timestamp; do not use this estimate to authorize orders."
         else:
             observed = datetime.fromisoformat(payload.observed_at.replace("Z", "+00:00"))
@@ -146,13 +148,18 @@ def estimate_correlation(payload: ReturnRiskEstimateRequest) -> dict[str, Any]:
                 raise ValueError("observed_at is too far in the future")
             if age > max_age:
                 result["freshness"] = "STALE"
+                result["decision"] = "NO_TRADE"
+                result["reason"] = "MARKET_DATA_STALE_OR_MISSING"
                 result["freshness_warning"] = "The supplied return snapshot exceeds max_data_age_seconds; treat this estimate as stale."
             else:
                 result["freshness"] = "RECENT_CALLER_ASSERTION"
+                result["decision"] = "REVIEW_ONLY"
+                result["reason"] = "FRESHNESS_IS_NOT_AUTHENTICATED"
                 result["freshness_warning"] = "Timestamp freshness is caller-asserted, not authenticated feed provenance."
             result["observed_at"] = payload.observed_at
             result["data_age_seconds"] = round(max(0.0, age), 3)
         result["max_data_age_seconds"] = max_age
+        result["preview_only"] = True
         result["orders_created"] = 0
         result["live_execution"] = False
         return result
