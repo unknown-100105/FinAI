@@ -139,6 +139,9 @@ def test_candidate_correlation_preview_fails_closed_without_timestamp():
     assert body["reason"] == "MARKET_DATA_FRESHNESS_UNVERIFIED"
     assert body["freshness"] == "UNVERIFIED_TIMESTAMP_NOT_SUPPLIED"
     assert body["freshness_is_authenticated"] is False
+    assert body["decision"] == "NO_TRADE"
+    assert body["reason"] == "MARKET_DATA_FRESHNESS_UNVERIFIED"
+    assert body["preview_only"] is True
     assert body["orders_created"] == 0
 
 
@@ -161,6 +164,10 @@ def test_candidate_correlation_preview_fails_closed_when_timestamp_is_stale():
     assert body["decision"] == "NO_TRADE"
     assert body["reason"] == "MARKET_DATA_STALE_OR_MISSING"
     assert body["freshness"] == "STALE"
+    assert body["decision"] == "NO_TRADE"
+    assert body["reason"] == "MARKET_DATA_STALE_OR_MISSING"
+    assert body["preview_only"] is True
+    assert body["orders_created"] == 0
     assert body["data_age_seconds"] > 300
 
 
@@ -254,3 +261,25 @@ def test_correlation_estimate_rejects_naive_and_future_observation_times():
             json={**base, "observed_at": observed_at},
         )
         assert response.status_code == 422
+
+
+
+def test_correlation_estimate_recent_timestamp_remains_review_only():
+    response = client.post(
+        "/api/v1/portfolio-risk/estimate-correlation",
+        json={
+            "returns": {
+                "AAA": [0.01, -0.02, 0.015, 0.004, -0.003],
+                "BBB": [0.008, -0.01, 0.012, 0.002, -0.004],
+            },
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["freshness"] == "RECENT_CALLER_ASSERTION"
+    assert body["decision"] == "REVIEW_ONLY"
+    assert body["reason"] == "FRESHNESS_IS_NOT_AUTHENTICATED"
+    assert body["preview_only"] is True
+    assert body["orders_created"] == 0
+    assert body["live_execution"] is False
