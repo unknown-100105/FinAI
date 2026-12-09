@@ -131,6 +131,33 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
         )
         if max(executable_edges) <= 0:
             return "ARBITRAGE_NO_EXECUTABLE_CROSS_SPREAD"
+
+        # A positive spread is not a net edge. Require explicit fee, depth and
+        # intended-size evidence rather than silently assuming zero costs or
+        # infinite liquidity. Slippage is a candidate-level conservative input.
+        try:
+            desired_quantity = _finite(candidate.get("desired_quantity"), "desired_quantity")
+            slippage_bps = _finite(candidate.get("estimated_slippage_bps"), "estimated_slippage_bps")
+            if desired_quantity <= 0 or slippage_bps < 0:
+                return "ARBITRAGE_EXECUTION_COSTS_INVALID"
+            fee_bps = [_finite(item.get("fee_bps"), "quote fee_bps") for item in evidence]
+            ask_sizes = [_finite(item.get("ask_size"), "quote ask_size") for item in evidence]
+            bid_sizes = [_finite(item.get("bid_size"), "quote bid_size") for item in evidence]
+            if any(fee < 0 for fee in fee_bps) or any(size < 0 for size in ask_sizes + bid_sizes):
+                return "ARBITRAGE_EXECUTION_COSTS_INVALID"
+        except (ValueError, TypeError, OverflowError):
+            return "ARBITRAGE_EXECUTION_COSTS_MISSING"
+        cost_bps = fee_bps[0] + fee_bps[1] + slippage_bps
+        executable_directions = (
+            (executable_edges[0] - cost_bps, ask_sizes[0], bid_sizes[1]),
+            (executable_edges[1] - cost_bps, ask_sizes[1], bid_sizes[0]),
+        )
+        if not any(net_edge > 0 and buy_depth >= desired_quantity and sell_depth >= desired_quantity
+                   for net_edge, buy_depth, sell_depth in executable_directions):
+            if not any(buy_depth >= desired_quantity and sell_depth >= desired_quantity
+                       for _, buy_depth, sell_depth in executable_directions):
+                return "ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT"
+            return "ARBITRAGE_NET_EDGE_ERASED_BY_COSTS"
         if parsed[0][2] != parsed[1][2]:
             return "ARBITRAGE_QUOTES_REQUIRE_SAME_UNDERLYING"
         if style in {"cross_venue_arbitrage", "funding_arbitrage"} and parsed[0][0] == parsed[1][0]:
