@@ -410,3 +410,10 @@ This is a conservative data-quality gate, not an execution guarantee: caller-sup
 Each of the two quote snapshots must now include an explicit `underlying_id`, in addition to venue, contract identifier, bid/ask and timestamp. The two legs must refer to the same underlying before cross-venue, calendar, basis or funding screening can proceed. This prevents a superficially fresh/synchronized pair of unrelated instruments (for example BTC and ETH) from being treated as an arbitrage relationship.
 
 This is still caller-supplied identity, not a trusted instrument master. It does not prove economic equivalence, contract conversion ratio, deliverable, settlement currency, order-book depth, executable size, fee schedule, borrow/funding availability or fillability. Missing or mismatched identity forces `NO_TRADE`.
+
+
+## Executable top-of-book arbitrage sanity gate (Dec 10)
+
+The quote-evidence gate additionally requires at least one displayed direction to cross: buy at one leg's ask and sell at the other leg's bid must produce a positive gross spread. Two fresh, synchronized, same-underlying quotes that do not cross now return `NO_TRADE / ARBITRAGE_NO_EXECUTABLE_CROSS_SPREAD`, even if a caller supplies a positive expected-edge estimate. Either leg orientation may provide the positive spread.
+
+This is only a top-of-book sanity check. It does not establish available size/depth, fees, funding/borrow, latency, queue priority, venue permissions, partial fills or net profitability; those must be modeled before any execution decision. Suitability remains review-only and does not authorize paper or live orders.
