@@ -122,3 +122,28 @@ def test_new_trading_tasks_fail_closed_in_offline_profile():
         result = select_engine(task, "OFFLINE", hosted_provider_available=True)
         assert result["profile"] == "OFFLINE"
         assert result["live_trading_enabled"] is False
+
+
+def test_selector_distinguishes_computational_model_family_from_trading_strategy():
+    from finai_intelligence.model_selection import ENGINE_FAMILIES, ENGINE_EVIDENCE_LEVEL
+
+    risk = select_engine("risk_sizing")
+    options = select_engine("options_risk_analysis")
+    hosted = select_engine("multilingual_explanation", hosted_provider_available=True)
+
+    assert risk["engine_family"] == ENGINE_FAMILIES["DETERMINISTIC_RULE_ENGINE"]
+    assert risk["evidence_level"] == ENGINE_EVIDENCE_LEVEL["DETERMINISTIC_RULE_ENGINE"]
+    assert options["engine_family"] == "Financial & quantitative"
+    assert hosted["engine_family"] == "Language & reasoning / transformer architectures"
+    for result in (risk, options, hosted):
+        assert result["model_vs_strategy"]["selected_engine_is_computational_family"] is True
+        assert result["model_vs_strategy"]["trading_strategy_is_separate_registry"] is True
+        assert result["model_vs_strategy"]["strategy_selection_authority"] == "TRADING_INTELLIGENCE_SUITABILITY_AND_RISK_GATES"
+        assert result["live_trading_enabled"] is False
+
+
+def test_research_only_family_is_not_misrepresented_as_validated():
+    result = select_engine("systemic_risk", "RESEARCH")
+    assert result["engine_family"] == "Causal AI / graph & network"
+    assert result["evidence_level"] == "RESEARCH_ONLY"
+    assert result["resource_measurement"]["status"] == "NOT_MEASURED"
