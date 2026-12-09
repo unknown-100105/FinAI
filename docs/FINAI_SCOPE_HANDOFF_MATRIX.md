@@ -845,3 +845,11 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Every response labels the result `preview_only: true`, `orders_created: 0` and `live_execution: false`. A recent caller timestamp never authorizes an order.
 - Regression tests assert all three decision states. Exact-head CI is required before this change is marked tested/verified.
 - Boundary: return values and timestamps remain caller-supplied and unauthenticated; no exchange feed, corporate-action adjustment, holdings reconciliation or atomic paper-order reservation is implied.
+
+
+## Dec 9 — correlation-estimator CI fixture correction
+
+- Exact failing head: `6e22093db904d6a77add1701c12d0a0de31e0828`. Core Validation and Full Python Regression both failed only at `test_correlation_estimate_recent_timestamp_remains_review_only`: the test supplied five observations per symbol while the estimator contract requires at least 20. Core reported 914 passed / 1 failed; full regression reported 1,228 passed / 1 failed. Frontend build, Windows launcher parse, keyless RAG, Knowledge Substrate, Research Schema and Concept Bottleneck checks passed on that head.
+- Corrected only the successful recent-timestamp test fixture to provide 20 aligned observations per symbol. The estimator's minimum-sample contract and production implementation were not weakened.
+- Fix commit: `db9acf7f703746ed08b702f067c2751fc8025077`. Exact-head CI is pending; this correction is committed but not yet tested/verified by CI. Recheck both Core Validation and Full Python Regression before promoting status.
+- This does not change the caller-supplied/unauthenticated nature of returns or timestamps, and does not add holdings integration or atomic paper-order risk reservation.
