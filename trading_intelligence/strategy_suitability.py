@@ -121,9 +121,13 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
         # At least one direction must be executable at displayed top-of-book:
         # buy at one ask and sell at the other bid. A positive caller-supplied
         # expected_edge_bps cannot turn two non-crossing quotes into arbitrage.
+        ask_0 = _finite(evidence[0].get("ask"), "quote ask")
+        ask_1 = _finite(evidence[1].get("ask"), "quote ask")
+        bid_0 = _finite(evidence[0].get("bid"), "quote bid")
+        bid_1 = _finite(evidence[1].get("bid"), "quote bid")
         executable_edges = (
-            (parsed[1][1] and (_finite(evidence[1].get("bid"), "quote bid") - _finite(evidence[0].get("ask"), "quote ask")) / _finite(evidence[0].get("ask"), "quote ask") * 10_000),
-            (_finite(evidence[0].get("bid"), "quote bid") - _finite(evidence[1].get("ask"), "quote ask")) / _finite(evidence[1].get("ask"), "quote ask") * 10_000,
+            (bid_1 - ask_0) / ask_0 * 10_000,
+            (bid_0 - ask_1) / ask_1 * 10_000,
         )
         if max(executable_edges) <= 0:
             return "ARBITRAGE_NO_EXECUTABLE_CROSS_SPREAD"
