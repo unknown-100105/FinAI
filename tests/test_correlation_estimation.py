@@ -94,3 +94,45 @@ def test_estimator_api_rejects_unknown_fields_and_invalid_shrinkage():
         "returns": sample_returns(), "shrinkage": 1.1
     })
     assert invalid.status_code == 422
+
+
+def test_estimator_api_marks_missing_timestamp_unverified_and_non_executable():
+    response = client.post("/api/v1/portfolio-risk/estimate-correlation", json={
+        "returns": sample_returns()
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["freshness"] == "UNVERIFIED_TIMESTAMP_NOT_SUPPLIED"
+    assert body["orders_created"] == 0
+    assert body["live_execution"] is False
+
+
+def test_estimator_api_marks_old_timestamp_stale_without_authorizing_use():
+    response = client.post("/api/v1/portfolio-risk/estimate-correlation", json={
+        "returns": sample_returns(),
+        "observed_at": "2020-01-01T00:00:00Z",
+        "max_data_age_seconds": 300,
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["freshness"] == "STALE"
+    assert body["data_age_seconds"] > 300
+    assert "caller-asserted" not in body["freshness_warning"]
+
+
+def test_estimator_api_rejects_naive_and_future_timestamps():
+    naive = client.post("/api/v1/portfolio-risk/estimate-correlation", json={
+        "returns": sample_returns(), "observed_at": "2026-12-09T00:00:00"
+    })
+    assert naive.status_code == 422
+    future = client.post("/api/v1/portfolio-risk/estimate-correlation", json={
+        "returns": sample_returns(), "observed_at": "2099-01-01T00:00:00Z"
+    })
+    assert future.status_code == 422
+
+
+def test_estimator_api_rejects_invalid_freshness_window():
+    response = client.post("/api/v1/portfolio-risk/estimate-correlation", json={
+        "returns": sample_returns(), "max_data_age_seconds": 0
+    })
+    assert response.status_code == 422
