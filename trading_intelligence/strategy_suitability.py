@@ -100,23 +100,26 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
                 return "ARBITRAGE_QUOTE_EVIDENCE_INVALID"
             venue = str(quote.get("venue", "")).strip()
             contract = str(quote.get("contract_id", "")).strip()
+            underlying = str(quote.get("underlying_id", "")).strip()
             bid = _finite(quote.get("bid"), "quote bid")
             ask = _finite(quote.get("ask"), "quote ask")
             stamp = quote.get("observed_at")
-            if not venue or not contract or bid <= 0 or ask < bid or not isinstance(stamp, str):
+            if not venue or not contract or not underlying or bid <= 0 or ask < bid or not isinstance(stamp, str):
                 return "ARBITRAGE_QUOTE_EVIDENCE_INVALID"
             observed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
             if observed.tzinfo is None or observed.utcoffset() is None:
                 return "ARBITRAGE_QUOTE_EVIDENCE_INVALID"
-            parsed.append((venue, contract, observed.astimezone(timezone.utc)))
+            parsed.append((venue, contract, underlying, observed.astimezone(timezone.utc)))
         now = datetime.now(timezone.utc)
-        ages = [(now - item[2]).total_seconds() for item in parsed]
+        ages = [(now - item[3]).total_seconds() for item in parsed]
         if any(age < -30 for age in ages):
             return "ARBITRAGE_QUOTE_FUTURE_TIMESTAMP"
         if any(age < 0 or age > max_age for age in ages):
             return "ARBITRAGE_QUOTES_STALE"
-        if abs((parsed[0][2] - parsed[1][2]).total_seconds()) > max_skew:
+        if abs((parsed[0][3] - parsed[1][3]).total_seconds()) > max_skew:
             return "ARBITRAGE_QUOTES_NOT_SYNCHRONIZED"
+        if parsed[0][2] != parsed[1][2]:
+            return "ARBITRAGE_QUOTES_REQUIRE_SAME_UNDERLYING"
         if style in {"cross_venue_arbitrage", "funding_arbitrage"} and parsed[0][0] == parsed[1][0]:
             return "CROSS_VENUE_QUOTES_REQUIRE_DISTINCT_VENUES"
         if style in {"calendar_arbitrage", "basis_arbitrage"} and parsed[0][1] == parsed[1][1]:
