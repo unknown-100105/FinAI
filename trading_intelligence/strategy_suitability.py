@@ -149,15 +149,23 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
             return "ARBITRAGE_EXECUTION_COSTS_MISSING"
         cost_bps = fee_bps[0] + fee_bps[1] + slippage_bps
         executable_directions = (
-            (executable_edges[0] - cost_bps, ask_sizes[0], bid_sizes[1]),
-            (executable_edges[1] - cost_bps, ask_sizes[1], bid_sizes[0]),
+            (executable_edges[0] - cost_bps, executable_edges[0], ask_sizes[0], bid_sizes[1]),
+            (executable_edges[1] - cost_bps, executable_edges[1], ask_sizes[1], bid_sizes[0]),
         )
-        if not any(net_edge > 0 and buy_depth >= desired_quantity and sell_depth >= desired_quantity
-                   for net_edge, buy_depth, sell_depth in executable_directions):
-            if not any(buy_depth >= desired_quantity and sell_depth >= desired_quantity
-                       for _, buy_depth, sell_depth in executable_directions):
-                return "ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT"
+        viable = [
+            (net_edge, gross_edge)
+            for net_edge, gross_edge, buy_depth, sell_depth in executable_directions
+            if buy_depth >= desired_quantity and sell_depth >= desired_quantity
+        ]
+        if not viable:
+            return "ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT"
+        if max(item[0] for item in viable) <= 0:
             return "ARBITRAGE_NET_EDGE_ERASED_BY_COSTS"
+        # Return validated quote-derived economics. The caller's generic
+        # expected_edge_bps must never inflate an arbitrage candidate's score.
+        candidate["_validated_arbitrage_gross_edge_bps"] = max(viable, key=lambda item: item[0])[1]
+        candidate["_validated_arbitrage_net_edge_bps"] = max(item[0] for item in viable)
+        candidate["_validated_arbitrage_cost_bps"] = cost_bps
         if parsed[0][2] != parsed[1][2]:
             return "ARBITRAGE_QUOTES_REQUIRE_SAME_UNDERLYING"
         if style in {"cross_venue_arbitrage", "funding_arbitrage"} and parsed[0][0] == parsed[1][0]:
@@ -245,6 +253,12 @@ def rank_strategy_candidates(
         if costs < 0 or not 0 <= confidence <= 1 or not 0 <= liquidity <= 1:
             raise ValueError("costs must be non-negative; confidence and liquidity in [0, 1]")
         net_edge = edge - costs
+        if style in {"cross_venue_arbitrage", "calendar_arbitrage", "basis_arbitrage", "funding_arbitrage"}:
+            # Arbitrage economics come from the validated two-leg quote snapshot,
+            # not caller-declared expected_edge_bps / estimated_cost_bps.
+            net_edge = candidate.get("_validated_arbitrage_net_edge_bps", net_edge)
+            edge = candidate.get("_validated_arbitrage_gross_edge_bps", edge)
+            costs = candidate.get("_validated_arbitrage_cost_bps", costs)
         supported_style = style in SUPPORTED_STYLES
         # A newly registered strategy must remain visible even before its regime
         # matrix is populated; missing fit evidence is zero, never a dropped candidate.
