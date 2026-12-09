@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import Any
+from datetime import datetime, timezone
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
@@ -70,6 +71,8 @@ class ReturnRiskEstimateRequest(BaseModel):
     returns: dict[str, list[Any]] = Field(min_length=2, max_length=30)
     periods_per_year: Any = 252
     shrinkage: Any = 0.10
+    observed_at: str | None = None
+    max_data_age_seconds: Any = 300
 
 
 @router.post("/estimate-correlation")
@@ -78,10 +81,38 @@ def estimate_correlation(payload: ReturnRiskEstimateRequest) -> dict[str, Any]:
     from trading_intelligence.correlation_estimation import estimate_return_risk
 
     try:
-        return estimate_return_risk(
+        result = estimate_return_risk(
             payload.returns,
             periods_per_year=payload.periods_per_year,
             shrinkage=payload.shrinkage,
         )
-    except ValueError as exc:
+        max_age = payload.max_data_age_seconds
+        if isinstance(max_age, bool):
+            raise ValueError("max_data_age_seconds must be numeric, not boolean")
+        max_age = float(max_age)
+        if not 0 < max_age <= 86400:
+            raise ValueError("max_data_age_seconds must be in (0, 86400]")
+        if payload.observed_at is None:
+            result["freshness"] = "UNVERIFIED_TIMESTAMP_NOT_SUPPLIED"
+            result["freshness_warning"] = "Caller-supplied returns have no observation timestamp; do not use this estimate to authorize orders."
+        else:
+            observed = datetime.fromisoformat(payload.observed_at.replace("Z", "+00:00"))
+            if observed.tzinfo is None or observed.utcoffset() is None:
+                raise ValueError("observed_at must include a timezone offset")
+            age = (datetime.now(timezone.utc) - observed.astimezone(timezone.utc)).total_seconds()
+            if age < -30:
+                raise ValueError("observed_at is too far in the future")
+            if age > max_age:
+                result["freshness"] = "STALE"
+                result["freshness_warning"] = "The supplied return snapshot exceeds max_data_age_seconds; treat this estimate as stale."
+            else:
+                result["freshness"] = "RECENT_CALLER_ASSERTION"
+                result["freshness_warning"] = "Timestamp freshness is caller-asserted, not authenticated feed provenance."
+            result["observed_at"] = payload.observed_at
+            result["data_age_seconds"] = round(max(0.0, age), 3)
+        result["max_data_age_seconds"] = max_age
+        result["orders_created"] = 0
+        result["live_execution"] = False
+        return result
+    except (ValueError, TypeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
