@@ -17,7 +17,7 @@ def candidate(**overrides):
     value = {
         "style": "trend_following", "expected_edge_bps": 30,
         "estimated_cost_bps": 5, "confidence": 0.8,
-        "liquidity_score": 0.9, "risk_approved": True,
+        "liquidity_score": 0.9, "risk_approved": True, "desired_quantity": 1, "estimated_slippage_bps": 0,
     }
     value.update(overrides)
     return value
@@ -224,8 +224,8 @@ def test_calendar_arbitrage_requires_derivative_contract_metadata_and_synchroniz
     result = rank_strategy_candidates(
         context(asset_class="futures", contract_metadata_valid=True),
         [candidate(style="calendar_arbitrage", synchronized_quotes_valid=True, quote_evidence=[
-            {"venue": "NSE", "contract_id": "NIFTY-2027-01", "underlying_id": "NIFTY", "bid": 100, "ask": 101, "observed_at": datetime.now(timezone.utc).isoformat()},
-            {"venue": "NSE", "contract_id": "NIFTY-2027-02", "underlying_id": "NIFTY", "bid": 102, "ask": 103, "observed_at": datetime.now(timezone.utc).isoformat()},
+            {"venue": "NSE", "contract_id": "NIFTY-2027-01", "underlying_id": "NIFTY", "bid": 100, "ask": 101, "bid_size": 10, "ask_size": 10, "fee_bps": 1, "observed_at": datetime.now(timezone.utc).isoformat()},
+            {"venue": "NSE", "contract_id": "NIFTY-2027-02", "underlying_id": "NIFTY", "bid": 102, "ask": 103, "bid_size": 10, "ask_size": 10, "fee_bps": 1, "observed_at": datetime.now(timezone.utc).isoformat()},
         ])],
     )
     assert result["decision"] == "CANDIDATE_FOR_REVIEW"
@@ -307,8 +307,8 @@ def _two_fresh_quotes(*, venue_b="VENUE_B", contract_b="CONTRACT_B", age_b=0):
     from datetime import timedelta
     now = datetime.now(timezone.utc)
     return [
-        {"venue": "VENUE_A", "contract_id": "CONTRACT_A", "underlying_id": "BTC-USD", "bid": 99, "ask": 100, "observed_at": now.isoformat()},
-        {"venue": venue_b, "contract_id": contract_b, "underlying_id": "BTC-USD", "bid": 101, "ask": 102, "observed_at": (now - timedelta(seconds=age_b)).isoformat()},
+        {"venue": "VENUE_A", "contract_id": "CONTRACT_A", "underlying_id": "BTC-USD", "bid": 99, "ask": 100, "bid_size": 10, "ask_size": 10, "fee_bps": 1, "observed_at": now.isoformat()},
+        {"venue": venue_b, "contract_id": contract_b, "underlying_id": "BTC-USD", "bid": 101, "ask": 102, "bid_size": 10, "ask_size": 10, "fee_bps": 1, "observed_at": (now - timedelta(seconds=age_b)).isoformat()},
     ]
 
 
@@ -403,3 +403,40 @@ def test_arbitrage_accepts_positive_executable_spread_in_either_leg_direction():
         [candidate(style="cross_venue_arbitrage", quote_evidence=quotes)],
     )
     assert result["decision"] == "CANDIDATE_FOR_REVIEW"
+
+
+
+def test_arbitrage_requires_explicit_depth_and_fee_evidence():
+    quotes = _two_fresh_quotes()
+    quotes[0].pop("fee_bps")
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(style="cross_venue_arbitrage", quote_evidence=quotes)],
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert "ARBITRAGE_EXECUTION_COSTS_MISSING" in result["ranked_candidates"][0]["reasons"]
+
+
+def test_arbitrage_rejects_when_fees_and_slippage_erase_gross_edge():
+    quotes = _two_fresh_quotes()
+    quotes[0]["ask"] = 100
+    quotes[1]["bid"] = 100.2
+    quotes[0]["fee_bps"] = 8
+    quotes[1]["fee_bps"] = 8
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(style="cross_venue_arbitrage", quote_evidence=quotes, estimated_slippage_bps=5)],
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert "ARBITRAGE_NET_EDGE_ERASED_BY_COSTS" in result["ranked_candidates"][0]["reasons"]
+
+
+def test_arbitrage_rejects_when_displayed_depth_is_below_requested_quantity():
+    quotes = _two_fresh_quotes()
+    quotes[0]["ask_size"] = 0.5
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(style="cross_venue_arbitrage", quote_evidence=quotes, desired_quantity=1)],
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert "ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT" in result["ranked_candidates"][0]["reasons"]
