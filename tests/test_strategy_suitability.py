@@ -457,3 +457,24 @@ def test_arbitrage_rank_uses_quote_derived_edge_not_caller_claim_and_does_not_mu
     assert ranked["estimated_cost_bps"] == pytest.approx(2)
     assert ranked["net_edge_bps"] == pytest.approx(98)
     assert supplied == before
+
+
+def test_rejected_arbitrage_quote_does_not_display_caller_edge_as_validated():
+    quotes = _two_fresh_quotes()
+    quotes[0]["ask_size"] = 0.5
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(
+            style="cross_venue_arbitrage",
+            expected_edge_bps=9999,
+            estimated_cost_bps=0,
+            quote_evidence=quotes,
+            desired_quantity=1,
+        )],
+    )
+    ranked = result["ranked_candidates"][0]
+    assert ranked["status"] == "NO_TRADE"
+    assert ranked["gross_edge_bps"] == 0
+    assert ranked["estimated_cost_bps"] == 0
+    assert ranked["net_edge_bps"] == 0
+    assert "ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT" in ranked["reasons"]
