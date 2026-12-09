@@ -773,3 +773,12 @@ This is a selection registry only. It does not claim that calibrated suitability
 - This provides a concrete statistical/econometric component rather than only an AI-model catalogue entry. It uses the Python standard library; no extra dependency, model download, GPU, provider key or recurring service.
 - Limitation: caller-supplied returns are not authenticated or corporate-action adjusted; no missing-data imputation, optimal shrinkage fitting, regime stability, forecast, holdout validation, feed connection or atomic order gate is claimed. No benchmark or predictive-accuracy claim is made.
 - Exact implementation commits: `9aff3bd92c91563fc233ec3bb1606480e7e83767`, `4e9b99e2458e766d12fde12b06b45f7a41f2fa28`, `0fe8866414dec2e51e39b71840d10ba37ca33598`, `3096d9bb2630fa381509b93f5836cafbaf81824b`. Exact-head CI must pass before this tranche is marked tested/verified.
+
+
+### Dec 9 — historical correlation estimate freshness
+
+- Implemented optional timezone-aware `observed_at` and bounded `max_data_age_seconds` on the historical return/correlation estimator API.
+- Responses distinguish `STALE`, `RECENT_CALLER_ASSERTION`, and `UNVERIFIED_TIMESTAMP_NOT_SUPPLIED`; naive/far-future timestamps and invalid windows fail with 422.
+- The endpoint explicitly returns zero orders and live execution disabled. This is a diagnostic freshness signal, not authenticated feed provenance or order authorization.
+- Regression tests cover missing/stale/recent timestamp semantics, invalid timestamps and invalid age windows; the test file is now included in FinAI Core Validation.
+- Status at authoring: implemented and CI-triggered; exact-head CI and full regression status must be confirmed before marking tested/verified.
