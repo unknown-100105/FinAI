@@ -30,12 +30,12 @@ Status meanings: **Implemented** = code exists; **Tested** = automated contract/
 | Alerts, journal and attribution | Partial / existing foundations | Partial | Partial | End-to-end strategy-to-alert-to-journal workflow remains outstanding |
 | Live broker execution | Intentionally disabled | Safety contracts only | Not exposed | Requires separate explicit authorization, provider credentials, environment checks and kill-switch work |
 
-### Dec 8 — opt-in multi-timeframe confirmation gate
+### Dec 8 — multi-timeframe confirmation: API scanner vs suitability primitive
 
-- The strategy suitability domain function now supports the explicit policy flag `require_multi_timeframe_confirmation`.
-- When enabled, trend-following, momentum, breakout and futures-directional candidates require `multi_timeframe_confirmed: true`; otherwise they remain visible but abstain with `MULTI_TIMEFRAME_CONFIRMATION_MISSING`.
-- The policy flag is strict boolean and defaults off for backward compatibility. The confirmation value is still an upstream assertion, not independently calculated from candles or authenticated timeframe data. This change does not claim a multi-timeframe signal engine.
-- Focused domain regressions cover missing/explicit confirmation, opt-in compatibility and invalid policy types. Exact-head CI is pending.
+- The **market scanner API** accepts both base and higher-timeframe OHLCV arrays. It independently calls the deterministic market analyzer on each supplied candle set, requires the confirmation timeframe to be strictly higher, and only preserves a directional base recommendation when the higher-timeframe recommendation agrees. A higher timeframe cannot promote a base-timeframe `NO_TRADE`; conflict or higher-timeframe abstention blocks the candidate. This is a real candle-derived confirmation path for caller-supplied data, not a live feed.
+- Separately, the **strategy suitability ranker** supports the opt-in policy flag `require_multi_timeframe_confirmation`. When enabled, trend-following, momentum, breakout and futures-directional candidates require `multi_timeframe_confirmed: true`; that primitive accepts an upstream assertion and does not itself calculate candle indicators. Keep these two contracts distinct.
+- Scanner timestamp alignment/cadence, point-in-time provenance and trusted feed freshness are still not established merely by supplying two candle arrays. Synthetic fixtures are research/demo evidence only.
+- Exact-head CI for the current branch head `41d7e03038e082cd2c702bd31555be88db186356`: push Core Validation, Full Python Regression and Knowledge Substrate passed; PR Core Validation, Research Schema, Concept Bottleneck, Knowledge Substrate and Full Python Regression passed. Windows launcher parse, frontend build, backend keyless and RAG keyless jobs passed in Core Validation. These results verify that exact SHA in CI, not real feeds or Windows runtime.
 
 ## AI/model and technology scope
 
