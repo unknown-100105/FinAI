@@ -442,3 +442,10 @@ into a fill guarantee. Displayed depth can disappear, fee inputs remain caller
 supplied, and no depth-walk, market impact, funding/borrow, latency, queue,
 partial-fill, venue permission, settlement or authenticated feed model is claimed.
 The ranker annotates a request-local copy and does not mutate caller-owned input.
+
+
+## Dec 10 CI correction — quote-derived arbitrage values
+
+The quote validator's derived gross/net bps were previously calculated after the ranker's initial economics selection. As a result, the displayed rank could still use caller-declared edge/cost values even when valid quote-derived values had been computed. The ranker now applies validated quote economics only after the two-leg quote gate succeeds. If quote evidence fails (including insufficient displayed depth or costs erasing the spread), the result displays zero gross edge, zero estimated cost and zero net edge rather than presenting caller claims as validated market evidence. A rejected quote also does not receive a duplicate generic net-edge rejection reason; its specific quote-evidence reason is authoritative.
+
+The regression suite already asserts the representative BTC-USD fixture: buy at 100, sell at 101, 100 bps gross, 2 bps combined fees, 98 bps net, and caller input immutability. The displayed-depth regression separately requires `ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT`. This remains a caller-supplied top-of-book research gate, not authenticated feed data or a fill guarantee.
