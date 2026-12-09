@@ -40,3 +40,22 @@ values, impossible non-PSD matrices, valid singular PSD matrices, duplicate
 symbols, booleans, API response and schema dimension checks.
 The tests are included in FinAI Core Validation. Exact-head Actions must pass
 before this tranche is considered CI-verified.
+
+
+## Historical return-estimator freshness contract (Dec 9)
+
+`POST /api/v1/portfolio-risk/estimate-correlation` now accepts optional
+`observed_at` and `max_data_age_seconds` (default 300 seconds; bounded to 24 hours).
+Timezone-naive timestamps and timestamps more than 30 seconds in the future are
+rejected. A timestamp older than the configured age is returned with
+`freshness: STALE`; a recent timestamp is labelled
+`RECENT_CALLER_ASSERTION`. If omitted, the response explicitly reports
+`UNVERIFIED_TIMESTAMP_NOT_SUPPLIED`. The endpoint always reports
+`orders_created: 0` and `live_execution: false`.
+
+This is intentionally not feed authentication: a caller can lie about the
+timestamp. Production ingestion must attach a server-observed timestamp and
+authenticated source/sequence metadata. Stale or unverified estimates are
+diagnostic outputs only and must not be treated as order authorization.
+The new freshness tests are included in the Core Validation workflow; CI status
+must be checked against the exact branch head before claiming verification.
