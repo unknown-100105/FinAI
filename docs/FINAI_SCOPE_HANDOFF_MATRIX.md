@@ -809,3 +809,11 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Direct-call regression tests cover all six numeric Black–Scholes arguments and the option strategy analyzer's numeric inputs, including an option-leg quantity.
 - This is input-contract hardening only. It does not validate exchange contract metadata, exercise/assignment, margin offsets, market-data provenance or strategy profitability.
 - Status: implemented and included in automated regression suites; exact-head CI must pass before marking tested. No local test execution is claimed.
+
+
+### Dec 9 — explicit existing-portfolio volatility breach state
+
+- The correlation-aware volatility diagnostic previously returned `WITHIN_VOLATILITY_LIMIT` whenever no new candidate was supplied, even when the existing portfolio's computed volatility exceeded the configured cap. The numeric `limit_breached` flag was true, but the top-level decision label was misleading for dashboard consumers.
+- It now returns `LIMIT_BREACHED` with reason `EXISTING_PORTFOLIO_VOLATILITY_LIMIT` for an already-breached portfolio; candidate-inclusive breaches continue to return `NO_TRADE / CORRELATED_PORTFOLIO_VOLATILITY_LIMIT`.
+- Added an API regression for the no-candidate breached state. This is a diagnostic-state correction only: it does not liquidate, reserve risk, or enforce an atomic paper-order gate.
+- The underlying volatilities/correlations remain caller-supplied, unauthenticated estimates; compatible windows and point-in-time provenance remain caller responsibilities. Await exact-head CI before marking this tranche tested/verified.
