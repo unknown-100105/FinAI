@@ -55,3 +55,18 @@ matrices, candidate abstention and fail-closed candidate-marker placement.
 ## Request validation
 
 Each position accepts only `symbol`, `weight`, `annualized_volatility`, and the optional `candidate` marker. Unknown keys (including common misspellings) are rejected with HTTP 422 rather than silently ignored. If supplied, `candidate` must be a JSON boolean; strings such as `"true"` are rejected rather than being interpreted as an existing holding. This keeps the candidate boundary explicit and fail-closed.
+
+## Candidate freshness abstention (Dec 9)
+
+The candidate-included volatility preview now accepts a timezone-aware
+`observed_at` timestamp and a bounded `max_data_age_seconds` (default 300s).
+A candidate preview returns `NO_TRADE` when its observation timestamp is absent,
+older than the limit, or more than 30 seconds in the future. A naive timestamp
+is rejected with HTTP 422. Existing-holdings-only diagnostics remain available
+without a candidate timestamp and report freshness as not applicable.
+
+This is a caller-observation freshness check, not feed authentication: the API
+cannot prove who supplied the timestamp, the correlation window's point-in-time
+alignment, or the statistical quality of the estimates. Production feed adapters
+must attach server-observed timestamps and provenance. The preview still creates
+no orders and does not reserve risk atomically.
