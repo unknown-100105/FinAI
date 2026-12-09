@@ -755,3 +755,11 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Commits: API `f2c4d0133c3d5107b3a28039468acb23e222f2ca`; regression `6a4ba5a6585f97f852ec2c22319f8150b7e86a8b`; CI inclusion / current head `96253515df1cbc0ed6a842756e1dfdefedd56ce4`.
 - Exact-head push and PR workflow lookups currently return no runs; this tranche is committed but **not yet CI-verified**. Do not infer success from the prior head.
 - Scope boundary: strict request validation does not authenticate supplied volatility/correlation estimates, derive them from trusted returns, or make the preview an atomic paper-order gate. No live execution.
+
+
+### Dec 9 — correlation-preview freshness input hardening
+
+- The candidate correlation-risk preview already abstains when its observation timestamp is missing, stale, timezone-naive or materially in the future. This tranche adds strict rejection of boolean `max_data_age_seconds` values before Pydantic can coerce `true` to numeric `1`.
+- Added API regressions for a future observation (must return `NO_TRADE / MARKET_DATA_FRESHNESS_UNVERIFIED`, `FUTURE`) and a boolean age limit (HTTP 422).
+- This is input-contract hardening only. The timestamp and all volatility/correlation estimates remain caller-supplied; the endpoint does not authenticate the source, independently calculate returns/covariance, or reserve portfolio risk atomically with paper orders.
+- Exact implementation/test commits: `0236bcc2b33fd025067d1adb1ef113fe7be7ec84`, `928faf3c31c3e80bbed57578c69a0cc66347233e`. Exact-head CI must complete before these changes are marked tested/verified.
