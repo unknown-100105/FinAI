@@ -861,3 +861,15 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Test commit: `c155498975ec4b3733d39fbccd7ead83f04119c0`.
 - Exact-head Actions lookup immediately after the commit returned no push/PR runs. Treat as committed, CI pending; do not inherit the preceding head's failures or the older green runs as verification of this fix.
 - The evidence remains caller-supplied, not instrument-master authenticated. Distinct contract IDs and shared underlying identity do not establish deliverable equivalence, conversion factors, executable depth, costs, financing, settlement or fillability. No live orders.
+
+
+### Dec 10 — quote-derived arbitrage ranking and CI regression triage
+
+- The quote validator now computes gross spread from executable buy-at-ask / sell-at-bid legs, subtracts both supplied leg fees and conservative slippage, and carries the best depth-qualified positive net economics into the suitability result. Caller-declared generic edge/cost fields no longer inflate arbitrage ranking.
+- The validator annotates a request-local copy only; caller input is not mutated.
+- Regression covers a deliberately inflated caller edge and verifies reported gross edge (100 bps), fees (2 bps), net edge (98 bps), and input immutability for the fixture.
+- CI triage on prior head 024da9a4 found one assertion mismatch: when depth was insufficient and net edge also non-positive, the validator returned the cost reason before checking size. Core and full regression each had one failure; 928 and 1,242 tests respectively passed. Frontend build, Windows launcher parse, RAG keyless and Knowledge Substrate passed; this was not a green head.
+- The implementation now checks depth eligibility first and returns ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT when no direction has enough displayed size, before evaluating whether costs erase a depth-qualified spread. The new quote-derived economics test is added.
+- Commits in this tranche: e280b136 (quote-derived economics), 13c2a9e (request-local copy), 979c186 (regression), fbb6b86 (trading-intelligence docs). The handoff matrix update is this follow-on documentation commit.
+- Exact latest head CI must be checked after the branch update. No local test execution is claimed. Prior failed CI is explicitly recorded; no success inferred from earlier heads.
+- Remaining execution limitations are unchanged: displayed depth can disappear; fee/slippage inputs are not authenticated; no depth-walk, market impact, borrow/funding, latency/queue/partial-fill, settlement or venue-permission model; no live orders.
