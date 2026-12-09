@@ -79,9 +79,7 @@ def estimate_return_risk(
     variances = {name: covariance[name][name] for name in names}
     if any(value < 0 or not isfinite(value) for value in variances.values()):
         raise ValueError("estimated variance is invalid")
-    volatilities = {
-        name: sqrt(variances[name] * periods) for name in names
-    }
+    volatilities = {name: sqrt(variances[name] * periods) for name in names}
     correlations: dict[str, dict[str, float]] = {}
     for left in names:
         correlations[left] = {}
@@ -107,7 +105,7 @@ def estimate_return_risk(
         },
         "method": "sample covariance (ddof=1), off-diagonal shrinkage toward diagonal target",
         "limitations": [
-            "Returns are caller-supplied, aligned and unadjusted; no source is authenticated.",
+            "Returns are caller-supplied and unadjusted; their source is not authenticated.",
             "This is a historical estimator, not a forecast or guarantee under regime shifts.",
             "The fixed shrinkage intensity is user-selected, not statistically optimized.",
             "Use point-in-time data and an untouched holdout before research conclusions.",
