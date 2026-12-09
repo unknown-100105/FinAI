@@ -256,12 +256,6 @@ def rank_strategy_candidates(
         if costs < 0 or not 0 <= confidence <= 1 or not 0 <= liquidity <= 1:
             raise ValueError("costs must be non-negative; confidence and liquidity in [0, 1]")
         net_edge = edge - costs
-        if style in {"cross_venue_arbitrage", "calendar_arbitrage", "basis_arbitrage", "funding_arbitrage"}:
-            # Arbitrage economics come from the validated two-leg quote snapshot,
-            # not caller-declared expected_edge_bps / estimated_cost_bps.
-            net_edge = candidate.get("_validated_arbitrage_net_edge_bps", net_edge)
-            edge = candidate.get("_validated_arbitrage_gross_edge_bps", edge)
-            costs = candidate.get("_validated_arbitrage_cost_bps", costs)
         supported_style = style in SUPPORTED_STYLES
         # A newly registered strategy must remain visible even before its regime
         # matrix is populated; missing fit evidence is zero, never a dropped candidate.
@@ -282,10 +276,19 @@ def rank_strategy_candidates(
             local_reasons.append("IPO_ANALYSIS_REQUIRES_EQUITY_ASSET")
         if style in {"event_driven", "ipo_event_driven"} and candidate.get("event_source_verified") is not True:
             local_reasons.append("EVENT_CONTEXT_SOURCE_UNVERIFIED")
-        if style in {"cross_venue_arbitrage", "calendar_arbitrage", "basis_arbitrage", "funding_arbitrage"}:
+        is_arbitrage = style in {"cross_venue_arbitrage", "calendar_arbitrage", "basis_arbitrage", "funding_arbitrage"}
+        quote_reason = None
+        if is_arbitrage:
             quote_reason = _arbitrage_quote_evidence(candidate, context, style)
             if quote_reason:
                 local_reasons.append(quote_reason)
+            else:
+                # Apply quote-derived economics only after the quote validator
+                # has populated them. Caller-declared edge/costs are never a
+                # fallback for an arbitrage candidate.
+                edge = candidate["_validated_arbitrage_gross_edge_bps"]
+                costs = candidate["_validated_arbitrage_cost_bps"]
+                net_edge = candidate["_validated_arbitrage_net_edge_bps"]
         if style == "funding_arbitrage" and asset != "crypto":
             local_reasons.append("FUNDING_ARBITRAGE_REQUIRES_CRYPTO_ASSET")
         if style == "calendar_arbitrage" and asset not in {"futures", "options"}:
@@ -296,7 +299,7 @@ def rank_strategy_candidates(
             local_reasons.append("FUTURES_STRATEGY_REQUIRES_FUTURES_ASSET")
         if candidate.get("risk_approved") is not True:
             local_reasons.append("RISK_NOT_APPROVED")
-        if net_edge <= min_edge:
+        if not (is_arbitrage and quote_reason) and net_edge <= min_edge:
             local_reasons.append("NET_EDGE_INSUFFICIENT_AFTER_COSTS")
         if score < min_score:
             local_reasons.append("SUITABILITY_SCORE_BELOW_FLOOR")
