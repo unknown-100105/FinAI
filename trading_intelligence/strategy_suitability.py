@@ -9,11 +9,20 @@ from datetime import datetime, timezone
 from math import isfinite
 from typing import Any, Mapping, Sequence
 
+# These are strategy identifiers, not AI model families.  The options
+# payoff/Greeks engine remains the source of leg-level valuation; suitability
+# only checks that a candidate is in the correct market and has verified
+# contract metadata before it can be considered.
+OPTIONS_STRATEGY_STYLES = {
+    "covered_call", "protective_put", "collar", "long_straddle",
+    "short_straddle", "long_strangle", "short_strangle", "iron_condor",
+    "butterfly", "calendar_spread", "diagonal_spread", "vertical_spread",
+}
 SUPPORTED_STYLES = {
     "trend_following", "momentum", "mean_reversion", "breakout",
     "pairs", "market_neutral", "hedging", "scalping_research",
-    "futures_directional", "options_multi_leg", "long_term_investing",
-    "swing_trading", "intraday_trading",
+    "futures_directional", "options_multi_leg", *OPTIONS_STRATEGY_STYLES,
+    "long_term_investing", "swing_trading", "intraday_trading",
     "event_driven", "ipo_event_driven", "cross_venue_arbitrage",
     "calendar_arbitrage", "basis_arbitrage", "funding_arbitrage",
 }
@@ -41,6 +50,20 @@ STYLE_REGIME_FIT = {
     "calendar_arbitrage": {"trending": 0.5, "ranging": 0.75, "volatile": 0.35},
     "basis_arbitrage": {"trending": 0.55, "ranging": 0.75, "volatile": 0.3},
     "funding_arbitrage": {"trending": 0.45, "ranging": 0.7, "volatile": 0.25},
+    # Conservative qualitative priors only; these do not model option Greeks,
+    # early assignment, margin offsets, expiry calendars or settlement.
+    "covered_call": {"trending": 0.55, "ranging": 0.85, "volatile": 0.55},
+    "protective_put": {"trending": 0.65, "ranging": 0.6, "volatile": 0.9},
+    "collar": {"trending": 0.6, "ranging": 0.8, "volatile": 0.8},
+    "long_straddle": {"trending": 0.45, "ranging": 0.25, "volatile": 0.95},
+    "short_straddle": {"trending": 0.5, "ranging": 0.85, "volatile": 0.15},
+    "long_strangle": {"trending": 0.45, "ranging": 0.25, "volatile": 0.9},
+    "short_strangle": {"trending": 0.5, "ranging": 0.8, "volatile": 0.15},
+    "iron_condor": {"trending": 0.25, "ranging": 0.9, "volatile": 0.15},
+    "butterfly": {"trending": 0.4, "ranging": 0.8, "volatile": 0.3},
+    "calendar_spread": {"trending": 0.55, "ranging": 0.8, "volatile": 0.45},
+    "diagonal_spread": {"trending": 0.65, "ranging": 0.65, "volatile": 0.4},
+    "vertical_spread": {"trending": 0.7, "ranging": 0.6, "volatile": 0.5},
 }
 
 
@@ -145,8 +168,10 @@ def rank_strategy_candidates(
             local_reasons.append("RESEARCH_SIMULATION_ONLY")
         if require_mtf and style in {"trend_following", "momentum", "breakout", "futures_directional", "swing_trading", "intraday_trading"} and candidate.get("multi_timeframe_confirmed") is not True:
             local_reasons.append("MULTI_TIMEFRAME_CONFIRMATION_MISSING")
-        if style == "options_multi_leg" and asset != "options":
+        if (style == "options_multi_leg" or style in OPTIONS_STRATEGY_STYLES) and asset != "options":
             local_reasons.append("OPTIONS_STRATEGY_REQUIRES_OPTIONS_ASSET")
+        if style in OPTIONS_STRATEGY_STYLES and candidate.get("option_legs_valid") is not True:
+            local_reasons.append("OPTIONS_LEG_METADATA_UNVERIFIED")
         if style == "ipo_event_driven" and asset != "equity":
             local_reasons.append("IPO_ANALYSIS_REQUIRES_EQUITY_ASSET")
         if style in {"event_driven", "ipo_event_driven"} and candidate.get("event_source_verified") is not True:
