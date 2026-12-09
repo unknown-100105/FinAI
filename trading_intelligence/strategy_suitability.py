@@ -260,7 +260,6 @@ def rank_strategy_candidates(
         # A newly registered strategy must remain visible even before its regime
         # matrix is populated; missing fit evidence is zero, never a dropped candidate.
         fit = STYLE_REGIME_FIT.get(style, {}).get(regime, 0.0) if supported_style else 0.0
-        score = round(0.40 * fit + 0.30 * confidence + 0.20 * liquidity + 0.10 * min(max(net_edge, 0) / 20, 1), 6)
         local_reasons = []
         if not supported_style:
             local_reasons.append("STRATEGY_STYLE_UNSUPPORTED")
@@ -293,6 +292,16 @@ def rank_strategy_candidates(
                 edge = candidate["_validated_arbitrage_gross_edge_bps"]
                 costs = candidate["_validated_arbitrage_cost_bps"]
                 net_edge = candidate["_validated_arbitrage_net_edge_bps"]
+        # Suitability score must use the final validated economics. In particular,
+        # arbitrage edge is derived from synchronized quotes, depth, fees and
+        # slippage above; scoring caller-declared edge first can mis-rank it.
+        score = round(
+            0.40 * fit
+            + 0.30 * confidence
+            + 0.20 * liquidity
+            + 0.10 * min(max(net_edge, 0) / 20, 1),
+            6,
+        )
         if style == "funding_arbitrage" and asset != "crypto":
             local_reasons.append("FUNDING_ARBITRAGE_REQUIRES_CRYPTO_ASSET")
         if style == "calendar_arbitrage" and asset not in {"futures", "options"}:
