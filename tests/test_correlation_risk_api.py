@@ -222,3 +222,35 @@ def test_candidate_correlation_preview_rejects_non_finite_age_limit():
             **base, "max_data_age_seconds": invalid
         })
         assert response.status_code == 422
+
+
+
+def test_correlation_estimate_rejects_boolean_and_non_finite_age_windows():
+    base = {
+        "returns": {
+            "AAA": [0.01, -0.02, 0.015, 0.004, -0.003],
+            "BBB": [0.008, -0.01, 0.012, 0.002, -0.004],
+        },
+        "observed_at": datetime.now(timezone.utc).isoformat(),
+    }
+    for invalid in (True, False, "nan", "inf", "-inf", 0, -1, 86401):
+        response = client.post(
+            "/api/v1/portfolio-risk/estimate-correlation",
+            json={**base, "max_data_age_seconds": invalid},
+        )
+        assert response.status_code == 422
+
+
+def test_correlation_estimate_rejects_naive_and_future_observation_times():
+    base = {
+        "returns": {
+            "AAA": [0.01, -0.02, 0.015, 0.004, -0.003],
+            "BBB": [0.008, -0.01, 0.012, 0.002, -0.004],
+        },
+    }
+    for observed_at in ("2026-12-09T18:00:00", "2099-01-01T00:00:00Z"):
+        response = client.post(
+            "/api/v1/portfolio-risk/estimate-correlation",
+            json={**base, "observed_at": observed_at},
+        )
+        assert response.status_code == 422
