@@ -511,3 +511,8 @@ margin offsets, assignment exposure or settlement. A candidate passing these
 gates is only suitable for human review and never authorizes an order. The API
 does not currently authenticate these booleans, so production integration must
 bind them to server-side portfolio state before relying on them.
+
+
+## Dec 10 — options collateral suitability gates
+
+Short calls, covered calls, protective puts and collars require an explicit `underlying_coverage_valid` portfolio-evidence flag before review. Short puts and cash-secured puts require `cash_secured_valid`. The suitability layer does not authenticate these flags or fetch broker balances; production integration must derive them from the server-side paper/live portfolio ledger and trusted contract metadata. Missing evidence yields `NO_TRADE`. Registry tests that expect review eligibility now supply the relevant evidence explicitly; tests without it continue to assert fail-closed behavior.
