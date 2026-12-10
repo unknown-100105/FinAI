@@ -1048,3 +1048,13 @@ The shared-cash multi-instrument research endpoint now exposes the common realiz
 - Zero gross-loss denominator is explicitly labelled `UNDEFINED_NO_GROSS_LOSSES`; absent win/loss averages are null.
 - Added regression coverage for mixed outcomes and no-loss denominator behavior; methodology and limitations documented in `docs/TRADING_INTELLIGENCE.md`.
 - Status: implemented and regression tests authored; exact-head CI is pending. This is descriptive realized-trade analysis only, not causal attribution, forecasting or evidence of strategy skill.
+
+
+## Dec 11 — expanded realized attribution distribution diagnostics
+
+- Added median net P&L and average recorded cost per closed trade to the deterministic attribution primitive, both overall and grouped by symbol/strategy/side.
+- Empty trade samples return null for both metrics; the median is explicitly descriptive and does not replace tail-risk analysis.
+- Added regressions for mixed samples, grouped calculations and empty samples.
+- Commits: `09c1b37` (metrics), `3d16eb0` (typing), `3bf953d` (tests), `3c15f1e` (methodology docs), plus this matrix reconciliation.
+- Exact-head Actions lookup for `3c15f1eaef20f22531c3e724a712c6e09e14119a` returned no push or pull_request workflow runs at the time of inspection. This tranche is **committed, not CI-verified**; no local test execution is claimed.
+- The metrics use already-recorded trade costs and closed-trade P&L; they do not independently model fees, taxes, funding, open positions, data provenance or causality.
