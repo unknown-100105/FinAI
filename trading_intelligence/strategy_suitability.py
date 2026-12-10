@@ -177,13 +177,21 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
                 # depth walk whose economics are erased by costs.  Do not let
                 # a theoretical partial-book edge mask insufficient executable
                 # quantity on both legs.
-                if not any(
-                    result["complete"]
-                    and result["gross_edge_bps"] is not None
-                    and result["gross_edge_bps"] > 0
-                    for _, result in directions
-                ):
+                complete_routes = [
+                    result for _, result in directions if result["complete"]
+                ]
+                if not complete_routes:
                     return "ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT"
+                # A full requested quantity was depth-walked, but VWAP can
+                # erase the apparent L1 cross before fees are even applied.
+                # Keep that distinct from both insufficient size and fees
+                # erasing a still-positive depth-adjusted gross edge.
+                if not any(
+                    result["gross_edge_bps"] is not None
+                    and result["gross_edge_bps"] > 0
+                    for result in complete_routes
+                ):
+                    return "ARBITRAGE_DEPTH_IMPACT_ERASES_GROSS_EDGE"
                 viable = []
                 for direction, result in directions:
                     if result["complete"] and result["gross_edge_bps"] is not None:
