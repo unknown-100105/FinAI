@@ -482,3 +482,8 @@ execution remain disabled/unconfigured.
 When both venue records provide full depth, the first ask and bid levels must match the corresponding top-of-book ask and bid in the same quote record (within a tiny floating-point tolerance). A mismatch returns `NO_TRADE / ARBITRAGE_TOP_OF_BOOK_DEPTH_MISMATCH`; malformed or empty depth returns `ARBITRAGE_ORDER_BOOK_DEPTH_INVALID`. The evaluator does not silently choose whichever representation is more favorable. Regression tests cover mismatched snapshots and matching mapping-based depth levels.
 
 This is an internal consistency check, not source authentication: both L1 and L2 may still be stale, fabricated, or captured from the wrong instrument/sequence. Trusted adapters must bind both views to the same venue, instrument, sequence number and observation timestamp before supplying them.
+
+
+### L1 cross classification precedes L2 completeness
+
+When full-depth data is present, the ranker first checks whether either top-of-book direction has a positive gross spread. If neither direction crosses, it returns `ARBITRAGE_NO_EXECUTABLE_CROSS_SPREAD` without allowing an incomplete depth ladder to mask the more fundamental absence of an edge. Only a positive L1 cross proceeds to depth completeness and VWAP execution-size checks. If the L1 cross exists but the requested quantity cannot be filled on both legs, the result is `ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT`. When depth is supplied, best bid/ask levels must still match L1; mixed snapshots fail closed.
