@@ -170,6 +170,12 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
                     ("BUY_VENUE_B_SELL_VENUE_A", evaluate_two_venue_depth(
                         evidence[1]["asks"], evidence[0]["bids"], desired_quantity)),
                 ]
+                # Distinguish an unfillable requested size from a complete
+                # depth walk whose economics are erased by costs.  Do not let
+                # a theoretical partial-book edge mask insufficient executable
+                # quantity on both legs.
+                if not any(result["complete"] for _, result in directions):
+                    return "ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT"
                 viable = []
                 for direction, result in directions:
                     if result["complete"] and result["gross_edge_bps"] is not None:
