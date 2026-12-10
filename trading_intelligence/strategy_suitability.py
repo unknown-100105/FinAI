@@ -347,6 +347,8 @@ def rank_strategy_candidates(
             "arbitrage_gross_edge_bps": candidate.get("_validated_arbitrage_gross_edge_bps"),
             "arbitrage_net_edge_bps": candidate.get("_validated_arbitrage_net_edge_bps"),
             "arbitrage_cost_bps": candidate.get("_validated_arbitrage_cost_bps"),
+            "arbitrage_buy_vwap": candidate.get("_validated_arbitrage_buy_vwap"),
+            "arbitrage_sell_vwap": candidate.get("_validated_arbitrage_sell_vwap"),
             "suitability_score": score,
             "confidence": confidence,
             "status": "NO_TRADE" if local_reasons else "SUITABLE_FOR_REVIEW",
