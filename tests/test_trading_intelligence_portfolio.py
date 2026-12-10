@@ -139,6 +139,11 @@ def test_portfolio_backtest_api_returns_aggregated_metrics():
     assert body["metrics"]["total_trades"] == len(body["trades"])
     assert len(body["per_instrument"]) == 2
     assert body["data_source"] == "USER_PROVIDED"
+    attribution = body["realized_attribution"]
+    assert attribution["by_symbol"]["trade_count"] == len(body["trades"])
+    assert attribution["by_strategy"]["groups"][0]["group"] == "MOMENTUM"
+    assert attribution["by_side"]["trade_count"] == len(body["trades"])
+    assert attribution["by_symbol"]["net_pnl"] == body["metrics"]["net_pnl"]
 
 
 def test_portfolio_backtest_api_rejects_extra_fields_and_derivatives():
