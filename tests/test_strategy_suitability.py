@@ -595,3 +595,39 @@ def test_arbitrage_accepts_l1_l2_snapshot_with_matching_best_prices():
     )
     assert result["decision"] == "CANDIDATE_FOR_REVIEW"
     assert result["ranked_candidates"][0]["arbitrage_depth_mode"] == "MULTI_LEVEL_VWAP"
+
+
+@pytest.mark.parametrize(
+    "evidence,reason",
+    [
+        ({}, "PAIR_DIAGNOSTICS_UNVERIFIED"),
+        ({"pair_diagnostics_valid": True}, "PAIR_CALIBRATION_HOLDOUT_NOT_SEPARATED"),
+        (
+            {"pair_diagnostics_valid": True, "calibration_holdout_separated": True},
+            "PAIR_SURVIVORSHIP_REVIEW_MISSING",
+        ),
+    ],
+)
+def test_statistical_arbitrage_requires_explicit_research_validation(evidence, reason):
+    result = rank_strategy_candidates(
+        context(asset_class="equity"),
+        [candidate(style="statistical_arbitrage", **evidence)],
+    )
+    item = result["ranked_candidates"][0]
+    assert result["decision"] == "NO_TRADE"
+    assert item["status"] == "NO_TRADE"
+    assert reason in item["reasons"]
+
+
+def test_statistical_arbitrage_is_reviewable_only_after_separate_holdout_and_survivorship_gates():
+    result = rank_strategy_candidates(
+        context(asset_class="equity"),
+        [candidate(
+            style="statistical_arbitrage",
+            pair_diagnostics_valid=True,
+            calibration_holdout_separated=True,
+            survivorship_reviewed=True,
+        )],
+    )
+    assert result["decision"] == "CANDIDATE_FOR_REVIEW"
+    assert result["ranked_candidates"][0]["status"] == "SUITABLE_FOR_REVIEW"
