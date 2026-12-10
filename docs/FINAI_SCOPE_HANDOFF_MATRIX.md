@@ -987,3 +987,15 @@ The validator now returns `ARBITRAGE_DEPTH_IMPACT_ERASES_GROSS_EDGE` for that ca
 - Commits: `e4eb5e4` (positive-route depth classification), `4e4523d` (API test payload), `b778058` (portfolio rounding assertion).
 - Exact current head: `b77805810808778c472e7f97471ae591fa2172e2`. The GitHub Actions lookup has not yet returned push/PR runs for this head; **these repairs are committed but not CI-verified**. Do not infer success from the preceding head.
 - Scope boundary: the two-paisa assertion documents current per-trade rounding behavior; it does not force the attribution response to reconcile exactly to the equity-curve total. A future accounting improvement should reconcile at a shared precision/source-of-truth rather than silently allocating a rounding residual.
+
+## Dec 10 — model and technology explorer UI
+
+- Added a **Models & technology** workspace to the React navigation.
+- The UI consumes the existing task-aware model-selection API and the full 32-category taxonomy API; it does not duplicate the registry or claim all catalog families are installed.
+- Shows the four model-selection profiles, all registered model-selection tasks, chosen engine/family, rationale, validation requirements, alternatives, server-side safety boundary, and hardware/deployment policy.
+- Shows CPU/RAM/VRAM/latency as “Not measured” when the backend reports null. No benchmark numbers are fabricated.
+- Shows the unresolved `stair`, `STAI` and `EPO` terms as returned by the taxonomy API.
+- This is a rationale/visibility UI only. Alternative choices are not an execution override and cannot bypass deterministic risk/policy checks. Provider health remains server-owned; no model weights are downloaded to the client.
+- Code commits: `d062efdb` (typed API client), `23ba6504` (explorer component), `92ffde4e` (component styles), `a4c48b32` (navigation integration).
+- Documentation commit: `391f9ea708461d4a929c703283ac38103cb921f2`.
+- **Verification:** exact-head frontend build and required backend/frontend CI checks are pending. Browser/Windows target-runtime verification is not claimed.
