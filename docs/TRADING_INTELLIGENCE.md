@@ -516,3 +516,8 @@ bind them to server-side portfolio state before relying on them.
 ## Dec 10 — options collateral suitability gates
 
 Short calls, covered calls, protective puts and collars require an explicit `underlying_coverage_valid` portfolio-evidence flag before review. Short puts and cash-secured puts require `cash_secured_valid`. The suitability layer does not authenticate these flags or fetch broker balances; production integration must derive them from the server-side paper/live portfolio ledger and trusted contract metadata. Missing evidence yields `NO_TRADE`. Registry tests that expect review eligibility now supply the relevant evidence explicitly; tests without it continue to assert fail-closed behavior.
+
+
+## Realized attribution diagnostics extension
+
+The closed-trade attribution response now includes per-group and portfolio expectancy per trade, average net winner, average net loser, and gross profit factor. A missing gross-loss denominator is represented explicitly as `UNDEFINED_NO_GROSS_LOSSES` (rather than infinity or a fabricated finite ratio); a group with no wins/losses reports null for the corresponding average. These are descriptive realized-trade statistics, not a forecast, causal attribution or proof of strategy skill. They inherit the input trade rounding and provenance limitations above. Regression tests cover mixed winners/losers and the zero-loss denominator case.
