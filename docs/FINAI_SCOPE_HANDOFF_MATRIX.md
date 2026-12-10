@@ -1021,3 +1021,12 @@ The validator now returns `ARBITRAGE_DEPTH_IMPACT_ERASES_GROSS_EDGE` for that ca
 ### Dec 10 — shared-cash backtest attribution integration
 
 The shared-cash multi-instrument research endpoint now exposes the common realized attribution contract by symbol, strategy and side, using the closed trades already emitted by the simulator. Added an API regression covering all groupings and gross-basis labeling. Trade rows are rounded to currency precision while the cash ledger accumulates full precision; grouped trade attribution can therefore differ slightly from authoritative portfolio net P&L. This is disclosed and tested with a two-paisa tolerance rather than silently rewriting ledger values. No live execution or paper-ledger mutation is involved.
+
+
+### Dec 10 — options suitability collateral/coverage evidence
+
+- Added fail-closed portfolio-evidence gates for short calls/covered calls and short puts/cash-secured puts; protective puts and collars also require underlying-coverage evidence before human review.
+- Added six negative and six positive suitability regressions. Passing evidence still means review-only, never order authorization.
+- Exact code/test/docs commits: `83d7f594`, `db585036`, `df01040a`.
+- Limitation: evidence fields are upstream attestations. No authenticated broker holdings, cash, buying-power, margin, assignment or settlement integration is claimed. Server-side portfolio binding remains required.
+- Exact-head CI for `df01040ac2a114827320c4d6736122e79952a66c` is pending lookup; this tranche is committed, not yet CI-verified.
