@@ -492,34 +492,35 @@ def pairs_backtest(payload:PairsBacktestRequest):
 def analyze(payload:AnalysisRequest):
  try:return analyze_market(payload.model_dump())
  except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+def _attach_realized_attribution(result: dict, strategy: str) -> dict:
+ # Keep attribution on reconciled closed trades only. The single-symbol and
+ # portfolio backtest engines both emit symbol, side, costs and net P&L.
+ closed=[]
+ for trade in result.get("trades", []):
+  costs=trade.get("trade_costs")
+  net=trade.get("net_pnl")
+  if costs is None or net is None:
+   raise ValueError("Backtest trade is missing reconciled costs or net P&L.")
+  closed.append({
+   "symbol":trade.get("symbol") or result.get("symbol"),
+   "strategy":strategy,
+   "side":trade.get("side"),
+   "gross_pnl":float(net)+float(costs),
+   "trade_costs":costs,
+   "net_pnl":net,
+  })
+ result["realized_attribution"]={
+  "by_symbol":summarize_trade_attribution(closed,"symbol"),
+  "by_strategy":summarize_trade_attribution(closed,"strategy"),
+  "by_side":summarize_trade_attribution(closed,"side"),
+  "gross_basis":"Reconstructed pre-cost gross P&L = net P&L + total recorded execution costs; backtest trade gross_pnl itself uses slippage-adjusted fills.",
+ }
+ return result
+
 @router.post("/backtest")
 def backtest(payload:BacktestRequest):
  try:
-  result=run_backtest(payload.model_dump())
-  # Backtests represent one symbol and one strategy per request. Enrich each
-  # closed trade with those stable dimensions, then expose the same deterministic
-  # attribution contract used by the paper-journal domain.
-  closed=[]
-  for trade in result.get("trades", []):
-   costs=trade.get("trade_costs")
-   net=trade.get("net_pnl")
-   if costs is None or net is None:
-    raise ValueError("Backtest trade is missing reconciled costs or net P&L.")
-   closed.append({
-    "symbol":result["symbol"],
-    "strategy":result["strategy"],
-    "side":trade.get("side"),
-    "gross_pnl":float(net)+float(costs),
-    "trade_costs":costs,
-    "net_pnl":net,
-   })
-  result["realized_attribution"]={
-   "by_symbol":summarize_trade_attribution(closed,"symbol"),
-   "by_strategy":summarize_trade_attribution(closed,"strategy"),
-   "by_side":summarize_trade_attribution(closed,"side"),
-   "gross_basis":"Reconstructed pre-cost gross P&L = net P&L + total recorded execution costs; backtest trade gross_pnl itself uses slippage-adjusted fills.",
-  }
-  return result
+  return _attach_realized_attribution(run_backtest(payload.model_dump()), payload.strategy)
  except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
 @router.post("/walk-forward")
 def walk_forward(payload:WalkForwardRequest):
@@ -533,7 +534,10 @@ def execution_sensitivity(payload:ExecutionSensitivityRequest):
 
 @router.post("/portfolio-backtest")
 def portfolio_backtest(payload:PortfolioBacktestRequest):
- try:return run_portfolio_backtest(payload.model_dump())
+ try:
+  return _attach_realized_attribution(
+   run_portfolio_backtest(payload.model_dump()), payload.strategy
+  )
  except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
 
 @router.post("/shared-cash-backtest")
