@@ -9,6 +9,8 @@ from datetime import datetime, timezone
 from math import isfinite
 from typing import Any, Mapping, Sequence
 
+from trading_intelligence.order_book import evaluate_two_venue_depth
+
 # These are strategy identifiers, not AI model families.  The options
 # payoff/Greeks engine remains the source of leg-level valuation; suitability
 # only checks that a candidate is in the correct market and has verified
@@ -118,57 +120,70 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
             return "ARBITRAGE_QUOTES_STALE"
         if abs((parsed[0][3] - parsed[1][3]).total_seconds()) > max_skew:
             return "ARBITRAGE_QUOTES_NOT_SYNCHRONIZED"
-        # At least one direction must be executable at displayed top-of-book:
-        # buy at one ask and sell at the other bid. A positive caller-supplied
-        # expected_edge_bps cannot turn two non-crossing quotes into arbitrage.
-        ask_0 = _finite(evidence[0].get("ask"), "quote ask")
-        ask_1 = _finite(evidence[1].get("ask"), "quote ask")
-        bid_0 = _finite(evidence[0].get("bid"), "quote bid")
-        bid_1 = _finite(evidence[1].get("bid"), "quote bid")
-        executable_edges = (
-            (bid_1 - ask_0) / ask_0 * 10_000,
-            (bid_0 - ask_1) / ask_1 * 10_000,
-        )
-        if max(executable_edges) <= 0:
-            return "ARBITRAGE_NO_EXECUTABLE_CROSS_SPREAD"
-
-        # A positive spread is not a net edge. Require explicit fee, depth and
-        # intended-size evidence rather than silently assuming zero costs or
-        # infinite liquidity. Slippage is a candidate-level conservative input.
+        # Optional full depth is preferred. Legacy top-of-book size fields remain
+        # supported for existing clients, but a supplied depth snapshot is never
+        # silently downgraded when malformed or insufficient.
         try:
             desired_quantity = _finite(candidate.get("desired_quantity"), "desired_quantity")
             slippage_bps = _finite(candidate.get("estimated_slippage_bps"), "estimated_slippage_bps")
             if desired_quantity <= 0 or slippage_bps < 0:
                 return "ARBITRAGE_EXECUTION_COSTS_INVALID"
             fee_bps = [_finite(item.get("fee_bps"), "quote fee_bps") for item in evidence]
-            ask_sizes = [_finite(item.get("ask_size"), "quote ask_size") for item in evidence]
-            bid_sizes = [_finite(item.get("bid_size"), "quote bid_size") for item in evidence]
-            if any(fee < 0 for fee in fee_bps) or any(size < 0 for size in ask_sizes + bid_sizes):
+            if any(fee < 0 for fee in fee_bps):
                 return "ARBITRAGE_EXECUTION_COSTS_INVALID"
-        except (ValueError, TypeError, OverflowError):
+            cost_bps = fee_bps[0] + fee_bps[1] + slippage_bps
+            has_depth = ["asks" in item or "bids" in item for item in evidence]
+            if any(has_depth) and not all("asks" in item and "bids" in item for item in evidence):
+                return "ARBITRAGE_ORDER_BOOK_DEPTH_INCOMPLETE"
+            if all(has_depth):
+                directions = [
+                    ("BUY_VENUE_A_SELL_VENUE_B", evaluate_two_venue_depth(
+                        evidence[0]["asks"], evidence[1]["bids"], desired_quantity)),
+                    ("BUY_VENUE_B_SELL_VENUE_A", evaluate_two_venue_depth(
+                        evidence[1]["asks"], evidence[0]["bids"], desired_quantity)),
+                ]
+                viable = []
+                for direction, result in directions:
+                    if result["complete"] and result["gross_edge_bps"] is not None:
+                        net = result["gross_edge_bps"] - cost_bps
+                        viable.append((net, result["gross_edge_bps"], direction, result))
+                candidate["_validated_arbitrage_depth_mode"] = "MULTI_LEVEL_VWAP"
+            else:
+                ask_sizes = [_finite(item.get("ask_size"), "quote ask_size") for item in evidence]
+                bid_sizes = [_finite(item.get("bid_size"), "quote bid_size") for item in evidence]
+                if any(size < 0 for size in ask_sizes + bid_sizes):
+                    return "ARBITRAGE_EXECUTION_COSTS_INVALID"
+                ask_0 = _finite(evidence[0].get("ask"), "quote ask")
+                ask_1 = _finite(evidence[1].get("ask"), "quote ask")
+                bid_0 = _finite(evidence[0].get("bid"), "quote bid")
+                bid_1 = _finite(evidence[1].get("bid"), "quote bid")
+                directions = [
+                    ("BUY_VENUE_A_SELL_VENUE_B", (bid_1 - ask_0) / ask_0 * 10_000, ask_sizes[0], bid_sizes[1]),
+                    ("BUY_VENUE_B_SELL_VENUE_A", (bid_0 - ask_1) / ask_1 * 10_000, ask_sizes[1], bid_sizes[0]),
+                ]
+                viable = [(gross - cost_bps, gross, direction, None)
+                          for direction, gross, buy_size, sell_size in directions
+                          if gross > 0 and buy_size >= desired_quantity and sell_size >= desired_quantity]
+                candidate["_validated_arbitrage_depth_mode"] = "TOP_OF_BOOK_ONLY"
+        except (ValueError, TypeError, OverflowError, KeyError):
             return "ARBITRAGE_EXECUTION_COSTS_MISSING"
-        cost_bps = fee_bps[0] + fee_bps[1] + slippage_bps
-        executable_directions = (
-            (executable_edges[0] - cost_bps, executable_edges[0], ask_sizes[0], bid_sizes[1]),
-            (executable_edges[1] - cost_bps, executable_edges[1], ask_sizes[1], bid_sizes[0]),
-        )
-        # Only count a direction as depth-eligible when it has a positive
-        # executable gross spread. A deep but loss-making reverse direction
-        # must not mask insufficient depth on the only profitable direction.
-        viable = [
-            (net_edge, gross_edge)
-            for net_edge, gross_edge, buy_depth, sell_depth in executable_directions
-            if gross_edge > 0 and buy_depth >= desired_quantity and sell_depth >= desired_quantity
-        ]
         if not viable:
             return "ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT"
-        if max(item[0] for item in viable) <= 0:
+        best = max(viable, key=lambda item: item[0])
+        if best[0] <= 0:
             return "ARBITRAGE_NET_EDGE_ERASED_BY_COSTS"
-        # Return validated quote-derived economics. The caller's generic
-        # expected_edge_bps must never inflate an arbitrage candidate's score.
-        candidate["_validated_arbitrage_gross_edge_bps"] = max(viable, key=lambda item: item[0])[1]
-        candidate["_validated_arbitrage_net_edge_bps"] = max(item[0] for item in viable)
+        # Use depth-walk VWAP economics where present; never trust generic
+        # caller expected_edge_bps to inflate arbitrage suitability.
+        candidate["_validated_arbitrage_net_edge_bps"] = best[0]
+        candidate["_validated_arbitrage_gross_edge_bps"] = best[1]
         candidate["_validated_arbitrage_cost_bps"] = cost_bps
+        candidate["_validated_arbitrage_direction"] = best[2]
+        if best[3] is not None:
+            candidate["_validated_arbitrage_buy_vwap"] = (
+                best[3]["buy"]["average_price"] if best[2] == "BUY_VENUE_A_SELL_VENUE_B"
+                else best[3]["buy"]["average_price"]
+            )
+            candidate["_validated_arbitrage_sell_vwap"] = best[3]["sell"]["average_price"]
         if parsed[0][2] != parsed[1][2]:
             return "ARBITRAGE_QUOTES_REQUIRE_SAME_UNDERLYING"
         if style in {"cross_venue_arbitrage", "funding_arbitrage"} and parsed[0][0] == parsed[1][0]:
@@ -327,6 +342,11 @@ def rank_strategy_candidates(
             "gross_edge_bps": edge,
             "estimated_cost_bps": costs,
             "net_edge_bps": round(net_edge, 6),
+            "arbitrage_depth_mode": candidate.get("_validated_arbitrage_depth_mode"),
+            "arbitrage_direction": candidate.get("_validated_arbitrage_direction"),
+            "arbitrage_gross_edge_bps": candidate.get("_validated_arbitrage_gross_edge_bps"),
+            "arbitrage_net_edge_bps": candidate.get("_validated_arbitrage_net_edge_bps"),
+            "arbitrage_cost_bps": candidate.get("_validated_arbitrage_cost_bps"),
             "suitability_score": score,
             "confidence": confidence,
             "status": "NO_TRADE" if local_reasons else "SUITABLE_FOR_REVIEW",
