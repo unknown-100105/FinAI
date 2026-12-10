@@ -177,7 +177,12 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
                 # depth walk whose economics are erased by costs.  Do not let
                 # a theoretical partial-book edge mask insufficient executable
                 # quantity on both legs.
-                if not any(result["complete"] for _, result in directions):
+                if not any(
+                    result["complete"]
+                    and result["gross_edge_bps"] is not None
+                    and result["gross_edge_bps"] > 0
+                    for _, result in directions
+                ):
                     return "ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT"
                 viable = []
                 for direction, result in directions:
