@@ -136,6 +136,23 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
             if any(has_depth) and not all("asks" in item and "bids" in item for item in evidence):
                 return "ARBITRAGE_ORDER_BOOK_DEPTH_INCOMPLETE"
             if all(has_depth):
+                # L2 depth must agree with the quote's L1 snapshot. Otherwise a
+                # stale/mixed snapshot could manufacture a cross-venue edge.
+                for quote in evidence:
+                    for side, field in (("asks", "ask"), ("bids", "bid")):
+                        levels = quote[side]
+                        if not isinstance(levels, Sequence) or isinstance(levels, (str, bytes)) or not levels:
+                            return "ARBITRAGE_ORDER_BOOK_DEPTH_INVALID"
+                        first = levels[0]
+                        if isinstance(first, Mapping):
+                            best_price = _finite(first.get("price"), f"{side} best price")
+                        elif isinstance(first, Sequence) and not isinstance(first, (str, bytes)) and len(first) == 2:
+                            best_price = _finite(first[0], f"{side} best price")
+                        else:
+                            return "ARBITRAGE_ORDER_BOOK_DEPTH_INVALID"
+                        quote_price = _finite(quote.get(field), f"quote {field}")
+                        if abs(best_price - quote_price) > max(1e-9, abs(quote_price) * 1e-9):
+                            return "ARBITRAGE_TOP_OF_BOOK_DEPTH_MISMATCH"
                 directions = [
                     ("BUY_VENUE_A_SELL_VENUE_B", evaluate_two_venue_depth(
                         evidence[0]["asks"], evidence[1]["bids"], desired_quantity)),
