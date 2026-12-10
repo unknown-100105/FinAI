@@ -198,6 +198,11 @@ class PaperRiskBudgetCandidate(BaseModel):
     expected_edge_bps: FiniteFloat = Field(ge=-10000, le=100000)
     estimated_cost_bps: FiniteFloat = Field(default=0, ge=0, le=10000)
     confidence: FiniteFloat = Field(default=0, ge=0, le=1)
+    # Optional execution-quality gates are forwarded to the shared allocator.
+    # They are caller-supplied estimates, not authenticated live quotes.
+    observed_spread_bps: Optional[FiniteFloat] = Field(default=None, ge=0, le=10000)
+    max_spread_bps: Optional[FiniteFloat] = Field(default=None, gt=0, le=10000)
+    stop_execution_cost_bps: FiniteFloat = Field(default=0, ge=0, le=10000)
     # Candidate-specific cap can only tighten the request-wide ceiling.
     max_position_percent: Optional[FiniteFloat] = Field(default=None, gt=0, le=100)
     # Classifications are user-supplied; required when the corresponding persisted cap is active.
