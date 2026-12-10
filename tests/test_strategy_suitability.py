@@ -430,7 +430,7 @@ def test_arbitrage_rejects_when_fees_and_slippage_erase_gross_edge():
         [candidate(style="cross_venue_arbitrage", quote_evidence=quotes, estimated_slippage_bps=5)],
     )
     assert result["decision"] == "NO_TRADE"
-    assert "ARBITRAGE_NET_EDGE_ERASED_BY_COSTS" in result["ranked_candidates"][0]["reasons"]
+    assert "ARBITRAGE_DEPTH_IMPACT_ERASES_GROSS_EDGE" in result["ranked_candidates"][0]["reasons"]
 
 
 def test_arbitrage_rejects_when_displayed_depth_is_below_requested_quantity():
