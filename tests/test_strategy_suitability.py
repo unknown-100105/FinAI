@@ -555,3 +555,35 @@ def test_arbitrage_requires_both_venue_depth_snapshots_when_one_is_supplied():
     )
     assert result["decision"] == "NO_TRADE"
     assert "ARBITRAGE_ORDER_BOOK_DEPTH_INCOMPLETE" in result["ranked_candidates"][0]["reasons"]
+
+
+
+def test_arbitrage_rejects_l1_l2_snapshot_mismatch():
+    quotes = _two_fresh_quotes()
+    quotes[0]["asks"] = [[99.5, 10]]  # L1 says 100: mixed snapshots must abstain.
+    quotes[0]["bids"] = [[99, 10]]
+    quotes[1]["asks"] = [[103, 10]]
+    quotes[1]["bids"] = [[102, 10]]
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(style="cross_venue_arbitrage", desired_quantity=1, quote_evidence=quotes)],
+    )
+    item = result["ranked_candidates"][0]
+    assert result["decision"] == "NO_TRADE"
+    assert item["status"] == "NO_TRADE"
+    assert "ARBITRAGE_TOP_OF_BOOK_DEPTH_MISMATCH" in item["reasons"]
+    assert item["net_edge_bps"] == 0
+
+
+def test_arbitrage_accepts_l1_l2_snapshot_with_matching_best_prices():
+    quotes = _two_fresh_quotes()
+    quotes[0]["asks"] = [{"price": 100, "size": 2}, {"price": 101, "size": 2}]
+    quotes[0]["bids"] = [{"price": 99, "size": 2}]
+    quotes[1]["asks"] = [{"price": 102, "size": 2}]
+    quotes[1]["bids"] = [{"price": 101, "size": 2}, {"price": 100, "size": 2}]
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(style="cross_venue_arbitrage", desired_quantity=1, quote_evidence=quotes)],
+    )
+    assert result["decision"] == "CANDIDATE_FOR_REVIEW"
+    assert result["ranked_candidates"][0]["arbitrage_depth_mode"] == "MULTI_LEVEL_VWAP"
