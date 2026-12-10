@@ -910,3 +910,13 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Added regression tests for a deliberately inconsistent snapshot (NO_TRADE, no caller-edge leakage) and a valid mapping-based snapshot.
 - Source: `trading_intelligence/strategy_suitability.py`; tests: `tests/test_strategy_suitability.py`; rationale/limitations: `docs/TRADING_INTELLIGENCE.md`.
 - Status: implemented and regression tests committed; exact-head CI has not yet returned for this new head. This is not source authentication and does not prove venue sequence identity, timestamp binding, fillability or executable arbitrage.
+
+
+## Dec 10 — arbitrage consistency CI regression repair
+
+- Exact head before repair: `7ae6cf289165fd102145ac12b8dd1f9c3b167c28`. Core Validation #2041 and Full Python Regression #1878 exposed four regressions introduced by the L1/L2 consistency gate: three legacy depth fixtures changed L2 without updating their L1 snapshot, and a no-cross top-of-book case was classified as insufficient size.
+- Corrected the top-of-book classifier to return `ARBITRAGE_NO_EXECUTABLE_CROSS_SPREAD` when neither direction has positive gross spread. Kept size exhaustion distinct when a positive cross exists but available size is inadequate.
+- Updated regression fixtures so deliberately changed L1 quote fields and their L2 best levels describe the same snapshot. The explicit mismatch test remains and still asserts fail-closed NO_TRADE with no edge leakage.
+- Commits: implementation `08e55a0`; fixture corrections `2c596bb`. These commits are on `work/finai-completion-research`.
+- CI at the time of repair: Core Validation failed (backend-keyless), frontend build passed, Windows launcher parse passed, RAG keyless passed. Full Python Regression: 1,265 passed, 4 failed (the four regressions above). Research Schema and Concept Bottleneck passed; Knowledge Substrate passed. The repair head has not yet returned push/PR workflow runs or combined statuses; **repair is committed but not CI-verified**.
+- This is a screening consistency check, not feed authentication, depth-walk market impact, fill simulation or executable arbitrage. No live execution.
