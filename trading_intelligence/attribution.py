@@ -47,13 +47,17 @@ def summarize_trade_attribution(
             raise ValueError(f"Trade {index} trade_costs must be non-negative")
         if abs((gross - costs) - net) > max(0.011, abs(net) * 1e-8):
             raise ValueError(f"Trade {index} violates gross_pnl - trade_costs = net_pnl")
-        bucket = buckets.setdefault(key, {"trades": 0, "gross_pnl": 0.0, "costs": 0.0, "net_pnl": 0.0, "wins": 0, "losses": 0})
+        bucket = buckets.setdefault(key, {"trades": 0, "gross_pnl": 0.0, "costs": 0.0, "net_pnl": 0.0, "wins": 0, "losses": 0, "gross_wins": 0.0, "gross_losses": 0.0, "net_wins": 0.0, "net_losses": 0.0})
         bucket["trades"] += 1
         bucket["gross_pnl"] += gross
         bucket["costs"] += costs
         bucket["net_pnl"] += net
         bucket["wins"] += int(net > 0)
         bucket["losses"] += int(net < 0)
+        bucket["gross_wins"] += max(gross, 0.0)
+        bucket["gross_losses"] += abs(min(gross, 0.0))
+        bucket["net_wins"] += max(net, 0.0)
+        bucket["net_losses"] += abs(min(net, 0.0))
         total_gross += gross
         total_costs += costs
         total_net += net
@@ -72,6 +76,10 @@ def summarize_trade_attribution(
             "losses": int(value["losses"]),
             "win_rate_percent": round(int(value["wins"]) / count * 100, 4),
             "contribution_percent": round(net / total_net * 100, 4) if abs(total_net) > 1e-12 else None,
+            "expectancy_per_trade": round(net / count, 4),
+            "average_win": round(float(value["net_wins"]) / int(value["wins"]), 4) if value["wins"] else None,
+            "average_loss": round(-float(value["net_losses"]) / int(value["losses"]), 4) if value["losses"] else None,
+            "gross_profit_factor": round(float(value["gross_wins"]) / float(value["gross_losses"]), 4) if value["gross_losses"] else (None if value["gross_wins"] == 0 else "UNDEFINED_NO_GROSS_LOSSES"),
         })
     return {
         "status": "ATTRIBUTED",
@@ -80,6 +88,7 @@ def summarize_trade_attribution(
         "gross_pnl": round(total_gross, 2),
         "costs": round(total_costs, 2),
         "net_pnl": round(total_net, 2),
+        "expectancy_per_trade": round(total_net / len(trades), 4) if trades else None,
         "groups": groups,
         "limitations": [
             "Realized-trade attribution only; open positions and unrealized P&L are excluded.",
