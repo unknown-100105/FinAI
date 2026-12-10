@@ -977,3 +977,13 @@ The validator now returns `ARBITRAGE_DEPTH_IMPACT_ERASES_GROSS_EDGE` for that ca
 - Backtest trade `gross_pnl` is based on slippage-adjusted fills while `trade_costs` records fees plus slippage. The API reconstructs pre-cost gross as net P&L plus recorded execution costs and labels that basis explicitly; no engine metrics or fills are changed.
 - Added a focused endpoint regression using deterministic fixture output. The persistent paper journal already has its own richer order-linked attribution; this new response integrates the primitive into the reproducible OHLC backtest path rather than duplicating journal storage.
 - Code/test/docs commits: `f3b66be`, `bcd7a4d`, `87d573f`. Exact-head CI must complete before this is marked tested/verified. No local execution, live feeds or broker integration are claimed.
+
+
+### Dec 10 CI repair follow-up — portfolio attribution and arbitrage depth
+
+- Investigated exact-head PR CI for `8b8435ec5754fd2e653f3d8af6cbb53c65e89efd`. Core Validation and Full Python Regression failed; frontend build, Windows launcher parse, RAG keyless, Knowledge Substrate, Research Schema and Concept Bottleneck passed.
+- Full-suite failure details: the attribution API test double omitted the `strategy` attribute used by the endpoint; portfolio attribution and portfolio metrics differed by ₹0.02 because closed-trade values are rounded individually while portfolio equity accumulates unrounded fills. The test now supplies a complete payload stub and explicitly permits a two-paisa aggregate rounding tolerance. This is a test-contract adjustment, not a change to portfolio accounting.
+- Core/full-suite arbitrage assertions exposed an order-book classification edge case: a fully fillable but negative reverse route could mask an under-sized positive L1 route. The validator now considers completeness only for directions with a positive top-of-book cross before classifying depth insufficiency versus depth-impact-erased edge.
+- Commits: `e4eb5e4` (positive-route depth classification), `4e4523d` (API test payload), `b778058` (portfolio rounding assertion).
+- Exact current head: `b77805810808778c472e7f97471ae591fa2172e2`. The GitHub Actions lookup has not yet returned push/PR runs for this head; **these repairs are committed but not CI-verified**. Do not infer success from the preceding head.
+- Scope boundary: the two-paisa assertion documents current per-trade rounding behavior; it does not force the attribution response to reconcile exactly to the equity-curve total. A future accounting improvement should reconcile at a shared precision/source-of-truth rather than silently allocating a rounding residual.
