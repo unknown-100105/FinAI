@@ -348,3 +348,36 @@ def test_paper_risk_preview_rejects_duplicate_candidate_symbols_even_without_iss
     assert response.json()["detail"]["code"] == "DUPLICATE_CANDIDATE_SYMBOL"
     assert response.json()["detail"]["symbols"] == ["ACME"]
     assert ledger.orders(100) == []
+
+
+def test_paper_risk_preview_rejects_candidate_when_observed_spread_exceeds_limit(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "spread-gate.sqlite3", starting_cash=10_000)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+    response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        "portfolio_risk_percent": 1,
+        "candidates": [{
+            "symbol": "WIDE", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 200, "estimated_cost_bps": 10,
+            "observed_spread_bps": 35, "max_spread_bps": 20,
+        }],
+    })
+    assert response.status_code == 200, response.text
+    allocation = response.json()["allocations"][0]
+    assert allocation["decision"] == "NO_TRADE"
+    assert allocation["reason"] == "SPREAD_EXCEEDS_LIMIT"
+    assert allocation["observed_spread_bps"] == 35
+    assert allocation["max_spread_bps"] == 20
+    assert allocation["units"] == 0
+    assert response.json()["orders_created"] == 0
+
+
+def test_paper_risk_preview_rejects_incomplete_spread_gate_pair(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "_paper_ledger", PaperTradingLedger(tmp_path / "spread-pair.sqlite3", 10_000))
+    response = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        "portfolio_risk_percent": 1,
+        "candidates": [{
+            "symbol": "BAD", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 100, "observed_spread_bps": 10,
+        }],
+    })
+    assert response.status_code == 422
