@@ -16,6 +16,8 @@ from trading_intelligence.order_book import evaluate_two_venue_depth
 # only checks that a candidate is in the correct market and has verified
 # contract metadata before it can be considered.
 OPTIONS_STRATEGY_STYLES = {
+    # Single-leg strategies are explicit identifiers, not generic multi-leg labels.
+    "long_call", "long_put", "short_call", "short_put", "cash_secured_put",
     "covered_call", "protective_put", "collar", "long_straddle",
     "short_straddle", "long_strangle", "short_strangle", "iron_condor",
     "butterfly", "calendar_spread", "diagonal_spread", "vertical_spread",
@@ -57,6 +59,11 @@ STYLE_REGIME_FIT = {
     "funding_arbitrage": {"trending": 0.45, "ranging": 0.7, "volatile": 0.25},
     # Conservative qualitative priors only; these do not model option Greeks,
     # early assignment, margin offsets, expiry calendars or settlement.
+    "long_call": {"trending": 0.75, "ranging": 0.35, "volatile": 0.55},
+    "long_put": {"trending": 0.55, "ranging": 0.35, "volatile": 0.8},
+    "short_call": {"trending": 0.25, "ranging": 0.7, "volatile": 0.15},
+    "short_put": {"trending": 0.35, "ranging": 0.7, "volatile": 0.2},
+    "cash_secured_put": {"trending": 0.45, "ranging": 0.8, "volatile": 0.25},
     "covered_call": {"trending": 0.55, "ranging": 0.85, "volatile": 0.55},
     "protective_put": {"trending": 0.65, "ranging": 0.6, "volatile": 0.9},
     "collar": {"trending": 0.6, "ranging": 0.8, "volatile": 0.8},

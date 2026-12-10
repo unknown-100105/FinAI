@@ -487,3 +487,8 @@ This is an internal consistency check, not source authentication: both L1 and L2
 ### L1 cross classification precedes L2 completeness
 
 When full-depth data is present, the ranker first checks whether either top-of-book direction has a positive gross spread. If neither direction crosses, it returns `ARBITRAGE_NO_EXECUTABLE_CROSS_SPREAD` without allowing an incomplete depth ladder to mask the more fundamental absence of an edge. Only a positive L1 cross proceeds to depth completeness and VWAP execution-size checks. If the L1 cross exists but the requested quantity cannot be filled on both legs, the result is `ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT`. When depth is supplied, best bid/ask levels must still match L1; mixed snapshots fail closed.
+
+
+## Explicit single-leg options strategy coverage
+
+The suitability registry distinguishes long call, long put, short call, short put and cash-secured put from multi-leg structures. These identifiers are admitted only in an options asset context, with derivative contract metadata and option-leg metadata explicitly verified upstream. Regime-fit values are qualitative ranking priors, not option valuation or probability estimates. The payoff/Greeks engine and a trusted contract source remain responsible for leg economics, expiry, exercise/assignment, multiplier, margin and settlement. Missing verification forces NO_TRADE; a suitable result is only a review candidate.

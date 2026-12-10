@@ -631,3 +631,27 @@ def test_statistical_arbitrage_is_reviewable_only_after_separate_holdout_and_sur
     )
     assert result["decision"] == "CANDIDATE_FOR_REVIEW"
     assert result["ranked_candidates"][0]["status"] == "SUITABLE_FOR_REVIEW"
+
+
+@pytest.mark.parametrize("style", [
+    "long_call", "long_put", "short_call", "short_put", "cash_secured_put",
+])
+def test_single_leg_option_styles_require_options_context_and_verified_legs(style):
+    candidate_options = candidate(style=style)
+    wrong_asset = rank_strategy_candidates(context(asset_class="equity"), [candidate_options])
+    assert wrong_asset["decision"] == "NO_TRADE"
+    assert "OPTIONS_STRATEGY_REQUIRES_OPTIONS_ASSET" in wrong_asset["ranked_candidates"][0]["reasons"]
+
+    unverified = rank_strategy_candidates(
+        context(asset_class="options", contract_metadata_valid=True),
+        [candidate_options],
+    )
+    assert unverified["decision"] == "NO_TRADE"
+    assert "OPTIONS_LEG_METADATA_UNVERIFIED" in unverified["ranked_candidates"][0]["reasons"]
+
+    verified = rank_strategy_candidates(
+        context(asset_class="options", contract_metadata_valid=True),
+        [candidate(style=style, option_legs_valid=True)],
+    )
+    assert verified["decision"] == "CANDIDATE_FOR_REVIEW"
+    assert verified["ranked_candidates"][0]["status"] == "SUITABLE_FOR_REVIEW"
