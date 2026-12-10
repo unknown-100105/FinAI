@@ -152,10 +152,13 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
             (executable_edges[0] - cost_bps, executable_edges[0], ask_sizes[0], bid_sizes[1]),
             (executable_edges[1] - cost_bps, executable_edges[1], ask_sizes[1], bid_sizes[0]),
         )
+        # Only count a direction as depth-eligible when it has a positive
+        # executable gross spread. A deep but loss-making reverse direction
+        # must not mask insufficient depth on the only profitable direction.
         viable = [
             (net_edge, gross_edge)
             for net_edge, gross_edge, buy_depth, sell_depth in executable_directions
-            if buy_depth >= desired_quantity and sell_depth >= desired_quantity
+            if gross_edge > 0 and buy_depth >= desired_quantity and sell_depth >= desired_quantity
         ]
         if not viable:
             return "ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT"
