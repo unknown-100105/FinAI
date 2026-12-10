@@ -920,3 +920,12 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Commits: implementation `08e55a0`; fixture corrections `2c596bb`. These commits are on `work/finai-completion-research`.
 - CI at the time of repair: Core Validation failed (backend-keyless), frontend build passed, Windows launcher parse passed, RAG keyless passed. Full Python Regression: 1,265 passed, 4 failed (the four regressions above). Research Schema and Concept Bottleneck passed; Knowledge Substrate passed. The repair head has not yet returned push/PR workflow runs or combined statuses; **repair is committed but not CI-verified**.
 - This is a screening consistency check, not feed authentication, depth-walk market impact, fill simulation or executable arbitrage. No live execution.
+
+
+### Dec 10 — depth-gate CI regression repair
+
+- Exact failed head: `4dae932fdd3697a12afdeb2479e57e0911f26da4`. Core Validation backend-keyless failed 3 arbitrage assertions (952 passed); Full Python Regression failed the same 3 assertions (1,266 passed). RAG, frontend build, Windows launcher parse, Knowledge Substrate, Research Schema and Concept Bottleneck jobs passed.
+- Root causes: top-of-book no-cross classification was evaluated after the partial-depth gate; two tests also changed L2 levels without updating the corresponding L1 quote fields.
+- Fix: test for a positive cross at L1 before checking depth completeness, so no-cross and insufficient-depth outcomes remain distinct. Updated the multi-level and insufficient-depth fixtures to keep L1/L2 best prices consistent. The explicit mixed-snapshot rejection regression remains intact.
+- Commits: `653253ed799f7cb43697f471c35eb5ad0a3ce98d` (classification) and `021e387a76548129fd8bc6dc22c9c981d2d45a80` (fixture consistency).
+- The new exact head has been pushed; exact-head CI must complete before this repair is marked verified. No local test execution is claimed. Quotes/depth remain caller-supplied and unauthenticated; no live feed or execution claim.
