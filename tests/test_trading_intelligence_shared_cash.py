@@ -126,6 +126,30 @@ def test_shared_cash_reports_per_instrument_attribution_and_costs():
     assert result["metrics"]["equal_weight_buy_hold_return_percent"] is not None
 
 
+
+
+def test_shared_cash_api_returns_realized_attribution_by_symbol_strategy_and_side():
+    response = client.post(
+        "/api/v1/trading-intelligence/shared-cash-backtest",
+        json=payload(max_portfolio_exposure_percent=100),
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    attribution = body["realized_attribution"]
+    assert attribution["by_symbol"]["trade_count"] == len(body["trades"])
+    assert attribution["by_strategy"]["groups"][0]["group"] == "MOMENTUM"
+    assert attribution["by_side"]["trade_count"] == len(body["trades"])
+    assert {item["group"] for item in attribution["by_symbol"]["groups"]} == {
+        trade["symbol"] for trade in body["trades"]
+    }
+    assert attribution["gross_basis"].startswith("Reconstructed pre-cost gross P&L")
+    # Closed-trade currency rounding can differ slightly from the engine's
+    # full-precision cash ledger. The difference is explicit and bounded here.
+    assert abs(
+        attribution["by_symbol"]["net_pnl"] - body["metrics"]["net_pnl"]
+    ) <= 0.02
+
+
 def test_shared_cash_api_and_strict_request_schema():
     request = payload()
     response = client.post("/api/v1/trading-intelligence/shared-cash-backtest", json=request)

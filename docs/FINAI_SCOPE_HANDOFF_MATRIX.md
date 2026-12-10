@@ -1017,3 +1017,7 @@ The validator now returns `ARBITRAGE_DEPTH_IMPACT_ERASES_GROSS_EDGE` for that ca
 **Important scope boundary:** these are reusable instructions, not model fine-tuning, automatic tool installation, added permissions, provider configuration or implementation of the capabilities described. A skill-compatible agent still needs workspace discovery enabled; this repository uses .github/skills/ as the canonical source. Native Codex CLI installations that do not use VS Code's experimental workspace discovery may need an explicit local skill-path/copy setup.
 
 **Verification:** committed; exact-head CI and local target-agent discovery remain to be checked. Do not describe the skills as validated by CI until the new exact-head workflow succeeds. No live trading, paid services, credentials, main-branch changes or PR merge.
+
+### Dec 10 — shared-cash backtest attribution integration
+
+The shared-cash multi-instrument research endpoint now exposes the common realized attribution contract by symbol, strategy and side, using the closed trades already emitted by the simulator. Added an API regression covering all groupings and gross-basis labeling. Trade rows are rounded to currency precision while the cash ledger accumulates full precision; grouped trade attribution can therefore differ slightly from authoritative portfolio net P&L. This is disclosed and tested with a two-paisa tolerance rather than silently rewriting ledger values. No live execution or paper-ledger mutation is involved.

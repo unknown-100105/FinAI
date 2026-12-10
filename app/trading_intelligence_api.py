@@ -542,7 +542,10 @@ def portfolio_backtest(payload:PortfolioBacktestRequest):
 
 @router.post("/shared-cash-backtest")
 def shared_cash_portfolio_backtest(payload:SharedCashPortfolioBacktestRequest):
- try:return run_shared_cash_portfolio_backtest(payload.model_dump())
+ try:
+  return _attach_realized_attribution(
+   run_shared_cash_portfolio_backtest(payload.model_dump()), payload.strategy
+  )
  except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
 
 
