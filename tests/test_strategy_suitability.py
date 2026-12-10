@@ -419,7 +419,7 @@ def test_arbitrage_requires_explicit_depth_and_fee_evidence():
     assert "ARBITRAGE_EXECUTION_COSTS_MISSING" in result["ranked_candidates"][0]["reasons"]
 
 
-def test_arbitrage_rejects_when_fees_and_slippage_erase_gross_edge():
+def test_arbitrage_rejects_when_fees_and_slippage_erase_net_edge():
     quotes = _two_fresh_quotes()
     quotes[0]["ask"] = 100
     quotes[1]["bid"] = 100.2
@@ -430,7 +430,7 @@ def test_arbitrage_rejects_when_fees_and_slippage_erase_gross_edge():
         [candidate(style="cross_venue_arbitrage", quote_evidence=quotes, estimated_slippage_bps=5)],
     )
     assert result["decision"] == "NO_TRADE"
-    assert "ARBITRAGE_DEPTH_IMPACT_ERASES_GROSS_EDGE" in result["ranked_candidates"][0]["reasons"]
+    assert "ARBITRAGE_NET_EDGE_ERASED_BY_COSTS" in result["ranked_candidates"][0]["reasons"]
 
 
 def test_arbitrage_rejects_when_displayed_depth_is_below_requested_quantity():
@@ -535,7 +535,7 @@ def test_arbitrage_depth_costs_can_erase_apparent_top_of_book_cross():
         [candidate(style="cross_venue_arbitrage", desired_quantity=2, quote_evidence=quotes)],
     )
     assert result["decision"] == "NO_TRADE"
-    assert "ARBITRAGE_NET_EDGE_ERASED_BY_COSTS" in result["ranked_candidates"][0]["reasons"]
+    assert "ARBITRAGE_DEPTH_IMPACT_ERASES_GROSS_EDGE" in result["ranked_candidates"][0]["reasons"]
 
 
 def test_arbitrage_depth_incomplete_does_not_fall_back_to_top_of_book():
