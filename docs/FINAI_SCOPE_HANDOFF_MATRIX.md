@@ -969,3 +969,11 @@ Code/test commits: `aec80e67b3e73f9ea011dda0d1e5f38ad68f25cf`, `c3cf6a11ed15a02d
 The full-suite run on prior head `ea8d8d24686d82c2c6302622a932ed7f876325e5` exposed one stale expectation in `test_arbitrage_depth_costs_can_erase_apparent_top_of_book_cross`. The supplied books could fill the requested quantity, but the depth-walk VWAP made the gross edge non-positive before fees. This is neither insufficient size nor fees erasing a still-positive depth-adjusted edge.
 
 The validator now returns `ARBITRAGE_DEPTH_IMPACT_ERASES_GROSS_EDGE` for that case; it preserves `ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT` when neither route can fill, and `ARBITRAGE_NET_EDGE_ERASED_BY_COSTS` when a complete depth-adjusted positive gross edge is erased by fees/slippage. The regression assertion was updated to match the economics. This remains a screening result over caller-supplied unauthenticated snapshots, not a fill simulation or live execution path. Exact-head CI is required before this correction is marked verified.
+
+
+### Dec 10 — backtest realized-attribution API integration
+
+- `POST /api/v1/trading-intelligence/backtest` now returns `realized_attribution` grouped by symbol, strategy and direction using the deterministic attribution primitive.
+- Backtest trade `gross_pnl` is based on slippage-adjusted fills while `trade_costs` records fees plus slippage. The API reconstructs pre-cost gross as net P&L plus recorded execution costs and labels that basis explicitly; no engine metrics or fills are changed.
+- Added a focused endpoint regression using deterministic fixture output. The persistent paper journal already has its own richer order-linked attribution; this new response integrates the primitive into the reproducible OHLC backtest path rather than duplicating journal storage.
+- Code/test/docs commits: `f3b66be`, `bcd7a4d`, `87d573f`. Exact-head CI must complete before this is marked tested/verified. No local execution, live feeds or broker integration are claimed.
