@@ -492,3 +492,22 @@ When full-depth data is present, the ranker first checks whether either top-of-b
 ## Explicit single-leg options strategy coverage
 
 The suitability registry distinguishes long call, long put, short call, short put and cash-secured put from multi-leg structures. These identifiers are admitted only in an options asset context, with derivative contract metadata and option-leg metadata explicitly verified upstream. Regime-fit values are qualitative ranking priors, not option valuation or probability estimates. The payoff/Greeks engine and a trusted contract source remain responsible for leg economics, expiry, exercise/assignment, multiplier, margin and settlement. Missing verification forces NO_TRADE; a suitable result is only a review candidate.
+
+
+## Single-leg and covered-option suitability collateral gates
+
+The deterministic suitability ranker now requires explicit portfolio evidence in
+addition to verified contract and option-leg metadata:
+
+- Short calls, covered calls, protective puts and collars require
+  `underlying_coverage_valid: true`.
+- Short puts and cash-secured puts require `cash_secured_valid: true`.
+- Missing or false evidence returns `NO_TRADE` with a strategy-specific reason.
+
+These are upstream attestations, not a custody/holdings or collateral verification
+service. The caller must derive them from an authoritative portfolio snapshot;
+the ranker does not infer share coverage, cash availability, broker buying power,
+margin offsets, assignment exposure or settlement. A candidate passing these
+gates is only suitable for human review and never authorizes an order. The API
+does not currently authenticate these booleans, so production integration must
+bind them to server-side portfolio state before relying on them.
