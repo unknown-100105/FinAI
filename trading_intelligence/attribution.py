@@ -1,4 +1,4 @@
-"Deterministic trade-level performance attribution.
+"""Deterministic trade-level performance attribution.
 
 Consumes closed-trade records emitted by backtest engines. It does not infer
 causality, estimate alpha, or validate source market data.
