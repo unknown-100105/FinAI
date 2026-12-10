@@ -929,3 +929,13 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Fix: test for a positive cross at L1 before checking depth completeness, so no-cross and insufficient-depth outcomes remain distinct. Updated the multi-level and insufficient-depth fixtures to keep L1/L2 best prices consistent. The explicit mixed-snapshot rejection regression remains intact.
 - Commits: `653253ed799f7cb43697f471c35eb5ad0a3ce98d` (classification) and `021e387a76548129fd8bc6dc22c9c981d2d45a80` (fixture consistency).
 - The new exact head has been pushed; exact-head CI must complete before this repair is marked verified. No local test execution is claimed. Quotes/depth remain caller-supplied and unauthenticated; no live feed or execution claim.
+
+
+### Dec 10 — arbitrage depth insufficiency classification repair
+
+- Exact failing head: `42fb3ea2263c4cb163deb0ddca036d7546b1be99` (Core Validation run 48480586243; Full Python Regression run 48480586290).
+- Both suites exposed the same single regression: when neither direction could fill the requested quantity from supplied multi-level depth, the ranker reported `ARBITRAGE_NET_EDGE_ERASED_BY_COSTS` instead of `ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT`. The no-fallback safety decision was still NO_TRADE, but the reason code was semantically wrong.
+- Fix: `e787795c6ec6a8073a181a6e5476a37a3575f43e` now checks whether at least one direction is fully depth-complete before evaluating net edge. If neither direction is complete, it returns the insufficient-size reason; if a complete direction exists but fees/slippage erase its edge, the cost-erased reason remains.
+- Exact failing-run evidence: Core backend-keyless 1 failed / 954 passed; Full Python Regression 1 failed / 1,268 passed. Frontend build, RAG keyless, Windows launcher parse and Knowledge Substrate passed. The only reported failure was `tests/test_strategy_suitability.py::test_arbitrage_depth_incomplete_does_not_fall_back_to_top_of_book`.
+- The fix commit has been pushed to the PR branch. At the first post-push lookup, no push or pull_request workflow runs had yet appeared for the new SHA. It is **committed, not CI-verified** until exact-head Core and Full Regression pass.
+- Scope boundary remains: caller-supplied unauthenticated quote/depth snapshots; no queue priority, cancellation, actual fills, borrow/funding, venue-specific contract master or live execution. No live orders, provider credentials or paid resources.
