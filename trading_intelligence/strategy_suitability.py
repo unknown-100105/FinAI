@@ -22,7 +22,7 @@ OPTIONS_STRATEGY_STYLES = {
 }
 SUPPORTED_STYLES = {
     "trend_following", "momentum", "mean_reversion", "breakout",
-    "pairs", "market_neutral", "hedging", "scalping_research",
+    "pairs", "statistical_arbitrage", "market_neutral", "hedging", "scalping_research",
     "futures_directional", "options_multi_leg", *OPTIONS_STRATEGY_STYLES,
     "long_term_investing", "swing_trading", "intraday_trading",
     "event_driven", "ipo_event_driven", "cross_venue_arbitrage",
@@ -36,6 +36,9 @@ STYLE_REGIME_FIT = {
     "mean_reversion": {"trending": 0.25, "ranging": 1.0, "volatile": 0.2},
     "breakout": {"trending": 0.8, "ranging": 0.65, "volatile": 0.35},
     "pairs": {"trending": 0.55, "ranging": 0.85, "volatile": 0.25},
+    # Statistical arbitrage is ranked only when upstream frozen-sample diagnostics
+    # explicitly attest to calibration/holdout separation and survivorship review.
+    "statistical_arbitrage": {"trending": 0.5, "ranging": 0.85, "volatile": 0.2},
     "market_neutral": {"trending": 0.65, "ranging": 0.8, "volatile": 0.4},
     "hedging": {"trending": 0.6, "ranging": 0.6, "volatile": 1.0},
     "scalping_research": {"trending": 0.4, "ranging": 0.4, "volatile": 0.15},
@@ -320,6 +323,13 @@ def rank_strategy_candidates(
             local_reasons.append("STRATEGY_STYLE_UNSUPPORTED")
         if style == "scalping_research":
             local_reasons.append("RESEARCH_SIMULATION_ONLY")
+        if style == "statistical_arbitrage":
+            if candidate.get("pair_diagnostics_valid") is not True:
+                local_reasons.append("PAIR_DIAGNOSTICS_UNVERIFIED")
+            if candidate.get("calibration_holdout_separated") is not True:
+                local_reasons.append("PAIR_CALIBRATION_HOLDOUT_NOT_SEPARATED")
+            if candidate.get("survivorship_reviewed") is not True:
+                local_reasons.append("PAIR_SURVIVORSHIP_REVIEW_MISSING")
         if require_mtf and style in {"trend_following", "momentum", "breakout", "futures_directional", "swing_trading", "intraday_trading"} and candidate.get("multi_timeframe_confirmed") is not True:
             local_reasons.append("MULTI_TIMEFRAME_CONFIRMATION_MISSING")
         if (style == "options_multi_leg" or style in OPTIONS_STRATEGY_STYLES) and asset != "options":
