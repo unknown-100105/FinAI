@@ -521,3 +521,8 @@ Short calls, covered calls, protective puts and collars require an explicit `und
 ## Realized attribution diagnostics extension
 
 The closed-trade attribution response now includes per-group and portfolio expectancy per trade, average net winner, average net loser, and gross profit factor. A missing gross-loss denominator is represented explicitly as `UNDEFINED_NO_GROSS_LOSSES` (rather than infinity or a fabricated finite ratio); a group with no wins/losses reports null for the corresponding average. These are descriptive realized-trade statistics, not a forecast, causal attribution or proof of strategy skill. They inherit the input trade rounding and provenance limitations above. Regression tests cover mixed winners/losers and the zero-loss denominator case.
+
+
+### Distribution and cost diagnostics
+
+The attribution summary also reports the median realized net P&L and average recorded cost per closed trade, both overall and per group. Median is less sensitive than the mean to a small number of extreme outcomes; it is descriptive and does not replace tail-risk analysis. Empty samples return null distribution/cost-per-trade values. Costs are the costs already recorded by the producing engine and are not independently re-estimated.
