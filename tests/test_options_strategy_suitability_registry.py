@@ -29,6 +29,8 @@ def _candidate(style, **overrides):
         "liquidity_score": 0.9,
         "risk_approved": True,
         "option_legs_valid": True,
+        **({"underlying_coverage_valid": True} if style in {"short_call", "covered_call", "protective_put", "collar"} else {}),
+        **({"cash_secured_valid": True} if style in {"short_put", "cash_secured_put"} else {}),
     }
     value.update(overrides)
     return value
