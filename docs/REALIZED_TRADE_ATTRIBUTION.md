@@ -21,3 +21,18 @@ The primitive is independent of a database or external model, so it can be
 reused by backtest and paper-ledger adapters without a runtime dependency.
 It is not yet exposed as a public API or connected to the paper journal;
 those integration steps remain outstanding.
+
+
+## Backtest API integration
+
+The Trading Intelligence `POST /api/v1/trading-intelligence/backtest` response includes
+`realized_attribution` grouped by symbol, strategy and side. A single-symbol,
+single-strategy backtest enriches each closed trade with those dimensions.
+
+The backtest engine's trade-level `gross_pnl` is calculated from slippage-adjusted
+fills, while `trade_costs` records fees plus slippage. To keep the attribution
+contract's explicit reconciliation `gross - costs = net`, the API constructs
+pre-cost gross as `net_pnl + total recorded execution costs`. It labels this
+basis in the response rather than misrepresenting the engine's slippage-adjusted
+gross field. This is descriptive research output; it does not change fills,
+metrics, portfolio accounting or the paper ledger.
