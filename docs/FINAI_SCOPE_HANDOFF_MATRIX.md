@@ -954,3 +954,11 @@ Code/test commits: `aec80e67b3e73f9ea011dda0d1e5f38ad68f25cf`, `c3cf6a11ed15a02d
 - Exact head `f4f5befe2ab36f328eb576e9a726c7e67f3a365f` failed Core Validation run [48496965152](https://github.com/unknown-100105/FinAI/actions/runs/48496965152) and Full Python Regression run [48496965112](https://github.com/unknown-100105/FinAI/actions/runs/48496965112). Both identified the same arbitrage reason-code regression: a fully sized but non-positive reverse route was counted as a completed route, masking the positive but undersized route. Counts: Core 958 passed / 1 failed; full suite 1,272 passed / 1 failed. Frontend build, Windows launcher parse, RAG keyless and Knowledge Substrate passed.
 - Repair commit `ff0d4f9ee39af8667c991ec10f6b73f7deeac581` now considers a route depth-complete for this gate only when the requested quantity is fillable **and** its depth-walk gross edge is positive. This preserves the distinction between insufficient executable size and a genuinely executable positive spread whose costs erase net edge.
 - The repair is committed; exact-head CI is pending. No local execution is claimed. The quote/depth data remain caller-supplied and unauthenticated; no live execution or fill guarantee.
+
+
+### Dec 10 — realized trade attribution primitive
+
+- Added trading_intelligence.attribution.summarize_trade_attribution for closed-trade grouping by symbol, strategy or side.
+- It reconciles gross P&L, recorded costs and net P&L, rejects non-finite/boolean/malformed records and missing group labels, and reports win/loss counts, win rate and net contribution. Zero aggregate net P&L yields undefined (null) contribution percentages rather than division artifacts.
+- Added focused regression tests for reconciliation, grouping, zero-net behavior and invalid records.
+- Status: implemented as a reusable deterministic domain primitive and covered by tests in source; not yet API/UI/paper-journal integrated, and not independently executed in this connector run. No causal attribution or strategy-skill claim.
