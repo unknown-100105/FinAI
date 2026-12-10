@@ -1040,3 +1040,11 @@ The shared-cash multi-instrument research endpoint now exposes the common realiz
 - This endpoint is keyless and uses only caller-supplied signed market values, betas and shocks. It is explicitly `SCENARIO_RESEARCH_ONLY`; it is not VaR, a forecast, calibrated causal inference, options convexity/Greeks or a trade signal.
 - Exact implementation commits: `c807bea7698eb2bbf8c4513ba28b9c9ce3f0b5f5` (router), `a8827e4b5b721a151a0b9c0c228e2e4aacb9d808` (application wiring), `4b6b008937dc0165f222783c5c57ea8f438f9386` (tests).
 - CI for this API integration is pending; no local repository test execution is claimed. Do not mark tested/verified until exact-head Core and Full Regression workflows pass.
+
+
+### Dec 11 — realized attribution diagnostics
+
+- Extended deterministic closed-trade attribution with portfolio/group expectancy per trade, average net winner/loser and gross profit factor.
+- Zero gross-loss denominator is explicitly labelled `UNDEFINED_NO_GROSS_LOSSES`; absent win/loss averages are null.
+- Added regression coverage for mixed outcomes and no-loss denominator behavior; methodology and limitations documented in `docs/TRADING_INTELLIGENCE.md`.
+- Status: implemented and regression tests authored; exact-head CI is pending. This is descriptive realized-trade analysis only, not causal attribution, forecasting or evidence of strategy skill.
