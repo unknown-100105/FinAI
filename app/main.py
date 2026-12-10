@@ -74,6 +74,7 @@ from app.research_provenance_api import router as research_provenance_router
 from app.portfolio_rebalance_api import router as portfolio_rebalance_router
 from app.trading_intelligence_api import router as trading_intelligence_router
 from app.correlation_risk_api import router as correlation_risk_router
+from app.scenario_analysis_api import router as scenario_analysis_router
 
 app.include_router(system_router)
 app.include_router(models_router)
@@ -83,6 +84,7 @@ app.include_router(research_provenance_router)
 app.include_router(portfolio_rebalance_router)
 app.include_router(trading_intelligence_router)
 app.include_router(correlation_risk_router)
+app.include_router(scenario_analysis_router)
 
 
 class EMIRequest(BaseModel):
