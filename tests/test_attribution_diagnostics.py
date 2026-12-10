@@ -23,3 +23,24 @@ def test_attribution_marks_profit_factor_undefined_without_gross_losses():
     group = summarize_trade_attribution(trades)["groups"][0]
     assert group["gross_profit_factor"] == "UNDEFINED_NO_GROSS_LOSSES"
     assert group["average_loss"] is None
+
+
+def test_attribution_reports_median_and_average_cost_per_trade():
+    trades = [
+        {"symbol": "ABC", "strategy": "trend", "side": "LONG", "gross_pnl": 120, "trade_costs": 20, "net_pnl": 100},
+        {"symbol": "ABC", "strategy": "trend", "side": "LONG", "gross_pnl": -50, "trade_costs": 10, "net_pnl": -60},
+        {"symbol": "XYZ", "strategy": "mean_reversion", "side": "SHORT", "gross_pnl": 30, "trade_costs": 5, "net_pnl": 25},
+    ]
+    result = summarize_trade_attribution(trades, "symbol")
+    assert result["median_net_pnl"] == 25
+    assert result["average_cost_per_trade"] == 11.6667
+    abc = next(group for group in result["groups"] if group["group"] == "ABC")
+    assert abc["median_net_pnl"] == 20
+    assert abc["average_cost_per_trade"] == 15
+
+
+def test_empty_attribution_has_null_distribution_metrics():
+    result = summarize_trade_attribution([])
+    assert result["median_net_pnl"] is None
+    assert result["average_cost_per_trade"] is None
+    assert result["groups"] == []
