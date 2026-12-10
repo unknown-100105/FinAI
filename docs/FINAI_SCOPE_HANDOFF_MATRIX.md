@@ -902,3 +902,11 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Corrected the eligibility predicate: a direction is depth-eligible only when its gross executable spread is positive and both legs meet desired quantity. If no such direction exists, return ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT; if a positive-gross direction is sufficiently deep but costs erase its net edge, retain ARBITRAGE_NET_EDGE_ERASED_BY_COSTS.
 - Implementation commit: cc2df1fd1d91a72834edd17af0800b9b507e91a2. Existing regressions cover inadequate depth, rejected quote economics and fee-erased positive gross spread. Exact-head Actions lookup returned no run immediately after the write; this fix is committed, CI pending, and no local test execution is claimed.
 - No evidence authentication or execution capability is added. Quotes/depth/fees/slippage remain caller-supplied; no depth-walk, market impact, partial fills, venue permission, borrow/funding, settlement or live order path.
+
+
+## Dec 10 — arbitrage L1/L2 consistency gate
+
+- Added a fail-closed check when both venues supply full order-book depth: each depth snapshot's best ask/bid must match that quote record's top-of-book ask/bid. Mismatch returns `ARBITRAGE_TOP_OF_BOOK_DEPTH_MISMATCH`; malformed/empty depth returns `ARBITRAGE_ORDER_BOOK_DEPTH_INVALID`.
+- Added regression tests for a deliberately inconsistent snapshot (NO_TRADE, no caller-edge leakage) and a valid mapping-based snapshot.
+- Source: `trading_intelligence/strategy_suitability.py`; tests: `tests/test_strategy_suitability.py`; rationale/limitations: `docs/TRADING_INTELLIGENCE.md`.
+- Status: implemented and regression tests committed; exact-head CI has not yet returned for this new head. This is not source authentication and does not prove venue sequence identity, timestamp binding, fillability or executable arbitrage.
