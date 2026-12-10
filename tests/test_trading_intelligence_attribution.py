@@ -64,8 +64,11 @@ def test_backtest_api_exposes_symbol_strategy_and_side_attribution(monkeypatch):
     })
 
     class Payload:
+        symbol = "ABC"
+        strategy = "momentum"
+
         def model_dump(self):
-            return {"symbol": "ABC", "strategy": "momentum"}
+            return {"symbol": self.symbol, "strategy": self.strategy}
 
     result = api.backtest(Payload())
     attribution = result["realized_attribution"]
