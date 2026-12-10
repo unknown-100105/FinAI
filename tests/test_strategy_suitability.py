@@ -497,3 +497,61 @@ def test_arbitrage_suitability_score_uses_quote_validated_net_edge():
     assert ranked["net_edge_bps"] == pytest.approx(98)
     # 0.40 regime fit + 0.30 confidence + 0.20 liquidity + 0.10 capped edge.
     assert ranked["suitability_score"] == pytest.approx(0.72)
+
+
+
+def test_arbitrage_uses_multi_level_vwap_and_exposes_selected_route():
+    quotes = _two_fresh_quotes()
+    quotes[0]["asks"] = [[100, 1], [101, 2]]
+    quotes[0]["bids"] = [[99, 2], [98, 1]]
+    quotes[1]["asks"] = [[103, 2], [104, 1]]
+    quotes[1]["bids"] = [[102, 1], [101, 2]]
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(style="cross_venue_arbitrage", desired_quantity=2, quote_evidence=quotes)],
+    )
+    item = result["ranked_candidates"][0]
+    assert result["decision"] == "CANDIDATE_FOR_REVIEW"
+    assert item["arbitrage_depth_mode"] == "MULTI_LEVEL_VWAP"
+    assert item["arbitrage_direction"] == "BUY_VENUE_A_SELL_VENUE_B"
+    assert item["arbitrage_gross_edge_bps"] == pytest.approx((101.5 / 100.5 - 1) * 10_000)
+    assert item["arbitrage_net_edge_bps"] == pytest.approx(item["arbitrage_gross_edge_bps"] - 2)
+
+
+def test_arbitrage_depth_costs_can_erase_apparent_top_of_book_cross():
+    quotes = _two_fresh_quotes()
+    quotes[0]["asks"] = [[100, 1], [105, 1]]
+    quotes[0]["bids"] = [[99, 2]]
+    quotes[1]["asks"] = [[106, 2]]
+    quotes[1]["bids"] = [[104, 1], [99, 1]]
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(style="cross_venue_arbitrage", desired_quantity=2, quote_evidence=quotes)],
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert "ARBITRAGE_NET_EDGE_ERASED_BY_COSTS" in result["ranked_candidates"][0]["reasons"]
+
+
+def test_arbitrage_depth_incomplete_does_not_fall_back_to_top_of_book():
+    quotes = _two_fresh_quotes()
+    quotes[0]["asks"] = [[100, 1]]
+    quotes[0]["bids"] = [[99, 10]]
+    quotes[1]["asks"] = [[103, 10]]
+    quotes[1]["bids"] = [[102, 10]]
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(style="cross_venue_arbitrage", desired_quantity=2, quote_evidence=quotes)],
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert "ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT" in result["ranked_candidates"][0]["reasons"]
+
+
+def test_arbitrage_requires_both_venue_depth_snapshots_when_one_is_supplied():
+    quotes = _two_fresh_quotes()
+    quotes[0]["asks"] = [[100, 10]]
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(style="cross_venue_arbitrage", quote_evidence=quotes)],
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert "ARBITRAGE_ORDER_BOOK_DEPTH_INCOMPLETE" in result["ranked_candidates"][0]["reasons"]
