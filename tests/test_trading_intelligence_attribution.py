@@ -49,3 +49,27 @@ def test_invalid_or_non_reconciling_trade_records_fail_closed(bad):
 def test_group_field_is_allowlisted():
     with pytest.raises(ValueError, match="group_by"):
         summarize_trade_attribution(trades(), "account_id")
+
+
+def test_backtest_api_exposes_symbol_strategy_and_side_attribution(monkeypatch):
+    from types import SimpleNamespace
+    from app import trading_intelligence_api as api
+
+    monkeypatch.setattr(api, "run_backtest", lambda payload: {
+        "status": "BACKTESTED", "symbol": "ABC", "strategy": "momentum",
+        "trades": [
+            {"side": "LONG", "gross_pnl": 108, "trade_costs": 8, "net_pnl": 100},
+            {"side": "SHORT", "gross_pnl": -22, "trade_costs": 3, "net_pnl": -25},
+        ],
+    })
+
+    class Payload:
+        def model_dump(self):
+            return {"symbol": "ABC", "strategy": "momentum"}
+
+    result = api.backtest(Payload())
+    attribution = result["realized_attribution"]
+    assert attribution["by_symbol"]["net_pnl"] == 75
+    assert attribution["by_strategy"]["groups"][0]["group"] == "MOMENTUM"
+    assert {row["group"] for row in attribution["by_side"]["groups"]} == {"LONG", "SHORT"}
+    assert attribution["gross_basis"].startswith("Reconstructed pre-cost gross P&L")
