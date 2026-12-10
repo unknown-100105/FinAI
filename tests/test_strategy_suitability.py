@@ -386,6 +386,8 @@ def test_arbitrage_requires_positive_executable_top_of_book_spread():
     quotes = _two_fresh_quotes()
     quotes[1]["bid"] = 99.5
     quotes[1]["ask"] = 100.5
+    quotes[1]["bids"] = [[99.5, 10]]
+    quotes[1]["asks"] = [[100.5, 10]]
     result = rank_strategy_candidates(
         context(asset_class="crypto"),
         [candidate(style="cross_venue_arbitrage", quote_evidence=quotes)],
@@ -522,6 +524,8 @@ def test_arbitrage_depth_costs_can_erase_apparent_top_of_book_cross():
     quotes = _two_fresh_quotes()
     quotes[0]["asks"] = [[100, 1], [105, 1]]
     quotes[0]["bids"] = [[99, 2]]
+    quotes[1]["ask"] = 106
+    quotes[1]["bid"] = 104
     quotes[1]["asks"] = [[106, 2]]
     quotes[1]["bids"] = [[104, 1], [99, 1]]
     result = rank_strategy_candidates(
@@ -536,6 +540,7 @@ def test_arbitrage_depth_incomplete_does_not_fall_back_to_top_of_book():
     quotes = _two_fresh_quotes()
     quotes[0]["asks"] = [[100, 1]]
     quotes[0]["bids"] = [[99, 10]]
+    quotes[1]["bid"] = 102
     quotes[1]["asks"] = [[103, 10]]
     quotes[1]["bids"] = [[102, 10]]
     result = rank_strategy_candidates(
