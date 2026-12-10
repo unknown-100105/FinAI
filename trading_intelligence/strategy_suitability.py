@@ -132,6 +132,17 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
             if any(fee < 0 for fee in fee_bps):
                 return "ARBITRAGE_EXECUTION_COSTS_INVALID"
             cost_bps = fee_bps[0] + fee_bps[1] + slippage_bps
+            # A top-of-book cross must exist before depth completeness is relevant.
+            # This preserves the distinction between no spread and an executable
+            # spread whose requested size cannot be filled from the supplied book.
+            top_of_book_cross = (
+                _finite(evidence[1].get("bid"), "quote bid")
+                > _finite(evidence[0].get("ask"), "quote ask")
+                or _finite(evidence[0].get("bid"), "quote bid")
+                > _finite(evidence[1].get("ask"), "quote ask")
+            )
+            if not top_of_book_cross:
+                return "ARBITRAGE_NO_EXECUTABLE_CROSS_SPREAD"
             has_depth = ["asks" in item or "bids" in item for item in evidence]
             if any(has_depth) and not all("asks" in item and "bids" in item for item in evidence):
                 return "ARBITRAGE_ORDER_BOOK_DEPTH_INCOMPLETE"
