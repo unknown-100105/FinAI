@@ -178,10 +178,13 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
                     ("BUY_VENUE_A_SELL_VENUE_B", (bid_1 - ask_0) / ask_0 * 10_000, ask_sizes[0], bid_sizes[1]),
                     ("BUY_VENUE_B_SELL_VENUE_A", (bid_0 - ask_1) / ask_1 * 10_000, ask_sizes[1], bid_sizes[0]),
                 ]
+                positive_cross = any(gross > 0 for _, gross, _, _ in directions)
                 viable = [(gross - cost_bps, gross, direction, None)
                           for direction, gross, buy_size, sell_size in directions
                           if gross > 0 and buy_size >= desired_quantity and sell_size >= desired_quantity]
                 candidate["_validated_arbitrage_depth_mode"] = "TOP_OF_BOOK_ONLY"
+                if not positive_cross:
+                    return "ARBITRAGE_NO_EXECUTABLE_CROSS_SPREAD"
         except (ValueError, TypeError, OverflowError, KeyError):
             return "ARBITRAGE_EXECUTION_COSTS_MISSING"
         if not viable:
