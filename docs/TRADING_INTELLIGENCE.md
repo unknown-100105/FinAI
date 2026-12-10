@@ -449,3 +449,29 @@ The ranker annotates a request-local copy and does not mutate caller-owned input
 The quote validator's derived gross/net bps were previously calculated after the ranker's initial economics selection. As a result, the displayed rank could still use caller-declared edge/cost values even when valid quote-derived values had been computed. The ranker now applies validated quote economics only after the two-leg quote gate succeeds. If quote evidence fails (including insufficient displayed depth or costs erasing the spread), the result displays zero gross edge, zero estimated cost and zero net edge rather than presenting caller claims as validated market evidence. A rejected quote also does not receive a duplicate generic net-edge rejection reason; its specific quote-evidence reason is authoritative.
 
 The regression suite already asserts the representative BTC-USD fixture: buy at 100, sell at 101, 100 bps gross, 2 bps combined fees, 98 bps net, and caller input immutability. The displayed-depth regression separately requires `ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT`. This remains a caller-supplied top-of-book research gate, not authenticated feed data or a fill guarantee.
+
+
+
+## Depth-aware arbitrage suitability
+
+Cross-venue, calendar, basis and funding candidate quote records may now include
+both full `asks` and `bids` arrays (each level is `[price, quantity]` or
+`{price, size}`). When both venue records include these arrays, the suitability
+gate invokes the shared deterministic order-book walker for both possible
+directions. It uses full-depth VWAP, requires both legs to fill the requested
+quantity, subtracts both venue fee estimates plus candidate slippage, and
+ranks only the best positive net direction. The response exposes the selected
+direction, depth mode, gross/net edge and buy/sell VWAP.
+
+If one quote contains depth and the other does not, the candidate abstains;
+malformed or insufficient depth never falls back to the more optimistic
+top-of-book estimate. Existing callers that supply no depth arrays retain the
+legacy top-of-book size check and are explicitly labelled
+`TOP_OF_BOOK_ONLY`. A caller should prefer full depth.
+
+This is still a screening calculation on caller-supplied, unauthenticated
+snapshots. It does not model queue position, cancellation races, latency,
+market impact beyond caller slippage, fees that vary by tier, funding/borrow,
+cross-currency conversion, hedge legging or actual fills. The output is not an
+order instruction or an executable arbitrage guarantee. Live feeds and broker
+execution remain disabled/unconfigured.
