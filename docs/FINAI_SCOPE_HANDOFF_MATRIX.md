@@ -962,3 +962,10 @@ Code/test commits: `aec80e67b3e73f9ea011dda0d1e5f38ad68f25cf`, `c3cf6a11ed15a02d
 - It reconciles gross P&L, recorded costs and net P&L, rejects non-finite/boolean/malformed records and missing group labels, and reports win/loss counts, win rate and net contribution. Zero aggregate net P&L yields undefined (null) contribution percentages rather than division artifacts.
 - Added focused regression tests for reconciliation, grouping, zero-net behavior and invalid records.
 - Status: implemented as a reusable deterministic domain primitive and covered by tests in source; not yet API/UI/paper-journal integrated, and not independently executed in this connector run. No causal attribution or strategy-skill claim.
+
+
+### Dec 10 — quote-depth impact classification correction
+
+The full-suite run on prior head `ea8d8d24686d82c2c6302622a932ed7f876325e5` exposed one stale expectation in `test_arbitrage_depth_costs_can_erase_apparent_top_of_book_cross`. The supplied books could fill the requested quantity, but the depth-walk VWAP made the gross edge non-positive before fees. This is neither insufficient size nor fees erasing a still-positive depth-adjusted edge.
+
+The validator now returns `ARBITRAGE_DEPTH_IMPACT_ERASES_GROSS_EDGE` for that case; it preserves `ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT` when neither route can fill, and `ARBITRAGE_NET_EDGE_ERASED_BY_COSTS` when a complete depth-adjusted positive gross edge is erased by fees/slippage. The regression assertion was updated to match the economics. This remains a screening result over caller-supplied unauthenticated snapshots, not a fill simulation or live execution path. Exact-head CI is required before this correction is marked verified.
