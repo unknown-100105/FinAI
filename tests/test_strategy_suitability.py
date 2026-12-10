@@ -655,3 +655,46 @@ def test_single_leg_option_styles_require_options_context_and_verified_legs(styl
     )
     assert verified["decision"] == "CANDIDATE_FOR_REVIEW"
     assert verified["ranked_candidates"][0]["status"] == "SUITABLE_FOR_REVIEW"
+
+
+@pytest.mark.parametrize(
+    "style,evidence,reason",
+    [
+        ("short_call", {}, "OPTIONS_UNDERLYING_COVERAGE_UNVERIFIED"),
+        ("covered_call", {}, "OPTIONS_UNDERLYING_COVERAGE_UNVERIFIED"),
+        ("protective_put", {}, "OPTIONS_UNDERLYING_COVERAGE_UNVERIFIED"),
+        ("collar", {}, "OPTIONS_UNDERLYING_COVERAGE_UNVERIFIED"),
+        ("short_put", {}, "OPTIONS_CASH_COLLATERAL_UNVERIFIED"),
+        ("cash_secured_put", {}, "OPTIONS_CASH_COLLATERAL_UNVERIFIED"),
+    ],
+)
+def test_short_option_structures_require_explicit_portfolio_coverage(style, evidence, reason):
+    result = rank_strategy_candidates(
+        context(asset_class="options", contract_metadata_valid=True),
+        [candidate(style=style, option_legs_valid=True, **evidence)],
+    )
+    item = result["ranked_candidates"][0]
+    assert result["decision"] == "NO_TRADE"
+    assert item["status"] == "NO_TRADE"
+    assert reason in item["reasons"]
+
+
+@pytest.mark.parametrize(
+    "style,evidence",
+    [
+        ("short_call", {"underlying_coverage_valid": True}),
+        ("covered_call", {"underlying_coverage_valid": True}),
+        ("protective_put", {"underlying_coverage_valid": True}),
+        ("collar", {"underlying_coverage_valid": True}),
+        ("short_put", {"cash_secured_valid": True}),
+        ("cash_secured_put", {"cash_secured_valid": True}),
+    ],
+)
+def test_option_coverage_evidence_allows_review_not_execution(style, evidence):
+    result = rank_strategy_candidates(
+        context(asset_class="options", contract_metadata_valid=True),
+        [candidate(style=style, option_legs_valid=True, **evidence)],
+    )
+    assert result["decision"] == "CANDIDATE_FOR_REVIEW"
+    assert result["ranked_candidates"][0]["status"] == "SUITABLE_FOR_REVIEW"
+    assert "order" in result["limitations"][-1].lower()
