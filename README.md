@@ -86,3 +86,7 @@ not reorder or filter retrieval**. It does not infer legal validity periods.
 ## Architecture and model-selection decisions
 
 FinAI's full 32-category AI/model reference catalog, selected-versus-deferred rationale, language/technology decisions, cloud-first inference boundary, ₹0 operating path and STAIR clarification are maintained in [docs/AI_MODEL_TECHNOLOGY_MATRIX.md](docs/AI_MODEL_TECHNOLOGY_MATRIX.md). The catalog is a scope checklist, not a requirement to load or implement every model. Predictive/trading performance is never inferred from software CI passes.
+
+## AI agent skills
+
+Project-specific Agent Skills for quantitative research, backtesting and risk, financial AI/ML, market-data engineering, production engineering and GitHub workflows live under [.github/skills/](.github/skills/). Use the smallest relevant skill set for each task. These are reusable agent instructions, not model fine-tuning or proof that a feature is implemented. See [the skills guide](docs/AI_AGENT_SKILLS.md).

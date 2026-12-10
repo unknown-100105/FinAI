@@ -999,3 +999,21 @@ The validator now returns `ARBITRAGE_DEPTH_IMPACT_ERASES_GROSS_EDGE` for that ca
 - Code commits: `d062efdb` (typed API client), `23ba6504` (explorer component), `92ffde4e` (component styles), `a4c48b32` (navigation integration).
 - Documentation commit: `391f9ea708461d4a929c703283ac38103cb921f2`.
 - **Verification:** exact-head frontend build and required backend/frontend CI checks are pending. Browser/Windows target-runtime verification is not claimed.
+
+## Dec 10 — reusable Agent Skills library
+
+**Implementation:** added six project-specific, portable Agent Skills under .github/skills/:
+- quantitative-research — falsifiable strategy and statistical research, baselines, multiple-testing and robustness.
+- backtesting-risk — time-aware backtests, execution assumptions, portfolio risk, paper controls and evidence classification.
+- financial-ai-ml — deterministic-first model selection, AI/ML evaluation, RAG and provider safety.
+- market-data-engineering — typed feed schemas, provenance, freshness, instrument metadata and multi-venue quote validation.
+- production-engineering — established language/technology strategy, API contracts, SQLite transactions, Windows setup, security and reliability.
+- github-workflow — branch/PR constraints, exact-head CI checks and factual handoffs.
+
+**Quality gate:** added scripts/validate_agent_skills.py and .github/workflows/validate-agent-skills.yml. The validator checks required frontmatter, valid and directory-matching skill names, uniqueness, non-empty descriptions/bodies and a 500-line limit. The workflow triggers on changes to the skill tree, validator or workflow.
+
+**Documentation:** added docs/AI_AGENT_SKILLS.md and linked the library from the README and AI/model technology matrix.
+
+**Important scope boundary:** these are reusable instructions, not model fine-tuning, automatic tool installation, added permissions, provider configuration or implementation of the capabilities described. A skill-compatible agent still needs workspace discovery enabled; this repository uses .github/skills/ as the canonical source. Native Codex CLI installations that do not use VS Code's experimental workspace discovery may need an explicit local skill-path/copy setup.
+
+**Verification:** committed; exact-head CI and local target-agent discovery remain to be checked. Do not describe the skills as validated by CI until the new exact-head workflow succeeds. No live trading, paid services, credentials, main-branch changes or PR merge.

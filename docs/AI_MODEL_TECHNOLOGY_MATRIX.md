@@ -202,3 +202,11 @@ until an actual benchmark is recorded. This release adds provenance labels,
 not new model performance. The hosted multilingual branch remains unavailable
 through the public API until a server-owned provider health/authorization
 registry exists.
+
+## Repository-local AI agent skills — Dec 10, 2026
+
+FinAI now has six focused Agent Skills under .github/skills/: quantitative research, backtesting/risk, financial AI/ML, market-data engineering, production engineering, and GitHub workflow. The portable format uses one folder per skill with a SKILL.md file and required name / description frontmatter. The library is intended to give compatible coding agents task-specific, reusable project procedures; it does not fine-tune models, provision tools/providers, or implement the capabilities described in the skills.
+
+A standard-library validator at scripts/validate_agent_skills.py checks frontmatter, directory/name consistency, uniqueness, non-empty content and the 500-line limit. .github/workflows/validate-agent-skills.yml runs this validator when the skill library or validator changes. See docs/AI_AGENT_SKILLS.md for discovery/compatibility notes and use guidance.
+
+The initial skill content codifies existing project boundaries: deterministic-first financial calculations and risk controls; evidence-led model evaluation; time-aware, cost-aware research; trusted server-side market-data validation; keyless/offline fallback; existing Python + FastAPI, React + TypeScript, SQLite/SQL and Windows PowerShell stack; no unapproved live brokerage, paid services, secrets or PR merges. Skills are guidance only; actual implementation, tests, CI and external runtime verification remain separate evidence gates.
