@@ -4,9 +4,10 @@ The trading_intelligence.attribution.summarize_trade_attribution primitive
 reconciles closed-trade gross P&L, recorded costs and net P&L, then groups
 realized contributions by symbol, strategy or side. It reports trade count,
 wins/losses, win rate and each group's share of aggregate net P&L. The
-portfolio-level response also includes average net winner/loser and gross
-profit factor, matching the per-group diagnostics. Profit factor is explicitly
-undefined when there are no gross losses; empty samples return null metrics.
+portfolio-level response also includes average net winner/loser, gross profit factor and net profit factor, matching
+the per-group diagnostics. Net profit factor uses net P&L after recorded costs;
+gross profit factor uses gross P&L before costs. Each factor is explicitly
+undefined when its denominator has no losses; empty samples return null metrics.
 
 ## Contract and safety
 
