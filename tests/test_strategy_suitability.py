@@ -651,7 +651,12 @@ def test_single_leg_option_styles_require_options_context_and_verified_legs(styl
 
     verified = rank_strategy_candidates(
         context(asset_class="options", contract_metadata_valid=True),
-        [candidate(style=style, option_legs_valid=True)],
+        [candidate(
+            style=style,
+            option_legs_valid=True,
+            **({"underlying_coverage_valid": True} if style in {"short_call", "covered_call", "protective_put", "collar"} else {}),
+            **({"cash_secured_valid": True} if style in {"short_put", "cash_secured_put"} else {}),
+        )],
     )
     assert verified["decision"] == "CANDIDATE_FOR_REVIEW"
     assert verified["ranked_candidates"][0]["status"] == "SUITABLE_FOR_REVIEW"
