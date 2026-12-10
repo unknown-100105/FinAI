@@ -506,6 +506,8 @@ def test_arbitrage_uses_multi_level_vwap_and_exposes_selected_route():
     quotes = _two_fresh_quotes()
     quotes[0]["asks"] = [[100, 1], [101, 2]]
     quotes[0]["bids"] = [[99, 2], [98, 1]]
+    quotes[1]["ask"] = 103
+    quotes[1]["bid"] = 102
     quotes[1]["asks"] = [[103, 2], [104, 1]]
     quotes[1]["bids"] = [[102, 1], [101, 2]]
     result = rank_strategy_candidates(
@@ -541,6 +543,7 @@ def test_arbitrage_depth_incomplete_does_not_fall_back_to_top_of_book():
     quotes[0]["asks"] = [[100, 1]]
     quotes[0]["bids"] = [[99, 10]]
     quotes[1]["bid"] = 102
+    quotes[1]["ask"] = 103
     quotes[1]["asks"] = [[103, 10]]
     quotes[1]["bids"] = [[102, 10]]
     result = rank_strategy_candidates(
