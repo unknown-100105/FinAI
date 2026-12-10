@@ -32,7 +32,7 @@ def summarize_trade_attribution(
         raise ValueError("group_by must be one of: symbol, strategy, side")
     if not isinstance(trades, Sequence) or isinstance(trades, (str, bytes)):
         raise ValueError("trades must be a sequence")
-    buckets: dict[str, dict[str, float | int]] = {}
+    buckets: dict[str, dict[str, Any]] = {}
     total_gross = total_costs = total_net = 0.0
     all_net_pnl: list[float] = []
     for index, trade in enumerate(trades, start=1):
