@@ -20,6 +20,7 @@ Status meanings: **Implemented** = code exists; **Tested** = automated contract/
 | Pairs OLS, Engle–Granger, AR(1) half-life, frozen holdout diagnostics | Yes | Yes | Pairs Research Lab | Research-only; real-market calibration/power not established |
 | Pair-universe BH/BY FDR discovery | Yes | Yes | API + UI | Family must be predeclared; FDR does not cure post-hoc mining/survivorship |
 | Pair reproducibility manifests | Yes | Yes | UI | Submitted-input hashes only; provenance is USER_SUPPLIED_UNVERIFIED |
+| Statistical-arbitrage suitability gate | Implemented | New regression tests | Strategy suitability ranker | Candidate remains NO_TRADE unless pair diagnostics, calibration/holdout separation and survivorship review are explicitly attested; flags are caller assertions, not independent proof. |
 | Pair HAC midpoint structural-break gate | Yes | Yes | Analysis/backtest gate | Fixed midpoint test, not arbitrary break discovery; non-rejection is not proof of stability |
 | Reproducible paired backtest | Partial | Focused tests | Pairs UI/API | Costs/gates are not a complete exchange microstructure simulator |
 | Options strategy suitability registry (covered calls, protective puts, collars, straddles/strangles, iron condors, butterflies, calendars/diagonals, vertical spreads) | Implemented as explicit strategy identifiers and qualitative regime-fit priors | New parametrized domain tests added; exact-head CI pending | Strategy suitability ranker | Every named structure requires options asset context, caller-declared valid leg metadata and verified contract metadata; ranking is not a payoff/Greeks/margin/expiry/assignment/settlement calculation. Existing option analytics remain separate. |
@@ -939,3 +940,10 @@ This is a selection registry only. It does not claim that calibrated suitability
 - Exact failing-run evidence: Core backend-keyless 1 failed / 954 passed; Full Python Regression 1 failed / 1,268 passed. Frontend build, RAG keyless, Windows launcher parse and Knowledge Substrate passed. The only reported failure was `tests/test_strategy_suitability.py::test_arbitrage_depth_incomplete_does_not_fall_back_to_top_of_book`.
 - The fix commit has been pushed to the PR branch. At the first post-push lookup, no push or pull_request workflow runs had yet appeared for the new SHA. It is **committed, not CI-verified** until exact-head Core and Full Regression pass.
 - Scope boundary remains: caller-supplied unauthenticated quote/depth snapshots; no queue priority, cancellation, actual fills, borrow/funding, venue-specific contract master or live execution. No live orders, provider credentials or paid resources.
+
+
+### Dec 10 — statistical-arbitrage research gate
+
+The strategy registry now distinguishes the general `pairs` style from `statistical_arbitrage`. The latter requires three explicit candidate attestations before it can become `SUITABLE_FOR_REVIEW`: pair diagnostics valid, calibration/holdout samples separated, and survivorship review completed. Missing any one returns `NO_TRADE` with a specific reason. This is a conservative integration contract, not a claim that the upstream assertions are independently authenticated; a future API workflow must bind these flags to the frozen pairs research manifest and validation report. The ordinary pairs research path remains unchanged.
+
+Code/test commits: `aec80e67b3e73f9ea011dda0d1e5f38ad68f25cf`, `c3cf6a11ed15a02d9c8a48a32490f4bb6f24ce61`. Exact-head CI is pending; no pass is claimed.
