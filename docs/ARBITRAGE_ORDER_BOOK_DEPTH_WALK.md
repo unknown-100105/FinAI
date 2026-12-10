@@ -10,7 +10,9 @@ The `trading_intelligence.order_book` module provides a deterministic research p
 - Gross edge is computed from both VWAPs only when both legs complete.
 
 ## Integration status
-This is an independently tested primitive. The strategy-suitability endpoint still consumes top-of-book quote evidence and does not yet consume this multi-level structure. It is not end-to-end scanner integration or a fill simulator. Integration must validate instrument identity, synchronized timestamps, side-specific depth, fee schedules, lot rules and residual exposure.
+The strategy-suitability ranker accepts two timestamped venue quote snapshots. When both snapshots include full `asks` and `bids` arrays, it validates that each first depth level agrees with the quote's top-of-book price, walks both buy/sell directions for the requested quantity, and derives gross edge from completed VWAPs. A positive top-of-book cross whose complete depth walk has non-positive gross edge is rejected as `ARBITRAGE_DEPTH_IMPACT_ERASES_GROSS_EDGE`; a positive depth-derived gross edge erased by supplied fees plus slippage is rejected as `ARBITRAGE_NET_EDGE_ERASED_BY_COSTS`. The top-of-book-only path remains available for legacy snapshots that omit all depth arrays and requires sufficient displayed sizes.
+
+This is strategy-suitability integration, not end-to-end scanner-to-order integration or a venue fill simulator. Quote snapshots, fee schedules and slippage estimates are caller-supplied and unauthenticated. Lot/tick rules, queue position, exchange sequencing, latency, funding, borrow, settlement, venue permissions and residual hedge exposure still require independent controls.
 
 ## Limitations
 Levels are caller-supplied and unauthenticated. Queue position, cancellations, sequencing, latency, fee tiers, funding, borrow, settlement, venue permissions and hedge unwind are not modeled. No order is submitted; live brokerage remains disabled.
