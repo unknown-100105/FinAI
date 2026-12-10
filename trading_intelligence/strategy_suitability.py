@@ -368,6 +368,14 @@ def rank_strategy_candidates(
             local_reasons.append("OPTIONS_STRATEGY_REQUIRES_OPTIONS_ASSET")
         if style in OPTIONS_STRATEGY_STYLES and candidate.get("option_legs_valid") is not True:
             local_reasons.append("OPTIONS_LEG_METADATA_UNVERIFIED")
+        # Valid contract metadata does not prove a short option is covered or
+        # cash-secured. Require explicit portfolio evidence before human review.
+        if style in {"short_call", "covered_call", "protective_put", "collar"}:
+            if candidate.get("underlying_coverage_valid") is not True:
+                local_reasons.append("OPTIONS_UNDERLYING_COVERAGE_UNVERIFIED")
+        if style in {"short_put", "cash_secured_put"}:
+            if candidate.get("cash_secured_valid") is not True:
+                local_reasons.append("OPTIONS_CASH_COLLATERAL_UNVERIFIED")
         if style == "ipo_event_driven" and asset != "equity":
             local_reasons.append("IPO_ANALYSIS_REQUIRES_EQUITY_ASSET")
         if style in {"event_driven", "ipo_event_driven"} and candidate.get("event_source_verified") is not True:
