@@ -177,19 +177,31 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
                 # depth walk whose economics are erased by costs.  Do not let
                 # a theoretical partial-book edge mask insufficient executable
                 # quantity on both legs.
-                complete_routes = [
-                    result for _, result in directions if result["complete"]
+                # Only a direction with a positive L1 cross is relevant when
+                # deciding whether requested size is fillable. A complete but
+                # economically reversed hedge direction must not mask an
+                # under-sized positive direction.
+                positive_l1 = {
+                    "BUY_VENUE_A_SELL_VENUE_B":
+                        _finite(evidence[1].get("bid"), "quote bid")
+                        > _finite(evidence[0].get("ask"), "quote ask"),
+                    "BUY_VENUE_B_SELL_VENUE_A":
+                        _finite(evidence[0].get("bid"), "quote bid")
+                        > _finite(evidence[1].get("ask"), "quote ask"),
+                }
+                positive_complete_routes = [
+                    (direction, result)
+                    for direction, result in directions
+                    if positive_l1[direction] and result["complete"]
                 ]
-                if not complete_routes:
+                if not positive_complete_routes:
                     return "ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT"
-                # A full requested quantity was depth-walked, but VWAP can
-                # erase the apparent L1 cross before fees are even applied.
-                # Keep that distinct from both insufficient size and fees
-                # erasing a still-positive depth-adjusted gross edge.
+                # A positive L1 route was fully depth-walked, but its VWAP
+                # erased the gross edge before fees were applied.
                 if not any(
                     result["gross_edge_bps"] is not None
                     and result["gross_edge_bps"] > 0
-                    for result in complete_routes
+                    for _, result in positive_complete_routes
                 ):
                     return "ARBITRAGE_DEPTH_IMPACT_ERASES_GROSS_EDGE"
                 viable = []
