@@ -43,3 +43,20 @@ The unit/API contract tests verify task registration, defaults, profile behavior
 The full 32-category taxonomy remains a reference catalogue, not an implementation checklist. This first selector covers only justified task families; computer vision, audio, robotics/control, biological-inspired and other unrelated families remain out of scope unless a concrete FinAI use case is accepted. Trading strategies (trend, pairs, options spreads, arbitrage, etc.) are separate from AI model families.
 
 Literal `stair` and `STAI` remain unresolved separately; `EPO` remains unresolved. No reinterpretation is made here.
+
+## Frontend rationale workspace — Dec 10, 2026
+
+The **Models & technology** workspace is now wired into the React application navigation.
+
+- Uses the existing `GET /api/v1/trading-intelligence/model-selection` endpoint for task/profile recommendations.
+- Uses `GET /api/v1/models/taxonomy` for the complete 32-category reference catalogue and unresolved-term notes.
+- Exposes all 12 registered task routes and the four supported profiles: Recommended / Best for Me (BALANCED), Fast, Research and Offline.
+- Displays selected engine/family, evidence level, rationale, validation requirement, alternatives, selection criteria, profile tradeoff, hardware policy and resource measurements.
+- Displays resource values as **Not measured** when the API reports null; it does not invent CPU/RAM/VRAM/latency benchmarks.
+- States that override choices are informational and require server-side validation; they cannot bypass policy/risk controls.
+- Preserves the distinction between computational model families and trading strategy identifiers.
+- Shows literal `stair`, `STAI` and `EPO` unresolved-term notes from the taxonomy API.
+
+The workspace does not download model weights, start a local inference runtime, probe provider health, or call a paid provider. The backend remains the authority for recommendation and provider availability.
+
+**Verification status:** frontend code is committed; exact-head frontend build and related CI are pending. No browser runtime/accessibility verification is claimed by this change.
