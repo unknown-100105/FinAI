@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import APIRouter,HTTPException,Query
 from pydantic import BaseModel,Field,FiniteFloat,model_validator
 from trading_intelligence.engine import STRATEGIES,analyze_market
+from trading_intelligence.attribution import summarize_trade_attribution
 from trading_intelligence.backtest import run_backtest
 from trading_intelligence.walk_forward import run_walk_forward
 from trading_intelligence.sensitivity import run_execution_sensitivity
@@ -493,7 +494,32 @@ def analyze(payload:AnalysisRequest):
  except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
 @router.post("/backtest")
 def backtest(payload:BacktestRequest):
- try:return run_backtest(payload.model_dump())
+ try:
+  result=run_backtest(payload.model_dump())
+  # Backtests represent one symbol and one strategy per request. Enrich each
+  # closed trade with those stable dimensions, then expose the same deterministic
+  # attribution contract used by the paper-journal domain.
+  closed=[]
+  for trade in result.get("trades", []):
+   costs=trade.get("trade_costs")
+   net=trade.get("net_pnl")
+   if costs is None or net is None:
+    raise ValueError("Backtest trade is missing reconciled costs or net P&L.")
+   closed.append({
+    "symbol":result["symbol"],
+    "strategy":result["strategy"],
+    "side":trade.get("side"),
+    "gross_pnl":float(net)+float(costs),
+    "trade_costs":costs,
+    "net_pnl":net,
+   })
+  result["realized_attribution"]={
+   "by_symbol":summarize_trade_attribution(closed,"symbol"),
+   "by_strategy":summarize_trade_attribution(closed,"strategy"),
+   "by_side":summarize_trade_attribution(closed,"side"),
+   "gross_basis":"Reconstructed pre-cost gross P&L = net P&L + total recorded execution costs; backtest trade gross_pnl itself uses slippage-adjusted fills.",
+  }
+  return result
  except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
 @router.post("/walk-forward")
 def walk_forward(payload:WalkForwardRequest):
