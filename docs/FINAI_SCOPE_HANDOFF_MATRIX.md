@@ -1031,3 +1031,12 @@ The shared-cash multi-instrument research endpoint now exposes the common realiz
 - Exact code/test/docs commits: `83d7f594`, `db585036`, `df01040a`.
 - Limitation: evidence fields are upstream attestations. No authenticated broker holdings, cash, buying-power, margin, assignment or settlement integration is claimed. Server-side portfolio binding remains required.
 - Exact-head CI for `df01040ac2a114827320c4d6736122e79952a66c` is pending lookup; this tranche is committed, not yet CI-verified.
+
+
+### Dec 11 — factor-shock scenario API integration
+
+- Exposed the existing deterministic factor sensitivity engine at `POST /api/v1/trading-intelligence/scenarios/factor-shocks` through strict Pydantic request models; unknown fields and malformed factor/scenario inputs fail with 422.
+- Added API/domain regressions for signed hedge netting, endpoint output/limitations and invalid factor/extra-field rejection.
+- This endpoint is keyless and uses only caller-supplied signed market values, betas and shocks. It is explicitly `SCENARIO_RESEARCH_ONLY`; it is not VaR, a forecast, calibrated causal inference, options convexity/Greeks or a trade signal.
+- Exact implementation commits: `c807bea7698eb2bbf8c4513ba28b9c9ce3f0b5f5` (router), `a8827e4b5b721a151a0b9c0c228e2e4aacb9d808` (application wiring), `4b6b008937dc0165f222783c5c57ea8f438f9386` (tests).
+- CI for this API integration is pending; no local repository test execution is claimed. Do not mark tested/verified until exact-head Core and Full Regression workflows pass.
