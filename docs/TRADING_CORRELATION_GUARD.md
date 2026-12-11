@@ -59,3 +59,12 @@ authenticated source/sequence metadata. Stale or unverified estimates are
 diagnostic outputs only and must not be treated as order authorization.
 The new freshness tests are included in the Core Validation workflow; CI status
 must be checked against the exact branch head before claiming verification.
+
+
+## Correlation estimate freshness gate (Dec 12)
+
+The risk-screening endpoint now accepts `observed_at` and `max_data_age_seconds` (default 300 seconds, maximum 24 hours). Missing timestamps return `NO_TRADE` with `CORRELATION_ESTIMATES_STALE_OR_UNVERIFIED`; stale timestamps and timestamps more than 30 seconds in the future also abstain. Naive or malformed timestamps are rejected. The response exposes freshness, age, timestamp, `orders_created: 0` and `live_execution: false`.
+
+This is a fail-closed freshness check, not authenticated provenance: a caller can still forge a recent timestamp. Production ingestion must attach server-observed timestamps and trusted source/sequence metadata. It does not turn the supplied correlation matrix into a validated estimator and does not replace portfolio holdings integration, issuer/sector limits, or atomic risk reservation.
+
+Regression coverage now includes missing, stale, future and timezone-naive observations, as well as boolean age rejection. Exact-head CI is required before this tranche is marked verified.
