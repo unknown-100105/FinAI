@@ -714,12 +714,17 @@ def test_funding_arbitrage_rejects_assets_without_funding_mechanism():
     assert "FUNDING_ARBITRAGE_REQUIRES_FUNDING_INSTRUMENT" in result["ranked_candidates"][0]["reasons"]
 
 
-def test_funding_arbitrage_remains_available_for_crypto_review_pipeline():
-    # The style/asset taxonomy gate passes for crypto; quote evidence and all
+@pytest.mark.parametrize("asset_class,extra_context", [
+    ("crypto", {}),
+    ("futures", {"contract_metadata_valid": True}),
+])
+def test_funding_arbitrage_asset_gate_allows_crypto_and_futures(asset_class, extra_context):
+    # Both asset classes can carry funding mechanics. Quote evidence and all
     # other arbitrage economics gates still apply independently.
     result = rank_strategy_candidates(
-        context(asset_class="crypto"),
+        context(asset_class=asset_class, **extra_context),
         [candidate(style="funding_arbitrage")],
     )
-    assert "FUNDING_ARBITRAGE_REQUIRES_FUNDING_INSTRUMENT" not in result["ranked_candidates"][0]["reasons"]
+    reasons = result["ranked_candidates"][0]["reasons"]
+    assert "FUNDING_ARBITRAGE_REQUIRES_FUNDING_INSTRUMENT" not in reasons
     assert result["decision"] == "NO_TRADE"
