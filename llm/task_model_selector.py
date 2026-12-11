@@ -57,6 +57,47 @@ TASKS: dict[str, dict[str, Any]] = {
         "hosted_required": True,
         "reason": "No news feed or inference provider is assumed in keyless mode.",
     },
+
+    "strategy_suitability": {
+        "engine": "deterministic_multi_factor_ranker",
+        "family": "Decision Intelligence",
+        "purpose": "Rank strategies by regime, horizon, liquidity, costs and portfolio constraints",
+        "alternative": "Logistic regression or tree ensemble after chronological calibration",
+        "hosted_required": False,
+        "reason": "A transparent ranker may prioritize candidates, but cannot override data-quality, risk-budget or NO_TRADE gates.",
+    },
+    "options": {
+        "engine": "deterministic_option_payoff_and_greeks",
+        "family": "Financial & Quantitative",
+        "purpose": "Payoff, Greeks and scenario analysis under explicit contract assumptions",
+        "alternative": "Monte Carlo or volatility-surface research after independent validation",
+        "hosted_required": False,
+        "reason": "Option arithmetic and expiry payoff must remain reproducible; unsupported margin and settlement conventions must remain unknown.",
+    },
+    "arbitrage": {
+        "engine": "deterministic_executable_net_edge_gate",
+        "family": "Non-model Intelligence Engines",
+        "purpose": "Screen basis, funding and cross-venue spreads after executable costs",
+        "alternative": "Cointegration and statistical basis research",
+        "hosted_required": False,
+        "reason": "No arbitrage edge is actionable without synchronized quotes, fees, borrow/funding and latency assumptions.",
+    },
+    "backtest": {
+        "engine": "chronological_backtest_validation",
+        "family": "Digital Twin & Simulation",
+        "purpose": "Reproducible simulation with costs and temporal leakage controls",
+        "alternative": "Bootstrap and Monte Carlo robustness research",
+        "hosted_required": False,
+        "reason": "Temporal validation and explicit holdouts are more important than model complexity or headline returns.",
+    },
+    "event_context": {
+        "engine": "unavailable_without_timestamped_event_source",
+        "family": "NLP & Sentiment",
+        "purpose": "Point-in-time news and event context",
+        "alternative": "Abstain from event-driven claims",
+        "hosted_required": True,
+        "reason": "No event feed or hosted inference is assumed; missing sources must not be replaced with invented sentiment.",
+    },
 }
 
 def recommend_engine(task: str, profile: str = "recommended", *,
