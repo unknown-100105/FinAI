@@ -52,3 +52,12 @@ The parameterized prefix-invariance test commit `7bc82ac1c26e85a498ae084de385039
 - PR Knowledge Substrate #1932, Research Schema #1228, Concept Bottleneck #919, Agent Skills Validation #65 — all success.
 
 This verifies the prefix-invariance regression on the exact code commit. It checks pre-cutoff trade entry timestamp/side/price invariance for the four implemented OHLC strategies when only the unseen suffix changes. It is a targeted leakage regression, not a proof of full backtest correctness, survivorship-bias control, execution realism or robust out-of-sample edge. No local test or Windows runtime execution is claimed.
+
+
+## Dec 12 — correlation screening freshness fail-closed gate
+
+- `POST /api/v1/trading-intelligence/portfolio/correlation-guard` now requires a timezone-aware observation timestamp for a tradeable `SCREENED` result. Missing timestamps, stale estimates (default maximum age 300 seconds), and timestamps more than 30 seconds in the future return `NO_TRADE` with `CORRELATION_ESTIMATES_STALE_OR_UNVERIFIED`.
+- The request schema bounds the age threshold to 24 hours and rejects boolean coercion. Responses expose freshness status, observed timestamp, computed age, `orders_created: 0` and `live_execution: false`.
+- Implementation commit: `2a52de7d435c3afdda16e981de83e162aa03a463`; regression commits: `a789f04e0f58937aa8a9b189301367e82103aa27` and `bb006aa029ef812d9b44c147886ad07959236ce5`; documentation commit: `892fbb966653dbe76752b9330e1e547d6921f3c4`.
+- **Status:** implemented and regression cases committed; exact-head CI pending. No local test run or Windows runtime check is claimed.
+- **Boundary:** caller timestamps remain forgeable; this does not authenticate feed provenance, validate estimation lookback/sample quality, or atomically combine the correlation screen with existing holdings and order reservation. The guard is a research/risk screening endpoint, not order authorization.
