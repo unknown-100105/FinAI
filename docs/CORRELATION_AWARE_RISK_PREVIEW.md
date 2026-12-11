@@ -121,3 +121,20 @@ authenticate the return series or establish point-in-time alignment.
 Regression coverage was added for boolean values, NaN/infinities, numeric bounds,
 naive timestamps and far-future timestamps. Exact-head CI is pending; no test
 execution is claimed by the GitHub file-edit operation.
+
+
+## Candidate marginal-volatility decomposition
+
+The correlation preview now reports the existing portfolio's modelled annualized
+volatility before a candidate, the candidate's standalone volatility exposure,
+and the signed change in portfolio volatility after inclusion. A negative change
+is labelled as modelled diversification, never as a safety guarantee; a positive
+change quantifies the candidate's incremental volatility impact under the
+caller-supplied weights, volatilities and correlation matrix.
+
+This is a transparent decomposition of the same covariance calculation, not a
+new estimator or trade authorization. It remains sensitive to stale, inaccurate,
+unauthenticated inputs, regime changes, nonlinear derivatives and omitted
+positions. It does not replace stop-risk, drawdown, gross/net exposure, margin,
+liquidity or atomic paper-order controls. Candidate fields are null when no
+candidate is supplied.
