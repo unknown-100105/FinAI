@@ -24,6 +24,27 @@ def _finite(value: Any, field: str) -> float:
     return number
 
 
+def _realized_path_diagnostics(net_values: Sequence[float]) -> dict[str, Any]:
+    """Describe the supplied closed-trade order; not an equity-curve risk metric."""
+    cumulative = peak = max_drawdown = 0.0
+    current_loss_streak = max_loss_streak = 0
+    for value in net_values:
+        cumulative += float(value)
+        peak = max(peak, cumulative)
+        max_drawdown = max(max_drawdown, peak - cumulative)
+        if value < 0:
+            current_loss_streak += 1
+            max_loss_streak = max(max_loss_streak, current_loss_streak)
+        else:
+            current_loss_streak = 0
+    return {
+        "realized_pnl_path_drawdown": round(max_drawdown, 2),
+        "maximum_consecutive_net_losses": max_loss_streak,
+        "ending_cumulative_realized_pnl": round(cumulative, 2),
+        "path_order_basis": "INPUT_SEQUENCE",
+    }
+
+
 def summarize_trade_attribution(
     trades: Sequence[Mapping[str, Any]], group_by: str = "symbol"
 ) -> dict[str, Any]:
@@ -113,6 +134,7 @@ def summarize_trade_attribution(
         "breakeven_trades": sum(1 for value in all_net_pnl if value == 0.0),
         "win_rate_percent": round(sum(1 for value in all_net_pnl if value > 0) / len(all_net_pnl) * 100, 4) if all_net_pnl else None,
         "breakeven_rate_percent": round(sum(1 for value in all_net_pnl if value == 0.0) / len(all_net_pnl) * 100, 8) if all_net_pnl else None,
+        **_realized_path_diagnostics(all_net_pnl),
         "average_win": round(sum(value for value in all_net_pnl if value > 0) / sum(1 for value in all_net_pnl if value > 0), 4) if any(value > 0 for value in all_net_pnl) else None,
         "average_loss": round(sum(value for value in all_net_pnl if value < 0) / sum(1 for value in all_net_pnl if value < 0), 4) if any(value < 0 for value in all_net_pnl) else None,
         "groups": groups,
