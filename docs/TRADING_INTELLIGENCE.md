@@ -558,3 +558,7 @@ zero path drawdown and zero loss streak.
 Trade attribution now reports the same descriptive realized-P&L path diagnostics within each symbol, strategy or side group: maximum peak-to-trough drawdown on that group's supplied subsequence, maximum consecutive net losses, ending cumulative realized P&L, and `INPUT_SEQUENCE` ordering basis. This makes the group diagnostics usable for comparing where realized gains/losses accumulated without confusing them with whole-account equity drawdown.
 
 The calculation preserves each group's relative order from the input sequence. Callers must provide chronologically ordered closed trades for time-ordered interpretation. Group path drawdowns are not additive and must not be summed to obtain portfolio drawdown. Open positions, external cash flows, financing and omitted costs remain outside this closed-trade summary. No causal skill or predictive edge is inferred.
+
+### Concurrent paper stop-risk reservation regression
+
+A concurrency regression now races two independent SQLite ledger instances against the same persisted stop-risk budget. Each proposed BUY adds INR 60.10 of fee-inclusive stop risk; with a INR 100 budget, only one transaction may commit. The test checks the final ledger snapshot and order count, ensuring the losing transaction leaves no partial position/order state. This relies on SQLite transaction-level serialization (BEGIN IMMEDIATE), not a process-local mutex. It is a paper-ledger invariant only; no broker or cross-process deployment guarantee is implied.
