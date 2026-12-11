@@ -1077,3 +1077,10 @@ The shared-cash multi-instrument research endpoint now exposes the common realiz
 - Fix commit: `e8886f5a12c474e48b88a7eff7ef5ed09c86aba5`.
 - The failing parent full-regression run executed 1,334 tests: 1,333 passed and one failed solely on the four-decimal precision assertion. Core Validation and Knowledge Substrate passed on the parent; Research Schema, Concept Bottleneck and Agent Skills passed on the matching PR event. The fix head has been pushed to the PR branch; exact-head Actions had not yet appeared at the time this note was prepared. Do not mark the fix CI-verified until the new full regression and Core Validation runs pass.
 - No live execution, paid services, credentials or Windows runtime testing are involved in this correction.
+## Dec 11 — grouped performance-attribution precision
+
+- The portfolio-level profit-factor regression exposed four-decimal truncation (4.2857 instead of approximately 4.2857142857). The aggregate gross/net ratios now retain eight decimal places.
+- This follow-up applies the same eight-decimal precision to per-group gross and net profit factors, avoiding inconsistent precision between portfolio totals and symbol/strategy/side breakdowns.
+- Added a regression using non-terminating gross profit factor (10/3) and a separate net profit factor (9/4).
+- Implementation commits: `e8886f5a12c474e48b88a7eff7ef5ed09c86aba5`, `ca787e546cdadf493e424a8fa65b5657067d1c98`; test commit: `8b93876520e32cc4fafc51472601b79509ed44b1`.
+- This is descriptive realized-trade arithmetic only. It does not add open-position/unrealized attribution, causal attribution, or evidence of strategy skill. Exact-head CI must pass before this tranche is marked tested/verified.
