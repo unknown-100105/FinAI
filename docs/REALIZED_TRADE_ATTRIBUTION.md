@@ -3,7 +3,7 @@
 The trading_intelligence.attribution.summarize_trade_attribution primitive
 reconciles closed-trade gross P&L, recorded costs and net P&L, then groups
 realized contributions by symbol, strategy or side. It reports trade count,
-wins/losses, win rate and each group's share of aggregate net P&L. The
+wins/losses/breakeven counts, win and breakeven rates, and each group's share of aggregate net P&L. Breakeven trades (net P&L exactly zero at the supplied currency precision) are not classified as wins or losses; their count and rate are shown separately. Empty samples return a zero breakeven count and a null rate. The
 portfolio-level response also includes average net winner/loser, gross profit factor and net profit factor, matching
 the per-group diagnostics. Net profit factor uses net P&L after recorded costs;
 gross profit factor uses gross P&L before costs. Each factor is explicitly
