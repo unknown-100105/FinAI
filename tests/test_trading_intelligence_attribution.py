@@ -146,3 +146,22 @@ def test_realized_path_diagnostics_are_zero_for_empty_and_non_loss_samples():
     result = summarize_trade_attribution(sample)
     assert result["realized_pnl_path_drawdown"] == 0
     assert result["maximum_consecutive_net_losses"] == 0
+
+
+def test_group_path_diagnostics_are_computed_within_each_group():
+    sample = [
+        {"symbol": "A", "gross_pnl": 100, "trade_costs": 0, "net_pnl": 100},
+        {"symbol": "B", "gross_pnl": -20, "trade_costs": 0, "net_pnl": -20},
+        {"symbol": "A", "gross_pnl": -30, "trade_costs": 0, "net_pnl": -30},
+        {"symbol": "B", "gross_pnl": -10, "trade_costs": 0, "net_pnl": -10},
+        {"symbol": "A", "gross_pnl": 5, "trade_costs": 0, "net_pnl": 5},
+    ]
+    result = summarize_trade_attribution(sample)
+    groups = {row["group"]: row for row in result["groups"]}
+    assert groups["A"]["realized_pnl_path_drawdown"] == 30
+    assert groups["A"]["maximum_consecutive_net_losses"] == 1
+    assert groups["A"]["ending_cumulative_realized_pnl"] == 75
+    assert groups["B"]["realized_pnl_path_drawdown"] == 30
+    assert groups["B"]["maximum_consecutive_net_losses"] == 2
+    assert groups["B"]["ending_cumulative_realized_pnl"] == -30
+    assert all(row["path_order_basis"] == "INPUT_SEQUENCE" for row in groups.values())
