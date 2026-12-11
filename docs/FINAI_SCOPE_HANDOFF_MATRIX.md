@@ -1100,3 +1100,13 @@ The shared-cash multi-instrument research endpoint now exposes the common realiz
 - Corrected portfolio and grouped breakeven percentages to retain eight decimal places, matching the precision policy already used for profit factors. No classification or P&L arithmetic changed.
 - Fix commit: `0740da00bf2e10b644bef0b6934e6ba9eb8ae38d`; contract-doc commit: `f935e91b664f588d7bd366ecd07abc78b088967a`.
 - New exact-head CI must complete before this tranche is marked verified. No local test execution is claimed.
+
+
+## Dec 11 — exact-head CI verification for breakeven attribution precision
+
+- Current branch/PR head: `5ece10a49969fafafafdc0e8cfaf22dc0c9c2104`.
+- The code correction at `0740da00bf2e10b644bef0b6934e6ba9eb8ae38d` retains eight decimal places for portfolio and grouped breakeven rates. The follow-on contract docs and this matrix update are documentation-only.
+- Exact-head push workflows passed: Core Validation [#48713757962](https://github.com/unknown-100105/FinAI/actions/runs/48713757962), Full Python Regression [#48713757964](https://github.com/unknown-100105/FinAI/actions/runs/48713757964), Knowledge Substrate [#48713757998](https://github.com/unknown-100105/FinAI/actions/runs/48713757998).
+- Exact-head pull_request workflows passed: Core Validation [#48713764273](https://github.com/unknown-100105/FinAI/actions/runs/48713764273), Full Python Regression [#48713764271](https://github.com/unknown-100105/FinAI/actions/runs/48713764271), Knowledge Substrate [#48713764288](https://github.com/unknown-100105/FinAI/actions/runs/48713764288), Research Schema [#48713764294](https://github.com/unknown-100105/FinAI/actions/runs/48713764294), Concept Bottleneck [#48713764264](https://github.com/unknown-100105/FinAI/actions/runs/48713764264), and Agent Skills Validation [#48713764323](https://github.com/unknown-100105/FinAI/actions/runs/48713764323).
+- This confirms the breakeven precision correction and the repository's configured CI contracts on this exact head. It is not a Windows laptop runtime test, live-feed/provider test, or production-readiness certification.
+- No local test execution is claimed. PR #27 remains draft/open/unmerged; `main` is untouched.
