@@ -81,3 +81,33 @@ def test_api_rejects_short_history_and_extra_fields():
 def test_api_requires_timestamp():
  data=payload();data["bars"][-1]["timestamp"]=""
  assert client.post("/api/v1/trading-intelligence/backtest",json=data).status_code==422
+
+
+@pytest.mark.parametrize("strategy", ["trend_following", "momentum", "mean_reversion", "breakout"])
+def test_backtest_entry_decisions_are_invariant_to_unseen_future_bars(strategy):
+    # The first 65 bars are identical. Only the later suffix changes sharply.
+    # Entry decisions formed before that boundary must not depend on future data.
+    original = bars(n=100, slope=0.25)
+    altered = [dict(row) for row in original]
+    for index in range(65, len(altered)):
+        prior = altered[index - 1]["close"]
+        close = prior * (0.92 if index % 2 else 1.08)
+        altered[index].update(
+            open=prior,
+            close=close,
+            high=max(prior, close) * 1.01,
+            low=min(prior, close) * 0.99,
+        )
+
+    baseline = run_backtest(payload(strategy=strategy, bars0=original))
+    perturbed = run_backtest(payload(strategy=strategy, bars0=altered))
+    cutoff = original[64]["timestamp"]
+
+    def pre_cutoff_entries(result):
+        return [
+            (trade["entry_timestamp"], trade["side"], trade["entry_price"])
+            for trade in result["trades"]
+            if trade["entry_timestamp"] <= cutoff
+        ]
+
+    assert pre_cutoff_entries(baseline) == pre_cutoff_entries(perturbed)
