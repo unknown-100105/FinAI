@@ -1058,3 +1058,13 @@ The shared-cash multi-instrument research endpoint now exposes the common realiz
 - Commits: `09c1b37` (metrics), `3d16eb0` (typing), `3bf953d` (tests), `3c15f1e` (methodology docs), plus this matrix reconciliation.
 - Exact-head Actions lookup for `3c15f1eaef20f22531c3e724a712c6e09e14119a` returned no push or pull_request workflow runs at the time of inspection. This tranche is **committed, not CI-verified**; no local test execution is claimed.
 - The metrics use already-recorded trade costs and closed-trade P&L; they do not independently model fees, taxes, funding, open positions, data provenance or causality.
+
+
+## Dec 11 — portfolio-level net profit factor
+
+- Added top-level `gross_profit_factor` and `net_profit_factor` to realized trade attribution, matching the already available per-group metrics. The net value uses positive net P&L divided by absolute negative net P&L after each trade's recorded costs; gross remains a separately labeled pre-cost diagnostic.
+- Undefined semantics are explicit: all-flat/no-win samples return null; positive-only samples return `UNDEFINED_NO_NET_LOSSES` (and the analogous gross status). This avoids presenting infinity or silently treating a no-loss sample as a finite ratio.
+- Regression tests cover portfolio aggregation and the no-loss/flat cases using deterministic fixtures.
+- Commits: implementation `d4a67aaa2f16d480d5b8b3d7a70da63ed58305f8`; tests `a66bc3db42f3108bacc8bc7504f268fa9c6450e2`.
+- Exact-head CI was not yet returned at the time of this note. Do not mark this tranche CI-verified until push and PR workflows for the exact head complete. No local test execution is claimed.
+- Limitation: attribution is descriptive closed-trade accounting, not causal alpha attribution; completeness and authenticity of fees, taxes, funding and source trades remain upstream responsibilities.
