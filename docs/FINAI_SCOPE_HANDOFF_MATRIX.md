@@ -38,3 +38,17 @@ This verifies the concurrency regression on that exact code commit. It does not 
 - Code/test commit: 7bc82ac1c26e85a498ae084de3850391eae8fc67.
 - GitHub Actions push and pull_request workflow lookups initially returned no runs for this exact SHA. Treat this tranche as committed and pending CI, not verified. No local test run or Windows runtime check is claimed.
 - Existing boundaries remain: caller-supplied OHLC only; no point-in-time survivorship-safe universe, corporate actions, reliable live feeds, exchange contract/margin/settlement integration, or live broker execution.
+
+
+## Dec 12 exact-head CI — backtest prefix-invariance regression
+
+The parameterized prefix-invariance test commit `7bc82ac1c26e85a498ae084de3850391eae8fc67` is verified by GitHub Actions on both push and pull_request events:
+
+- Push Core Validation #2261 — success.
+- Push Full Python Regression #2098 — success.
+- Push Knowledge Substrate #1931 — success.
+- PR Core Validation #2262 — success.
+- PR Full Python Regression #2099 — success.
+- PR Knowledge Substrate #1932, Research Schema #1228, Concept Bottleneck #919, Agent Skills Validation #65 — all success.
+
+This verifies the prefix-invariance regression on the exact code commit. It checks pre-cutoff trade entry timestamp/side/price invariance for the four implemented OHLC strategies when only the unseen suffix changes. It is a targeted leakage regression, not a proof of full backtest correctness, survivorship-bias control, execution realism or robust out-of-sample edge. No local test or Windows runtime execution is claimed.
