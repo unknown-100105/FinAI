@@ -158,8 +158,12 @@ def assess_portfolio_volatility(
         else "WITHIN_VOLATILITY_LIMIT"
     )
     reason = (
-        "CORRELATED_PORTFOLIO_VOLATILITY_LIMIT" if candidate is not None and breached
-        else "EXISTING_PORTFOLIO_VOLATILITY_LIMIT" if breached
+        "EXISTING_PORTFOLIO_VOLATILITY_LIMIT"
+        if breached and candidate is not None and existing_portfolio_limit_breached
+        else "CORRELATED_PORTFOLIO_VOLATILITY_LIMIT"
+        if breached and candidate is not None
+        else "EXISTING_PORTFOLIO_VOLATILITY_LIMIT"
+        if breached
         else None
     )
     return {
