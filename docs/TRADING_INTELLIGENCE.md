@@ -536,3 +536,18 @@ When a candidate preview is requested while the existing portfolio already excee
 ### Funding-arbitrage instrument compatibility gate
 
 Funding-rate arbitrage is only eligible for `crypto` or `futures` contexts. Equity, ETF, index, commodity and FX contexts fail closed with `FUNDING_ARBITRAGE_REQUIRES_FUNDING_INSTRUMENT`; a pair of recent quotes cannot establish that an instrument has a funding mechanism. This is a taxonomy guard, not a funding-feed integration: actual funding schedules, rates, contract identity, borrow, margin, fees, settlement and executable liquidity remain upstream requirements. The `crypto`/`futures` allow-list only permits further review; it does not itself approve a trade.
+
+
+## Realized trade-path diagnostics (research accounting)
+
+The closed-trade attribution response additionally reports cumulative realized
+P&L path drawdown, maximum consecutive net-loss count, ending cumulative
+realized P&L, and an explicit `INPUT_SEQUENCE` ordering label. These metrics
+consume the trade sequence exactly as supplied; callers must provide a
+chronological sequence if they want chronological interpretation. The
+drawdown starts from zero cumulative realized P&L, not account equity or
+portfolio NAV. It excludes open positions, deposits/withdrawals, financing,
+unrecorded costs and mark-to-market exposure. It is therefore a descriptive
+closed-trade path diagnostic, not maximum portfolio drawdown, VaR, a risk
+limit, causal attribution or evidence of strategy skill. Empty samples return
+zero path drawdown and zero loss streak.
