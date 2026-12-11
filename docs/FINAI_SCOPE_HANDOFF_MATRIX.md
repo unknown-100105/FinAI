@@ -1110,3 +1110,15 @@ The shared-cash multi-instrument research endpoint now exposes the common realiz
 - Exact-head pull_request workflows passed: Core Validation [#48713764273](https://github.com/unknown-100105/FinAI/actions/runs/48713764273), Full Python Regression [#48713764271](https://github.com/unknown-100105/FinAI/actions/runs/48713764271), Knowledge Substrate [#48713764288](https://github.com/unknown-100105/FinAI/actions/runs/48713764288), Research Schema [#48713764294](https://github.com/unknown-100105/FinAI/actions/runs/48713764294), Concept Bottleneck [#48713764264](https://github.com/unknown-100105/FinAI/actions/runs/48713764264), and Agent Skills Validation [#48713764323](https://github.com/unknown-100105/FinAI/actions/runs/48713764323).
 - This confirms the breakeven precision correction and the repository's configured CI contracts on this exact head. It is not a Windows laptop runtime test, live-feed/provider test, or production-readiness certification.
 - No local test execution is claimed. PR #27 remains draft/open/unmerged; `main` is untouched.
+
+
+## Dec 11 implementation — candidate-caused volatility breach attribution
+
+- Correlation-aware portfolio preview now reports whether the existing book already breached its volatility ceiling before a candidate was added.
+- Added `existing_portfolio_limit_breached_before_candidate`, `candidate_caused_volatility_limit_breach`, and a signed percentage change in portfolio volatility relative to the baseline. The percentage is null for a zero-volatility baseline.
+- Overall NO_TRADE behavior is unchanged whenever the combined portfolio exceeds the configured ceiling. This is explanatory attribution, not order authorization.
+- Added API regressions for a candidate that causes the breach, a pre-existing breach that must not be blamed on the candidate, and the zero-risk baseline percentage boundary.
+- Updated `docs/CORRELATION_AWARE_RISK_PREVIEW.md`.
+- Code commit: `8fc9173a92c51653c5a069d0c0907ab015eb8d40`; regression commit: `526abf750c1ae588d06b88e7dd0d0cfd33691eff`; documentation commit: `58ad15311e2cb560a7923c2ec3ff2a1ff8d90579`.
+- Exact-head CI is pending; do not mark this tranche tested/verified until the new Core Validation and Full Python Regression runs pass.
+- Limitations remain: weights, volatilities and correlations are supplied by the caller, not authenticated; this preview is not integrated with atomic paper-order reservation and does not model nonlinear derivative exposures, liquidity, margin, fees or stress/regime changes.
