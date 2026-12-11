@@ -15,3 +15,17 @@
 - This exercises the existing BEGIN IMMEDIATE transaction boundary across independent ledger instances; it does not introduce a process-local lock or claim broker execution safety.
 - Commit: 44d7b4107640761747639dc88407210fa6294dbe. Exact-head CI is pending; test is committed but not yet CI-verified.
 - Boundaries: paper-only, long-only stop-risk model; no gap/slippage/borrow/margin/FX treatment, authenticated instrument metadata or live broker path.
+
+
+## Dec 12 — concurrent paper stop-risk reservation exact-head CI
+
+The concurrent BUY regression commit `44d7b4107640761747639dc88407210fa6294dbe` is now verified by GitHub Actions on both push and pull_request events:
+
+- Push Core Validation: [#2254](https://github.com/unknown-100105/FinAI/actions/runs/48859555287) — success.
+- Push Full Python Regression: [#2091](https://github.com/unknown-100105/FinAI/actions/runs/48859555922) — success.
+- Push Knowledge Substrate: [#1924](https://github.com/unknown-100105/FinAI/actions/runs/48859555275) — success.
+- PR Core Validation: [#2255](https://github.com/unknown-100105/FinAI/actions/runs/48859563414) — success.
+- PR Full Python Regression: [#2092](https://github.com/unknown-100105/FinAI/actions/runs/48859563477) — success.
+- PR Knowledge Substrate: [#1925](https://github.com/unknown-100105/FinAI/actions/runs/48859563415), Research Schema: [#1225](https://github.com/unknown-100105/FinAI/actions/runs/48859563543), Concept Bottleneck: [#916](https://github.com/unknown-100105/FinAI/actions/runs/48859563427), and Agent Skills Validation: [#62](https://github.com/unknown-100105/FinAI/actions/runs/48859563438) — all success.
+
+This verifies the concurrency regression on that exact code commit. It does not establish real broker concurrency safety or Windows interactive runtime verification. The paper ledger remains simulation-only; live brokerage stays disabled.
