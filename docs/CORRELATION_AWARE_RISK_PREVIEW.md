@@ -138,3 +138,21 @@ unauthenticated inputs, regime changes, nonlinear derivatives and omitted
 positions. It does not replace stop-risk, drawdown, gross/net exposure, margin,
 liquidity or atomic paper-order controls. Candidate fields are null when no
 candidate is supplied.
+
+
+## Candidate breach attribution
+
+When a candidate is supplied, the response now distinguishes the existing book's
+pre-candidate limit state from a breach caused by adding that candidate:
+
+- `existing_portfolio_limit_breached_before_candidate` reports whether the
+  baseline holdings already exceed the configured volatility ceiling.
+- `candidate_caused_volatility_limit_breach` is true only when the baseline
+  was within the ceiling and the combined portfolio crosses it.
+- `candidate_marginal_volatility_change_percent` expresses the signed change
+  relative to baseline volatility. It is null when baseline volatility is zero,
+  because a percentage change would be undefined.
+
+The overall decision remains `NO_TRADE` whenever the combined book breaches
+the limit. These fields explain attribution; they do not relax the guard or
+authorize an order. Inputs remain caller-supplied and unauthenticated.
