@@ -123,3 +123,26 @@ def test_empty_attribution_reports_null_breakeven_rate():
     assert result["breakeven_trades"] == 0
     assert result["breakeven_rate_percent"] is None
     assert result["groups"] == []
+
+
+def test_realized_path_drawdown_and_loss_streak_follow_input_order():
+    sample = [
+        {"symbol": "A", "gross_pnl": 100, "trade_costs": 0, "net_pnl": 100},
+        {"symbol": "A", "gross_pnl": -30, "trade_costs": 0, "net_pnl": -30},
+        {"symbol": "A", "gross_pnl": -40, "trade_costs": 0, "net_pnl": -40},
+        {"symbol": "A", "gross_pnl": 10, "trade_costs": 0, "net_pnl": 10},
+    ]
+    result = summarize_trade_attribution(sample)
+    assert result["realized_pnl_path_drawdown"] == 70
+    assert result["maximum_consecutive_net_losses"] == 2
+    assert result["ending_cumulative_realized_pnl"] == 40
+    assert result["path_order_basis"] == "INPUT_SEQUENCE"
+
+
+def test_realized_path_diagnostics_are_zero_for_empty_and_non_loss_samples():
+    assert summarize_trade_attribution([])["realized_pnl_path_drawdown"] == 0
+    assert summarize_trade_attribution([])["maximum_consecutive_net_losses"] == 0
+    sample = [{"symbol": "A", "gross_pnl": 5, "trade_costs": 0, "net_pnl": 5}]
+    result = summarize_trade_attribution(sample)
+    assert result["realized_pnl_path_drawdown"] == 0
+    assert result["maximum_consecutive_net_losses"] == 0
