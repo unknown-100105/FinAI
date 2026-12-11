@@ -34,6 +34,8 @@ def summarize_trade_attribution(
         raise ValueError("trades must be a sequence")
     buckets: dict[str, dict[str, Any]] = {}
     total_gross = total_costs = total_net = 0.0
+    total_gross_wins = total_gross_losses = 0.0
+    total_net_wins = total_net_losses = 0.0
     all_net_pnl: list[float] = []
     for index, trade in enumerate(trades, start=1):
         if not isinstance(trade, Mapping):
@@ -64,6 +66,10 @@ def summarize_trade_attribution(
         total_gross += gross
         total_costs += costs
         total_net += net
+        total_gross_wins += max(gross, 0.0)
+        total_gross_losses += abs(min(gross, 0.0))
+        total_net_wins += max(net, 0.0)
+        total_net_losses += abs(min(net, 0.0))
         all_net_pnl.append(net)
 
     groups = []
@@ -98,6 +104,8 @@ def summarize_trade_attribution(
         "expectancy_per_trade": round(total_net / len(trades), 4) if trades else None,
         "median_net_pnl": round(median(all_net_pnl), 4) if all_net_pnl else None,
         "average_cost_per_trade": round(total_costs / len(trades), 4) if trades else None,
+        "gross_profit_factor": round(total_gross_wins / total_gross_losses, 4) if total_gross_losses else (None if total_gross_wins == 0 else "UNDEFINED_NO_GROSS_LOSSES"),
+        "net_profit_factor": round(total_net_wins / total_net_losses, 4) if total_net_losses else (None if total_net_wins == 0 else "UNDEFINED_NO_NET_LOSSES"),
         "wins": sum(1 for value in all_net_pnl if value > 0),
         "losses": sum(1 for value in all_net_pnl if value < 0),
         "win_rate_percent": round(sum(1 for value in all_net_pnl if value > 0) / len(all_net_pnl) * 100, 4) if all_net_pnl else None,
