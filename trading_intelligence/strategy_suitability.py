@@ -412,8 +412,6 @@ def rank_strategy_candidates(
             + 0.10 * min(max(net_edge, 0) / 20, 1),
             6,
         )
-        if style == "funding_arbitrage" and asset != "crypto":
-            local_reasons.append("FUNDING_ARBITRAGE_REQUIRES_CRYPTO_ASSET")
         if style == "calendar_arbitrage" and asset not in {"futures", "options"}:
             local_reasons.append("CALENDAR_ARBITRAGE_REQUIRES_DERIVATIVE_ASSET")
         if style == "basis_arbitrage" and asset not in {"futures", "crypto"}:
