@@ -1122,3 +1122,12 @@ The shared-cash multi-instrument research endpoint now exposes the common realiz
 - Code commit: `8fc9173a92c51653c5a069d0c0907ab015eb8d40`; regression commit: `526abf750c1ae588d06b88e7dd0d0cfd33691eff`; documentation commit: `58ad15311e2cb560a7923c2ec3ff2a1ff8d90579`.
 - Exact-head CI is pending; do not mark this tranche tested/verified until the new Core Validation and Full Python Regression runs pass.
 - Limitations remain: weights, volatilities and correlations are supplied by the caller, not authenticated; this preview is not integrated with atomic paper-order reservation and does not model nonlinear derivative exposures, liquidity, margin, fees or stress/regime changes.
+
+
+## Dec 11 — realized closed-trade path diagnostics
+
+- Added cumulative realized-P&L path drawdown, maximum consecutive net-loss count, ending cumulative realized P&L and explicit input-sequence ordering to trade attribution.
+- The calculation is deterministic and uses the supplied closed-trade order; it starts at zero cumulative P&L and is **not** account-equity/portfolio-NAV drawdown. Chronological interpretation requires callers to supply chronologically ordered trades.
+- Added regression coverage for drawdown/loss-streak arithmetic, empty samples and non-loss samples.
+- This remains descriptive realized-trade accounting. Open positions, cash flows, financing and missing costs are excluded; no portfolio risk-limit or strategy-skill claim is made.
+- Status: implementation and regression tests committed; exact-head CI pending until Actions reports on the new branch head.
