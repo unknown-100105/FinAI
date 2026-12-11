@@ -99,3 +99,27 @@ def test_group_profit_factors_preserve_precision():
     group = result["groups"][0]
     assert group["gross_profit_factor"] == pytest.approx(10 / 3, abs=1e-8)
     assert group["net_profit_factor"] == pytest.approx(9 / 4, abs=1e-8)
+
+def test_breakeven_trades_are_reported_without_counting_as_wins_or_losses():
+    sample = [
+        {"symbol": "A", "gross_pnl": 5, "trade_costs": 5, "net_pnl": 0},
+        {"symbol": "A", "gross_pnl": 8, "trade_costs": 3, "net_pnl": 5},
+        {"symbol": "B", "gross_pnl": -4, "trade_costs": 1, "net_pnl": -5},
+    ]
+    result = summarize_trade_attribution(sample)
+    assert result["wins"] == 1
+    assert result["losses"] == 1
+    assert result["breakeven_trades"] == 1
+    assert result["breakeven_rate_percent"] == pytest.approx(100 / 3)
+    groups = {row["group"]: row for row in result["groups"]}
+    assert groups["A"]["breakeven_trades"] == 1
+    assert groups["A"]["breakeven_rate_percent"] == 50
+    assert groups["B"]["breakeven_trades"] == 0
+    assert groups["B"]["breakeven_rate_percent"] == 0
+
+
+def test_empty_attribution_reports_null_breakeven_rate():
+    result = summarize_trade_attribution([])
+    assert result["breakeven_trades"] == 0
+    assert result["breakeven_rate_percent"] is None
+    assert result["groups"] == []
