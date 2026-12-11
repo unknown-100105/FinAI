@@ -1092,3 +1092,11 @@ The shared-cash multi-instrument research endpoint now exposes the common realiz
 - Updated the attribution contract documentation. This remains descriptive closed-trade analysis; it does not infer causality, include open positions, or prove strategy skill.
 - Commits: implementation 888a1bf69132dac12036410fae51d9e4f45c83ba, tests e2b8e01f7e1677e70995419cae1598c4b576f9a3, docs 712a652fb1955bee6ceebfc56460c7dc276a48e5.
 - Exact-head CI is pending for the new head; do not mark this tranche tested/verified until required push and PR workflows complete. No local test run is claimed.
+
+
+## Dec 11 — breakeven attribution precision CI repair
+
+- Exact head `6b894b992c9798ead565ce654a5aaef32e350d9d` passed Core Validation and Knowledge Substrate on push and PR events, but Full Python Regression failed one new assertion: the breakeven percentage was rounded to four decimal places (`33.3333`) while the test expected the more precise one-third percentage. The remaining 1,336 tests passed.
+- Corrected portfolio and grouped breakeven percentages to retain eight decimal places, matching the precision policy already used for profit factors. No classification or P&L arithmetic changed.
+- Fix commit: `0740da00bf2e10b644bef0b6934e6ba9eb8ae38d`; contract-doc commit: `f935e91b664f588d7bd366ecd07abc78b088967a`.
+- New exact-head CI must complete before this tranche is marked verified. No local test execution is claimed.
