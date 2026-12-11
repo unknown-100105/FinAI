@@ -133,7 +133,10 @@ def assess_portfolio_volatility(
         candidate_standalone_volatility = abs(exposures[-1])
         existing_portfolio_volatility = existing_portfolio_vol
         existing_portfolio_limit_breached = existing_portfolio_vol > cap + 1e-12
-        candidate_caused_limit_breach = breached and not existing_portfolio_limit_breached
+        candidate_caused_limit_breach = (
+            portfolio_vol > cap + 1e-12
+            and not existing_portfolio_limit_breached
+        )
         # A percentage is undefined when the baseline portfolio has zero risk.
         if existing_portfolio_vol > 1e-12:
             candidate_marginal_change_percent = (
