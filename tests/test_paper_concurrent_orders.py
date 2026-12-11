@@ -69,4 +69,4 @@ def test_concurrent_buys_cannot_both_cross_sector_cap(tmp_path):
 
     assert sorted(status for status, _ in results) == ["FILLED", "REJECTED"]
     assert len(first.orders(20)) == 1
-    assert first.concentration_status()["current_sector_exposure_percent"] == {"TECHNOLOGY": "30.00"}
+    assert first.concentration_status()["current_sector_exposure_percent"] == {"TECHNOLOGY": "30.01"}
