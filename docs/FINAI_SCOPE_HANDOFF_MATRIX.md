@@ -1068,3 +1068,12 @@ The shared-cash multi-instrument research endpoint now exposes the common realiz
 - Commits: implementation `d4a67aaa2f16d480d5b8b3d7a70da63ed58305f8`; tests `a66bc3db42f3108bacc8bc7504f268fa9c6450e2`.
 - Exact-head CI was not yet returned at the time of this note. Do not mark this tranche CI-verified until push and PR workflows for the exact head complete. No local test execution is claimed.
 - Limitation: attribution is descriptive closed-trade accounting, not causal alpha attribution; completeness and authenticity of fees, taxes, funding and source trades remain upstream responsibilities.
+
+
+## Dec 11 — portfolio profit-factor CI regression repair
+
+- The first full-suite run for the attribution tranche exposed a precision mismatch: the portfolio net profit factor was rounded to four decimal places while the test compared the unrounded ratio with a tighter tolerance. The implementation also contained a duplicate `gross_profit_factor` dictionary key, which obscured the earlier aggregate calculation.
+- Fixed `trading_intelligence/attribution.py` to emit portfolio gross and net profit factors at eight decimal places and removed the duplicate gross-factor key. This preserves useful precision for downstream reporting and ensures each metric is derived once from the already validated aggregate totals.
+- Fix commit: `e8886f5a12c474e48b88a7eff7ef5ed09c86aba5`.
+- The failing parent full-regression run executed 1,334 tests: 1,333 passed and one failed solely on the four-decimal precision assertion. Core Validation and Knowledge Substrate passed on the parent; Research Schema, Concept Bottleneck and Agent Skills passed on the matching PR event. The fix head has been pushed to the PR branch; exact-head Actions had not yet appeared at the time this note was prepared. Do not mark the fix CI-verified until the new full regression and Core Validation runs pass.
+- No live execution, paid services, credentials or Windows runtime testing are involved in this correction.
