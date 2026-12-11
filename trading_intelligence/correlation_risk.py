@@ -108,6 +108,27 @@ def assess_portfolio_volatility(
     if variance < -1e-10:
         raise ValueError("computed portfolio variance is invalid")
     portfolio_vol = sqrt(max(0.0, variance))
+
+    # Report the candidate's incremental effect against the existing book.
+    # This is deliberately signed: a negative value is modelled diversification,
+    # not proof that the candidate is safe or suitable.
+    candidate_marginal_change = None
+    candidate_standalone_volatility = None
+    existing_portfolio_volatility = None
+    if candidate is not None:
+        existing_exposures = exposures[:-1]
+        existing_corr = [row[:-1] for row in corr[:-1]]
+        existing_variance = sum(
+            existing_exposures[i] * existing_corr[i][j] * existing_exposures[j]
+            for i in range(len(existing_exposures))
+            for j in range(len(existing_exposures))
+        )
+        if existing_variance < -1e-10:
+            raise ValueError("computed existing portfolio variance is invalid")
+        existing_portfolio_vol = sqrt(max(0.0, existing_variance))
+        candidate_marginal_change = portfolio_vol - existing_portfolio_vol
+        candidate_standalone_volatility = abs(exposures[-1])
+        existing_portfolio_volatility = existing_portfolio_vol
     component = []
     for i, row in enumerate(normalized):
         covariance_exposure = sum(corr[i][j] * exposures[j] for j in range(len(rows)))
@@ -138,6 +159,25 @@ def assess_portfolio_volatility(
         "max_annualized_volatility": cap,
         "limit_breached": breached,
         "candidate_included": candidate is not None,
+        "existing_portfolio_volatility_before_candidate": (
+            round(existing_portfolio_volatility, 10)
+            if existing_portfolio_volatility is not None else None
+        ),
+        "candidate_standalone_volatility": (
+            round(candidate_standalone_volatility, 10)
+            if candidate_standalone_volatility is not None else None
+        ),
+        "candidate_marginal_volatility_change": (
+            round(candidate_marginal_change, 10)
+            if candidate_marginal_change is not None else None
+        ),
+        "candidate_marginal_volatility_interpretation": (
+            "NEGATIVE_CHANGE_IS_MODELLED_DIVERSIFICATION_NOT_A_SAFETY_GUARANTEE"
+            if candidate_marginal_change is not None and candidate_marginal_change < 0
+            else "POSITIVE_CHANGE_INCREASES_MODELLED_PORTFOLIO_VOLATILITY"
+            if candidate_marginal_change is not None and candidate_marginal_change > 0
+            else "NO_CHANGE_OR_NOT_APPLICABLE"
+        ),
         "component_contributions": component,
         "assumptions": [
             "Weights are signed fractions of account equity and are not normalized.",
