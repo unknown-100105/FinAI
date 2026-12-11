@@ -1084,3 +1084,11 @@ The shared-cash multi-instrument research endpoint now exposes the common realiz
 - Added a regression using non-terminating gross profit factor (10/3) and a separate net profit factor (9/4).
 - Implementation commits: `e8886f5a12c474e48b88a7eff7ef5ed09c86aba5`, `ca787e546cdadf493e424a8fa65b5657067d1c98`; test commit: `8b93876520e32cc4fafc51472601b79509ed44b1`.
 - This is descriptive realized-trade arithmetic only. It does not add open-position/unrealized attribution, causal attribution, or evidence of strategy skill. Exact-head CI must pass before this tranche is marked tested/verified.
+
+## Dec 11 — breakeven-aware realized attribution
+
+- Added portfolio- and group-level breakeven_trades and breakeven_rate_percent to deterministic closed-trade attribution. Exactly-zero net P&L is reported separately and is not counted as a win or loss; empty samples return count zero and a null rate.
+- Added regression coverage for mixed win/loss/breakeven samples, grouped counts/rates and empty-sample behavior.
+- Updated the attribution contract documentation. This remains descriptive closed-trade analysis; it does not infer causality, include open positions, or prove strategy skill.
+- Commits: implementation 888a1bf69132dac12036410fae51d9e4f45c83ba, tests e2b8e01f7e1677e70995419cae1598c4b576f9a3, docs 712a652fb1955bee6ceebfc56460c7dc276a48e5.
+- Exact-head CI is pending for the new head; do not mark this tranche tested/verified until required push and PR workflows complete. No local test run is claimed.
