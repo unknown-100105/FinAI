@@ -29,3 +29,12 @@ The concurrent BUY regression commit `44d7b4107640761747639dc88407210fa6294dbe` 
 - PR Knowledge Substrate: [#1925](https://github.com/unknown-100105/FinAI/actions/runs/48859563415), Research Schema: [#1225](https://github.com/unknown-100105/FinAI/actions/runs/48859563543), Concept Bottleneck: [#916](https://github.com/unknown-100105/FinAI/actions/runs/48859563427), and Agent Skills Validation: [#62](https://github.com/unknown-100105/FinAI/actions/runs/48859563438) — all success.
 
 This verifies the concurrency regression on that exact code commit. It does not establish real broker concurrency safety or Windows interactive runtime verification. The paper ledger remains simulation-only; live brokerage stays disabled.
+
+
+## Dec 12 — backtest future-data leakage regression
+
+- Added a parameterized prefix-invariance regression for all four implemented OHLC strategy rules (trend following, momentum, mean reversion, breakout).
+- The test holds the first 65 bars fixed, radically perturbs only the unseen suffix, and asserts that every trade entry before the boundary retains the same timestamp, side and entry price. This guards against accidental look-ahead in entry decisions; it is not a proof of all backtest correctness or a substitute for independent holdout/robustness work.
+- Code/test commit: 7bc82ac1c26e85a498ae084de3850391eae8fc67.
+- GitHub Actions push and pull_request workflow lookups initially returned no runs for this exact SHA. Treat this tranche as committed and pending CI, not verified. No local test run or Windows runtime check is claimed.
+- Existing boundaries remain: caller-supplied OHLC only; no point-in-time survivorship-safe universe, corporate actions, reliable live feeds, exchange contract/margin/settlement integration, or live broker execution.
