@@ -90,6 +90,7 @@ def test_correlation_guard_api_uses_absolute_correlation_and_strict_limit():
         symbols=["A", "B"],
         correlations=[[1, -.9], [-.9, 1]],
         max_absolute_correlation=.9,
+        observed_at=datetime.now(timezone.utc).isoformat(),
     ))
     assert result["status"] == "SCREENED"
     assert result["pairs"][0]["decision"] == "WITHIN_LIMIT"
