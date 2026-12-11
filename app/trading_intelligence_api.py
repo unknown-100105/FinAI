@@ -256,6 +256,10 @@ class CorrelationGuardRequest(BaseModel):
  symbols:list[str]=Field(min_length=2,max_length=100)
  correlations:list[list[FiniteFloat]]=Field(min_length=2,max_length=100)
  max_absolute_correlation:FiniteFloat=Field(default=0.90,ge=0,le=1)
+ # Correlation estimates are not actionable without an observation timestamp.
+ # Missing/stale timestamps produce NO_TRADE rather than assuming freshness.
+ observed_at:str|None=Field(default=None,min_length=20,max_length=64)
+ max_data_age_seconds:FiniteFloat=Field(default=300,gt=0,le=86400)
 
  @model_validator(mode="before")
  @classmethod
@@ -264,8 +268,11 @@ class CorrelationGuardRequest(BaseModel):
   # screening this is ambiguous input and must fail before coercion.
   if isinstance(values, dict):
    limit = values.get("max_absolute_correlation", 0.90)
+   max_age = values.get("max_data_age_seconds", 300)
    if isinstance(limit, bool):
     raise ValueError("max_absolute_correlation must be numeric, not boolean")
+   if isinstance(max_age, bool):
+    raise ValueError("max_data_age_seconds must be numeric, not boolean")
    matrix = values.get("correlations")
    if isinstance(matrix, list):
     if any(isinstance(value, bool) for row in matrix if isinstance(row, list) for value in row):
@@ -374,14 +381,41 @@ def portfolio_correlation_risk(payload:PortfolioCorrelationRiskRequest):
 
 @router.post("/portfolio/correlation-guard")
 def portfolio_correlation_guard(payload:CorrelationGuardRequest):
- """Screen proposed instruments for excessive absolute pairwise correlation."""
+ """Screen pairwise concentration; stale or un-timestamped estimates abstain."""
+ from datetime import datetime, timezone
  try:
-  return screen_correlated_exposure(
+  result=screen_correlated_exposure(
    payload.symbols, payload.correlations,
    max_absolute_correlation=payload.max_absolute_correlation,
   )
+  freshness="UNVERIFIED"
+  age_seconds=None
+  if payload.observed_at is not None:
+   try:
+    observed=datetime.fromisoformat(payload.observed_at.replace("Z","+00:00"))
+   except ValueError:
+    raise ValueError("observed_at must be a valid timezone-aware ISO-8601 timestamp") from None
+   if observed.tzinfo is None or observed.utcoffset() is None:
+    raise ValueError("observed_at must be a valid timezone-aware ISO-8601 timestamp")
+   age_seconds=(datetime.now(timezone.utc)-observed.astimezone(timezone.utc)).total_seconds()
+   if age_seconds < -30:
+    freshness="FUTURE"
+   elif age_seconds > payload.max_data_age_seconds:
+    freshness="STALE"
+   else:
+    freshness="FRESH"
+  result["freshness_status"]=freshness
+  result["observed_at"]=payload.observed_at
+  result["data_age_seconds"]=round(age_seconds,3) if age_seconds is not None else None
+  result["max_data_age_seconds"]=payload.max_data_age_seconds
+  result["orders_created"]=0
+  result["live_execution"]=False
+  if freshness!="FRESH":
+   result["status"]="NO_TRADE"
+   result["reason"]="CORRELATION_ESTIMATES_STALE_OR_UNVERIFIED"
+  return result
  except ValueError as exc:
-  raise HTTPException(status_code=422,detail=str(exc)) from exc
+  raise HTTPException(status_code=422,detail=str(exc)) from None
 
 @router.post("/portfolio/risk-budget")
 def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
