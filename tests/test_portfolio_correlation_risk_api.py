@@ -238,3 +238,25 @@ def test_candidate_marginal_percentage_is_null_for_zero_risk_baseline():
     assert result["existing_portfolio_volatility_before_candidate"] == 0.0
     assert result["candidate_marginal_volatility_change_percent"] is None
     assert result["candidate_caused_volatility_limit_breach"] is False
+
+
+def test_preexisting_volatility_breach_has_existing_portfolio_reason_with_candidate():
+    data = payload()
+    data["max_annualized_volatility"] = 0.05
+    data["candidate"] = {
+        "symbol": "CCC", "weight": 0.05, "annualized_volatility": 0.10
+    }
+    data["correlations"] = {
+        "AAA": {"AAA": 1.0, "BBB": 0.0, "CCC": 0.0},
+        "BBB": {"AAA": 0.0, "BBB": 1.0, "CCC": 0.0},
+        "CCC": {"AAA": 0.0, "BBB": 0.0, "CCC": 1.0},
+    }
+    from datetime import datetime, timezone
+    data["observed_at"] = datetime.now(timezone.utc).isoformat()
+    response = client.post("/api/v1/trading-intelligence/portfolio/correlation-risk", json=data)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["decision"] == "NO_TRADE"
+    assert result["reason"] == "EXISTING_PORTFOLIO_VOLATILITY_LIMIT"
+    assert result["existing_portfolio_limit_breached_before_candidate"] is True
+    assert result["candidate_caused_volatility_limit_breach"] is False
