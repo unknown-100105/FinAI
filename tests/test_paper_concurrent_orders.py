@@ -70,3 +70,21 @@ def test_concurrent_buys_cannot_both_cross_sector_cap(tmp_path):
     assert sorted(status for status, _ in results) == ["FILLED", "REJECTED"]
     assert len(first.orders(20)) == 1
     assert first.concentration_status()["current_sector_exposure_percent"] == {"TECHNOLOGY": "30.01"}
+
+def test_concurrent_buys_cannot_both_consume_same_stop_risk_budget(tmp_path):
+    path = tmp_path / "concurrent-stop-risk.sqlite3"
+    first = PaperTradingLedger(path, 10000)
+    second = PaperTradingLedger(path, 10000)
+    first.configure_stop_risk_budget(100)
+
+    results = _race([
+        lambda: first.place_order("AAA", "BUY", 1, 100, stop_price=40),
+        lambda: second.place_order("BBB", "BUY", 1, 100, stop_price=40),
+    ])
+
+    # Entry fees are included in average cost, so each position risks INR 60.10.
+    assert sorted(status for status, _ in results) == ["FILLED", "REJECTED"]
+    summary = first.open_position_stop_risk()
+    assert summary["complete"] is True
+    assert summary["total_stop_risk"] == "60.10"
+    assert len(first.orders(20)) == 1
