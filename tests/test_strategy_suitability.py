@@ -211,13 +211,24 @@ def test_ipo_analysis_is_separate_from_options_and_requires_equity():
     assert "IPO_ANALYSIS_REQUIRES_EQUITY_ASSET" in wrong_asset["ranked_candidates"][0]["reasons"]
 
 
-def test_funding_arbitrage_is_crypto_only_and_requires_synchronized_quotes():
+def test_funding_arbitrage_rejects_equity_but_allows_futures_review_gate():
     wrong_asset = rank_strategy_candidates(
-        context(asset_class="futures"),
-        [candidate(style="funding_arbitrage", synchronized_quotes_valid=True)],
+        context(asset_class="equity"),
+        [candidate(style="funding_arbitrage")],
     )
     assert wrong_asset["decision"] == "NO_TRADE"
-    assert "FUNDING_ARBITRAGE_REQUIRES_CRYPTO_ASSET" in wrong_asset["ranked_candidates"][0]["reasons"]
+    assert "FUNDING_ARBITRAGE_REQUIRES_FUNDING_INSTRUMENT" in wrong_asset["ranked_candidates"][0]["reasons"]
+
+    # Futures can carry funding mechanics, but missing synchronized executable
+    # quote evidence and verified derivative metadata still force abstention.
+    futures = rank_strategy_candidates(
+        context(asset_class="futures", contract_metadata_valid=True),
+        [candidate(style="funding_arbitrage")],
+    )
+    assert futures["decision"] == "NO_TRADE"
+    reasons = futures["ranked_candidates"][0]["reasons"]
+    assert "FUNDING_ARBITRAGE_REQUIRES_FUNDING_INSTRUMENT" not in reasons
+    assert "ARBITRAGE_QUOTE_EVIDENCE_MISSING" in reasons
 
 
 def test_calendar_arbitrage_requires_derivative_contract_metadata_and_synchronized_quotes():
