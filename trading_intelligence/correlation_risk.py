@@ -113,8 +113,11 @@ def assess_portfolio_volatility(
     # This is deliberately signed: a negative value is modelled diversification,
     # not proof that the candidate is safe or suitable.
     candidate_marginal_change = None
+    candidate_marginal_change_percent = None
     candidate_standalone_volatility = None
     existing_portfolio_volatility = None
+    existing_portfolio_limit_breached = None
+    candidate_caused_limit_breach = None
     if candidate is not None:
         existing_exposures = exposures[:-1]
         existing_corr = [row[:-1] for row in corr[:-1]]
@@ -129,6 +132,13 @@ def assess_portfolio_volatility(
         candidate_marginal_change = portfolio_vol - existing_portfolio_vol
         candidate_standalone_volatility = abs(exposures[-1])
         existing_portfolio_volatility = existing_portfolio_vol
+        existing_portfolio_limit_breached = existing_portfolio_vol > cap + 1e-12
+        candidate_caused_limit_breach = breached and not existing_portfolio_limit_breached
+        # A percentage is undefined when the baseline portfolio has zero risk.
+        if existing_portfolio_vol > 1e-12:
+            candidate_marginal_change_percent = (
+                100.0 * candidate_marginal_change / existing_portfolio_vol
+            )
     component = []
     for i, row in enumerate(normalized):
         covariance_exposure = sum(corr[i][j] * exposures[j] for j in range(len(rows)))
@@ -171,6 +181,12 @@ def assess_portfolio_volatility(
             round(candidate_marginal_change, 10)
             if candidate_marginal_change is not None else None
         ),
+        "candidate_marginal_volatility_change_percent": (
+            round(candidate_marginal_change_percent, 8)
+            if candidate_marginal_change_percent is not None else None
+        ),
+        "existing_portfolio_limit_breached_before_candidate": existing_portfolio_limit_breached,
+        "candidate_caused_volatility_limit_breach": candidate_caused_limit_breach,
         "candidate_marginal_volatility_interpretation": (
             "NEGATIVE_CHANGE_IS_MODELLED_DIVERSIFICATION_NOT_A_SAFETY_GUARANTEE"
             if candidate_marginal_change is not None and candidate_marginal_change < 0
