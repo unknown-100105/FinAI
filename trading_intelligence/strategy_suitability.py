@@ -376,6 +376,11 @@ def rank_strategy_candidates(
         if style in {"short_put", "cash_secured_put"}:
             if candidate.get("cash_secured_valid") is not True:
                 local_reasons.append("OPTIONS_CASH_COLLATERAL_UNVERIFIED")
+        # Funding-rate arbitrage is specific to instruments with a funding
+        # mechanism (for example perpetual crypto contracts). A caller-supplied
+        # two-quote snapshot cannot make an equity or ETF a funding instrument.
+        if style == "funding_arbitrage" and asset not in {"crypto", "futures"}:
+            local_reasons.append("FUNDING_ARBITRAGE_REQUIRES_FUNDING_INSTRUMENT")
         if style == "ipo_event_driven" and asset != "equity":
             local_reasons.append("IPO_ANALYSIS_REQUIRES_EQUITY_ASSET")
         if style in {"event_driven", "ipo_event_driven"} and candidate.get("event_source_verified") is not True:

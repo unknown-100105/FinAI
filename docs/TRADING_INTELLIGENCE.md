@@ -531,3 +531,8 @@ The attribution summary also reports the median realized net P&L and average rec
 ### Correlation preview: existing breach attribution
 
 When a candidate preview is requested while the existing portfolio already exceeds the volatility ceiling, the preview still returns `NO_TRADE`, but its reason is now `EXISTING_PORTFOLIO_VOLATILITY_LIMIT`. The candidate-caused flag remains false unless the baseline was within the limit and the candidate-inclusive portfolio crosses it. This is attribution for a caller-supplied covariance snapshot only; it does not reserve order capacity or authenticate market data.
+
+
+### Funding-arbitrage instrument compatibility gate
+
+Funding-rate arbitrage is only eligible for `crypto` or `futures` contexts. Equity, ETF, index, commodity and FX contexts fail closed with `FUNDING_ARBITRAGE_REQUIRES_FUNDING_INSTRUMENT`; a pair of recent quotes cannot establish that an instrument has a funding mechanism. This is a taxonomy guard, not a funding-feed integration: actual funding schedules, rates, contract identity, borrow, margin, fees, settlement and executable liquidity remain upstream requirements. The `crypto`/`futures` allow-list only permits further review; it does not itself approve a trade.

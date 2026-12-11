@@ -703,3 +703,23 @@ def test_option_coverage_evidence_allows_review_not_execution(style, evidence):
     assert result["decision"] == "CANDIDATE_FOR_REVIEW"
     assert result["ranked_candidates"][0]["status"] == "SUITABLE_FOR_REVIEW"
     assert "order" in result["limitations"][-1].lower()
+
+
+def test_funding_arbitrage_rejects_assets_without_funding_mechanism():
+    result = rank_strategy_candidates(
+        context(asset_class="equity"),
+        [candidate(style="funding_arbitrage")],
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert "FUNDING_ARBITRAGE_REQUIRES_FUNDING_INSTRUMENT" in result["ranked_candidates"][0]["reasons"]
+
+
+def test_funding_arbitrage_remains_available_for_crypto_review_pipeline():
+    # The style/asset taxonomy gate passes for crypto; quote evidence and all
+    # other arbitrage economics gates still apply independently.
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(style="funding_arbitrage")],
+    )
+    assert "FUNDING_ARBITRAGE_REQUIRES_FUNDING_INSTRUMENT" not in result["ranked_candidates"][0]["reasons"]
+    assert result["decision"] == "NO_TRADE"
