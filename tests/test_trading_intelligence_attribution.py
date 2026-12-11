@@ -89,3 +89,13 @@ def test_portfolio_profit_factor_undefined_states_are_explicit():
     flat = [{"symbol": "A", "gross_pnl": 0, "trade_costs": 0, "net_pnl": 0}]
     assert summarize_trade_attribution(no_losses)["net_profit_factor"] == "UNDEFINED_NO_NET_LOSSES"
     assert summarize_trade_attribution(flat)["net_profit_factor"] is None
+
+def test_group_profit_factors_preserve_precision():
+    sample = [
+        {"symbol": "A", "gross_pnl": 10, "trade_costs": 1, "net_pnl": 9},
+        {"symbol": "A", "gross_pnl": -3, "trade_costs": 1, "net_pnl": -4},
+    ]
+    result = summarize_trade_attribution(sample)
+    group = result["groups"][0]
+    assert group["gross_profit_factor"] == pytest.approx(10 / 3, abs=1e-8)
+    assert group["net_profit_factor"] == pytest.approx(9 / 4, abs=1e-8)
