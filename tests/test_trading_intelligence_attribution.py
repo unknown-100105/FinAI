@@ -76,3 +76,16 @@ def test_backtest_api_exposes_symbol_strategy_and_side_attribution(monkeypatch):
     assert attribution["by_strategy"]["groups"][0]["group"] == "MOMENTUM"
     assert {row["group"] for row in attribution["by_side"]["groups"]} == {"LONG", "SHORT"}
     assert attribution["gross_basis"].startswith("Reconstructed pre-cost gross P&L")
+
+
+def test_portfolio_profit_factors_are_net_of_recorded_costs():
+    result = summarize_trade_attribution(trades())
+    assert result["gross_profit_factor"] == pytest.approx(180 / 30)
+    assert result["net_profit_factor"] == pytest.approx(150 / 35)
+
+
+def test_portfolio_profit_factor_undefined_states_are_explicit():
+    no_losses = [{"symbol": "A", "gross_pnl": 10, "trade_costs": 1, "net_pnl": 9}]
+    flat = [{"symbol": "A", "gross_pnl": 0, "trade_costs": 0, "net_pnl": 0}]
+    assert summarize_trade_attribution(no_losses)["net_profit_factor"] == "UNDEFINED_NO_NET_LOSSES"
+    assert summarize_trade_attribution(flat)["net_profit_factor"] is None
