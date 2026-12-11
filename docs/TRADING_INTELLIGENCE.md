@@ -551,3 +551,10 @@ unrecorded costs and mark-to-market exposure. It is therefore a descriptive
 closed-trade path diagnostic, not maximum portfolio drawdown, VaR, a risk
 limit, causal attribution or evidence of strategy skill. Empty samples return
 zero path drawdown and zero loss streak.
+
+
+## Dec 11 follow-up — per-group realized path attribution
+
+Trade attribution now reports the same descriptive realized-P&L path diagnostics within each symbol, strategy or side group: maximum peak-to-trough drawdown on that group's supplied subsequence, maximum consecutive net losses, ending cumulative realized P&L, and `INPUT_SEQUENCE` ordering basis. This makes the group diagnostics usable for comparing where realized gains/losses accumulated without confusing them with whole-account equity drawdown.
+
+The calculation preserves each group's relative order from the input sequence. Callers must provide chronologically ordered closed trades for time-ordered interpretation. Group path drawdowns are not additive and must not be summed to obtain portfolio drawdown. Open positions, external cash flows, financing and omitted costs remain outside this closed-trade summary. No causal skill or predictive edge is inferred.
