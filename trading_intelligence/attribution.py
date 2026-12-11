@@ -91,8 +91,8 @@ def summarize_trade_attribution(
             "average_cost_per_trade": round(float(value["costs"]) / count, 4),
             "average_win": round(float(value["net_wins"]) / int(value["wins"]), 4) if value["wins"] else None,
             "average_loss": round(-float(value["net_losses"]) / int(value["losses"]), 4) if value["losses"] else None,
-            "gross_profit_factor": round(float(value["gross_wins"]) / float(value["gross_losses"]), 4) if value["gross_losses"] else (None if value["gross_wins"] == 0 else "UNDEFINED_NO_GROSS_LOSSES"),
-            "net_profit_factor": round(float(value["net_wins"]) / float(value["net_losses"]), 4) if value["net_losses"] else (None if value["net_wins"] == 0 else "UNDEFINED_NO_NET_LOSSES"),
+            "gross_profit_factor": round(float(value["gross_wins"]) / float(value["gross_losses"]), 8) if value["gross_losses"] else (None if value["gross_wins"] == 0 else "UNDEFINED_NO_GROSS_LOSSES"),
+            "net_profit_factor": round(float(value["net_wins"]) / float(value["net_losses"]), 8) if value["net_losses"] else (None if value["net_wins"] == 0 else "UNDEFINED_NO_NET_LOSSES"),
         })
     return {
         "status": "ATTRIBUTED",
