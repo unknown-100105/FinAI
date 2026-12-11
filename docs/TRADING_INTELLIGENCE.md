@@ -526,3 +526,8 @@ The closed-trade attribution response now includes per-group and portfolio expec
 ### Distribution and cost diagnostics
 
 The attribution summary also reports the median realized net P&L and average recorded cost per closed trade, both overall and per group. Median is less sensitive than the mean to a small number of extreme outcomes; it is descriptive and does not replace tail-risk analysis. Empty samples return null distribution/cost-per-trade values. Costs are the costs already recorded by the producing engine and are not independently re-estimated.
+
+
+### Correlation preview: existing breach attribution
+
+When a candidate preview is requested while the existing portfolio already exceeds the volatility ceiling, the preview still returns `NO_TRADE`, but its reason is now `EXISTING_PORTFOLIO_VOLATILITY_LIMIT`. The candidate-caused flag remains false unless the baseline was within the limit and the candidate-inclusive portfolio crosses it. This is attribution for a caller-supplied covariance snapshot only; it does not reserve order capacity or authenticate market data.
