@@ -216,6 +216,24 @@ class RiskBudgetCandidate(BaseModel):
  max_spread_bps:FiniteFloat|None=Field(default=None,gt=0,le=100000)
  exposure_group:str|None=Field(default=None,min_length=1,max_length=64,strict=True)
 
+ @model_validator(mode="before")
+ @classmethod
+ def reject_boolean_risk_inputs(cls, values):
+  # Pydantic's normal float coercion accepts True as 1.0. In a risk
+  # request that can silently turn a boolean into a price, multiplier,
+  # confidence, edge or age limit. Reject it before coercion.
+  numeric_fields = (
+   "entry_price", "stop_price", "multiplier", "quantity_step", "tick_size",
+   "max_position_percent", "max_risk_percent", "initial_margin_per_unit",
+   "expected_edge_bps", "estimated_cost_bps", "stop_execution_cost_bps",
+   "confidence", "max_data_age_seconds", "observed_spread_bps", "max_spread_bps",
+  )
+  if isinstance(values, dict):
+   for field in numeric_fields:
+    if isinstance(values.get(field), bool):
+     raise ValueError(f"{field} must be numeric, not boolean")
+  return values
+
 class PortfolioVolatilityPosition(BaseModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
