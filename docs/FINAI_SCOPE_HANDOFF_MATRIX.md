@@ -125,3 +125,10 @@ This verifies the prefix-invariance regression on the exact code commit. It chec
 - Implementation: [9c7221a](https://github.com/unknown-100105/FinAI/commit/9c7221aabb870e83988eb780904ca984d7944f62); tests: [72ca517](https://github.com/unknown-100105/FinAI/commit/72ca5179de9f8ce86813f91c0ff36335609d8ba8).
 - Status at commit: code and regression committed; exact-head CI pending. No local test execution or Windows runtime verification is claimed.
 - Boundary: this improves consistency of the paper-ledger status read. It does not add live broker execution, authenticated marks, gap risk, short-position stop models or exchange contract validation.
+
+## Dec 12 — exposure-group regression syntax repair
+
+- Parent code/test head `1e4c11b755c9a530685dfbbfcbf373e55ef3c773` corrected the Decimal-string assertion, but its Full Python Regression failed during collection because the same edit left an unmatched terminal `}` in `tests/test_risk_budget_new_exposure_group_api.py` (pytest SyntaxError at line 76). This was a test-file syntax issue; no production allocator logic failed in that run.
+- Removed the stray brace in `91454a0a3698311c9260d922ca26305aaa481519`.
+- Exact-head push/PR workflow lookups immediately after the fix returned no runs and no combined status. **Committed; exact-head CI pending.** Do not infer a pass from the parent Core/Knowledge successes or earlier commits.
+- Scope remains limited to asserting the API's fixed-point Decimal serialization numerically. No production behavior was changed by this repair.
