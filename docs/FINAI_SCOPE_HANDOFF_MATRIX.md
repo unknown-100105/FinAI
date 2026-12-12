@@ -116,3 +116,12 @@ This verifies the prefix-invariance regression on the exact code commit. It chec
 - Implementation commits: API candidate guard 3a8b8ec558293bc87a08dcc8fa86076caefbda88; portfolio guard 3eeba43e9630855f34f5180f55d632c468bfbdfe. Test commits: a86bcbf526b6ba36e02157920268682157ccf5b5 and 48adf215aa3f01d4d4ab5e450901db30ff73543b.
 - Verification pending: exact-head push and pull_request workflow lookups currently return no runs for 48adf215aa3f01d4d4ab5e450901db30ff73543b. No local test run is claimed. Prior green CI for timestamp validation does not verify these later changes.
 - Scope boundary: this rejects ambiguous JSON types; it does not authenticate market data, validate exchange contract metadata, calibrate confidence, or submit/authorize orders. Paper-only sizing remains disabled for live execution.
+
+
+## Dec 12 — atomic stop-budget status snapshot
+
+- `stop_risk_budget_status()` now reads the configured aggregate limit and all persisted open-position stop-risk inputs inside one SQLite read transaction. Previously it read the budget on one connection and delegated position aggregation to a second connection, allowing a concurrent order/configuration change to produce a mixed-time status response.
+- Added regression coverage proving status no longer calls the nested second-snapshot method and that an unprotected legacy holding reports `current_open_stop_risk: null` / `within_budget: false`, never zero-risk.
+- Implementation: [9c7221a](https://github.com/unknown-100105/FinAI/commit/9c7221aabb870e83988eb780904ca984d7944f62); tests: [72ca517](https://github.com/unknown-100105/FinAI/commit/72ca5179de9f8ce86813f91c0ff36335609d8ba8).
+- Status at commit: code and regression committed; exact-head CI pending. No local test execution or Windows runtime verification is claimed.
+- Boundary: this improves consistency of the paper-ledger status read. It does not add live broker execution, authenticated marks, gap risk, short-position stop models or exchange contract validation.
