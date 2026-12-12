@@ -515,6 +515,12 @@ def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
       abs(normalized_supplied[key] - derived_groups[key]) > 0.01 for key in derived_groups
      ):
       raise ValueError("existing_group_exposure_amounts does not match the classified open_positions snapshot")
+    # New candidate groups with no holdings are known zero balances. Seed them
+    # only after validating the supplied snapshot against current positions.
+    for candidate in values.get("candidates", []):
+     candidate_group = candidate.get("exposure_group")
+     if isinstance(candidate_group, str) and candidate_group.strip():
+      derived_groups.setdefault(candidate_group.strip().upper(), 0.0)
     values["existing_group_exposure_amounts"] = derived_groups
    result=allocate_portfolio_risk(values)
    result["open_stop_risk"]=stop_risk
