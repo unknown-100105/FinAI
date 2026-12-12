@@ -85,3 +85,38 @@ def test_risk_reducing_sell_repairs_legacy_gap_and_reenables_protected_buys(tmp_
     summary = ledger.open_position_stop_risk()
     assert summary["complete"] is True
     assert summary["total_stop_risk"] is not None
+
+
+def test_stop_budget_overrun_rolls_back_entire_buy_and_allows_within_budget_retry(tmp_path):
+    ledger = PaperTradingLedger(tmp_path / "paper.sqlite3", starting_cash="10000")
+    ledger.configure_stop_risk_budget("4")
+    before_cash = ledger.portfolio()["cash_balance"]
+
+    # The proposed fill is valid and protected, but its stop loss exceeds the
+    # aggregate account budget. The entire transaction must be rolled back.
+    with pytest.raises(LedgerError, match="exceeds configured budget"):
+        ledger.place_order(
+            symbol="OVERBUDGET",
+            side="BUY",
+            quantity="1",
+            price="100",
+            stop_price="95",
+        )
+
+    assert ledger.orders(20) == []
+    assert ledger.portfolio()["positions"] == []
+    assert ledger.portfolio()["cash_balance"] == before_cash
+
+    # A smaller stop distance fits the same budget and may be committed.
+    accepted = ledger.place_order(
+        symbol="WITHINBUDGET",
+        side="BUY",
+        quantity="1",
+        price="100",
+        stop_price="97",
+    )
+    assert accepted["side"] == "BUY"
+    summary = ledger.open_position_stop_risk()
+    assert summary["complete"] is True
+    assert float(summary["total_stop_risk"]) <= 4
+
