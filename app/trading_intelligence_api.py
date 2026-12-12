@@ -413,6 +413,11 @@ def portfolio_correlation_guard(payload:CorrelationGuardRequest):
   if freshness!="FRESH":
    result["status"]="NO_TRADE"
    result["reason"]="CORRELATION_ESTIMATES_STALE_OR_UNVERIFIED"
+   # Do not leave pair-level rows looking actionable when the aggregate
+   # screen has abstained. The endpoint is screening-only and creates no orders.
+   for pair in result.get("pairs", []):
+    pair["decision"]="NO_TRADE"
+    pair["gate_reason"]=result["reason"]
   return result
  except ValueError as exc:
   raise HTTPException(status_code=422,detail=str(exc)) from None
