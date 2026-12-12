@@ -68,3 +68,26 @@ The risk-screening endpoint now accepts `observed_at` and `max_data_age_seconds`
 This is a fail-closed freshness check, not authenticated provenance: a caller can still forge a recent timestamp. Production ingestion must attach server-observed timestamps and trusted source/sequence metadata. It does not turn the supplied correlation matrix into a validated estimator and does not replace portfolio holdings integration, issuer/sector limits, or atomic risk reservation.
 
 Regression coverage now includes missing, stale, future and timezone-naive observations, as well as boolean age rejection. Exact-head CI is required before this tranche is marked verified.
+
+
+## Dec 12 follow-up — pair rows inherit aggregate abstention
+
+A review of the response contract found that the aggregate response correctly returned
+`NO_TRADE` for missing, stale or future correlation observations, but the nested
+pair rows still carried their mathematical `WITHIN_LIMIT` decisions. Those rows
+could be misread as independently actionable despite the aggregate freshness gate.
+
+The API now changes every nested pair decision to `NO_TRADE` and attaches the
+same `gate_reason` whenever freshness is not `FRESH`. Regression tests assert
+both the aggregate and nested decisions for missing, stale and future observations.
+
+This is still a screening response only: no orders are created and no live execution
+is possible. A fresh caller timestamp remains forgeable and does not authenticate
+the correlation source or estimation window.
+
+The previous exact head `d6d67edc47e45a0ac97ee835312555058ab295de` had failing
+Core Validation and Full Python Regression workflows; the available job summaries
+showed failures in backend-keyless and full-python-suite, but did not expose failing
+test names or tracebacks. The follow-up code/test commits trigger fresh exact-head
+CI. Do not infer that this change fixes those earlier failures; inspect the new
+workflow results and failure logs before claiming verification.
