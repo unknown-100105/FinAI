@@ -37,8 +37,8 @@ def test_open_positions_snapshot_seeds_candidate_group_with_zero_exposure():
     assert allocation["exposure_group"] == "HEALTH"
     assert allocation["notional"] > 0
     assert allocation["notional"] <= 2_000
-    assert result["open_stop_risk"]["total_stop_risk"] == 10
-
+    # API serializes Decimal amounts as fixed-point strings.
+    assert float(result["open_stop_risk"]["total_stop_risk"]) == 10
 
 
 def test_incomplete_stop_snapshot_halts_without_losing_new_group_classification():
@@ -73,3 +73,4 @@ def test_incomplete_stop_snapshot_halts_without_losing_new_group_classification(
     assert result["open_stop_risk"]["total_stop_risk"] is None
     assert result["allocations"][0]["decision"] == "NO_TRADE"
     assert result["allocations"][0]["units"] == 0
+}
