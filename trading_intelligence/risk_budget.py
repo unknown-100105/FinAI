@@ -21,9 +21,13 @@ def _number(value: Any, name: str) -> float:
         raise ValueError(f"{name} must be finite")
     return result
 
-def _normalize_exposure_group(value: str) -> str:
-    """Canonicalize caller group labels exactly like the paper-ledger classifier."""
+def normalize_exposure_group(value: str) -> str:
+    """Canonicalize grouping keys exactly like the paper-ledger classifier."""
     return " ".join(value.split()).casefold().upper()
+
+
+# Backward-compatible private alias for internal callers.
+_normalize_exposure_group = normalize_exposure_group
 
 
 def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
