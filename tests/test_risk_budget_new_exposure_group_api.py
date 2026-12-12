@@ -9,6 +9,7 @@ def test_open_positions_snapshot_seeds_candidate_group_with_zero_exposure():
         portfolio_risk_percent=1,
         max_position_percent=100,
         max_group_exposure_percent=20,
+        existing_group_exposure_amounts={"TECH": 100},
         open_positions=[{
             "symbol": "OLD",
             "quantity": 1,
