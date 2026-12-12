@@ -73,4 +73,3 @@ def test_incomplete_stop_snapshot_halts_without_losing_new_group_classification(
     assert result["open_stop_risk"]["total_stop_risk"] is None
     assert result["allocations"][0]["decision"] == "NO_TRADE"
     assert result["allocations"][0]["units"] == 0
-}
