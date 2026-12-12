@@ -1948,3 +1948,65 @@ def test_api_portfolio_risk_request_rejects_boolean_numeric_values(field):
     payload[field] = True
     with pytest.raises(ValidationError, match="numeric, not boolean"):
         PortfolioRiskBudgetRequest(**payload)
+
+
+
+def test_seeded_portfolio_batches_never_breach_shared_risk_exposure_group_or_margin_caps():
+    """Exercise allocator invariants over varied multi-candidate portfolios."""
+    import random
+    from datetime import datetime, timezone
+
+    observed_at = datetime.now(timezone.utc).isoformat()
+    for seed in range(12):
+        rng = random.Random(seed)
+        groups = {"TECH": 1_000.0, "FINANCE": 2_000.0, "ENERGY": 3_000.0}
+        candidates = []
+        for index in range(9):
+            entry = round(rng.uniform(40, 500), 2)
+            distance = round(rng.uniform(0.5, 12), 2)
+            multiplier = rng.choice([1, 2, 5])
+            group = rng.choice(tuple(groups))
+            candidates.append({
+                "symbol": f"S{seed}-{index}",
+                "entry_price": entry,
+                "stop_price": round(entry - distance, 2),
+                "multiplier": multiplier,
+                "quantity_step": rng.choice([0.1, 0.5, 1.0]),
+                "expected_edge_bps": rng.uniform(20, 300),
+                "estimated_cost_bps": rng.uniform(0, 10),
+                "confidence": rng.uniform(0.5, 1),
+                "exposure_group": group,
+                "initial_margin_per_unit": rng.uniform(100, 900),
+                "margin_required": True,
+                "observed_at": observed_at,
+            })
+
+        result = allocate_portfolio_risk({
+            "account_equity": 100_000,
+            "portfolio_risk_percent": 1.5,
+            "open_risk_amount": 200,
+            "max_position_percent": 12,
+            "max_new_notional_percent": 50,
+            "available_margin_amount": 50_000,
+            "require_margin_metadata": True,
+            "require_freshness_metadata": True,
+            "max_total_exposure_percent": 60,
+            "existing_exposure_amount": 10_000,
+            "max_group_exposure_percent": 15,
+            "existing_group_exposure_amounts": groups,
+            "candidates": candidates,
+        })
+
+        allocations = result["allocations"]
+        assert sum(item["risk_amount"] for item in allocations) <= 1_300 + 1e-7
+        assert sum(item["notional"] for item in allocations) <= 50_000 + 1e-7
+        assert 10_000 + sum(item["notional"] for item in allocations) <= 60_000 + 1e-7
+        assert sum(item["estimated_initial_margin"] or 0 for item in allocations) <= 50_000 + 1e-7
+        for group, existing in groups.items():
+            allocated = sum(item["notional"] for item in allocations if item["exposure_group"] == group)
+            assert existing + allocated <= 15_000 + 1e-7
+        for item in allocations:
+            assert item["units"] >= 0
+            assert item["risk_amount"] >= 0
+            assert item["notional"] >= 0
+            assert item["decision"] in {"NO_TRADE", "PAPER_SIZING_CANDIDATE"}
