@@ -61,3 +61,13 @@ This verifies the prefix-invariance regression on the exact code commit. It chec
 - Implementation commit: `2a52de7d435c3afdda16e981de83e162aa03a463`; regression commits: `a789f04e0f58937aa8a9b189301367e82103aa27` and `bb006aa029ef812d9b44c147886ad07959236ce5`; documentation commit: `892fbb966653dbe76752b9330e1e547d6921f3c4`.
 - **Status:** implemented and regression cases committed; exact-head CI pending. No local test run or Windows runtime check is claimed.
 - **Boundary:** caller timestamps remain forgeable; this does not authenticate feed provenance, validate estimation lookback/sample quality, or atomically combine the correlation screen with existing holdings and order reservation. The guard is a research/risk screening endpoint, not order authorization.
+
+
+## Dec 12 — correlation freshness abstention propagated to pair rows
+
+- The correlation guard previously set aggregate `status=NO_TRADE` when observations were missing/stale/future, while nested pair rows could still say `WITHIN_LIMIT`. This was an ambiguous mixed decision surface.
+- The API now propagates the freshness abstention to every nested pair: `decision=NO_TRADE` plus `gate_reason=CORRELATION_ESTIMATES_STALE_OR_UNVERIFIED`.
+- Regression coverage asserts aggregate and pair-level decisions for missing, stale and future observations.
+- Commits: API `34a432874c6d071c714670ac4e2870c4e168c6d6`; tests `d159d5a5a6e5683156ed60748d60245e38c4e0a1`; documentation `8564b19b006cc05ec75033b26391f411944cd432`.
+- Exact-head verification: workflows have been triggered for the code/test commit `d159d5a5a6e5683156ed60748d60245e38c4e0a1`; at the latest lookup they were queued/in progress, not passed. The previous head `d6d67edc47e45a0ac97ee835312555058ab295de` had Core Validation and Full Python Regression failures. Job summaries identified backend-keyless and full-python-suite failures, but detailed traceback/test names were not available in this lookup. Do not mark this tranche verified until new exact-head CI is green and the earlier failure cause is understood.
+- No local tests or Windows runtime checks are claimed. This remains a screening-only endpoint; caller timestamps are not authenticated feed provenance and it is not an atomic order authorization gate.
