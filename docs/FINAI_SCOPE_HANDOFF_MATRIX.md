@@ -150,3 +150,12 @@ This verifies the prefix-invariance regression on the exact code commit. It chec
   - Concept Bottleneck #956: [success](https://github.com/unknown-100105/FinAI/actions/runs/49003680163)
   - Agent Skills Validation #102: [success](https://github.com/unknown-100105/FinAI/actions/runs/49003680164)
 - This verifies the syntax repair and the exact tree at `c529ffe`; it does not validate unrelated later changes, run tests locally, or verify Windows interactive runtime. No production allocator behavior changed in the repair.
+
+
+## Dec 13 — latest risk-budget CI evidence reconciliation
+
+- Latest confirmed code/test repair in this sequence: `91454a0a3698311c9260d922ca26305aaa481519` (removes the unmatched brace in the new exposure-group API regression; production allocator logic unchanged).
+- Exact push workflows on that SHA: Core Validation #2335 [success](https://github.com/unknown-100105/FinAI/actions/runs/49003657630), Full Python Regression #2172 [success](https://github.com/unknown-100105/FinAI/actions/runs/49003661263), Knowledge Substrate #2005 [success](https://github.com/unknown-100105/FinAI/actions/runs/49003657607).
+- Exact pull_request workflows on that SHA: Core Validation #2336 [success](https://github.com/unknown-100105/FinAI/actions/runs/49003662720), Full Python Regression #2173 [success](https://github.com/unknown-100105/FinAI/actions/runs/49003662681), Knowledge Substrate #2006 [success](https://github.com/unknown-100105/FinAI/actions/runs/49003662724), Research Schema #1264 [success](https://github.com/unknown-100105/FinAI/actions/runs/49003662711), Concept Bottleneck #955 [success](https://github.com/unknown-100105/FinAI/actions/runs/49003662693), Agent Skills #101 [success](https://github.com/unknown-100105/FinAI/actions/runs/49003662722).
+- This confirms the exact code/test SHA only. The subsequent evidence-only matrix commit `fd2c047d7bf47897b973e2ccc329a16d7f6a39ec` has not been separately verified by exact-head CI in this check. No local execution or Windows interactive runtime is claimed.
+- Next engineering priority remains closing the gap between the standalone allocator and a single atomic paper-order transaction that consumes trusted, ledger-derived risk/exposure inputs. Existing candidate group labels and market-data timestamps remain caller-supplied and unauthenticated; they must not be described as verified issuer/sector/feed provenance. No live brokerage orders, provider secrets, paid infrastructure or billing.
