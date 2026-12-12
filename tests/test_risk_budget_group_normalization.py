@@ -54,5 +54,6 @@ def test_allocator_uses_unicode_casefold_and_whitespace_canonicalization(
     payload = _payload({existing_label: 19_000})
     payload["candidates"][0]["exposure_group"] = candidate_label
     result = allocate_portfolio_risk(payload)
-    assert result["allocations"][0]["exposure_group"] == "TECHNOLOGY SERVICES" if "technology" in candidate_label.casefold() else "STRASSE"
+    expected = "TECHNOLOGY SERVICES" if "technology" in candidate_label.casefold() else "STRASSE"
+    assert result["allocations"][0]["exposure_group"] == expected
     assert result["allocations"][0]["notional"] <= 1_000
