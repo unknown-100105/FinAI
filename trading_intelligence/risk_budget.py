@@ -21,6 +21,11 @@ def _number(value: Any, name: str) -> float:
         raise ValueError(f"{name} must be finite")
     return result
 
+def _normalize_exposure_group(value: str) -> str:
+    """Canonicalize caller group labels exactly like the paper-ledger classifier."""
+    return " ".join(value.split()).casefold().upper()
+
+
 def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
     """Rank and size candidates against one shared stop-risk budget.
 
@@ -62,7 +67,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         for raw_key, raw_value in existing_group_raw.items():
             if not isinstance(raw_key, str):
                 raise ValueError("Existing group exposure keys must be text")
-            key = raw_key.strip().upper()
+            key = _normalize_exposure_group(raw_key)
             if not key or len(key) > 64:
                 raise ValueError("Existing group exposure keys and values must be valid and non-negative")
             if key in existing_group_exposure:
@@ -144,7 +149,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         exposure_group_raw = item.get("exposure_group")
         if exposure_group_raw is not None and not isinstance(exposure_group_raw, str):
             raise ValueError("exposure_group must be text")
-        exposure_group = None if exposure_group_raw is None else exposure_group_raw.strip().upper()
+        exposure_group = None if exposure_group_raw is None else _normalize_exposure_group(exposure_group_raw)
         if exposure_group is not None and len(exposure_group) > 64:
             raise ValueError("exposure_group must be at most 64 characters")
         if max_group_exposure_pct is not None and not exposure_group:
