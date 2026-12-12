@@ -240,3 +240,32 @@ def test_concurrent_buys_on_distinct_symbols_share_one_atomic_stop_risk_budget(t
     assert summary["complete"] is True
     assert summary["total_stop_risk"] == "51.00"
     assert ledger.stop_risk_budget_status()["within_budget"] is True
+
+
+def test_budget_status_uses_single_ledger_snapshot_not_nested_risk_read(tmp_path, monkeypatch):
+    ledger = make_ledger(tmp_path)
+    ledger.configure_stop_risk_budget("100")
+    ledger.place_order("ABC", "BUY", 1, 100, stop_price=90)
+
+    def forbidden_second_snapshot():
+        raise AssertionError("status must not open a second stop-risk snapshot")
+
+    monkeypatch.setattr(ledger, "open_position_stop_risk", forbidden_second_snapshot)
+    status = ledger.stop_risk_budget_status()
+
+    assert status["enabled"] is True
+    assert status["complete"] is True
+    assert status["current_open_stop_risk"] == "10.10"
+    assert status["within_budget"] is True
+
+
+def test_budget_status_reports_unknown_risk_without_substituting_zero(tmp_path):
+    ledger = make_ledger(tmp_path)
+    ledger.place_order("LEGACY", "BUY", 1, 100)
+    ledger.configure_stop_risk_budget("100")
+
+    status = ledger.stop_risk_budget_status()
+
+    assert status["complete"] is False
+    assert status["current_open_stop_risk"] is None
+    assert status["within_budget"] is False
