@@ -71,3 +71,11 @@ This verifies the prefix-invariance regression on the exact code commit. It chec
 - Commits: API `34a432874c6d071c714670ac4e2870c4e168c6d6`; tests `d159d5a5a6e5683156ed60748d60245e38c4e0a1`; documentation `8564b19b006cc05ec75033b26391f411944cd432`.
 - Exact-head verification: workflows have been triggered for the code/test commit `d159d5a5a6e5683156ed60748d60245e38c4e0a1`; at the latest lookup they were queued/in progress, not passed. The previous head `d6d67edc47e45a0ac97ee835312555058ab295de` had Core Validation and Full Python Regression failures. Job summaries identified backend-keyless and full-python-suite failures, but detailed traceback/test names were not available in this lookup. Do not mark this tranche verified until new exact-head CI is green and the earlier failure cause is understood.
 - No local tests or Windows runtime checks are claimed. This remains a screening-only endpoint; caller timestamps are not authenticated feed provenance and it is not an atomic order authorization gate.
+
+
+## Dec 12 — correlation timestamp validation CI correction
+
+- Exact-head Actions on `a7aa1bac4ac5c49c36edc7e56c5a4fb0b9f5ff00` exposed one shared regression in Core Validation and Full Python Regression: the schema's 20-character minimum rejected a syntactically ISO-like naive timestamp before the domain validator could return the intended timezone-aware error.
+- Corrected `CorrelationGuardRequest.observed_at` minimum length to 19 so `2026-12-12T00:00:00` reaches the explicit timezone validation; malformed/naive values remain non-actionable and fail closed.
+- Fix commit: `682248d9581f7b2a4e33571c51a5e5ce1006e4a8`. Exact-head CI has been triggered; results are pending and must be checked before marking verified.
+- The prior failing head had 1,365 passed/1 failed in Full Python Regression and 997 passed/1 failed in Core's offline API suite; both failures were the same test/schema interaction. Knowledge Substrate, Research Schema, Concept Bottleneck and Agent Skills workflows passed on the prior head.
