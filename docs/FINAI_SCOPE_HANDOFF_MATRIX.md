@@ -79,3 +79,21 @@ This verifies the prefix-invariance regression on the exact code commit. It chec
 - Corrected `CorrelationGuardRequest.observed_at` minimum length to 19 so `2026-12-12T00:00:00` reaches the explicit timezone validation; malformed/naive values remain non-actionable and fail closed.
 - Fix commit: `682248d9581f7b2a4e33571c51a5e5ce1006e4a8`. Exact-head CI has been triggered; results are pending and must be checked before marking verified.
 - The prior failing head had 1,365 passed/1 failed in Full Python Regression and 997 passed/1 failed in Core's offline API suite; both failures were the same test/schema interaction. Knowledge Substrate, Research Schema, Concept Bottleneck and Agent Skills workflows passed on the prior head.
+
+
+## Dec 12 exact-head CI — correlation timestamp validator correction
+
+- Code commit: `4d27cff278a81de6fd18f9479614fbf63b632d8b` — `CorrelationGuardRequest.observed_at` now accepts the 19-character ISO local datetime form at schema parsing, allowing the explicit domain validator to reject naive timestamps with the intended timezone-aware error. Malformed values remain invalid; this does not make caller timestamps trusted.
+- Exact commit push workflows all completed successfully:
+  - Core Validation #2290 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977725)
+  - Full Python Regression #2127 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977665)
+  - Knowledge Substrate #1960 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977732)
+- Exact commit pull_request workflows all completed successfully:
+  - Core Validation #2290 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977725)
+  - Full Python Regression #2127 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977665)
+  - Knowledge Substrate #1960 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977732)
+  - Research Schema #1242 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977679)
+  - Concept Bottleneck #933 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977685)
+  - Agent Skills Validation #79 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977672)
+- Status: this one-line schema correction is verified by exact-SHA CI. It does not verify unrelated later branch changes or establish authenticated market-data provenance, exchange metadata, live execution, or Windows runtime behavior.
+- Keep PR #27 draft/open/unmerged; keep `main` untouched. No live orders, provider credentials, paid services or billing.
