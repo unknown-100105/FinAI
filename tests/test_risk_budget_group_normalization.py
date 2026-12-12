@@ -39,3 +39,20 @@ def test_group_balance_normalization_collision_fails_closed():
 def test_invalid_normalized_group_balance_is_rejected(existing):
     with pytest.raises(ValueError):
         allocate_portfolio_risk(_payload(existing))
+
+
+@pytest.mark.parametrize(
+    ("existing_label", "candidate_label"),
+    [
+        ("Technology   Services", " technology services "),
+        ("Straße", "STRASSE"),
+    ],
+)
+def test_allocator_uses_unicode_casefold_and_whitespace_canonicalization(
+    existing_label, candidate_label
+):
+    payload = _payload({existing_label: 19_000})
+    payload["candidates"][0]["exposure_group"] = candidate_label
+    result = allocate_portfolio_risk(payload)
+    assert result["allocations"][0]["exposure_group"] == "TECHNOLOGY SERVICES" if "technology" in candidate_label.casefold() else "STRASSE"
+    assert result["allocations"][0]["notional"] <= 1_000
