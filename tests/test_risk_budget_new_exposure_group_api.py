@@ -1,0 +1,35 @@
+from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
+
+
+def test_open_positions_snapshot_seeds_candidate_group_with_zero_exposure():
+    request = PortfolioRiskBudgetRequest(
+        account_equity=10_000,
+        portfolio_risk_percent=1,
+        max_position_percent=100,
+        max_group_exposure_percent=20,
+        open_positions=[{
+            "symbol": "OLD",
+            "quantity": 1,
+            "average_cost": 100,
+            "stop_price": 90,
+            "exposure_group": "TECH",
+        }],
+        candidates=[{
+            "symbol": "NEW",
+            "entry_price": 50,
+            "stop_price": 45,
+            "expected_edge_bps": 100,
+            "confidence": 1,
+            "exposure_group": "HEALTH",
+        }],
+    )
+
+    result = portfolio_risk_budget(request)
+    allocation = result["allocations"][0]
+
+    assert result["status"] == "ALLOCATED"
+    assert allocation["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert allocation["exposure_group"] == "HEALTH"
+    assert allocation["notional"] > 0
+    assert allocation["notional"] <= 2_000
+    assert result["open_stop_risk"]["total_stop_risk"] == 10
