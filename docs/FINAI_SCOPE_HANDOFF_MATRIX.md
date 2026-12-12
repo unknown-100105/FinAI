@@ -180,3 +180,13 @@ This verifies the prefix-invariance regression on the exact code commit. It chec
 - Code commit: `945f00e0f4967a459cb842853964d032935d886d`; test commit: `bf4110ddae8e42287620d2410168266bdcc816ee`.
 - Exact-head CI lookup at commit time returned no push workflow runs. The change is committed; **do not mark it CI-verified until GitHub Actions reports successful runs for the exact head**. No local test execution or Windows runtime verification is claimed.
 - This is label normalization only. It does not authenticate sector/issuer classifications, prove correlation, validate exchange taxonomies, or couple this allocator atomically to paper-order placement.
+
+
+## Dec 13 — allocator quantity-step serialization guard
+
+- The allocator rounds returned units to eight decimal places. It previously accepted a caller-supplied lot step finer than that, which could produce an internally on-grid quantity that becomes off-grid after response rounding.
+- The deterministic allocator now rejects quantity steps with more than eight decimal places before sizing; this is a fail-closed compatibility bound, not a claim that caller-supplied lot metadata is authoritative.
+- Regression coverage accepts an eight-decimal step and rejects a nine-decimal step.
+- Commits: implementation `685188ac584c9104c3007911a40d77a3071d3571`; test `035b80de8867ba63e4f46c26765800fca1958fcf`.
+- Exact-head CI for the current branch head must be checked before marking this change verified. No local test run or Windows runtime verification is claimed.
+- Boundary: exchange lot/tick metadata remains caller supplied; the allocator still does not resolve instrument specifications or authorize broker orders.
