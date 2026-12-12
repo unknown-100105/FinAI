@@ -1872,3 +1872,27 @@ def test_group_exposure_cap_is_shared_across_long_and_short_candidates():
     assert allocations["BANK-SHORT"]["reason"] == "GROUP_EXPOSURE_CAP_EXHAUSTED"
     assert allocations["BANK-SHORT"]["units"] == 0
     assert result["remaining_group_exposure_budgets"]["BANKING"] == 0
+
+
+def test_api_routes_19_character_naive_timestamp_to_timezone_validator():
+    from fastapi import HTTPException
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
+
+    # This is syntactically ISO-like and exactly 19 characters. Schema parsing
+    # must not mask the domain validator's explicit timezone-aware requirement.
+    request = PortfolioRiskBudgetRequest(
+        account_equity=10_000,
+        portfolio_risk_percent=1,
+        open_risk_amount=0,
+        candidates=[{
+            "symbol": "NAIVE",
+            "entry_price": 100,
+            "stop_price": 95,
+            "expected_edge_bps": 100,
+            "observed_at": "2026-12-12T00:00:00",
+        }],
+    )
+    with pytest.raises(HTTPException) as error:
+        portfolio_risk_budget(request)
+    assert error.value.status_code == 422
+    assert "timezone-aware ISO-8601" in error.value.detail
