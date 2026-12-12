@@ -258,7 +258,7 @@ class CorrelationGuardRequest(BaseModel):
  max_absolute_correlation:FiniteFloat=Field(default=0.90,ge=0,le=1)
  # Correlation estimates are not actionable without an observation timestamp.
  # Missing/stale timestamps produce NO_TRADE rather than assuming freshness.
- observed_at:str|None=Field(default=None,min_length=20,max_length=64)
+ observed_at:str|None=Field(default=None,min_length=19,max_length=64)
  max_data_age_seconds:FiniteFloat=Field(default=300,gt=0,le=86400)
 
  @model_validator(mode="before")
