@@ -336,6 +336,24 @@ class PortfolioRiskBudgetRequest(BaseModel):
 
  @model_validator(mode="before")
  @classmethod
+ def reject_boolean_portfolio_risk_inputs(cls, values):
+  # Prevent bool-to-float coercion for portfolio-level risk controls too.
+  numeric_fields = (
+   "account_equity", "portfolio_risk_percent", "open_risk_amount",
+   "max_position_percent", "max_new_notional_percent",
+   "available_margin_amount", "max_total_exposure_percent",
+   "existing_exposure_amount", "max_group_exposure_percent",
+   "current_drawdown_percent", "max_drawdown_percent",
+   "minimum_confidence", "minimum_net_edge_bps",
+  )
+  if isinstance(values, dict):
+   for field in numeric_fields:
+    if isinstance(values.get(field), bool):
+     raise ValueError(f"{field} must be numeric, not boolean")
+  return values
+
+ @model_validator(mode="before")
+ @classmethod
  def reject_non_text_group_snapshot_keys(cls, values):
   if isinstance(values, dict):
    groups = values.get("existing_group_exposure_amounts")
