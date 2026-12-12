@@ -169,3 +169,14 @@ This verifies the prefix-invariance regression on the exact code commit. It chec
 - Assertions independently sum accepted allocations and verify that no shared risk, notional, gross exposure, group exposure or margin ceiling is exceeded; zero-sized abstentions remain non-negative and decisions remain in the documented paper-only set.
 - Test commit: `885ba5af64452df5f9ae9c949444e3c7a8493f35`. GitHub Actions exact-head CI is pending; this test is committed, not yet CI-verified, and no local test execution is claimed.
 - This is deterministic invariant stress coverage of caller-provided group buckets. It does not validate the truth of sector/issuer/correlation labels, calculate a covariance matrix, authenticate timestamps, or create an atomic broker-order control. The allocator remains paper-sizing only.
+
+
+
+## Dec 13 — exposure-group canonicalization in portfolio risk allocator
+
+- Canonicalized exposure-group labels by collapsing repeated/leading/trailing whitespace and applying Unicode-aware case folding before uppercasing. Both existing exposure-map keys and candidate labels now use the same canonical form.
+- This closes a consistency gap with the paper ledger's classification normalization: labels such as `"Technology Services"` and `" technology   services "` can no longer create separate buckets or evade a configured group cap.
+- Added regressions for canonical matching and duplicate-key collisions after normalization.
+- Code commit: `945f00e0f4967a459cb842853964d032935d886d`; test commit: `bf4110ddae8e42287620d2410168266bdcc816ee`.
+- Exact-head CI lookup at commit time returned no push workflow runs. The change is committed; **do not mark it CI-verified until GitHub Actions reports successful runs for the exact head**. No local test execution or Windows runtime verification is claimed.
+- This is label normalization only. It does not authenticate sector/issuer classifications, prove correlation, validate exchange taxonomies, or couple this allocator atomically to paper-order placement.
