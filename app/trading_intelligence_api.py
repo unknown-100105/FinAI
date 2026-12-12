@@ -470,6 +470,35 @@ def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
    stop_risk=summarize_open_stop_risk(positions)
    values["open_stop_risk"]=stop_risk
    if not stop_risk["complete"]:
+    # The stop-risk snapshot can be incomplete while exposure classification is
+    # still known. Reconcile that snapshot before invoking the allocator, then
+    # seed genuinely new candidate groups at zero. This preserves the HALTED
+    # result without letting the allocator raise a misleading missing-group 422.
+    if values.get("max_group_exposure_percent") is not None:
+     derived_groups = {}
+     for position in positions:
+      group = str(position.get("exposure_group") or "").strip().upper()
+      if not group:
+       raise ValueError("Every open position requires exposure_group when max_group_exposure_percent is set")
+      market_value = float(position["quantity"]) * float(position["average_cost"]) * float(position.get("multiplier") or 1)
+      derived_groups[group] = derived_groups.get(group, 0.0) + market_value
+     supplied_groups = values.get("existing_group_exposure_amounts")
+     if supplied_groups is not None:
+      normalized_supplied = {}
+      for raw_key, raw_amount in supplied_groups.items():
+       group_key = str(raw_key).strip().upper()
+       if not group_key or group_key in normalized_supplied:
+        raise ValueError("existing_group_exposure_amounts contains duplicate or blank group keys after normalization")
+       normalized_supplied[group_key] = float(raw_amount)
+      if set(normalized_supplied) != set(derived_groups) or any(
+       abs(normalized_supplied[key] - derived_groups[key]) > 0.01 for key in derived_groups
+      ):
+       raise ValueError("existing_group_exposure_amounts does not match the classified open_positions snapshot")
+     for candidate in values.get("candidates", []):
+      candidate_group = candidate.get("exposure_group")
+      if isinstance(candidate_group, str) and candidate_group.strip():
+       derived_groups.setdefault(candidate_group.strip().upper(), 0.0)
+     values["existing_group_exposure_amounts"] = derived_groups
     blocked=allocate_portfolio_risk({**values,"open_risk_amount":0,"kill_switch_active":True})
     blocked["status"]="HALTED"
     blocked["open_stop_risk"]=stop_risk
