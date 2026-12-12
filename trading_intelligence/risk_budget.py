@@ -6,6 +6,7 @@ This is not a broker margin or execution engine.
 from __future__ import annotations
 from math import floor, isfinite
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 from typing import Any, Mapping, Sequence
 
 def _number(value: Any, name: str) -> float:
@@ -224,6 +225,16 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             raise ValueError("Candidate multiplier must be in (0, 1000000]")
         if not 0 < quantity_step <= 1_000_000:
             raise ValueError("Candidate quantity_step must be in (0, 1000000]")
+        # Allocation responses serialize units to eight decimal places. A
+        # finer venue lot increment could therefore be rounded off-grid in
+        # the response even though the internal float was on-grid. Fail
+        # closed instead of returning a quantity the venue would reject.
+        try:
+            step_exponent = Decimal(str(quantity_step)).normalize().as_tuple().exponent
+        except (InvalidOperation, ValueError):
+            raise ValueError("Candidate quantity_step must be a finite decimal") from None
+        if step_exponent < -8:
+            raise ValueError("Candidate quantity_step precision must not exceed 8 decimal places")
         if tick_size is not None:
             if not 0 < tick_size <= 1_000_000:
                 raise ValueError("Candidate tick_size must be in (0, 1000000]")
