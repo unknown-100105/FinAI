@@ -1896,3 +1896,25 @@ def test_api_routes_19_character_naive_timestamp_to_timezone_validator():
         portfolio_risk_budget(request)
     assert error.value.status_code == 422
     assert "timezone-aware ISO-8601" in error.value.detail
+
+
+@pytest.mark.parametrize("field", [
+    "entry_price", "stop_price", "multiplier", "quantity_step",
+    "max_position_percent", "max_risk_percent", "initial_margin_per_unit",
+    "expected_edge_bps", "estimated_cost_bps", "stop_execution_cost_bps",
+    "confidence", "max_data_age_seconds", "observed_spread_bps", "max_spread_bps",
+])
+def test_api_risk_candidate_rejects_boolean_numeric_values(field):
+    from pydantic import ValidationError
+    from app.trading_intelligence_api import RiskBudgetCandidate
+
+    payload = {
+        "symbol": "BOOL-GUARD",
+        "entry_price": 100,
+        "stop_price": 95,
+        "expected_edge_bps": 100,
+        "observed_at": "2026-12-12T00:00:00+00:00",
+        field: True,
+    }
+    with pytest.raises(ValidationError, match="numeric, not boolean"):
+        RiskBudgetCandidate(**payload)
