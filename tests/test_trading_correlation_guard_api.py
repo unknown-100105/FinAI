@@ -119,6 +119,8 @@ def test_correlation_guard_abstains_when_observation_timestamp_is_missing():
     assert result["freshness_status"] == "UNVERIFIED"
     assert result["orders_created"] == 0
     assert result["live_execution"] is False
+    assert all(pair["decision"] == "NO_TRADE" for pair in result["pairs"])
+    assert all(pair["gate_reason"] == result["reason"] for pair in result["pairs"])
 
 
 def test_correlation_guard_abstains_on_stale_or_future_estimates():
@@ -132,6 +134,7 @@ def test_correlation_guard_abstains_on_stale_or_future_estimates():
         assert result["status"] == "NO_TRADE"
         assert result["reason"] == "CORRELATION_ESTIMATES_STALE_OR_UNVERIFIED"
         assert result["freshness_status"] == expected
+        assert all(pair["decision"] == "NO_TRADE" for pair in result["pairs"])
 
 
 def test_correlation_guard_rejects_naive_timestamp_and_boolean_age():
