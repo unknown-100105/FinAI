@@ -210,7 +210,7 @@ class RiskBudgetCandidate(BaseModel):
  stop_execution_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
  confidence:FiniteFloat=Field(default=0,ge=0,le=1)
  data_status:Literal["VALID","STALE","MISSING","UNAVAILABLE"]="VALID"
- observed_at:str=Field(min_length=20,max_length=64)
+ observed_at:str=Field(min_length=19,max_length=64)
  max_data_age_seconds:FiniteFloat=Field(default=300,gt=0,le=86400)
  observed_spread_bps:FiniteFloat|None=Field(default=None,ge=0,le=100000)
  max_spread_bps:FiniteFloat|None=Field(default=None,gt=0,le=100000)
