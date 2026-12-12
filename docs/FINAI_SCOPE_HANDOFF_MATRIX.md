@@ -106,3 +106,13 @@ This verifies the prefix-invariance regression on the exact code commit. It chec
 - Regression commit: `017f23bfe467095389836d06c7feb8d47ad57440`.
 - Exact-head Actions lookups for push and pull_request currently returned no runs. The change is committed but **not yet CI-verified**; no local test run is claimed.
 - This is validation-path consistency only. Caller-provided timestamps remain unauthenticated and do not prove feed provenance, exchange sequence, clock synchronization or market-session validity.
+
+
+## Dec 12 — reject boolean coercion in risk-budget API
+
+- Hardened both RiskBudgetCandidate and PortfolioRiskBudgetRequest against Pydantic's permissive boolean-to-float coercion. A JSON true can otherwise become numeric 1.0, potentially changing equity, risk percentage, prices, multipliers, confidence, edge, costs, margin or freshness limits.
+- Added pre-validation guards for all candidate-level numeric sizing inputs and portfolio-level numeric risk controls. Boolean values now fail schema validation before any sizing calculation runs; actual numeric zero/one remain valid where their field bounds allow them.
+- Added parameterized regression coverage for 14 candidate numeric fields and 13 portfolio-level numeric fields.
+- Implementation commits: API candidate guard 3a8b8ec558293bc87a08dcc8fa86076caefbda88; portfolio guard 3eeba43e9630855f34f5180f55d632c468bfbdfe. Test commits: a86bcbf526b6ba36e02157920268682157ccf5b5 and 48adf215aa3f01d4d4ab5e450901db30ff73543b.
+- Verification pending: exact-head push and pull_request workflow lookups currently return no runs for 48adf215aa3f01d4d4ab5e450901db30ff73543b. No local test run is claimed. Prior green CI for timestamp validation does not verify these later changes.
+- Scope boundary: this rejects ambiguous JSON types; it does not authenticate market data, validate exchange contract metadata, calibrate confidence, or submit/authorize orders. Paper-only sizing remains disabled for live execution.
