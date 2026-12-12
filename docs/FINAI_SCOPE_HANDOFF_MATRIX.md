@@ -159,3 +159,13 @@ This verifies the prefix-invariance regression on the exact code commit. It chec
 - Exact pull_request workflows on that SHA: Core Validation #2336 [success](https://github.com/unknown-100105/FinAI/actions/runs/49003662720), Full Python Regression #2173 [success](https://github.com/unknown-100105/FinAI/actions/runs/49003662681), Knowledge Substrate #2006 [success](https://github.com/unknown-100105/FinAI/actions/runs/49003662724), Research Schema #1264 [success](https://github.com/unknown-100105/FinAI/actions/runs/49003662711), Concept Bottleneck #955 [success](https://github.com/unknown-100105/FinAI/actions/runs/49003662693), Agent Skills #101 [success](https://github.com/unknown-100105/FinAI/actions/runs/49003662722).
 - This confirms the exact code/test SHA only. The subsequent evidence-only matrix commit `fd2c047d7bf47897b973e2ccc329a16d7f6a39ec` has not been separately verified by exact-head CI in this check. No local execution or Windows interactive runtime is claimed.
 - Next engineering priority remains closing the gap between the standalone allocator and a single atomic paper-order transaction that consumes trusted, ledger-derived risk/exposure inputs. Existing candidate group labels and market-data timestamps remain caller-supplied and unauthenticated; they must not be described as verified issuer/sector/feed provenance. No live brokerage orders, provider secrets, paid infrastructure or billing.
+
+
+
+## Dec 13 — seeded multi-candidate risk-budget invariant stress test
+
+- Added a deterministic 12-seed, nine-candidate-per-seed regression to `tests/test_trading_risk_budget.py`.
+- Each generated batch exercises the allocator with simultaneous stop-risk, per-position, aggregate new-notional, total gross-exposure, caller-defined group-exposure, margin and required timestamp constraints.
+- Assertions independently sum accepted allocations and verify that no shared risk, notional, gross exposure, group exposure or margin ceiling is exceeded; zero-sized abstentions remain non-negative and decisions remain in the documented paper-only set.
+- Test commit: `885ba5af64452df5f9ae9c949444e3c7a8493f35`. GitHub Actions exact-head CI is pending; this test is committed, not yet CI-verified, and no local test execution is claimed.
+- This is deterministic invariant stress coverage of caller-provided group buckets. It does not validate the truth of sector/issuer/correlation labels, calculate a covariance matrix, authenticate timestamps, or create an atomic broker-order control. The allocator remains paper-sizing only.
