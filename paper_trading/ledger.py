@@ -771,15 +771,33 @@ class PaperTradingLedger:
         return self.stop_risk_budget_status()
 
     def stop_risk_budget_status(self) -> dict[str, Any]:
+        """Read the configured limit and its exposure from one SQLite snapshot.
+
+        A second connection here could otherwise pair a newly changed budget
+        with an older/newer position set while an order commits concurrently.
+        """
+        from paper_trading.stop_risk import summarize_open_stop_risk
+
         con = self._connect()
         try:
-            row = con.execute("SELECT max_open_stop_risk, updated_at FROM paper_stop_risk_budget WHERE budget_id=1").fetchone()
+            con.execute("BEGIN")
+            row = con.execute(
+                "SELECT max_open_stop_risk, updated_at FROM paper_stop_risk_budget WHERE budget_id=1"
+            ).fetchone()
             if row is None:
                 raise LedgerError("Paper stop-risk budget is not initialized.")
-            summary = self.open_position_stop_risk()
+            rows = con.execute(
+                """SELECT p.symbol, p.quantity, p.average_cost, s.stop_price,
+                          COALESCE(c.multiplier, '1') AS multiplier
+                   FROM paper_positions p
+                   LEFT JOIN paper_position_stops s ON s.symbol=p.symbol
+                   LEFT JOIN paper_position_contracts c ON c.symbol=p.symbol
+                   WHERE CAST(p.quantity AS REAL)>0 ORDER BY p.symbol"""
+            ).fetchall()
+            summary = summarize_open_stop_risk([dict(item) for item in rows])
             limit = Decimal(row["max_open_stop_risk"])
             current = Decimal(summary["total_stop_risk"]) if summary["total_stop_risk"] is not None else None
-            return {
+            result = {
                 "enabled": limit > 0,
                 "max_open_stop_risk": str(limit),
                 "current_open_stop_risk": str(current) if current is not None else None,
@@ -788,6 +806,11 @@ class PaperTradingLedger:
                 "updated_at": row["updated_at"],
                 "currency": "INR",
             }
+            con.commit()
+            return result
+        except Exception:
+            con.rollback()
+            raise
         finally:
             con.close()
 
