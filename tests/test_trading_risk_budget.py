@@ -2010,3 +2010,47 @@ def test_seeded_portfolio_batches_never_breach_shared_risk_exposure_group_or_mar
             assert item["risk_amount"] >= 0
             assert item["notional"] >= 0
             assert item["decision"] in {"NO_TRADE", "PAPER_SIZING_CANDIDATE"}
+
+
+
+def test_exposure_group_whitespace_and_case_normalization_matches_existing_groups():
+    payload = {
+        "account_equity": 10_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "max_position_percent": 100,
+        "max_group_exposure_percent": 50,
+        "existing_group_exposure_amounts": {"  technology   services ": 4_999},
+        "candidates": [{
+            "symbol": "GROUP-NORMALIZE",
+            "entry_price": 100,
+            "stop_price": 99,
+            "expected_edge_bps": 100,
+            "exposure_group": " Technology Services ",
+        }],
+    }
+    result = allocate_portfolio_risk(payload)
+    allocation = result["allocations"][0]
+    assert allocation["exposure_group"] == "TECHNOLOGY SERVICES"
+    assert allocation["notional"] <= 1
+
+
+def test_exposure_group_keys_colliding_after_whitespace_normalization_are_rejected():
+    with pytest.raises(ValueError, match="duplicate group keys after normalization"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000,
+            "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "max_group_exposure_percent": 50,
+            "existing_group_exposure_amounts": {
+                "Technology Services": 0,
+                " technology   services ": 0,
+            },
+            "candidates": [{
+                "symbol": "GROUP-DUPLICATE",
+                "entry_price": 100,
+                "stop_price": 99,
+                "expected_edge_bps": 100,
+                "exposure_group": "Technology Services",
+            }],
+        })
