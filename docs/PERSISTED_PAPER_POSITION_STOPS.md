@@ -79,3 +79,12 @@ for gap, slippage, tax, FX or liquidity modeling.
 ## SQLite snapshot lifecycle hardening
 
 The persisted stop-risk reader explicitly closes its SQLite connection in a `finally` block after reading the position/stop/multiplier snapshot. Python's `sqlite3.Connection` context manager handles transaction commit/rollback but does not itself close the connection. A regression test wraps the connection and asserts it is closed after the risk summary is returned. This does not change the risk formula or claim atomic BUY-order enforcement.
+
+## Stop-budget overrun rollback regression
+
+The atomic BUY regression suite also verifies the rejected-order transaction boundary:
+a protected order whose projected stop risk exceeds the configured aggregate budget
+must leave no order row, no position, and no cash-balance change. A subsequent
+protected order whose stop distance fits the same budget must succeed. This checks
+both rollback and retry behavior against the persistent SQLite ledger; it remains
+paper-only and does not model gaps, execution slippage or broker-side order state.
