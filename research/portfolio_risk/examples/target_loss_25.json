@@ -1,0 +1,12 @@
+{
+  "scenario_name": "Target 25 percent portfolio loss",
+  "target_loss_percent": 25,
+  "market_shock_bounds": [-100, 100],
+  "assets": [
+    {"name": "Equity ETF", "quantity": 10, "current_price": 100, "sector": "Technology", "asset_class": "Equity"},
+    {"name": "Debt Fund", "quantity": 5, "current_price": 200, "sector": "Fixed income", "asset_class": "Debt"}
+  ],
+  "sector_shocks": {"Technology": -5},
+  "asset_class_shocks": {"Equity": -2},
+  "holding_shocks": {}
+}

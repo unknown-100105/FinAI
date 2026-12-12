@@ -1,0 +1,28 @@
+name: FinAI Research Schema Checks
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  research-schema-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Run dependency-free research schema tests
+        run: |
+          python -m unittest discover -s research/semantic_ir/tests -v
+          python -m unittest discover -s research/stair/tests -v
+          python -m research.stair.benchmark
+          python -m unittest discover -s research/msi/tests -v
+          python -m unittest discover -s research/portfolio_risk/tests -v
+          python -m research.portfolio_risk.benchmark --cases 200 --seed 20261201
+          python -m research.portfolio_risk.propagation_benchmark --cases 200 --seed 20261201
+          python -m research.portfolio_risk.cyclic_propagation_benchmark --cases 200 --seed 20261201
+          python -m unittest discover -s research/portfolio_risk/tests -p test_cyclic_sensitivity.py -v
+          python -m research.portfolio_risk.cyclic_sensitivity_benchmark --cases 200 --seed 20261201

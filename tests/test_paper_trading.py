@@ -1,0 +1,206 @@
+import pytest
+
+from fastapi.testclient import TestClient
+from app import main
+from paper_trading.ledger import PaperTradingLedger
+
+client = TestClient(main.app)
+
+
+def test_paper_trading_order_api_uses_local_ledger(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "_paper_ledger", PaperTradingLedger(tmp_path / "api-paper.sqlite3", 50000))
+    buy = client.post("/api/v1/paper-trading/orders", json={"symbol": "NIFTYETF", "side": "BUY", "quantity": 2, "price": 100})
+    assert buy.status_code == 200
+    assert buy.json()["status"] == "FILLED_SIMULATED"
+    portfolio = client.get("/api/v1/paper-trading/portfolio").json()
+    assert portfolio["cash_balance"] == "49799.80"
+    assert portfolio["equity"] == "49999.80"
+    orders = client.get("/api/v1/paper-trading/orders").json()["orders"]
+    assert len(orders) == 1
+    assert orders[0]["side"] == "BUY"
+
+
+def test_api_order_idempotency_and_conflict(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "api-idempotency.sqlite3", 50000)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+    payload = {"symbol": "NIFTYETF", "side": "BUY", "quantity": 2, "price": 100, "client_order_id": "api-retry-01"}
+    first = client.post("/api/v1/paper-trading/orders", json=payload)
+    duplicate = client.post("/api/v1/paper-trading/orders", json=payload)
+    assert first.status_code == 200
+    assert duplicate.status_code == 200
+    assert duplicate.json()["order"]["idempotency_replayed"] is True
+    assert duplicate.json()["order"]["order_id"] == first.json()["order"]["order_id"]
+    assert duplicate.json()["portfolio"] == first.json()["portfolio"]
+    assert len(ledger.orders(200)) == 1
+    conflict = client.post("/api/v1/paper-trading/orders", json={**payload, "quantity": 3})
+    assert conflict.status_code == 409
+
+
+def test_api_order_idempotency_conflicts_when_classification_changes(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "api-classification-idempotency.sqlite3", 50000)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+    payload = {
+        "symbol": "NIFTYETF", "side": "BUY", "quantity": 2, "price": 100,
+        "client_order_id": "api-classification-01",
+        "sector": "Technology", "issuer": "Example Holdings",
+    }
+
+    first = client.post("/api/v1/paper-trading/orders", json=payload)
+    replay = client.post("/api/v1/paper-trading/orders", json=payload)
+    changed_issuer = client.post(
+        "/api/v1/paper-trading/orders",
+        json={**payload, "issuer": "Different Issuer"},
+    )
+    changed_sector = client.post(
+        "/api/v1/paper-trading/orders",
+        json={**payload, "sector": "Healthcare"},
+    )
+
+    assert first.status_code == 200, first.text
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["order"]["idempotency_replayed"] is True
+    assert changed_issuer.status_code == 409
+    assert changed_sector.status_code == 409
+    assert len(ledger.orders(200)) == 1
+    assert ledger.portfolio()["positions"][0]["symbol"] == "NIFTYETF"
+
+
+def test_api_rejects_invalid_client_order_id(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "_paper_ledger", PaperTradingLedger(tmp_path / "invalid-id-api.sqlite3", 1000))
+    response = client.post("/api/v1/paper-trading/orders", json={"symbol": "ABC", "side": "BUY", "quantity": 1, "price": 10, "client_order_id": "bad id"})
+    assert response.status_code == 422
+
+
+def test_api_rejects_unconfirmed_reset_and_invalid_orders(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "_paper_ledger", PaperTradingLedger(tmp_path / "api-reset.sqlite3", 25000))
+    assert client.post("/api/v1/paper-trading/reset", json={"confirm": False}).status_code == 400
+    assert client.post("/api/v1/paper-trading/orders", json={"symbol": "BAD SYMBOL", "side": "BUY", "quantity": 1, "price": 100}).status_code == 400
+    reset = client.post("/api/v1/paper-trading/reset", json={"confirm": True})
+    assert reset.status_code == 200
+    assert reset.json()["cash_balance"] == "25000.00"
+
+
+def test_paper_trading_statistics_api_reports_realized_performance(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "api-statistics.sqlite3", 10000)
+    ledger.place_order("NIFTY", "BUY", 2, 100)
+    ledger.place_order("NIFTY", "SELL", 1, 120)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+
+    response = client.get("/api/v1/paper-trading/summary")
+    assert response.status_code == 200
+    stats = response.json()
+    assert stats["mode"] == "PAPER_TRADING"
+    assert stats["order_count"] == 2
+    assert stats["buy_count"] == 1
+    assert stats["sell_count"] == 1
+    assert stats["winning_sells"] == 1
+    assert stats["win_rate_percent"] == "100.00"
+    assert stats["total_realized_pl"] == "19.78"
+    assert stats["total_fees"] == "0.32"
+    assert stats["gross_turnover"] == "320.00"
+    assert stats["per_symbol"][0]["symbol"] == "NIFTY"
+
+
+
+def test_new_paper_fill_evaluates_matching_alert_once_and_ignores_idempotent_replay(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    db_path = tmp_path / "paper-fill-alerts.sqlite3"
+    monkeypatch.setenv("FINAI_PAPER_DB", str(db_path))
+    monkeypatch.setattr(main, "_paper_ledger", PaperTradingLedger(db_path, 50000))
+
+    created = client.post("/api/v1/trading-intelligence/alerts", json={
+        "symbol": "NIFTY", "condition": "AT_OR_ABOVE", "threshold": 100, "label": "Paper fill integration",
+    })
+    assert created.status_code == 200, created.text
+
+    baseline_time = (datetime.now(timezone.utc) - timedelta(seconds=10)).isoformat()
+    baseline = client.post("/api/v1/trading-intelligence/alerts/evaluate", json={
+        "symbol": "NIFTY", "price": 99, "observed_at": baseline_time, "source": "user_provided",
+    })
+    assert baseline.status_code == 200
+    assert baseline.json()["triggered_count"] == 0
+
+    payload = {
+        "symbol": "NIFTY", "side": "BUY", "quantity": 1, "price": 100,
+        "client_order_id": "paper-alert-fill-001",
+    }
+    filled = client.post("/api/v1/paper-trading/orders", json=payload)
+    assert filled.status_code == 200, filled.text
+    body = filled.json()
+    assert body["order"]["idempotency_replayed"] is False
+    assert body["alert_evaluation"]["status"] == "EVALUATED"
+    assert body["alert_evaluation"]["source"] == "PAPER_FILL"
+    assert body["alert_evaluation"]["triggered_count"] == 1
+    assert body["alert_evaluation"]["triggered"][0]["source"] == "paper_fill"
+
+    replay = client.post("/api/v1/paper-trading/orders", json=payload)
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["order"]["idempotency_replayed"] is True
+    assert replay.json()["alert_evaluation"]["status"] == "SKIPPED_IDEMPOTENT_REPLAY"
+    events = client.get("/api/v1/trading-intelligence/alerts").json()["events"]
+    assert len(events) == 1
+    assert events[0]["source"] == "paper_fill"
+
+
+
+def test_paper_mark_to_market_evaluates_matching_alerts_for_every_mark(tmp_path, monkeypatch):
+    db_path = tmp_path / "paper-mark-alerts.sqlite3"
+    monkeypatch.setenv("FINAI_PAPER_DB", str(db_path))
+    ledger = PaperTradingLedger(db_path, 100000)
+    ledger.place_order("NIFTY", "BUY", 1, 90)
+    ledger.place_order("BANKNIFTY", "BUY", 1, 50)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+
+    for symbol, threshold in (("NIFTY", 100), ("BANKNIFTY", 60)):
+        created = client.post("/api/v1/trading-intelligence/alerts", json={
+            "symbol": symbol, "condition": "AT_OR_ABOVE", "threshold": threshold,
+        })
+        assert created.status_code == 200, created.text
+
+    response = client.post("/api/v1/paper-trading/mark-to-market", json={
+        "prices": {"NIFTY": 101, "BANKNIFTY": 61},
+    })
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["status"] == "MARKED"
+    assert body["risk_controls"]["last_marked_at"]
+    assert {item["symbol"] for item in body["alert_evaluations"]} == {"NIFTY", "BANKNIFTY"}
+    assert all(item["status"] == "EVALUATED" and item["triggered_count"] == 1 for item in body["alert_evaluations"])
+    events = client.get("/api/v1/trading-intelligence/alerts").json()["events"]
+    assert len(events) == 2
+    assert {event["source"] for event in events} == {"user_provided"}
+    assert {event["observed_at"] for event in events} == {body["risk_controls"]["last_marked_at"]}
+
+
+def test_legacy_mixed_case_metadata_is_aggregated_for_status_and_buy_gate(tmp_path):
+    """Old databases must not bypass concentration caps via pre-normalized labels."""
+    from paper_trading.ledger import LedgerError
+
+    ledger = PaperTradingLedger(tmp_path / "legacy-concentration.sqlite3", 10000)
+    ledger.place_order("AAA", "BUY", 10, 100)
+    ledger.place_order("BBB", "BUY", 10, 100)
+
+    # Simulate rows written by an older release before canonicalization on write.
+    con = ledger._connect()
+    try:
+        con.execute(
+            "INSERT INTO paper_instrument_metadata(symbol, sector, issuer, classification_source, updated_at) VALUES (?, ?, ?, 'USER_SUPPLIED', 'legacy')",
+            ("AAA", "Technology", "Example Group"),
+        )
+        con.execute(
+            "INSERT INTO paper_instrument_metadata(symbol, sector, issuer, classification_source, updated_at) VALUES (?, ?, ?, 'USER_SUPPLIED', 'legacy')",
+            ("BBB", " technology ", "EXAMPLE GROUP"),
+        )
+        con.commit()
+    finally:
+        con.close()
+
+    status = ledger.concentration_status()
+    assert status["current_sector_exposure_percent"] == {"TECHNOLOGY": "20.00"}
+    assert status["current_issuer_exposure_percent"] == {"EXAMPLE GROUP": "20.00"}
+
+    ledger.configure_concentration_limits(15, 15)
+    with pytest.raises(LedgerError, match="Projected sector exposure"):
+        ledger.place_order("CCC", "BUY", 1, 100, sector="TECHNOLOGY", issuer="EXAMPLE GROUP")
+    assert len(ledger.orders(100)) == 2

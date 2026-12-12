@@ -1,0 +1,127 @@
+
+
+## Dec 11 — grouped realized-path attribution reconciliation
+
+- The realized closed-trade attribution primitive now reports per-group realized path drawdown, maximum consecutive net-loss count, ending cumulative realized P&L and explicit `INPUT_SEQUENCE` ordering for symbol, strategy and side groupings.
+- The grouping calculation preserves each group's relative input order. Chronological interpretation requires chronologically ordered input trades; the output is not account-equity or portfolio-NAV drawdown, group drawdowns are not additive, and open positions/cash flows/financing remain excluded.
+- Implementation and tests are present in `trading_intelligence/attribution.py` and the attribution regression suite; the contract and limitations are documented in `docs/TRADING_INTELLIGENCE.md`.
+- **Verification status:** committed. The current exact branch head was not available from the repository search response in this run, and no exact-head CI evidence was independently recovered for this latest grouped-path tranche. Do not mark it CI-verified based on earlier green runs. No local execution or Windows runtime verification is claimed.
+- This is descriptive realized accounting, not causal strategy attribution, a risk-limit input, forecast or evidence of trading edge.
+
+## Dec 12 — concurrent paper stop-risk reservation regression
+
+- Added a two-connection SQLite race test proving that two simultaneous BUY requests cannot both consume the same persisted aggregate stop-risk budget.
+- Each candidate adds INR 60.10 stop risk after fee-inclusive entry basis; with a INR 100 budget exactly one BUY may commit. The other transaction must roll back, leaving one open protected position and one order.
+- This exercises the existing BEGIN IMMEDIATE transaction boundary across independent ledger instances; it does not introduce a process-local lock or claim broker execution safety.
+- Commit: 44d7b4107640761747639dc88407210fa6294dbe. Exact-head CI is pending; test is committed but not yet CI-verified.
+- Boundaries: paper-only, long-only stop-risk model; no gap/slippage/borrow/margin/FX treatment, authenticated instrument metadata or live broker path.
+
+
+## Dec 12 — concurrent paper stop-risk reservation exact-head CI
+
+The concurrent BUY regression commit `44d7b4107640761747639dc88407210fa6294dbe` is now verified by GitHub Actions on both push and pull_request events:
+
+- Push Core Validation: [#2254](https://github.com/unknown-100105/FinAI/actions/runs/48859555287) — success.
+- Push Full Python Regression: [#2091](https://github.com/unknown-100105/FinAI/actions/runs/48859555922) — success.
+- Push Knowledge Substrate: [#1924](https://github.com/unknown-100105/FinAI/actions/runs/48859555275) — success.
+- PR Core Validation: [#2255](https://github.com/unknown-100105/FinAI/actions/runs/48859563414) — success.
+- PR Full Python Regression: [#2092](https://github.com/unknown-100105/FinAI/actions/runs/48859563477) — success.
+- PR Knowledge Substrate: [#1925](https://github.com/unknown-100105/FinAI/actions/runs/48859563415), Research Schema: [#1225](https://github.com/unknown-100105/FinAI/actions/runs/48859563543), Concept Bottleneck: [#916](https://github.com/unknown-100105/FinAI/actions/runs/48859563427), and Agent Skills Validation: [#62](https://github.com/unknown-100105/FinAI/actions/runs/48859563438) — all success.
+
+This verifies the concurrency regression on that exact code commit. It does not establish real broker concurrency safety or Windows interactive runtime verification. The paper ledger remains simulation-only; live brokerage stays disabled.
+
+
+## Dec 12 — backtest future-data leakage regression
+
+- Added a parameterized prefix-invariance regression for all four implemented OHLC strategy rules (trend following, momentum, mean reversion, breakout).
+- The test holds the first 65 bars fixed, radically perturbs only the unseen suffix, and asserts that every trade entry before the boundary retains the same timestamp, side and entry price. This guards against accidental look-ahead in entry decisions; it is not a proof of all backtest correctness or a substitute for independent holdout/robustness work.
+- Code/test commit: 7bc82ac1c26e85a498ae084de3850391eae8fc67.
+- GitHub Actions push and pull_request workflow lookups initially returned no runs for this exact SHA. Treat this tranche as committed and pending CI, not verified. No local test run or Windows runtime check is claimed.
+- Existing boundaries remain: caller-supplied OHLC only; no point-in-time survivorship-safe universe, corporate actions, reliable live feeds, exchange contract/margin/settlement integration, or live broker execution.
+
+
+## Dec 12 exact-head CI — backtest prefix-invariance regression
+
+The parameterized prefix-invariance test commit `7bc82ac1c26e85a498ae084de3850391eae8fc67` is verified by GitHub Actions on both push and pull_request events:
+
+- Push Core Validation #2261 — success.
+- Push Full Python Regression #2098 — success.
+- Push Knowledge Substrate #1931 — success.
+- PR Core Validation #2262 — success.
+- PR Full Python Regression #2099 — success.
+- PR Knowledge Substrate #1932, Research Schema #1228, Concept Bottleneck #919, Agent Skills Validation #65 — all success.
+
+This verifies the prefix-invariance regression on the exact code commit. It checks pre-cutoff trade entry timestamp/side/price invariance for the four implemented OHLC strategies when only the unseen suffix changes. It is a targeted leakage regression, not a proof of full backtest correctness, survivorship-bias control, execution realism or robust out-of-sample edge. No local test or Windows runtime execution is claimed.
+
+
+## Dec 12 — correlation screening freshness fail-closed gate
+
+- `POST /api/v1/trading-intelligence/portfolio/correlation-guard` now requires a timezone-aware observation timestamp for a tradeable `SCREENED` result. Missing timestamps, stale estimates (default maximum age 300 seconds), and timestamps more than 30 seconds in the future return `NO_TRADE` with `CORRELATION_ESTIMATES_STALE_OR_UNVERIFIED`.
+- The request schema bounds the age threshold to 24 hours and rejects boolean coercion. Responses expose freshness status, observed timestamp, computed age, `orders_created: 0` and `live_execution: false`.
+- Implementation commit: `2a52de7d435c3afdda16e981de83e162aa03a463`; regression commits: `a789f04e0f58937aa8a9b189301367e82103aa27` and `bb006aa029ef812d9b44c147886ad07959236ce5`; documentation commit: `892fbb966653dbe76752b9330e1e547d6921f3c4`.
+- **Status:** implemented and regression cases committed; exact-head CI pending. No local test run or Windows runtime check is claimed.
+- **Boundary:** caller timestamps remain forgeable; this does not authenticate feed provenance, validate estimation lookback/sample quality, or atomically combine the correlation screen with existing holdings and order reservation. The guard is a research/risk screening endpoint, not order authorization.
+
+
+## Dec 12 — correlation freshness abstention propagated to pair rows
+
+- The correlation guard previously set aggregate `status=NO_TRADE` when observations were missing/stale/future, while nested pair rows could still say `WITHIN_LIMIT`. This was an ambiguous mixed decision surface.
+- The API now propagates the freshness abstention to every nested pair: `decision=NO_TRADE` plus `gate_reason=CORRELATION_ESTIMATES_STALE_OR_UNVERIFIED`.
+- Regression coverage asserts aggregate and pair-level decisions for missing, stale and future observations.
+- Commits: API `34a432874c6d071c714670ac4e2870c4e168c6d6`; tests `d159d5a5a6e5683156ed60748d60245e38c4e0a1`; documentation `8564b19b006cc05ec75033b26391f411944cd432`.
+- Exact-head verification: workflows have been triggered for the code/test commit `d159d5a5a6e5683156ed60748d60245e38c4e0a1`; at the latest lookup they were queued/in progress, not passed. The previous head `d6d67edc47e45a0ac97ee835312555058ab295de` had Core Validation and Full Python Regression failures. Job summaries identified backend-keyless and full-python-suite failures, but detailed traceback/test names were not available in this lookup. Do not mark this tranche verified until new exact-head CI is green and the earlier failure cause is understood.
+- No local tests or Windows runtime checks are claimed. This remains a screening-only endpoint; caller timestamps are not authenticated feed provenance and it is not an atomic order authorization gate.
+
+
+## Dec 12 — correlation timestamp validation CI correction
+
+- Exact-head Actions on `a7aa1bac4ac5c49c36edc7e56c5a4fb0b9f5ff00` exposed one shared regression in Core Validation and Full Python Regression: the schema's 20-character minimum rejected a syntactically ISO-like naive timestamp before the domain validator could return the intended timezone-aware error.
+- Corrected `CorrelationGuardRequest.observed_at` minimum length to 19 so `2026-12-12T00:00:00` reaches the explicit timezone validation; malformed/naive values remain non-actionable and fail closed.
+- Fix commit: `682248d9581f7b2a4e33571c51a5e5ce1006e4a8`. Exact-head CI has been triggered; results are pending and must be checked before marking verified.
+- The prior failing head had 1,365 passed/1 failed in Full Python Regression and 997 passed/1 failed in Core's offline API suite; both failures were the same test/schema interaction. Knowledge Substrate, Research Schema, Concept Bottleneck and Agent Skills workflows passed on the prior head.
+
+
+## Dec 12 exact-head CI — correlation timestamp validator correction
+
+- Code commit: `4d27cff278a81de6fd18f9479614fbf63b632d8b` — `CorrelationGuardRequest.observed_at` now accepts the 19-character ISO local datetime form at schema parsing, allowing the explicit domain validator to reject naive timestamps with the intended timezone-aware error. Malformed values remain invalid; this does not make caller timestamps trusted.
+- Exact commit push workflows all completed successfully:
+  - Core Validation #2290 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977725)
+  - Full Python Regression #2127 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977665)
+  - Knowledge Substrate #1960 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977732)
+- Exact commit pull_request workflows all completed successfully:
+  - Core Validation #2290 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977725)
+  - Full Python Regression #2127 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977665)
+  - Knowledge Substrate #1960 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977732)
+  - Research Schema #1242 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977679)
+  - Concept Bottleneck #933 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977685)
+  - Agent Skills Validation #79 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977672)
+- Status: this one-line schema correction is verified by exact-SHA CI. It does not verify unrelated later branch changes or establish authenticated market-data provenance, exchange metadata, live execution, or Windows runtime behavior.
+- Keep PR #27 draft/open/unmerged; keep `main` untouched. No live orders, provider credentials, paid services or billing.
+
+
+## Dec 12 — risk-budget timestamp schema/domain validation alignment
+
+- `RiskBudgetCandidate.observed_at` now accepts the 19-character ISO local-datetime shape at Pydantic schema parsing, matching the correlation-guard correction. A naive timestamp is then rejected by the domain validator with the explicit timezone-aware ISO-8601 error rather than being intercepted by a length error.
+- Implementation commit: `7a76e1caa3f68435240720efa1d556e679b24bce`.
+- Regression commit: `017f23bfe467095389836d06c7feb8d47ad57440`.
+- Exact-head Actions lookups for push and pull_request currently returned no runs. The change is committed but **not yet CI-verified**; no local test run is claimed.
+- This is validation-path consistency only. Caller-provided timestamps remain unauthenticated and do not prove feed provenance, exchange sequence, clock synchronization or market-session validity.
+
+
+## Dec 12 — reject boolean coercion in risk-budget API
+
+- Hardened both RiskBudgetCandidate and PortfolioRiskBudgetRequest against Pydantic's permissive boolean-to-float coercion. A JSON true can otherwise become numeric 1.0, potentially changing equity, risk percentage, prices, multipliers, confidence, edge, costs, margin or freshness limits.
+- Added pre-validation guards for all candidate-level numeric sizing inputs and portfolio-level numeric risk controls. Boolean values now fail schema validation before any sizing calculation runs; actual numeric zero/one remain valid where their field bounds allow them.
+- Added parameterized regression coverage for 14 candidate numeric fields and 13 portfolio-level numeric fields.
+- Implementation commits: API candidate guard 3a8b8ec558293bc87a08dcc8fa86076caefbda88; portfolio guard 3eeba43e9630855f34f5180f55d632c468bfbdfe. Test commits: a86bcbf526b6ba36e02157920268682157ccf5b5 and 48adf215aa3f01d4d4ab5e450901db30ff73543b.
+- Verification pending: exact-head push and pull_request workflow lookups currently return no runs for 48adf215aa3f01d4d4ab5e450901db30ff73543b. No local test run is claimed. Prior green CI for timestamp validation does not verify these later changes.
+- Scope boundary: this rejects ambiguous JSON types; it does not authenticate market data, validate exchange contract metadata, calibrate confidence, or submit/authorize orders. Paper-only sizing remains disabled for live execution.
+
+
+## Dec 12 — atomic stop-budget status snapshot
+
+- `stop_risk_budget_status()` now reads the configured aggregate limit and all persisted open-position stop-risk inputs inside one SQLite read transaction. Previously it read the budget on one connection and delegated position aggregation to a second connection, allowing a concurrent order/configuration change to produce a mixed-time status response.
+- Added regression coverage proving status no longer calls the nested second-snapshot method and that an unprotected legacy holding reports `current_open_stop_risk: null` / `within_budget: false`, never zero-risk.
+- Implementation: [9c7221a](https://github.com/unknown-100105/FinAI/commit/9c7221aabb870e83988eb780904ca984d7944f62); tests: [72ca517](https://github.com/unknown-100105/FinAI/commit/72ca5179de9f8ce86813f91c0ff36335609d8ba8).
+- Status at commit: code and regression committed; exact-head CI pending. No local test execution or Windows runtime verification is claimed.
+- Boundary: this improves consistency of the paper-ledger status read. It does not add live broker execution, authenticated marks, gap risk, short-position stop models or exchange contract validation.
