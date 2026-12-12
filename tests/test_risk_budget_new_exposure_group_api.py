@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
 
 
@@ -21,6 +23,7 @@ def test_open_positions_snapshot_seeds_candidate_group_with_zero_exposure():
             "expected_edge_bps": 100,
             "confidence": 1,
             "exposure_group": "HEALTH",
+            "observed_at": datetime.now(timezone.utc).isoformat(),
         }],
     )
 
