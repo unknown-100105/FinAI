@@ -97,3 +97,12 @@ This verifies the prefix-invariance regression on the exact code commit. It chec
   - Agent Skills Validation #79 — [success](https://github.com/unknown-100105/FinAI/actions/runs/48925977672)
 - Status: this one-line schema correction is verified by exact-SHA CI. It does not verify unrelated later branch changes or establish authenticated market-data provenance, exchange metadata, live execution, or Windows runtime behavior.
 - Keep PR #27 draft/open/unmerged; keep `main` untouched. No live orders, provider credentials, paid services or billing.
+
+
+## Dec 12 — risk-budget timestamp schema/domain validation alignment
+
+- `RiskBudgetCandidate.observed_at` now accepts the 19-character ISO local-datetime shape at Pydantic schema parsing, matching the correlation-guard correction. A naive timestamp is then rejected by the domain validator with the explicit timezone-aware ISO-8601 error rather than being intercepted by a length error.
+- Implementation commit: `7a76e1caa3f68435240720efa1d556e679b24bce`.
+- Regression commit: `017f23bfe467095389836d06c7feb8d47ad57440`.
+- Exact-head Actions lookups for push and pull_request currently returned no runs. The change is committed but **not yet CI-verified**; no local test run is claimed.
+- This is validation-path consistency only. Caller-provided timestamps remain unauthenticated and do not prove feed provenance, exchange sequence, clock synchronization or market-session validity.
