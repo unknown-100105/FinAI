@@ -228,7 +228,7 @@ class PortfolioCorrelationRiskRequest(BaseModel):
  correlations:dict[str,dict[str,FiniteFloat]]
  max_annualized_volatility:FiniteFloat=Field(gt=0,le=10)
  candidate:PortfolioVolatilityPosition|None=None
- observed_at:str|None=Field(default=None,min_length=20,max_length=64)
+ observed_at:str|None=Field(default=None,min_length=19,max_length=64)
  max_data_age_seconds:FiniteFloat=Field(default=300,gt=0,le=86400)
 
  @model_validator(mode="before")
