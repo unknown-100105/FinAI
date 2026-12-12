@@ -1918,3 +1918,33 @@ def test_api_risk_candidate_rejects_boolean_numeric_values(field):
     }
     with pytest.raises(ValidationError, match="numeric, not boolean"):
         RiskBudgetCandidate(**payload)
+
+
+@pytest.mark.parametrize("field", [
+    "account_equity", "portfolio_risk_percent", "open_risk_amount",
+    "max_position_percent", "max_new_notional_percent",
+    "available_margin_amount", "max_total_exposure_percent",
+    "existing_exposure_amount", "max_group_exposure_percent",
+    "current_drawdown_percent", "max_drawdown_percent",
+    "minimum_confidence", "minimum_net_edge_bps",
+])
+def test_api_portfolio_risk_request_rejects_boolean_numeric_values(field):
+    from pydantic import ValidationError
+    from datetime import datetime, timezone
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest
+
+    payload = {
+        "account_equity": 20_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "candidates": [{
+            "symbol": "BOOL-GUARD",
+            "entry_price": 100,
+            "stop_price": 95,
+            "expected_edge_bps": 100,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        }],
+    }
+    payload[field] = True
+    with pytest.raises(ValidationError, match="numeric, not boolean"):
+        PortfolioRiskBudgetRequest(**payload)
