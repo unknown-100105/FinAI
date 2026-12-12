@@ -42,3 +42,46 @@ def test_active_stop_budget_cannot_hide_an_existing_unprotected_position(tmp_pat
     assert orders[0]["symbol"] == "LEGACY"
     portfolio = ledger.portfolio()
     assert [position["symbol"] for position in portfolio["positions"]] == ["LEGACY"]
+
+
+
+def test_risk_reducing_sell_repairs_legacy_gap_and_reenables_protected_buys(tmp_path):
+    ledger = PaperTradingLedger(tmp_path / "paper.sqlite3", starting_cash="10000")
+    ledger.place_order(symbol="LEGACY", side="BUY", quantity="1", price="100")
+    ledger.configure_stop_risk_budget("100")
+
+    # The budget blocks adding exposure while any open holding is unprotected.
+    with pytest.raises(LedgerError, match="Protect every open position first"):
+        ledger.place_order(
+            symbol="NEW",
+            side="BUY",
+            quantity="1",
+            price="100",
+            stop_price="95",
+        )
+
+    # A risk-reducing close must remain possible so the user can repair a
+    # legacy account instead of being trapped by the fail-closed BUY gate.
+    sell = ledger.place_order(
+        symbol="LEGACY",
+        side="SELL",
+        quantity="1",
+        price="100",
+    )
+    assert sell["side"] == "SELL"
+    assert ledger.portfolio()["positions"] == []
+
+    # Once the unknown-risk legacy position is closed, a protected BUY can
+    # proceed and the active aggregate stop budget remains enforced.
+    buy = ledger.place_order(
+        symbol="NEW",
+        side="BUY",
+        quantity="1",
+        price="100",
+        stop_price="95",
+    )
+    assert buy["side"] == "BUY"
+    assert [p["symbol"] for p in ledger.portfolio()["positions"]] == ["NEW"]
+    summary = ledger.open_position_stop_risk()
+    assert summary["complete"] is True
+    assert summary["total_stop_risk"] is not None
