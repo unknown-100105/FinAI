@@ -132,3 +132,21 @@ This verifies the prefix-invariance regression on the exact code commit. It chec
 - Removed the stray brace in `91454a0a3698311c9260d922ca26305aaa481519`.
 - Exact-head push/PR workflow lookups immediately after the fix returned no runs and no combined status. **Committed; exact-head CI pending.** Do not infer a pass from the parent Core/Knowledge successes or earlier commits.
 - Scope remains limited to asserting the API's fixed-point Decimal serialization numerically. No production behavior was changed by this repair.
+
+
+## Dec 12 — exposure-group regression syntax repair exact-head CI
+
+- Code/test repair: `91454a0a3698311c9260d922ca26305aaa481519` removed the unmatched terminal brace from `tests/test_risk_budget_new_exposure_group_api.py`. No production allocator behavior changed.
+- Documentation evidence head before this entry: `c529ffe56ff4453a42fc43196b139f99c1dba561`.
+- Exact-head push workflows all completed successfully:
+  - Core Validation #2337: [success](https://github.com/unknown-100105/FinAI/actions/runs/49003673196)
+  - Full Python Regression #2174: [success](https://github.com/unknown-100105/FinAI/actions/runs/49003673241)
+  - Knowledge Substrate #2007: [success](https://github.com/unknown-100105/FinAI/actions/runs/49003673215)
+- Exact-head pull_request workflows all completed successfully:
+  - Core Validation #2338: [success](https://github.com/unknown-100105/FinAI/actions/runs/49003680149)
+  - Full Python Regression #2175: [success](https://github.com/unknown-100105/FinAI/actions/runs/49003680134)
+  - Knowledge Substrate #2008: [success](https://github.com/unknown-100105/FinAI/actions/runs/49003680162)
+  - Research Schema #1265: [success](https://github.com/unknown-100105/FinAI/actions/runs/49003680538)
+  - Concept Bottleneck #956: [success](https://github.com/unknown-100105/FinAI/actions/runs/49003680163)
+  - Agent Skills Validation #102: [success](https://github.com/unknown-100105/FinAI/actions/runs/49003680164)
+- This verifies the syntax repair and the exact tree at `c529ffe`; it does not validate unrelated later changes, run tests locally, or verify Windows interactive runtime. No production allocator behavior changed in the repair.
