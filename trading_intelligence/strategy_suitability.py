@@ -16,7 +16,6 @@ from trading_intelligence.order_book import evaluate_two_venue_depth
 # only checks that a candidate is in the correct market and has verified
 # contract metadata before it can be considered.
 OPTIONS_STRATEGY_STYLES = {
-    # Single-leg strategies are explicit identifiers, not generic multi-leg labels.
     "long_call", "long_put", "short_call", "short_put", "cash_secured_put",
     "covered_call", "protective_put", "collar", "long_straddle",
     "short_straddle", "long_strangle", "short_strangle", "iron_condor",
@@ -38,14 +37,10 @@ STYLE_REGIME_FIT = {
     "mean_reversion": {"trending": 0.25, "ranging": 1.0, "volatile": 0.2},
     "breakout": {"trending": 0.8, "ranging": 0.65, "volatile": 0.35},
     "pairs": {"trending": 0.55, "ranging": 0.85, "volatile": 0.25},
-    # Statistical arbitrage is ranked only when upstream frozen-sample diagnostics
-    # explicitly attest to calibration/holdout separation and survivorship review.
     "statistical_arbitrage": {"trending": 0.5, "ranging": 0.85, "volatile": 0.2},
     "market_neutral": {"trending": 0.65, "ranging": 0.8, "volatile": 0.4},
     "hedging": {"trending": 0.6, "ranging": 0.6, "volatile": 1.0},
     "scalping_research": {"trending": 0.4, "ranging": 0.4, "volatile": 0.15},
-    # Derivatives remain blocked until upstream contract metadata is explicitly verified.
-    # These values only describe regime fit after that independent gate passes.
     "futures_directional": {"trending": 0.9, "ranging": 0.35, "volatile": 0.25},
     "options_multi_leg": {"trending": 0.55, "ranging": 0.75, "volatile": 0.45},
     "long_term_investing": {"trending": 0.85, "ranging": 0.65, "volatile": 0.35},
@@ -57,8 +52,6 @@ STYLE_REGIME_FIT = {
     "calendar_arbitrage": {"trending": 0.5, "ranging": 0.75, "volatile": 0.35},
     "basis_arbitrage": {"trending": 0.55, "ranging": 0.75, "volatile": 0.3},
     "funding_arbitrage": {"trending": 0.45, "ranging": 0.7, "volatile": 0.25},
-    # Conservative qualitative priors only; these do not model option Greeks,
-    # early assignment, margin offsets, expiry calendars or settlement.
     "long_call": {"trending": 0.75, "ranging": 0.35, "volatile": 0.55},
     "long_put": {"trending": 0.55, "ranging": 0.35, "volatile": 0.8},
     "short_call": {"trending": 0.25, "ranging": 0.7, "volatile": 0.15},
@@ -91,13 +84,62 @@ def _finite(value: Any, field: str) -> float:
     return number
 
 
-def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str, Any], style: str) -> str | None:
-    """Require two independently timestamped executable quote snapshots.
+def _funding_edge_by_direction(
+    candidate: Mapping[str, Any], parsed_quotes: Sequence[tuple],
+    context: Mapping[str, Any],
+) -> dict[str, float] | str:
+    """Validate matched funding observations and calculate signed carry.
 
-    A caller boolean is not evidence of synchronization. Each leg must identify
-    its venue and contract, expose a valid bid/ask, and carry a timezone-aware
-    observation timestamp. This still cannot authenticate a feed signature.
+    Positive rates mean longs pay shorts. For BUY A / SELL B, the carry
+    benefit is therefore rate_B - rate_A, per common funding interval.
     """
+    evidence = candidate.get("funding_evidence")
+    if not isinstance(evidence, Sequence) or isinstance(evidence, (str, bytes)) or len(evidence) != 2:
+        return "FUNDING_RATE_EVIDENCE_MISSING"
+    try:
+        horizon = _finite(candidate.get("funding_horizon_intervals"), "funding_horizon_intervals")
+        if not 1 <= horizon <= 1000 or horizon != int(horizon):
+            return "FUNDING_RATE_EVIDENCE_INVALID"
+        max_age = _finite(context.get("max_data_age_seconds"), "max_data_age_seconds")
+        rates = []
+        intervals = []
+        stamps = []
+        now = datetime.now(timezone.utc)
+        for index, item in enumerate(evidence):
+            if not isinstance(item, Mapping):
+                return "FUNDING_RATE_EVIDENCE_INVALID"
+            if (str(item.get("venue", "")).strip() != parsed_quotes[index][0]
+                    or str(item.get("contract_id", "")).strip() != parsed_quotes[index][1]):
+                return "FUNDING_RATE_QUOTE_IDENTITY_MISMATCH"
+            rate = _finite(item.get("rate_bps_per_interval"), "rate_bps_per_interval")
+            interval = _finite(item.get("interval_hours"), "interval_hours")
+            stamp = item.get("observed_at")
+            if not -10000 <= rate <= 10000 or interval <= 0 or interval > 168 or not isinstance(stamp, str):
+                return "FUNDING_RATE_EVIDENCE_INVALID"
+            observed = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+            if observed.tzinfo is None or observed.utcoffset() is None:
+                return "FUNDING_RATE_EVIDENCE_INVALID"
+            age = (now - observed.astimezone(timezone.utc)).total_seconds()
+            if age < -30 or age < 0 or age > max_age:
+                return "FUNDING_RATE_EVIDENCE_STALE_OR_UNVERIFIED"
+            rates.append(rate)
+            intervals.append(interval)
+            stamps.append(observed.astimezone(timezone.utc))
+        if abs(intervals[0] - intervals[1]) > 1e-9:
+            return "FUNDING_INTERVALS_NOT_COMPARABLE"
+        if abs((stamps[0] - stamps[1]).total_seconds()) > _finite(context.get("max_quote_skew_seconds", 2), "max_quote_skew_seconds"):
+            return "FUNDING_OBSERVATIONS_NOT_SYNCHRONIZED"
+        a_to_b = (rates[1] - rates[0]) * int(horizon)
+        return {
+            "BUY_VENUE_A_SELL_VENUE_B": a_to_b,
+            "BUY_VENUE_B_SELL_VENUE_A": -a_to_b,
+        }
+    except (ValueError, TypeError, OverflowError):
+        return "FUNDING_RATE_EVIDENCE_INVALID"
+
+
+def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str, Any], style: str) -> str | None:
+    """Require two independently timestamped executable quote snapshots."""
     evidence = candidate.get("quote_evidence")
     if not isinstance(evidence, Sequence) or isinstance(evidence, (str, bytes)) or len(evidence) != 2:
         return "ARBITRAGE_QUOTE_EVIDENCE_MISSING"
@@ -130,9 +172,6 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
             return "ARBITRAGE_QUOTES_STALE"
         if abs((parsed[0][3] - parsed[1][3]).total_seconds()) > max_skew:
             return "ARBITRAGE_QUOTES_NOT_SYNCHRONIZED"
-        # Optional full depth is preferred. Legacy top-of-book size fields remain
-        # supported for existing clients, but a supplied depth snapshot is never
-        # silently downgraded when malformed or insufficient.
         try:
             desired_quantity = _finite(candidate.get("desired_quantity"), "desired_quantity")
             slippage_bps = _finite(candidate.get("estimated_slippage_bps"), "estimated_slippage_bps")
@@ -142,14 +181,9 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
             if any(fee < 0 for fee in fee_bps):
                 return "ARBITRAGE_EXECUTION_COSTS_INVALID"
             cost_bps = fee_bps[0] + fee_bps[1] + slippage_bps
-            # A top-of-book cross must exist before depth completeness is relevant.
-            # This preserves the distinction between no spread and an executable
-            # spread whose requested size cannot be filled from the supplied book.
             top_of_book_cross = (
-                _finite(evidence[1].get("bid"), "quote bid")
-                > _finite(evidence[0].get("ask"), "quote ask")
-                or _finite(evidence[0].get("bid"), "quote bid")
-                > _finite(evidence[1].get("ask"), "quote ask")
+                _finite(evidence[1].get("bid"), "quote bid") > _finite(evidence[0].get("ask"), "quote ask")
+                or _finite(evidence[0].get("bid"), "quote bid") > _finite(evidence[1].get("ask"), "quote ask")
             )
             if not top_of_book_cross:
                 return "ARBITRAGE_NO_EXECUTABLE_CROSS_SPREAD"
@@ -157,8 +191,6 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
             if any(has_depth) and not all("asks" in item and "bids" in item for item in evidence):
                 return "ARBITRAGE_ORDER_BOOK_DEPTH_INCOMPLETE"
             if all(has_depth):
-                # L2 depth must agree with the quote's L1 snapshot. Otherwise a
-                # stale/mixed snapshot could manufacture a cross-venue edge.
                 for quote in evidence:
                     for side, field in (("asks", "ask"), ("bids", "bid")):
                         levels = quote[side]
@@ -175,65 +207,37 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
                         if abs(best_price - quote_price) > max(1e-9, abs(quote_price) * 1e-9):
                             return "ARBITRAGE_TOP_OF_BOOK_DEPTH_MISMATCH"
                 directions = [
-                    ("BUY_VENUE_A_SELL_VENUE_B", evaluate_two_venue_depth(
-                        evidence[0]["asks"], evidence[1]["bids"], desired_quantity)),
-                    ("BUY_VENUE_B_SELL_VENUE_A", evaluate_two_venue_depth(
-                        evidence[1]["asks"], evidence[0]["bids"], desired_quantity)),
+                    ("BUY_VENUE_A_SELL_VENUE_B", evaluate_two_venue_depth(evidence[0]["asks"], evidence[1]["bids"], desired_quantity)),
+                    ("BUY_VENUE_B_SELL_VENUE_A", evaluate_two_venue_depth(evidence[1]["asks"], evidence[0]["bids"], desired_quantity)),
                 ]
-                # Distinguish an unfillable requested size from a complete
-                # depth walk whose economics are erased by costs.  Do not let
-                # a theoretical partial-book edge mask insufficient executable
-                # quantity on both legs.
-                # Only a direction with a positive L1 cross is relevant when
-                # deciding whether requested size is fillable. A complete but
-                # economically reversed hedge direction must not mask an
-                # under-sized positive direction.
                 positive_l1 = {
-                    "BUY_VENUE_A_SELL_VENUE_B":
-                        _finite(evidence[1].get("bid"), "quote bid")
-                        > _finite(evidence[0].get("ask"), "quote ask"),
-                    "BUY_VENUE_B_SELL_VENUE_A":
-                        _finite(evidence[0].get("bid"), "quote bid")
-                        > _finite(evidence[1].get("ask"), "quote ask"),
+                    "BUY_VENUE_A_SELL_VENUE_B": _finite(evidence[1].get("bid"), "quote bid") > _finite(evidence[0].get("ask"), "quote ask"),
+                    "BUY_VENUE_B_SELL_VENUE_A": _finite(evidence[0].get("bid"), "quote bid") > _finite(evidence[1].get("ask"), "quote ask"),
                 }
-                positive_complete_routes = [
-                    (direction, result)
-                    for direction, result in directions
-                    if positive_l1[direction] and result["complete"]
-                ]
+                positive_complete_routes = [(direction, result) for direction, result in directions if positive_l1[direction] and result["complete"]]
                 if not positive_complete_routes:
                     return "ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT"
-                # A positive L1 route was fully depth-walked, but its VWAP
-                # erased the gross edge before fees were applied.
-                if not any(
-                    result["gross_edge_bps"] is not None
-                    and result["gross_edge_bps"] > 0
-                    for _, result in positive_complete_routes
-                ):
+                if not any(result["gross_edge_bps"] is not None and result["gross_edge_bps"] > 0 for _, result in positive_complete_routes):
                     return "ARBITRAGE_DEPTH_IMPACT_ERASES_GROSS_EDGE"
-                viable = []
-                for direction, result in directions:
-                    if result["complete"] and result["gross_edge_bps"] is not None:
-                        net = result["gross_edge_bps"] - cost_bps
-                        viable.append((net, result["gross_edge_bps"], direction, result))
+                viable = [
+                    (result["gross_edge_bps"] - cost_bps, result["gross_edge_bps"], direction, result)
+                    for direction, result in directions
+                    if result["complete"] and result["gross_edge_bps"] is not None
+                ]
                 candidate["_validated_arbitrage_depth_mode"] = "MULTI_LEVEL_VWAP"
             else:
                 ask_sizes = [_finite(item.get("ask_size"), "quote ask_size") for item in evidence]
                 bid_sizes = [_finite(item.get("bid_size"), "quote bid_size") for item in evidence]
                 if any(size < 0 for size in ask_sizes + bid_sizes):
                     return "ARBITRAGE_EXECUTION_COSTS_INVALID"
-                ask_0 = _finite(evidence[0].get("ask"), "quote ask")
-                ask_1 = _finite(evidence[1].get("ask"), "quote ask")
-                bid_0 = _finite(evidence[0].get("bid"), "quote bid")
-                bid_1 = _finite(evidence[1].get("bid"), "quote bid")
+                ask_0, ask_1 = _finite(evidence[0].get("ask"), "quote ask"), _finite(evidence[1].get("ask"), "quote ask")
+                bid_0, bid_1 = _finite(evidence[0].get("bid"), "quote bid"), _finite(evidence[1].get("bid"), "quote bid")
                 directions = [
-                    ("BUY_VENUE_A_SELL_VENUE_B", (bid_1 - ask_0) / ask_0 * 10_000, ask_sizes[0], bid_sizes[1]),
-                    ("BUY_VENUE_B_SELL_VENUE_A", (bid_0 - ask_1) / ask_1 * 10_000, ask_sizes[1], bid_sizes[0]),
+                    ("BUY_VENUE_A_SELL_VENUE_B", (bid_1 - ask_0) / ask_0 * 10000, ask_sizes[0], bid_sizes[1]),
+                    ("BUY_VENUE_B_SELL_VENUE_A", (bid_0 - ask_1) / ask_1 * 10000, ask_sizes[1], bid_sizes[0]),
                 ]
                 positive_cross = any(gross > 0 for _, gross, _, _ in directions)
-                viable = [(gross - cost_bps, gross, direction, None)
-                          for direction, gross, buy_size, sell_size in directions
-                          if gross > 0 and buy_size >= desired_quantity and sell_size >= desired_quantity]
+                viable = [(gross - cost_bps, gross, direction, None) for direction, gross, buy_size, sell_size in directions if gross > 0 and buy_size >= desired_quantity and sell_size >= desired_quantity]
                 candidate["_validated_arbitrage_depth_mode"] = "TOP_OF_BOOK_ONLY"
                 if not positive_cross:
                     return "ARBITRAGE_NO_EXECUTABLE_CROSS_SPREAD"
@@ -241,20 +245,26 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
             return "ARBITRAGE_EXECUTION_COSTS_MISSING"
         if not viable:
             return "ARBITRAGE_EXECUTABLE_SIZE_INSUFFICIENT"
+        funding_by_direction = {"BUY_VENUE_A_SELL_VENUE_B": 0.0, "BUY_VENUE_B_SELL_VENUE_A": 0.0}
+        if style == "funding_arbitrage":
+            funding = _funding_edge_by_direction(candidate, parsed, context)
+            if isinstance(funding, str):
+                return funding
+            funding_by_direction = funding
+        viable = [
+            (net + funding_by_direction[direction], gross, direction, result, funding_by_direction[direction])
+            for net, gross, direction, result in viable
+        ]
         best = max(viable, key=lambda item: item[0])
         if best[0] <= 0:
             return "ARBITRAGE_NET_EDGE_ERASED_BY_COSTS"
-        # Use depth-walk VWAP economics where present; never trust generic
-        # caller expected_edge_bps to inflate arbitrage suitability.
         candidate["_validated_arbitrage_net_edge_bps"] = best[0]
         candidate["_validated_arbitrage_gross_edge_bps"] = best[1]
         candidate["_validated_arbitrage_cost_bps"] = cost_bps
         candidate["_validated_arbitrage_direction"] = best[2]
+        candidate["_validated_arbitrage_funding_edge_bps"] = best[4]
         if best[3] is not None:
-            candidate["_validated_arbitrage_buy_vwap"] = (
-                best[3]["buy"]["average_price"] if best[2] == "BUY_VENUE_A_SELL_VENUE_B"
-                else best[3]["buy"]["average_price"]
-            )
+            candidate["_validated_arbitrage_buy_vwap"] = best[3]["buy"]["average_price"]
             candidate["_validated_arbitrage_sell_vwap"] = best[3]["sell"]["average_price"]
         if parsed[0][2] != parsed[1][2]:
             return "ARBITRAGE_QUOTES_REQUIRE_SAME_UNDERLYING"
@@ -266,21 +276,9 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
         return "ARBITRAGE_QUOTE_EVIDENCE_INVALID"
     return None
 
-def rank_strategy_candidates(
-    context: Mapping[str, Any],
-    candidates: Sequence[Mapping[str, Any]],
-    *,
-    minimum_net_edge_bps: float = 0.0,
-    minimum_score: float = 0.55,
-) -> dict[str, Any]:
-    """Rank declared strategies; return NO_TRADE unless every safety gate passes.
 
-    Required context: asset_class, regime, data_status, observed_age_seconds,
-    max_data_age_seconds. Each candidate needs style, expected_edge_bps,
-    estimated_cost_bps, confidence, liquidity_score and risk_approved.
-    Scores are transparent heuristic suitability scores, not calibrated
-    probabilities. Event/news inputs are intentionally not inferred here.
-    """
+def rank_strategy_candidates(context: Mapping[str, Any], candidates: Sequence[Mapping[str, Any]], *, minimum_net_edge_bps: float = 0.0, minimum_score: float = 0.55) -> dict[str, Any]:
+    """Rank declared strategies; scores are heuristic suitability, not probabilities."""
     min_edge = _finite(minimum_net_edge_bps, "minimum_net_edge_bps")
     min_score = _finite(minimum_score, "minimum_score")
     if min_edge < 0 or not 0 <= min_score <= 1:
@@ -292,7 +290,6 @@ def rank_strategy_candidates(
     require_mtf = context.get("require_multi_timeframe_confirmation", False)
     if not isinstance(require_mtf, bool):
         raise ValueError("require_multi_timeframe_confirmation must be boolean")
-
     asset = str(context.get("asset_class", "")).strip().lower()
     regime = str(context.get("regime", "unknown")).strip().lower()
     status = str(context.get("data_status", "")).strip().upper()
@@ -303,8 +300,6 @@ def rank_strategy_candidates(
         reasons.append("MARKET_REGIME_UNKNOWN")
     if status != "VALID":
         reasons.append("MARKET_DATA_NOT_VALID")
-    # Derivative prices are not sufficient to establish a tradable contract.
-    # Require explicit upstream validation of the contract master before ranking.
     if asset in {"futures", "options"} and context.get("contract_metadata_valid") is not True:
         reasons.append("DERIVATIVE_CONTRACT_METADATA_UNVERIFIED")
     try:
@@ -324,7 +319,6 @@ def rank_strategy_candidates(
             elif age < 0 or age > max_age:
                 reasons.append("MARKET_DATA_STALE_OR_INVALID")
         else:
-            # Compatibility fallback: this value is a caller assertion, not trusted provenance.
             age = _finite(context.get("observed_age_seconds"), "observed_age_seconds")
             if age < 0 or age > max_age:
                 reasons.append("MARKET_DATA_STALE_OR_INVALID")
@@ -332,12 +326,10 @@ def rank_strategy_candidates(
         reasons.append("MARKET_DATA_FRESHNESS_MISSING_OR_INVALID")
 
     ranked = []
-    for index, candidate in enumerate(candidates):
-        if not isinstance(candidate, Mapping):
+    for index, original in enumerate(candidates):
+        if not isinstance(original, Mapping):
             raise ValueError("each candidate must be an object")
-        # The quote validator annotates only this per-request copy with its
-        # independently derived economics; never mutate caller-owned mappings.
-        candidate = dict(candidate)
+        candidate = dict(original)
         style = str(candidate.get("style", "")).strip().lower()
         edge = _finite(candidate.get("expected_edge_bps"), "expected_edge_bps")
         costs = _finite(candidate.get("estimated_cost_bps"), "estimated_cost_bps")
@@ -347,8 +339,6 @@ def rank_strategy_candidates(
             raise ValueError("costs must be non-negative; confidence and liquidity in [0, 1]")
         net_edge = edge - costs
         supported_style = style in SUPPORTED_STYLES
-        # A newly registered strategy must remain visible even before its regime
-        # matrix is populated; missing fit evidence is zero, never a dropped candidate.
         fit = STYLE_REGIME_FIT.get(style, {}).get(regime, 0.0) if supported_style else 0.0
         local_reasons = []
         if not supported_style:
@@ -368,17 +358,10 @@ def rank_strategy_candidates(
             local_reasons.append("OPTIONS_STRATEGY_REQUIRES_OPTIONS_ASSET")
         if style in OPTIONS_STRATEGY_STYLES and candidate.get("option_legs_valid") is not True:
             local_reasons.append("OPTIONS_LEG_METADATA_UNVERIFIED")
-        # Valid contract metadata does not prove a short option is covered or
-        # cash-secured. Require explicit portfolio evidence before human review.
-        if style in {"short_call", "covered_call", "protective_put", "collar"}:
-            if candidate.get("underlying_coverage_valid") is not True:
-                local_reasons.append("OPTIONS_UNDERLYING_COVERAGE_UNVERIFIED")
-        if style in {"short_put", "cash_secured_put"}:
-            if candidate.get("cash_secured_valid") is not True:
-                local_reasons.append("OPTIONS_CASH_COLLATERAL_UNVERIFIED")
-        # Funding-rate arbitrage is specific to instruments with a funding
-        # mechanism (for example perpetual crypto contracts). A caller-supplied
-        # two-quote snapshot cannot make an equity or ETF a funding instrument.
+        if style in {"short_call", "covered_call", "protective_put", "collar"} and candidate.get("underlying_coverage_valid") is not True:
+            local_reasons.append("OPTIONS_UNDERLYING_COVERAGE_UNVERIFIED")
+        if style in {"short_put", "cash_secured_put"} and candidate.get("cash_secured_valid") is not True:
+            local_reasons.append("OPTIONS_CASH_COLLATERAL_UNVERIFIED")
         if style == "funding_arbitrage" and asset not in {"crypto", "futures"}:
             local_reasons.append("FUNDING_ARBITRAGE_REQUIRES_FUNDING_INSTRUMENT")
         if style == "ipo_event_driven" and asset != "equity":
@@ -391,27 +374,12 @@ def rank_strategy_candidates(
             quote_reason = _arbitrage_quote_evidence(candidate, context, style)
             if quote_reason:
                 local_reasons.append(quote_reason)
-                # Invalid quote evidence has no defensible edge or cost
-                # estimate. Do not display caller claims as if they were
-                # validated arbitrage economics.
                 edge = costs = net_edge = 0.0
             else:
-                # Apply quote-derived economics only after the quote validator
-                # has populated them. Caller-declared edge/costs are never a
-                # fallback for an arbitrage candidate.
                 edge = candidate["_validated_arbitrage_gross_edge_bps"]
                 costs = candidate["_validated_arbitrage_cost_bps"]
                 net_edge = candidate["_validated_arbitrage_net_edge_bps"]
-        # Suitability score must use the final validated economics. In particular,
-        # arbitrage edge is derived from synchronized quotes, depth, fees and
-        # slippage above; scoring caller-declared edge first can mis-rank it.
-        score = round(
-            0.40 * fit
-            + 0.30 * confidence
-            + 0.20 * liquidity
-            + 0.10 * min(max(net_edge, 0) / 20, 1),
-            6,
-        )
+        score = round(0.40 * fit + 0.30 * confidence + 0.20 * liquidity + 0.10 * min(max(net_edge, 0) / 20, 1), 6)
         if style == "calendar_arbitrage" and asset not in {"futures", "options"}:
             local_reasons.append("CALENDAR_ARBITRAGE_REQUIRES_DERIVATIVE_ASSET")
         if style == "basis_arbitrage" and asset not in {"futures", "crypto"}:
@@ -427,31 +395,27 @@ def rank_strategy_candidates(
         if reasons:
             local_reasons.extend(reasons)
         ranked.append({
-            "candidate_index": index,
-            "style": style or None,
-            "gross_edge_bps": edge,
-            "estimated_cost_bps": costs,
+            "candidate_index": index, "style": style or None,
+            "gross_edge_bps": edge, "estimated_cost_bps": costs,
             "net_edge_bps": round(net_edge, 6),
             "arbitrage_depth_mode": candidate.get("_validated_arbitrage_depth_mode"),
             "arbitrage_direction": candidate.get("_validated_arbitrage_direction"),
             "arbitrage_gross_edge_bps": candidate.get("_validated_arbitrage_gross_edge_bps"),
             "arbitrage_net_edge_bps": candidate.get("_validated_arbitrage_net_edge_bps"),
             "arbitrage_cost_bps": candidate.get("_validated_arbitrage_cost_bps"),
+            "arbitrage_funding_edge_bps": candidate.get("_validated_arbitrage_funding_edge_bps"),
             "arbitrage_buy_vwap": candidate.get("_validated_arbitrage_buy_vwap"),
             "arbitrage_sell_vwap": candidate.get("_validated_arbitrage_sell_vwap"),
-            "suitability_score": score,
-            "confidence": confidence,
+            "suitability_score": score, "confidence": confidence,
             "status": "NO_TRADE" if local_reasons else "SUITABLE_FOR_REVIEW",
             "reasons": list(dict.fromkeys(local_reasons)),
         })
-
     ranked.sort(key=lambda item: (item["status"] == "SUITABLE_FOR_REVIEW", item["suitability_score"], item["net_edge_bps"]), reverse=True)
     selected = next((item for item in ranked if item["status"] == "SUITABLE_FOR_REVIEW"), None)
     return {
         "decision": "CANDIDATE_FOR_REVIEW" if selected else "NO_TRADE",
         "selected_candidate_index": selected["candidate_index"] if selected else None,
-        "ranked_candidates": ranked,
-        "context_gates": reasons,
+        "ranked_candidates": ranked, "context_gates": reasons,
         "limitations": [
             "Heuristic score is not a calibrated probability or expected return.",
             "No live prices, news, event feed, exchange rules or broker margin are fetched.",
