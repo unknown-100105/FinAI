@@ -41,3 +41,24 @@ The evaluate_two_venue_depth helper can require timezone-aware buy- and sell-leg
 The check is opt-in for compatibility with existing offline fixtures. Callers can pass a fixed now timestamp for deterministic replay; otherwise the helper uses current UTC time. Defaults are a 5-second maximum quote age and 1-second maximum cross-leg skew.
 
 This validates only caller-supplied timestamp shape, age and synchronization. It does not authenticate a feed, venue identity, sequence number, clock source, depth snapshot atomicity or fillability. Production adapters must attach trusted server-side observations; client-supplied timestamps must not be treated as authenticated provenance. Tests cover missing, stale, skewed, future, naive and malformed observations plus valid synchronized evidence.
+
+
+## Quote-currency P&L estimates
+
+The evaluator now reports buy and sell executed notionals, gross quote-currency P&L,
+each leg's fee estimate, round-trip slippage estimate, and estimated net quote-currency
+P&L when (and only when) both depth walks completely fill the requested quantity.
+Buy fees are calculated on buy notional and sell fees on sell notional; the caller's
+slippage bps assumption is applied once to buy notional, consistent with the existing
+net-edge calculation.
+
+The quote currency is deliberately labelled
+`UNSPECIFIED_CALLER_INSTRUMENT_QUOTE`: the endpoint does not parse exchange contract
+metadata or prove the quote denomination. Partial depth, stale/future/skewed quote
+timestamps, or costs that erase the edge still produce `NO_TRADE`; incomplete depth
+does not emit a misleading partial P&L estimate.
+
+These are estimates from caller-supplied, unauthenticated books and fee/slippage
+assumptions, not executable returns. Funding, borrow, taxes, FX conversion, queue
+priority, latency, market impact beyond the supplied slippage assumption, and
+settlement are not inferred. Live feeds and brokerage execution remain disabled.
