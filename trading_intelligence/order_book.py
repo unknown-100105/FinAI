@@ -4,6 +4,7 @@ Caller-supplied levels only; this is a research primitive, not an execution guar
 """
 from __future__ import annotations
 from math import isfinite
+from datetime import datetime, timezone
 from typing import Any, Mapping, Sequence
 
 
@@ -83,6 +84,70 @@ def _cost_bps(value: Any, field: str) -> float:
     return result
 
 
+
+def _aware_datetime(value: Any, field: str) -> datetime:
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, str):
+        try:
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError(f"{field} must be an ISO-8601 timestamp") from exc
+    else:
+        raise ValueError(f"{field} must be an ISO-8601 timestamp")
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError(f"{field} must include a timezone")
+    return parsed.astimezone(timezone.utc)
+
+
+def _quote_freshness(
+    buy_observed_at: Any,
+    sell_observed_at: Any,
+    now: Any,
+    max_quote_age_seconds: Any,
+    max_quote_skew_seconds: Any,
+) -> dict[str, Any]:
+    age_limit = _cost_seconds(max_quote_age_seconds, "max_quote_age_seconds")
+    skew_limit = _cost_seconds(max_quote_skew_seconds, "max_quote_skew_seconds")
+    if buy_observed_at is None or sell_observed_at is None:
+        return {"valid": False, "reason": "QUOTE_TIMESTAMP_EVIDENCE_MISSING"}
+    buy_time = _aware_datetime(buy_observed_at, "buy_observed_at")
+    sell_time = _aware_datetime(sell_observed_at, "sell_observed_at")
+    now_time = _aware_datetime(now, "now") if now is not None else datetime.now(timezone.utc)
+    buy_age = (now_time - buy_time).total_seconds()
+    sell_age = (now_time - sell_time).total_seconds()
+    skew = abs((buy_time - sell_time).total_seconds())
+    if buy_age < -30 or sell_age < -30:
+        reason = "QUOTE_TIMESTAMP_IN_FUTURE"
+    elif buy_age > age_limit or sell_age > age_limit:
+        reason = "QUOTE_DATA_STALE"
+    elif skew > skew_limit:
+        reason = "QUOTE_TIMESTAMP_SKEW_EXCEEDED"
+    else:
+        reason = None
+    return {
+        "valid": reason is None,
+        "reason": reason,
+        "buy_age_seconds": round(max(0.0, buy_age), 6),
+        "sell_age_seconds": round(max(0.0, sell_age), 6),
+        "skew_seconds": round(skew, 6),
+        "max_quote_age_seconds": age_limit,
+        "max_quote_skew_seconds": skew_limit,
+        "source": "CALLER_SUPPLIED_TIMESTAMPS",
+    }
+
+
+def _cost_seconds(value: Any, field: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{field} must be finite and non-negative")
+    try:
+        result = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{field} must be finite and non-negative") from exc
+    if not isfinite(result) or result < 0:
+        raise ValueError(f"{field} must be finite and non-negative")
+    return result
+
 def evaluate_two_venue_depth(
     buy_asks: Any,
     sell_bids: Any,
@@ -92,6 +157,12 @@ def evaluate_two_venue_depth(
     sell_fee_bps: float = 0,
     slippage_bps: float = 0,
     minimum_net_edge_bps: float = 0,
+    require_quote_timestamps: bool = False,
+    buy_observed_at: Any = None,
+    sell_observed_at: Any = None,
+    now: Any = None,
+    max_quote_age_seconds: float = 5,
+    max_quote_skew_seconds: float = 1,
 ) -> dict[str, Any]:
     """Walk both legs and abstain unless estimated edge clears explicit costs.
 
@@ -103,6 +174,19 @@ def evaluate_two_venue_depth(
     sell_fee = _cost_bps(sell_fee_bps, "sell_fee_bps")
     slippage = _cost_bps(slippage_bps, "slippage_bps")
     minimum = _cost_bps(minimum_net_edge_bps, "minimum_net_edge_bps")
+    if not isinstance(require_quote_timestamps, bool):
+        raise ValueError("require_quote_timestamps must be a boolean")
+    freshness = None
+    if require_quote_timestamps:
+        freshness = _quote_freshness(
+            buy_observed_at, sell_observed_at, now,
+            max_quote_age_seconds, max_quote_skew_seconds,
+        )
+    elif buy_observed_at is not None or sell_observed_at is not None:
+        freshness = _quote_freshness(
+            buy_observed_at, sell_observed_at, now,
+            max_quote_age_seconds, max_quote_skew_seconds,
+        )
     buy = walk_book(buy_asks, quantity, side="buy")
     sell = walk_book(sell_bids, quantity, side="sell")
     complete = buy["complete"] and sell["complete"]
@@ -119,8 +203,10 @@ def evaluate_two_venue_depth(
     else:
         net_edge = None
         total_cost = buy_fee + sell_fee + slippage
-    passes_edge = net_edge is not None and net_edge > minimum
+    freshness_valid = freshness is None or freshness["valid"]
+    passes_edge = net_edge is not None and net_edge > minimum and freshness_valid
     reason = (
+        freshness["reason"] if freshness is not None and not freshness_valid else
         None if passes_edge else
         "ORDER_BOOK_DEPTH_INSUFFICIENT" if not complete else
         "NET_EDGE_BELOW_MINIMUM"
@@ -135,6 +221,7 @@ def evaluate_two_venue_depth(
         "minimum_net_edge_bps": minimum,
         "decision": "DEPTH_COMPLETE" if passes_edge else "NO_TRADE",
         "reason": reason,
+        "quote_freshness": freshness or {"valid": None, "source": "NOT_REQUIRED"},
         "cost_assumptions": {
             "buy_fee_bps": buy_fee, "sell_fee_bps": sell_fee,
             "round_trip_slippage_bps": slippage,
@@ -143,6 +230,7 @@ def evaluate_two_venue_depth(
         "limitations": [
             "Caller-supplied levels are not authenticated market data.",
             "Fees and slippage are caller-supplied estimates, not venue schedules or observed fills.",
+            "Optional timestamp checks validate caller-supplied age/skew only; they do not authenticate the feed or venue clock.",
             "Queue priority, cancellations, latency, funding, borrow, taxes and residual hedge risk are not modeled.",
             "A complete depth walk is a research estimate, not a fill guarantee.",
         ],
