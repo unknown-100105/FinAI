@@ -604,6 +604,9 @@ def test_two_venue_depth_api_trims_identifiers_before_audit_response():
         ("instrument", "   "),
         ("buy_venue", "\t"),
         ("sell_venue", "Venue\nB"),
+        ("instrument", "BTC\u0085USD"),
+        ("buy_venue", "Venue\u202eA"),
+        ("sell_venue", "Venue\u2028B"),
     ],
 )
 def test_two_venue_depth_api_rejects_blank_or_control_character_identifiers(field, value):
