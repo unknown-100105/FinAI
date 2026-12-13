@@ -739,3 +739,86 @@ def test_funding_arbitrage_asset_gate_allows_crypto_and_futures(asset_class, ext
     reasons = result["ranked_candidates"][0]["reasons"]
     assert "FUNDING_ARBITRAGE_REQUIRES_FUNDING_INSTRUMENT" not in reasons
     assert result["decision"] == "NO_TRADE"
+
+
+def _funding_evidence(quotes, rate_a=2.0, rate_b=5.0, *, age_b=0):
+    from datetime import timedelta
+    return [
+        {
+            "venue": quotes[0]["venue"], "contract_id": quotes[0]["contract_id"],
+            "rate_bps_per_interval": rate_a, "interval_hours": 8,
+            "observed_at": quotes[0]["observed_at"],
+        },
+        {
+            "venue": quotes[1]["venue"], "contract_id": quotes[1]["contract_id"],
+            "rate_bps_per_interval": rate_b, "interval_hours": 8,
+            "observed_at": (datetime.now(timezone.utc) - timedelta(seconds=age_b)).isoformat(),
+        },
+    ]
+
+
+def test_funding_arbitrage_requires_funding_rate_evidence_not_only_cross_venue_quotes():
+    quotes = _two_fresh_quotes()
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(style="funding_arbitrage", quote_evidence=quotes)],
+    )
+    item = result["ranked_candidates"][0]
+    assert result["decision"] == "NO_TRADE"
+    assert "FUNDING_RATE_EVIDENCE_MISSING" in item["reasons"]
+    assert item["net_edge_bps"] == 0
+
+
+def test_funding_arbitrage_adds_signed_carry_to_quote_edge_and_exposes_it():
+    quotes = _two_fresh_quotes()
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(
+            style="funding_arbitrage", quote_evidence=quotes,
+            funding_evidence=_funding_evidence(quotes),
+            funding_horizon_intervals=3,
+        )],
+    )
+    item = result["ranked_candidates"][0]
+    # Positive funding is paid by longs: long A / short B receives 5 - 2 bps
+    # each interval. Three intervals add 9 bps to 100 gross less 2 fees.
+    assert result["decision"] == "CANDIDATE_FOR_REVIEW"
+    assert item["arbitrage_direction"] == "BUY_VENUE_A_SELL_VENUE_B"
+    assert item["arbitrage_funding_edge_bps"] == pytest.approx(9)
+    assert item["arbitrage_net_edge_bps"] == pytest.approx(107)
+    assert item["net_edge_bps"] == pytest.approx(107)
+
+
+def test_funding_arbitrage_rejects_mismatched_contract_or_stale_rate_observations():
+    quotes = _two_fresh_quotes()
+    wrong_contract = _funding_evidence(quotes)
+    wrong_contract[1]["contract_id"] = "OTHER"
+    stale = _funding_evidence(quotes, age_b=120)
+    for evidence, expected in (
+        (wrong_contract, "FUNDING_RATE_QUOTE_IDENTITY_MISMATCH"),
+        (stale, "FUNDING_RATE_EVIDENCE_STALE_OR_UNVERIFIED"),
+    ):
+        result = rank_strategy_candidates(
+            context(asset_class="crypto"),
+            [candidate(
+                style="funding_arbitrage", quote_evidence=quotes,
+                funding_evidence=evidence, funding_horizon_intervals=2,
+            )],
+        )
+        assert result["decision"] == "NO_TRADE"
+        assert expected in result["ranked_candidates"][0]["reasons"]
+
+
+def test_funding_arbitrage_rejects_incomparable_funding_intervals():
+    quotes = _two_fresh_quotes()
+    evidence = _funding_evidence(quotes)
+    evidence[1]["interval_hours"] = 4
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(
+            style="funding_arbitrage", quote_evidence=quotes,
+            funding_evidence=evidence, funding_horizon_intervals=2,
+        )],
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert "FUNDING_INTERVALS_NOT_COMPARABLE" in result["ranked_candidates"][0]["reasons"]
