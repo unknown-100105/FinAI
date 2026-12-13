@@ -26,3 +26,9 @@ The paired depth evaluator now applies buy and sell fee rates to their respectiv
 `(sell_vwap × (1 − sell_fee) − buy_vwap × (1 + buy_fee)) / buy_vwap × 10,000 − round_trip_slippage_bps`.
 
 The reported estimated cost is gross edge minus this net edge. A regression covers asymmetric buy/sell fee rates and confirms the exact cash-flow calculation. Fee and slippage values remain caller estimates; this correction does not authenticate venue schedules or model taxes, funding, borrow, latency, market impact or fill risk.
+
+## Cash-flow identity regression — Dec 13, 2026
+
+The regression suite now checks the fee calculation across several asymmetric buy/sell price and fee combinations, including sub-unit prices. For each case, expected net edge is independently derived from per-unit buy cash outflow and sell cash proceeds, with round-trip slippage deducted once. The test also verifies that gross edge minus net edge equals the reported estimated cost. This is an algebraic contract test using deterministic fixtures, not a benchmark or a venue-fee validation.
+
+The test-only follow-up is committed at `ea60328d0938b461768dd52e235134913c4d2d63`. Exact-head CI was not yet returned by the Actions/status lookup at documentation time; this commit is not marked CI-verified.
