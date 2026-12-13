@@ -602,8 +602,8 @@ def test_two_venue_depth_api_trims_identifiers_before_audit_response():
     ("field", "value"),
     [
         ("instrument", "   "),
-        ("buy_venue", "\\t"),
-        ("sell_venue", "Venue\\nB"),
+        ("buy_venue", "\t"),
+        ("sell_venue", "Venue\nB"),
     ],
 )
 def test_two_venue_depth_api_rejects_blank_or_control_character_identifiers(field, value):
