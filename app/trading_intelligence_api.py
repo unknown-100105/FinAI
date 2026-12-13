@@ -527,7 +527,7 @@ def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
    if values.get("max_group_exposure_percent") is not None:
     derived_groups = {}
     for position in positions:
-     group = str(position.get("exposure_group") or "").strip().upper()
+     group = normalize_exposure_group(str(position.get("exposure_group") or ""))
      if not group:
       raise ValueError("Every open position requires exposure_group when max_group_exposure_percent is set")
      market_value = float(position["quantity"]) * float(position["average_cost"]) * float(position.get("multiplier") or 1)
@@ -536,7 +536,7 @@ def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
     if supplied_groups is not None:
      normalized_supplied = {}
      for raw_key, raw_amount in supplied_groups.items():
-      group_key = str(raw_key).strip().upper()
+      group_key = normalize_exposure_group(raw_key)
       if not group_key or group_key in normalized_supplied:
        raise ValueError("existing_group_exposure_amounts contains duplicate or blank group keys after normalization")
       normalized_supplied[group_key] = float(raw_amount)
@@ -549,7 +549,7 @@ def portfolio_risk_budget(payload:PortfolioRiskBudgetRequest):
     for candidate in values.get("candidates", []):
      candidate_group = candidate.get("exposure_group")
      if isinstance(candidate_group, str) and candidate_group.strip():
-      derived_groups.setdefault(candidate_group.strip().upper(), 0.0)
+      derived_groups.setdefault(normalize_exposure_group(candidate_group), 0.0)
     values["existing_group_exposure_amounts"] = derived_groups
    result=allocate_portfolio_risk(values)
    result["open_stop_risk"]=stop_risk
