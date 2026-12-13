@@ -360,3 +360,11 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Regression coverage: added C1 next-line, bidi override and Unicode line-separator cases alongside existing ASCII tab/newline cases in tests/test_trading_intelligence.py.
 - Safety boundary: normalized printable identifiers are still caller labels, not authenticated venue or instrument identity. Feed provenance, exchange contract-master validation and live execution remain external/unimplemented.
 - Verification: code and tests are committed; exact-head Core Validation and Full Python Regression must pass before this tranche is marked verified. No local test execution is claimed.
+
+
+## Dec 13 — canonical Unicode normalization for arbitrage identifiers
+
+- **Implemented:** the two-venue depth API now trims and NFC-normalizes instrument, buy_venue, and sell_venue before validation, equality checks, and audit response serialization. NFC is chosen over NFKC so canonically equivalent Unicode encodings compare consistently without compatibility-folding potentially meaningful identifier characters.
+- **Regression coverage:** composed/decomposed accent forms are tested both for canonical response output and same-venue rejection after Unicode normalization.
+- **Verification:** implementation, tests and this matrix entry are committed. Exact-head Core Validation and Full Python Regression must complete successfully before this tranche is marked CI-verified; no local execution or Windows runtime test is claimed.
+- **Boundary:** Unicode normalization is not venue authentication, exchange instrument-master validation, contract identity, feed provenance, or permission to execute. Caller-supplied books remain research-only and live brokerage remains disabled.
