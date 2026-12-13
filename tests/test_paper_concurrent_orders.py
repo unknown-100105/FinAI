@@ -88,3 +88,22 @@ def test_concurrent_buys_cannot_both_consume_same_stop_risk_budget(tmp_path):
     assert summary["complete"] is True
     assert summary["total_stop_risk"] == "60.10"
     assert len(first.orders(20)) == 1
+
+def test_concurrent_buys_cannot_both_cross_same_symbol_position_cap(tmp_path):
+    path = tmp_path / "concurrent-position-cap.sqlite3"
+    first = PaperTradingLedger(path, 1000, max_position_notional=500)
+    second = PaperTradingLedger(path, 1000, max_position_notional=500)
+
+    results = _race([
+        lambda: first.place_order("AAA", "BUY", 3, 100),
+        lambda: second.place_order("AAA", "BUY", 3, 100),
+    ])
+
+    # BEGIN IMMEDIATE serializes the projected-position read/check/write.
+    # One 300-unit fill is allowed; the second would take the symbol to 600.
+    assert sorted(status for status, _ in results) == ["FILLED", "REJECTED"]
+    portfolio = first.portfolio()
+    assert len(portfolio["positions"]) == 1
+    assert portfolio["positions"][0]["symbol"] == "AAA"
+    assert portfolio["positions"][0]["quantity"] == "3.00000000"
+    assert len(first.orders(20)) == 1
