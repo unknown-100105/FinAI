@@ -826,12 +826,13 @@ def test_funding_arbitrage_rejects_incomparable_funding_intervals():
 
 def test_funding_arbitrage_can_select_reverse_route_when_signed_carry_changes_ranking():
     quotes = _two_fresh_quotes()
-    # A->B has the larger spot cross, but B->A also has a positive executable
-    # cross. Positive funding is paid by longs, so the higher rate at A makes
-    # buying B / selling A the carry-favoured direction.
-    quotes[0]["bid"], quotes[0]["ask"] = 101, 102
-    quotes[1]["bid"], quotes[1]["ask"] = 101, 101.5
-    evidence = _funding_evidence(quotes, rate_a=10, rate_b=0)
+    # The spot cross favours A->B. Depth is supplied for both routes, and
+    # positive funding paid by longs at A can make B->A preferable after carry.
+    quotes[0]["asks"] = [[100, 2]]
+    quotes[0]["bids"] = [[99, 2]]
+    quotes[1]["asks"] = [[102, 2]]
+    quotes[1]["bids"] = [[101, 2]]
+    evidence = _funding_evidence(quotes, rate_a=100, rate_b=0)
     result = rank_strategy_candidates(
         context(asset_class="crypto"),
         [candidate(
@@ -844,7 +845,7 @@ def test_funding_arbitrage_can_select_reverse_route_when_signed_carry_changes_ra
     item = result["ranked_candidates"][0]
     assert result["decision"] == "CANDIDATE_FOR_REVIEW"
     assert item["arbitrage_direction"] == "BUY_VENUE_B_SELL_VENUE_A"
-    assert item["arbitrage_funding_edge_bps"] == pytest.approx(100)
+    assert item["arbitrage_funding_edge_bps"] == pytest.approx(1000)
     assert item["arbitrage_net_edge_bps"] > 0
 
 
