@@ -117,7 +117,10 @@ def _quote_freshness(
     buy_age = (now_time - buy_time).total_seconds()
     sell_age = (now_time - sell_time).total_seconds()
     skew = abs((buy_time - sell_time).total_seconds())
-    if buy_age < -30 or sell_age < -30:
+    # Any future observation is rejected. A permissive clock-skew window can
+    # make a not-yet-observed quote appear fresh enough to trade; callers must
+    # normalize venue clocks before supplying timestamps.
+    if buy_age < 0 or sell_age < 0:
         reason = "QUOTE_TIMESTAMP_IN_FUTURE"
     elif buy_age > age_limit or sell_age > age_limit:
         reason = "QUOTE_DATA_STALE"
