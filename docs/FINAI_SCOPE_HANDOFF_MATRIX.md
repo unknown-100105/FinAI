@@ -247,3 +247,12 @@ Limitation: funding rates, contract IDs, timestamps and venue data remain caller
 - Exact code commits: `abd5c308a6a00012155eb06bc8d9516de39bc9eb`; tests: `188260c6e57b0531edea5409c738a2bc6bcc1180`.
 - **Verification:** exact-head GitHub Actions must complete before this tranche is marked CI-verified. No local test run is claimed.
 - **Boundary:** cost values are estimates supplied by the caller, not authenticated venue schedules or observed fills. The helper still does not model fee tiers, taxes, funding, borrow, latency, queue priority, settlement, or hedge failure; it does not submit orders and is not a live arbitrage signal.
+
+
+## Dec 13 — arbitrage leg-specific fee accounting
+
+- Corrected `trading_intelligence.order_book.evaluate_two_venue_depth`: buy fees now increase buy-leg acquisition outlay and sell fees reduce sell-leg proceeds, each on its own VWAP notional. Round-trip slippage is then subtracted once. Previously, both fee rates were approximated against the buy notional, which could misstate net edge when leg prices differ.
+- Added a regression with asymmetric buy/sell fee rates and updated the existing cost-erased-edge assertion. Documented the exact cash-flow formula in `docs/ARBITRAGE_ORDER_BOOK_DEPTH_WALK.md`.
+- Commits: implementation `acb487f87ac90edc9fe3d8f179ce116ba50caf28`; tests `fbcad74b91e918e0c233a911683684064141bc65`; guide `7cffe1eb0b029abaab0498e7bd77fd23fca5d386`.
+- **Verification:** this is committed code and regression coverage; exact-head Actions for the final documentation head must complete before marking verified. No local test execution is claimed in this run.
+- **Boundary:** inputs remain caller-supplied and unauthenticated; fees/slippage are estimates. Taxes, borrow, funding, venue latency, queue priority, market impact, settlement and hedge-failure risk remain outside this primitive. No orders are created; live brokerage remains disabled.
