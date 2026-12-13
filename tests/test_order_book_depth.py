@@ -28,13 +28,46 @@ def test_two_venue_depth_walk_uses_vwap_not_top_of_book():
     assert result["buy"]["average_price"] == pytest.approx(101)
     assert result["sell"]["average_price"] == pytest.approx(102)
     assert result["gross_edge_bps"] == pytest.approx((102 / 101 - 1) * 10_000)
+    assert result["net_edge_bps"] == result["gross_edge_bps"]
+    assert result["decision"] == "DEPTH_COMPLETE"
 
 
 def test_two_venue_depth_requires_both_legs_to_complete():
     result = evaluate_two_venue_depth([[100, 2]], [[101, 0.5]], 1)
     assert result["decision"] == "NO_TRADE"
     assert result["gross_edge_bps"] is None
+    assert result["net_edge_bps"] is None
     assert result["matched_quantity"] == pytest.approx(0.5)
+
+
+def test_two_venue_depth_abstains_when_costs_consume_edge():
+    result = evaluate_two_venue_depth(
+        [[100, 1]], [[100.5, 1]], 1,
+        buy_fee_bps=20, sell_fee_bps=20, slippage_bps=20,
+    )
+    assert result["gross_edge_bps"] == pytest.approx(50)
+    assert result["estimated_cost_bps"] == pytest.approx(60)
+    assert result["net_edge_bps"] == pytest.approx(-10)
+    assert result["decision"] == "NO_TRADE"
+    assert result["reason"] == "NET_EDGE_BELOW_MINIMUM"
+
+
+def test_two_venue_depth_requires_edge_above_configured_floor():
+    result = evaluate_two_venue_depth(
+        [[100, 1]], [[100.5, 1]], 1, minimum_net_edge_bps=50,
+    )
+    assert result["net_edge_bps"] == pytest.approx(50)
+    assert result["decision"] == "NO_TRADE"
+
+
+@pytest.mark.parametrize("field,value", [
+    ("buy_fee_bps", -1), ("sell_fee_bps", float("nan")),
+    ("slippage_bps", float("inf")), ("minimum_net_edge_bps", True),
+    ("buy_fee_bps", 10001), ("minimum_net_edge_bps", "invalid"),
+])
+def test_invalid_cost_assumptions_fail_closed(field, value):
+    with pytest.raises(ValueError):
+        evaluate_two_venue_depth([[100, 1]], [[101, 1]], 1, **{field: value})
 
 
 @pytest.mark.parametrize("levels,side", [
