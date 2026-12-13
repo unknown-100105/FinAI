@@ -368,3 +368,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - **Regression coverage:** composed/decomposed accent forms are tested both for canonical response output and same-venue rejection after Unicode normalization.
 - **Verification:** implementation, tests and this matrix entry are committed. Exact-head Core Validation and Full Python Regression must complete successfully before this tranche is marked CI-verified; no local execution or Windows runtime test is claimed.
 - **Boundary:** Unicode normalization is not venue authentication, exchange instrument-master validation, contract identity, feed provenance, or permission to execute. Caller-supplied books remain research-only and live brokerage remains disabled.
+
+## Dec 14 — concurrent paper per-symbol notional reservation regression
+
+- Added a two-connection SQLite race regression for the per-symbol paper position-notional ceiling.
+- Two simultaneous BUYs each request INR 300 against a INR 500 per-symbol cap. Exactly one may commit; the second must observe the committed position under the serialized transaction and reject the projected INR 600 exposure.
+- Test: `tests/test_paper_concurrent_orders.py::test_concurrent_buys_cannot_both_cross_same_symbol_position_cap`.
+- Commit: `0e178e61ed2d5976129d7c0a14dd644182f299cc`.
+- Exact-head pull_request workflows were observed in progress at the time of this note (Core Validation, Full Python Regression, Knowledge Substrate, Research Schema, Concept Bottleneck, Agent Skills). This tranche is **committed; exact-head CI pending**. No local test execution or Windows runtime verification is claimed.
+- Scope: paper simulator only; this regression demonstrates serialization for the existing per-symbol cap, not broker concurrency safety or exchange-side controls.
