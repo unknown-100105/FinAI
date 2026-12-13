@@ -98,3 +98,35 @@ def test_two_venue_depth_charges_each_fee_on_its_own_leg_notional():
     assert result["estimated_cost_bps"] == pytest.approx(
         result["gross_edge_bps"] - expected_net
     )
+
+@pytest.mark.parametrize(
+    "buy_price,sell_price,buy_fee,sell_fee,slippage",
+    [
+        (80, 80.8, 0, 0, 0),
+        (100, 103, 5, 17, 2.5),
+        (125, 121, 12.5, 3, 4),
+        (0.025, 0.026, 1, 35, 0.5),
+    ],
+)
+def test_fee_and_slippage_cashflow_identity_for_asymmetric_legs(
+    buy_price, sell_price, buy_fee, sell_fee, slippage
+):
+    result = evaluate_two_venue_depth(
+        [[buy_price, 10]], [[sell_price, 10]], 2,
+        buy_fee_bps=buy_fee,
+        sell_fee_bps=sell_fee,
+        slippage_bps=slippage,
+    )
+    buy_cash_per_unit = buy_price * (1 + buy_fee / 10_000)
+    sell_cash_per_unit = sell_price * (1 - sell_fee / 10_000)
+    expected_net = (
+        (sell_cash_per_unit - buy_cash_per_unit) / buy_price * 10_000
+        - slippage
+    )
+    assert result["net_edge_bps"] == pytest.approx(expected_net)
+    assert result["estimated_cost_bps"] == pytest.approx(
+        buy_fee + sell_fee * (sell_price / buy_price) + slippage
+    )
+    assert result["gross_edge_bps"] - result["net_edge_bps"] == pytest.approx(
+        result["estimated_cost_bps"]
+    )
