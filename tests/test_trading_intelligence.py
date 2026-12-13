@@ -507,3 +507,57 @@ def test_two_venue_depth_api_rejects_same_venue_pair():
     }
     response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
     assert response.status_code == 422
+
+
+def test_two_venue_depth_reports_leg_specific_quote_currency_pnl():
+    observed = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "buy_asks": [{"price": 100, "size": 5}],
+        "sell_bids": [{"price": 101, "size": 5}],
+        "quantity": 2,
+        "instrument": "BTC-USD",
+        "buy_venue": "venue-a",
+        "sell_venue": "venue-b",
+        "buy_observed_at": observed,
+        "sell_observed_at": observed,
+        "buy_fee_bps": 10,
+        "sell_fee_bps": 20,
+        "slippage_bps": 5,
+    }
+    response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["buy_notional"] == 200
+    assert result["sell_notional"] == 202
+    assert result["gross_pnl_quote"] == 2
+    assert result["estimated_buy_fee_quote"] == 0.2
+    assert result["estimated_sell_fee_quote"] == 0.404
+    assert result["estimated_slippage_quote"] == 0.1
+    assert result["estimated_net_pnl_quote"] == pytest.approx(1.296)
+    assert result["pnl_quote_currency"] == "UNSPECIFIED_CALLER_INSTRUMENT_QUOTE"
+    assert result["decision"] == "DEPTH_COMPLETE"
+
+
+def test_two_venue_depth_does_not_report_pnl_for_incomplete_depth():
+    observed = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "buy_asks": [{"price": 100, "size": 1}],
+        "sell_bids": [{"price": 101, "size": 5}],
+        "quantity": 2,
+        "instrument": "BTC-USD",
+        "buy_venue": "venue-a",
+        "sell_venue": "venue-b",
+        "buy_observed_at": observed,
+        "sell_observed_at": observed,
+    }
+    response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["decision"] == "NO_TRADE"
+    assert result["reason"] == "ORDER_BOOK_DEPTH_INSUFFICIENT"
+    for field in (
+        "buy_notional", "sell_notional", "gross_pnl_quote",
+        "estimated_buy_fee_quote", "estimated_sell_fee_quote",
+        "estimated_slippage_quote", "estimated_net_pnl_quote",
+    ):
+        assert result[field] is None
