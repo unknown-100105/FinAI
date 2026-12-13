@@ -377,3 +377,13 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Commit: `0e178e61ed2d5976129d7c0a14dd644182f299cc`.
 - Exact-head pull_request workflows were observed in progress at the time of this note (Core Validation, Full Python Regression, Knowledge Substrate, Research Schema, Concept Bottleneck, Agent Skills). This tranche is **committed; exact-head CI pending**. No local test execution or Windows runtime verification is claimed.
 - Scope: paper simulator only; this regression demonstrates serialization for the existing per-symbol cap, not broker concurrency safety or exchange-side controls.
+
+
+## Dec 14 — order-book residual depth must not be rounded into a fill
+
+- Removed the relative floating-point epsilon that previously changed any remaining quantity below a tolerance into zero. The depth walker now reports complete only when the requested quantity is actually consumed by the supplied levels.
+- Added a regression using a level with a residual of approximately 5e-13 units; it must remain incomplete and return `ORDER_BOOK_DEPTH_INSUFFICIENT`.
+- Code commit: `8c0a5061ebc1425a6e89fc857312ed0ac342a9da`.
+- Regression commit: `5174f3cd4b78cf85a58de653a0d630316026e4b6`.
+- Exact-head CI for `5174f3c` is pending at this checkpoint; do not mark this change verified until the push and PR workflow families complete successfully. No local test execution is claimed.
+- This is a conservative simulator/research depth classification fix. It does not model exchange lot-size rounding, queue priority, partial-fill cancellation, atomic venue snapshots, latency or actual fillability. No orders are sent.
