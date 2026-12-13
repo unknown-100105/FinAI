@@ -46,8 +46,9 @@ def test_two_venue_depth_abstains_when_costs_consume_edge():
         buy_fee_bps=20, sell_fee_bps=20, slippage_bps=20,
     )
     assert result["gross_edge_bps"] == pytest.approx(50)
-    assert result["estimated_cost_bps"] == pytest.approx(60)
-    assert result["net_edge_bps"] == pytest.approx(-10)
+    # Buy fee is charged on 100.00 and sell fee on 100.50.
+    assert result["estimated_cost_bps"] == pytest.approx(60.1)
+    assert result["net_edge_bps"] == pytest.approx(-10.1)
     assert result["decision"] == "NO_TRADE"
     assert result["reason"] == "NET_EDGE_BELOW_MINIMUM"
 
@@ -84,3 +85,16 @@ def test_invalid_or_unsorted_levels_fail_closed(levels, side):
 def test_invalid_quantity_rejected(quantity):
     with pytest.raises(ValueError):
         walk_book([[100, 1]], quantity, side="buy")
+
+
+def test_two_venue_depth_charges_each_fee_on_its_own_leg_notional():
+    result = evaluate_two_venue_depth(
+        [[100, 2]], [[110, 2]], 1,
+        buy_fee_bps=100, sell_fee_bps=200, slippage_bps=0,
+    )
+    # Buy outlay = 100 * 1.01; sell proceeds = 110 * 0.98.
+    expected_net = ((110 * 0.98 - 100 * 1.01) / 100) * 10_000
+    assert result["net_edge_bps"] == pytest.approx(expected_net)
+    assert result["estimated_cost_bps"] == pytest.approx(
+        result["gross_edge_bps"] - expected_net
+    )
