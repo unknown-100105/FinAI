@@ -284,3 +284,14 @@ Limitation: funding rates, contract IDs, timestamps and venue data remain caller
 - Commits: implementation `2fed82c5c451858c44cb67effcc85c614b5de886`; regression tests `23b8b8dd3c9822577ad7f40ea668bac3f3b88390`; policy documentation `8218c892ba48b3744043f3a0c6d34eee8b500fd3`.
 - Status: implementation and regression cases committed. Exact-head Actions and local execution are pending; do not mark this tranche verified until they complete.
 - Limitation: both the quote timestamps and evaluation clock are still caller-supplied by this research primitive. This is not trusted feed provenance, authenticated venue time, an atomic cross-venue snapshot, or executable arbitrage. No live order path is enabled.
+
+
+## Dec 13 — two-venue depth research API integration
+
+- Added POST /api/v1/trading-intelligence/arbitrage/two-venue-depth, wiring the existing deterministic order-book depth walker into the application API.
+- Both timezone-aware venue observation timestamps are mandatory at the API boundary. Evaluation time is generated server-side; the client cannot backdate a quote by supplying a historical now value. Quote age, cross-venue skew, bounded depth, fees, slippage and minimum net-edge inputs are validated.
+- The response explicitly marks RESEARCH_ONLY, CALLER_SUPPLIED_UNVERIFIED_ORDER_BOOK, live_market_data=false and broker_execution=false. This is not an authenticated feed adapter, atomic snapshot, live monitor or order path.
+- Added API regression tests for valid depth, missing timestamps, future timestamps, stale timestamps, attempted client clock override, boolean numeric coercion and costs erasing edge.
+- Commits: API 231ab0f7dd9cb73a18198f4b6e5f963580bc6f91; tests c45080e1e19f20cbd0b222549c69a0fce815283f; documentation ecd4ed33873bde3a8013549786ce209d3be9d7aa.
+- Exact-head CI on documentation head ecd4ed3: push Full Python Regression and Knowledge Substrate are queued at the last lookup; no PR-event runs were returned. This integration is committed but not yet CI-verified. Do not infer success from the earlier 1de5379 head.
+- Remaining: authenticated venue adapters, provider sequence/signature validation, clock synchronization, atomic cross-venue snapshots, latency/queue/market-impact modeling, taxes/funding/borrow and execution remain outstanding. No live orders or paid services.
