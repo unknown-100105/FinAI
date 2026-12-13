@@ -317,3 +317,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - **Documented:** assumptions and limitations in `docs/ARBITRAGE_ORDER_BOOK_DEPTH_WALK.md`; quote denomination intentionally remains unspecified because exchange contract metadata is not integrated.
 - **CI evidence:** for the exact test commit, push and PR Research Schema, Knowledge Substrate, Concept Bottleneck and Agent Skills checks passed where applicable; Core Validation and Full Python Regression were still in progress at the last check. The latest docs-only commit has no separate workflow run. Do not mark this tranche CI-verified until both core and full regression complete successfully on the test commit.
 - **Not integrated/verified:** authenticated feeds, exchange symbol/contract metadata, FX conversion, funding/borrow/tax/settlement, venue latency/queue priority, synchronized snapshots, atomic hedged execution, and live broker path. Research-only caller supplied inputs; no live execution.
+
+
+## Dec 13 — arbitrage P&L abstention on invalid quote timing
+
+- **Implemented:** quote-currency notional, fee and P&L fields are emitted only when both depth legs complete and any supplied quote timestamps pass freshness and synchronization checks. A stale, future-dated, partial or skewed timestamp pair suppresses all monetary fields while preserving depth/edge diagnostics and NO_TRADE.
+- **Regression tests added:** complete-depth cases with future, stale and skewed observations assert that all seven monetary fields remain null.
+- **Documented:** `docs/ARBITRAGE_ORDER_BOOK_DEPTH_WALK.md` distinguishes unauthenticated offline fixtures from timestamp-gated evidence.
+- **CI:** pending for this new code/test head; prior green runs do not verify this tranche.
+- **Limitations:** caller-supplied books and timestamps remain unauthenticated; valid timestamps do not establish venue sequence, atomic snapshots, actual fills, FX denomination, funding, borrow, taxes or settlement. Live execution remains disabled.
