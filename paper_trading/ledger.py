@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import sqlite3
+import unicodedata
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
@@ -86,15 +87,19 @@ class PaperTradingLedger:
             return None
         if not isinstance(value, str):
             raise LedgerError(f"{label} must be text.")
-        cleaned = " ".join(value.split())
+        # Reject invisible/control formatting before whitespace normalization;
+        # otherwise tabs/newlines or bidi controls can be silently hidden in a key.
+        normalized = unicodedata.normalize("NFC", value)
+        if any(unicodedata.category(ch) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for ch in normalized):
+            raise LedgerError(f"{label} must not contain control, format, surrogate, or line-separator characters.")
+        cleaned = " ".join(normalized.split())
         if not cleaned:
             return None
-        if len(cleaned) > 80 or any(ord(ch) < 32 for ch in cleaned):
+        if len(cleaned) > 80:
             raise LedgerError(f"{label} must be at most 80 printable characters.")
-        # Sector and issuer labels are grouping keys, not display names. Canonicalize
-        # case so "Technology", "technology" and " TECHNOLOGY " cannot bypass
-        # concentration aggregation by creating separate buckets.
-        return cleaned.casefold().upper()
+        # Grouping keys use NFC + Unicode casefold so canonically equivalent
+        # spellings and case variants cannot split concentration buckets.
+        return unicodedata.normalize("NFC", cleaned.casefold().upper())
 
     def _connect(self) -> sqlite3.Connection:
         con = sqlite3.connect(str(self.db_path), timeout=10)
