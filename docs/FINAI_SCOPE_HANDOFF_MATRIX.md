@@ -256,3 +256,13 @@ Limitation: funding rates, contract IDs, timestamps and venue data remain caller
 - Commits: implementation `acb487f87ac90edc9fe3d8f179ce116ba50caf28`; tests `fbcad74b91e918e0c233a911683684064141bc65`; guide `7cffe1eb0b029abaab0498e7bd77fd23fca5d386`.
 - **Verification:** this is committed code and regression coverage; exact-head Actions for the final documentation head must complete before marking verified. No local test execution is claimed in this run.
 - **Boundary:** inputs remain caller-supplied and unauthenticated; fees/slippage are estimates. Taxes, borrow, funding, venue latency, queue priority, market impact, settlement and hedge-failure risk remain outside this primitive. No orders are created; live brokerage remains disabled.
+
+
+## Dec 13 — optional fail-closed arbitrage quote freshness
+
+- Added an opt-in freshness gate to the two-venue depth evaluator: require both timezone-aware quote timestamps, enforce maximum age per leg and maximum cross-leg timestamp skew, and reject materially future-dated observations.
+- Added deterministic replay support through an explicit now argument and machine-readable freshness diagnostics. Existing fixture callers retain compatibility unless the policy is enabled or timestamp evidence is supplied.
+- Added regression coverage for missing, stale, skewed, future, naive/malformed and synchronized observations, plus strict boolean policy validation.
+- Commits: implementation 4139fbdf4fd36fd091ec08094849563b402ebcf0; tests 2a5816df83cb0b1a2347682658a7ba3b0c43e052.
+- Status: implemented and regression tests committed; exact-head CI and local execution have not yet been verified in this run.
+- Boundary: timestamps remain caller supplied and unauthenticated. This is not exchange-feed authentication, atomic multi-venue snapshotting, executable arbitrage or a fill guarantee. No live orders.
