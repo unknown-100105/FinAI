@@ -344,3 +344,11 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Documentation: `5d5ef505849667a07cd7dc4354d811f1c85b3329`.
 - CI: push Knowledge Substrate on the documentation head is running; Core Validation and Full Python Regression are queued at last lookup. The code/test commits have push Core and Full Regression running; PR Core/Full Regression plus Research Schema/Concept Bottleneck were also running, while PR Knowledge and Agent Skills had passed. **This tranche is not yet marked CI-verified.** See exact-head Actions before changing status.
 - Boundary: normalized identifiers are not venue authentication, contract identity proof, atomic book snapshots or live execution permission. All market books remain caller-supplied and unverified.
+
+
+## Dec 13 — exact-head CI regression correction
+
+- The first exact-head CI run for identifier validation found two failures in the new tests: the fixture supplied the literal two-character sequences `\\t` and `\\n`, not actual tab/newline control characters. The production validator was not the failing component; the test did not exercise its intended input.
+- Corrected the test values to actual tab and newline characters in commit `91cbaa901fceebc8b87fe519d4771560292fab7a`.
+- Exact-head Core Validation and Full Python Regression have been triggered by this test-only correction. Do not mark verified until the new SHA's runs complete. The previous head's failure was 2 invalid test fixtures; remaining tests passed (Core: 1,076 passed; Full suite: 1,472 passed).
+- Scope remains research-only: identifiers are normalized but not authenticated; no atomic venue snapshots, verified exchange contract identity, or live execution is implied.
