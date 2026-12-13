@@ -22,6 +22,16 @@ def test_insufficient_depth_does_not_extrapolate():
     assert result["unfilled_quantity"] == pytest.approx(0.5)
     assert result["reason"] == "ORDER_BOOK_DEPTH_INSUFFICIENT"
 
+def test_tiny_but_real_depth_residual_is_not_promoted_to_complete_fill():
+    # A tolerance-based completion check used to erase this residual.
+    # Even sub-picounit residuals are still unfilled quantity, not a fill.
+    result = walk_book([[100, 1 - 5e-13]], 1, side="buy")
+    assert result["complete"] is False
+    assert result["filled_quantity"] < result["requested_quantity"]
+    assert result["unfilled_quantity"] > 0
+    assert result["reason"] == "ORDER_BOOK_DEPTH_INSUFFICIENT"
+
+
 
 def test_two_venue_depth_walk_uses_vwap_not_top_of_book():
     result = evaluate_two_venue_depth([[100, 1], [102, 1]], [[103, 1], [101, 1]], 2)
