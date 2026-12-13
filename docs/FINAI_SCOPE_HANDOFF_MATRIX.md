@@ -213,3 +213,9 @@ Limitation: funding rates, contract IDs, timestamps and venue data remain caller
 - Moved underlying, venue and contract identity checks immediately after quote timestamp/synchronization validation and before funding-specific evidence checks. No acceptance gate was weakened; this restores deterministic primary-reason reporting.
 - Fix commit: `60f93e3a0be973f52e58811d454ebeba91b5afdf`.
 - The failing parent Core run had 1,034 passed / 1 failed; full Python Regression was still running at last poll. New exact-head push and PR runs have started (Core, Full Python Regression, Knowledge Substrate; plus PR Research Schema, Concept Bottleneck and Agent Skills). Results are pending; do not treat the parent failure as resolved until the fix head is green.
+
+### Dec 13 — follow-up correction to arbitrage identity ordering
+
+- A second exact-head CI run showed the first ordering patch had added the explanatory comment but omitted the three identity-return checks. The same regression therefore remained.
+- Added the actual underlying, distinct-venue and distinct-contract returns before funding evidence evaluation in `0103cca145985b52e326aaa30470e6ad230d3447`. This is the corrective implementation head; the earlier `60f93e3` commit alone must not be treated as a fix.
+- Exact-head push/PR Actions had not yet appeared at documentation time. Verification remains pending until the new SHA's Core and Full Python Regression workflows pass.
