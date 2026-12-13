@@ -396,3 +396,84 @@ def test_scanner_concentration_caps_require_candidate_classification():
     candidate = next(item for item in result["candidates"] if item["symbol"] == "AAA")
     assert candidate["recommendation"] == "NO_TRADE"
     assert "CANDIDATE_SECTOR_CLASSIFICATION_REQUIRED" in candidate["no_trade_reasons"]
+
+def test_two_venue_depth_api_uses_server_clock_and_requires_timestamps():
+    observed = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+    payload = {
+        "buy_asks": [{"price": 100, "size": 5}],
+        "sell_bids": [{"price": 101, "size": 5}],
+        "quantity": 1,
+        "buy_observed_at": observed,
+        "sell_observed_at": observed,
+        "max_quote_age_seconds": 5,
+        "max_quote_skew_seconds": 1,
+    }
+    response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["decision"] == "DEPTH_COMPLETE"
+    assert result["status"] == "RESEARCH_ONLY"
+    assert result["data_source"] == "CALLER_SUPPLIED_UNVERIFIED_ORDER_BOOK"
+    assert result["live_market_data"] is False
+    assert result["broker_execution"] is False
+
+
+def test_two_venue_depth_api_rejects_client_backdated_evaluation_clock():
+    observed = (datetime.now(timezone.utc) - timedelta(minutes=2)).isoformat()
+    payload = {
+        "buy_asks": [{"price": 100, "size": 5}],
+        "sell_bids": [{"price": 101, "size": 5}],
+        "quantity": 1,
+        "buy_observed_at": observed,
+        "sell_observed_at": observed,
+        "max_quote_age_seconds": 5,
+    }
+    payload["now"] = observed
+    response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
+    assert response.status_code == 422
+
+
+def test_two_venue_depth_api_abstains_on_future_timestamp_and_cost_erased_edge():
+    future = (datetime.now(timezone.utc) + timedelta(seconds=30)).isoformat()
+    payload = {
+        "buy_asks": [{"price": 100, "size": 5}],
+        "sell_bids": [{"price": 101, "size": 5}],
+        "quantity": 1,
+        "buy_observed_at": future,
+        "sell_observed_at": future,
+    }
+    response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
+    assert response.status_code == 200
+    assert response.json()["decision"] == "NO_TRADE"
+    assert response.json()["reason"] == "QUOTE_TIMESTAMP_IN_FUTURE"
+
+    observed = (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+    payload.update({
+        "buy_observed_at": observed,
+        "sell_observed_at": observed,
+        "buy_fee_bps": 20,
+        "sell_fee_bps": 20,
+        "slippage_bps": 20,
+    })
+    response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
+    assert response.status_code == 200
+    assert response.json()["decision"] == "NO_TRADE"
+    assert response.json()["reason"] == "NET_EDGE_BELOW_MINIMUM"
+
+
+def test_two_venue_depth_api_rejects_boolean_and_missing_quote_inputs():
+    observed = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "buy_asks": [{"price": 100, "size": 5}],
+        "sell_bids": [{"price": 101, "size": 5}],
+        "quantity": True,
+        "buy_observed_at": observed,
+        "sell_observed_at": observed,
+    }
+    response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
+    assert response.status_code == 422
+    payload["quantity"] = 1
+    payload.pop("buy_observed_at")
+    response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
+    assert response.status_code == 422
+
