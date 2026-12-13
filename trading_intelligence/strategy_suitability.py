@@ -166,9 +166,11 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
             parsed.append((venue, contract, underlying, observed.astimezone(timezone.utc)))
         now = datetime.now(timezone.utc)
         ages = [(now - item[3]).total_seconds() for item in parsed]
-        if any(age < -30 for age in ages):
+        # A future-dated observation has not yet been observed at evaluation
+        # time. Do not grant a clock-skew grace window to a tradeability gate.
+        if any(age < 0 for age in ages):
             return "ARBITRAGE_QUOTE_FUTURE_TIMESTAMP"
-        if any(age < 0 or age > max_age for age in ages):
+        if any(age > max_age for age in ages):
             return "ARBITRAGE_QUOTES_STALE"
         if abs((parsed[0][3] - parsed[1][3]).total_seconds()) > max_skew:
             return "ARBITRAGE_QUOTES_NOT_SYNCHRONIZED"
