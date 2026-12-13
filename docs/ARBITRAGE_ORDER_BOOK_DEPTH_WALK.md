@@ -32,3 +32,12 @@ The reported estimated cost is gross edge minus this net edge. A regression cove
 The regression suite now checks the fee calculation across several asymmetric buy/sell price and fee combinations, including sub-unit prices. For each case, expected net edge is independently derived from per-unit buy cash outflow and sell cash proceeds, with round-trip slippage deducted once. The test also verifies that gross edge minus net edge equals the reported estimated cost. This is an algebraic contract test using deterministic fixtures, not a benchmark or a venue-fee validation.
 
 The test-only follow-up is committed at `ea60328d0938b461768dd52e235134913c4d2d63`. Exact-head CI was not yet returned by the Actions/status lookup at documentation time; this commit is not marked CI-verified.
+
+
+## Optional quote timestamp freshness gate
+
+The evaluate_two_venue_depth helper can require timezone-aware buy- and sell-leg observation timestamps. When enabled, missing timestamps, malformed/naive timestamps, materially future-dated observations, either leg exceeding the maximum age, or cross-leg timestamp skew above the configured limit force NO_TRADE with a machine-readable reason. The evaluator returns per-leg age and skew diagnostics.
+
+The check is opt-in for compatibility with existing offline fixtures. Callers can pass a fixed now timestamp for deterministic replay; otherwise the helper uses current UTC time. Defaults are a 5-second maximum quote age and 1-second maximum cross-leg skew.
+
+This validates only caller-supplied timestamp shape, age and synchronization. It does not authenticate a feed, venue identity, sequence number, clock source, depth snapshot atomicity or fillability. Production adapters must attach trusted server-side observations; client-supplied timestamps must not be treated as authenticated provenance. Tests cover missing, stale, skewed, future, naive and malformed observations plus valid synchronized evidence.
