@@ -300,3 +300,11 @@ Limitation: funding rates, contract IDs, timestamps and venue data remain caller
 ### Dec 13 CI triage — arbitrage API cost test fixture
 
 The first exact-head Core Validation run found one failing assertion in the new API test: the fixture used a 100 bps gross spread but only 60.1 bps of combined modeled costs, so the API correctly returned DEPTH_COMPLETE. This was a test-fixture error, not a calculation failure. Increased each fee/slippage assumption so modeled costs exceed the gross spread. The run reported 1 failed and 1,068 passed in the backend-keyless suite; frontend build, Windows launcher parse, RAG/keyless and research workflows passed. Corrected test commit follows; rerun exact-head CI before marking the API tranche verified.
+
+
+### Dec 13 follow-up — venue identity and CI fixture correction
+
+- The first backend-keyless run exposed an incorrect cost-erasure test fixture: a 100 bps gross spread exceeded the 60.1 bps modeled costs. Increased the test fees/slippage above gross edge; no production formula was changed.
+- Extended the API request/result with explicit instrument, buy venue and sell venue identifiers; case-insensitive same-venue pairs are rejected. These identifiers remain caller assertions, not authenticated venue identity.
+- Commits: API `6ce3ae6ae5c4111f0de16d28090f2fd09e90e547`; tests `eb8721b78ffb3d34a5e0ef9a1d6823e07e199a1a`.
+- Exact test-head Core Validation and Full Python Regression have been queued. The earlier Core Validation failed only the erroneous cost-erasure assertion (1 failed, 1,068 passed); the exact corrective head must pass before this tranche is marked verified.
