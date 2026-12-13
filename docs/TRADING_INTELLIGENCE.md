@@ -607,3 +607,10 @@ provenance. This remains suitability screening, never order authorization.
 ## Unicode-safe concentration grouping
 
 Risk-budget exposure-group identifiers are NFC-normalized before whitespace and case normalization. Control, formatting (including bidi and zero-width), surrogate, and line/paragraph separator code points are rejected rather than silently removed. This prevents canonically equivalent names from splitting into distinct buckets and avoids invisible formatting in identifiers. Group identity still depends on trusted upstream classification; this validation does not authenticate an issuer or sector mapping.
+
+
+## Portfolio risk input hardening — candidate instrument identifiers
+
+The standalone risk allocator now requires candidate symbols to be text rather than coercing arbitrary JSON values with `str()`. It applies NFC normalization, trims surrounding whitespace, uppercases the identifier, enforces a 1–24 character bound, and rejects Unicode control, formatting, surrogate and line-separator characters. This prevents values such as booleans/containers or invisible formatting from becoming plausible-looking instrument keys in risk output.
+
+Regression coverage is in `tests/test_risk_budget_symbol_validation.py`. This is identifier hygiene only: it does not validate a symbol against an exchange instrument master, establish venue-specific tick/lot rules, or authenticate market data. Symbols remain caller-supplied.
