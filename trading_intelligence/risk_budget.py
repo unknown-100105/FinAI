@@ -5,6 +5,7 @@ This is not a broker margin or execution engine.
 """
 from __future__ import annotations
 from math import floor, isfinite
+import unicodedata
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any, Mapping, Sequence
@@ -23,8 +24,24 @@ def _number(value: Any, name: str) -> float:
     return result
 
 def normalize_exposure_group(value: str) -> str:
-    """Canonicalize grouping keys exactly like the paper-ledger classifier."""
-    return " ".join(value.split()).casefold().upper()
+    """Return a safe, canonical exposure key or reject ambiguous identifiers.
+
+    NFC joins canonically equivalent labels. Invisible formatting controls,
+    control characters, separators and surrogates are rejected rather than
+    silently stripped, preventing concealed or split concentration groups.
+    """
+    if not isinstance(value, str):
+        raise ValueError("Exposure group must be text")
+    normalized = unicodedata.normalize("NFC", value)
+    if not normalized or len(normalized) > 256:
+        raise ValueError("Exposure group must contain 1 to 256 characters")
+    for char in normalized:
+        if unicodedata.category(char) in {"Cc", "Cf", "Cs", "Zl", "Zp"}:
+            raise ValueError("Exposure group contains an unsafe control or formatting character")
+    key = " ".join(normalized.split()).casefold().upper()
+    if not key or len(key) > 64:
+        raise ValueError("Exposure group key must contain 1 to 64 normalized characters")
+    return key
 
 
 # Backward-compatible private alias for internal callers.
