@@ -24,6 +24,7 @@ from trading_intelligence.correlation_risk import assess_portfolio_volatility
 from paper_trading.stop_risk import StopRiskError, summarize_open_stop_risk
 from trading_intelligence.order_book import evaluate_two_venue_depth
 from datetime import datetime, timezone
+import unicodedata
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
 class Candle(BaseModel):
  model_config={"extra":"forbid"}
@@ -690,7 +691,11 @@ class TwoVenueDepthRequest(BaseModel):
   # Reject blank/control-character identifiers before they enter audit output.
   # Trim harmless surrounding whitespace so comparisons and logs are canonical.
   normalized=value.strip()
-  if not normalized or any(ord(char)<32 or ord(char)==127 for char in normalized):
+  # Reject Unicode control/format and line-separator characters as well as
+  # ASCII controls. This prevents bidi/zero-width/log-injection ambiguity in
+  # identifiers copied into audit records; ordinary Unicode letters remain valid.
+  unsafe_categories = {"Cc", "Cf", "Cs", "Zl", "Zp"}
+  if not normalized or any(unicodedata.category(char) in unsafe_categories for char in normalized):
    raise ValueError("instrument and venue identifiers must be non-empty printable text")
   return normalized
 
