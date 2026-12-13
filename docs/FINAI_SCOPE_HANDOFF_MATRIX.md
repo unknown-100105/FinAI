@@ -335,3 +335,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Commits: implementation `9705a8b8a4b36aac07b3244dbc3634ee047235e9`; test `655ce1a3fe407bcbca56048886007bfbff454c7f`.
 - Exact latest head after this matrix update must be checked in GitHub Actions; no CI pass is claimed until exact-head runs complete.
 - Timestamp checks still rely on caller-supplied observations and the server process clock; authenticated feed receipt/sequence provenance remains outstanding. No order path was enabled.
+
+
+## Dec 13 — two-venue identifier validation follow-up
+
+- Implementation: `945348370fb0039d032879dfe580b5e840748a6b` — the research-only depth API trims `instrument`, `buy_venue` and `sell_venue` identifiers and rejects blank/control-character values. Distinct-venue validation therefore runs on normalized identifiers.
+- Regression tests: `1b2d600bafef6fc54b7983f989b59cfdaa01e278` — API coverage for canonical response values, whitespace-only/control-character rejection and venue equality after case/whitespace normalization.
+- Documentation: `5d5ef505849667a07cd7dc4354d811f1c85b3329`.
+- CI: push Knowledge Substrate on the documentation head is running; Core Validation and Full Python Regression are queued at last lookup. The code/test commits have push Core and Full Regression running; PR Core/Full Regression plus Research Schema/Concept Bottleneck were also running, while PR Knowledge and Agent Skills had passed. **This tranche is not yet marked CI-verified.** See exact-head Actions before changing status.
+- Boundary: normalized identifiers are not venue authentication, contract identity proof, atomic book snapshots or live execution permission. All market books remain caller-supplied and unverified.
