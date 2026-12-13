@@ -396,3 +396,11 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Regression coverage includes composed/decomposed accents, tab/newline, C1 next-line, bidi override and Unicode line separator.
 - **Boundary:** labels remain user-supplied classifications, not authoritative exchange/issuer master data. NFC/casefold prevents some representation-based bucket splitting; it does not solve visual confusables or verify sector/issuer identity. Concentration enforcement remains paper-ledger-only.
 - Exact-head CI must pass before this change is marked verified; no local execution or Windows runtime test is claimed.
+
+
+## Dec 14 — Unicode-safe exposure grouping keys
+
+- Hardened `trading_intelligence.risk_budget.normalize_exposure_group`: identifiers are type-checked, NFC-normalized, whitespace-canonicalized and case-folded; C0/C1 controls, Unicode format controls (including bidi and zero-width formatting), surrogates and line/paragraph separators are rejected rather than stripped.
+- Added standalone regression coverage in `tests/test_risk_budget_unicode.py` for canonical equivalence, case/whitespace normalization, unsafe controls, bidi/zero-width characters, non-text inputs and length bounds.
+- Commits: implementation `4fbf82bd37162ca78ef66a7fb9c5e0acc527f02f`; tests `131d3b75c69fbe0f30b6950208ef60eda704cf9c`.
+- **Verification:** committed; exact-head CI has not yet been observed. No local execution is claimed. This protects grouping-key parsing only; it does not authenticate sector/issuer classification or prove that caller-supplied group labels are truthful.
