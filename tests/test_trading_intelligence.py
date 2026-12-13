@@ -626,3 +626,25 @@ def test_two_venue_depth_api_rejects_venue_identity_after_whitespace_normalizati
         ),
     )
     assert response.status_code == 422
+
+
+def test_two_venue_depth_api_canonicalizes_unicode_identifiers_to_nfc():
+    decomposed = "Cafe\u0301"
+    response = client.post(
+        "/api/v1/trading-intelligence/arbitrage/two-venue-depth",
+        json=_two_venue_depth_payload(instrument=decomposed),
+    )
+    assert response.status_code == 200, response.text
+    # NFC composes the final e + combining acute accent into U+00E9.
+    assert response.json()["instrument"] == "Café"
+
+
+def test_two_venue_depth_api_detects_same_venue_after_unicode_canonicalization():
+    response = client.post(
+        "/api/v1/trading-intelligence/arbitrage/two-venue-depth",
+        json=_two_venue_depth_payload(
+            buy_venue="Café",
+            sell_venue="Cafe\u0301",
+        ),
+    )
+    assert response.status_code == 422
