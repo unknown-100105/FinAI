@@ -109,3 +109,29 @@ def test_zero_age_and_zero_skew_limits_accept_exactly_matching_observation_times
     assert result["decision"] == "DEPTH_COMPLETE"
     assert result["quote_freshness"]["buy_age_seconds"] == 0
     assert result["quote_freshness"]["skew_seconds"] == 0
+
+
+@pytest.mark.parametrize(
+    ("buy_at", "sell_at"),
+    [
+        (NOW + timedelta(microseconds=1), NOW),
+        (NOW - timedelta(seconds=6), NOW - timedelta(seconds=2)),
+        (NOW - timedelta(seconds=1), NOW - timedelta(seconds=3)),
+    ],
+)
+def test_invalid_quote_timing_suppresses_all_quote_currency_pnl(buy_at, sell_at):
+    result = evaluate(buy_at, sell_at)
+
+    assert result["decision"] == "NO_TRADE"
+    assert result["complete"] is True
+    assert result["gross_edge_bps"] > 0
+    for field in (
+        "buy_notional",
+        "sell_notional",
+        "gross_pnl_quote",
+        "estimated_buy_fee_quote",
+        "estimated_sell_fee_quote",
+        "estimated_slippage_quote",
+        "estimated_net_pnl_quote",
+    ):
+        assert result[field] is None
