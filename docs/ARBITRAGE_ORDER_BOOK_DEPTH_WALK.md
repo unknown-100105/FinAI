@@ -17,3 +17,12 @@ The paired helper's cost inputs are explicit caller estimates and are not a subs
 
 ## Limitations
 Levels are caller-supplied and unauthenticated. Queue position, cancellations, sequencing, latency, fee tiers, funding, borrow, settlement, venue permissions and hedge unwind are not modeled. No order is submitted; live brokerage remains disabled.
+
+
+## Fee calculation correction — Dec 13, 2026
+
+The paired depth evaluator now applies buy and sell fee rates to their respective leg VWAP notionals rather than subtracting the sum of both fee rates from gross edge as though both legs had the buy notional. Net edge is:
+
+`(sell_vwap × (1 − sell_fee) − buy_vwap × (1 + buy_fee)) / buy_vwap × 10,000 − round_trip_slippage_bps`.
+
+The reported estimated cost is gross edge minus this net edge. A regression covers asymmetric buy/sell fee rates and confirms the exact cash-flow calculation. Fee and slippage values remain caller estimates; this correction does not authenticate venue schedules or model taxes, funding, borrow, latency, market impact or fill risk.
