@@ -562,3 +562,11 @@ The calculation preserves each group's relative order from the input sequence. C
 ### Concurrent paper stop-risk reservation regression
 
 A concurrency regression now races two independent SQLite ledger instances against the same persisted stop-risk budget. Each proposed BUY adds INR 60.10 of fee-inclusive stop risk; with a INR 100 budget, only one transaction may commit. The test checks the final ledger snapshot and order count, ensuring the losing transaction leaves no partial position/order state. This relies on SQLite transaction-level serialization (BEGIN IMMEDIATE), not a process-local mutex. It is a paper-ledger invariant only; no broker or cross-process deployment guarantee is implied.
+
+## Funding-arbitrage carry evidence gate
+
+`funding_arbitrage` now requires two funding observations in addition to synchronized, size-aware cross-venue quote evidence. Each funding observation must identify the exact quote venue and contract, carry a timezone-aware fresh timestamp, and provide a finite funding rate in basis points per interval plus the interval length in hours. The two intervals must match; their observation times must be within the configured quote-skew tolerance. The candidate must declare an integer `funding_horizon_intervals` from 1 through 1,000.
+
+The convention is explicit: a positive funding rate is paid by longs to shorts. For BUY venue A / SELL venue B, expected carry is `(rate_B - rate_A) × horizon_intervals`; the reverse route uses the opposite sign. The resulting carry is added to quote-derived gross edge before fees and slippage are deducted. The response exposes `arbitrage_funding_edge_bps` separately from quote gross edge and costs. Missing, stale, mismatched, or non-comparable funding evidence returns `NO_TRADE`; caller-declared generic edge is never used as a fallback.
+
+This is still a research suitability estimate, not a realized funding forecast or executable arbitrage. Funding schedules can change, payments depend on venue rules, mark/index calculations, position notional and holding through the settlement timestamp. Borrow, collateral, conversion, transfer, withdrawal, latency, venue default, liquidation, funding caps/floors and actual fills are not modeled. Quote/funding payloads are caller-supplied and unauthenticated. No live data or orders are created.
