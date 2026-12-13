@@ -602,3 +602,8 @@ The evaluator still uses its process clock and caller-supplied timestamps;
 this does not authenticate source clocks or receipt times. Production adapters
 must supply server-observed receipt timestamps and authenticated venue/sequence
 provenance. This remains suitability screening, never order authorization.
+
+
+## Unicode-safe concentration grouping
+
+Risk-budget exposure-group identifiers are NFC-normalized before whitespace and case normalization. Control, formatting (including bidi and zero-width), surrogate, and line/paragraph separator code points are rejected rather than silently removed. This prevents canonically equivalent names from splitting into distinct buckets and avoids invisible formatting in identifiers. Group identity still depends on trusted upstream classification; this validation does not authenticate an issuer or sector mapping.
