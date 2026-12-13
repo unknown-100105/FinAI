@@ -56,8 +56,11 @@ def walk_book(levels: Any, quantity: float, *, side: str) -> dict[str, Any]:
             notional += taken * price
             fills.append({"price": price, "quantity": taken})
             remaining -= taken
-        if remaining <= max(1e-12, requested * 1e-12):
-            remaining = 0.0
+        # `taken` is bounded by `remaining`, so an exact full-level fill
+        # already produces zero. Do not apply a relative epsilon here: doing
+        # so can silently promote a tiny but real unfilled residual to a
+        # complete fill and overstate executable depth.
+        if remaining == 0.0:
             break
     filled = requested - remaining
     complete = remaining == 0.0
