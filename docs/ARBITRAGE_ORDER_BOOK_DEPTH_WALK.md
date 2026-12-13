@@ -78,3 +78,8 @@ as a current cash-flow estimate. When timestamps are not supplied at all, the
 legacy offline fixture mode remains available and is explicitly not authenticated
 market evidence. Regression coverage includes future, stale and skewed quotes
 with otherwise complete depth.
+
+
+## API identifier hygiene — Dec 13, 2026
+
+The research-only two-venue depth endpoint now trims surrounding whitespace from the instrument and venue identifiers before returning them in audit metadata. Blank identifiers and ASCII control characters (including tabs/newlines) are rejected at request validation; venue identity is compared after normalization, so whitespace/case variants cannot disguise the same venue as two distinct venues. This is input hygiene only: it does not authenticate either venue or prove that both books describe the same contract specification. Regression coverage exercises normalization, blank/control-character rejection and normalized duplicate-venue detection.
