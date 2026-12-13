@@ -23,6 +23,24 @@ def _number(value: Any, name: str) -> float:
         raise ValueError(f"{name} must be finite")
     return result
 
+def normalize_trade_symbol(value: str) -> str:
+    """Validate and canonicalize a user-supplied instrument symbol.
+
+    Symbols are identifiers, not arbitrary objects: coercing numbers, booleans
+    or containers to text can create plausible but unintended instruments.
+    Unicode canonicalization is deterministic; invisible/control formatting
+    is rejected rather than silently removed.
+    """
+    if not isinstance(value, str):
+        raise ValueError("Candidate symbol must be text")
+    symbol = unicodedata.normalize("NFC", value).strip().upper()
+    if not symbol or len(symbol) > 24:
+        raise ValueError("Candidate requires a valid symbol of 1 to 24 characters")
+    if any(unicodedata.category(char) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for char in symbol):
+        raise ValueError("Candidate symbol contains an unsafe control or formatting character")
+    return symbol
+
+
 def normalize_exposure_group(value: str) -> str:
     """Return a safe, canonical exposure key or reject ambiguous identifiers.
 
@@ -144,7 +162,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
     for item in candidates:
         if not isinstance(item, Mapping):
             raise ValueError("Each candidate must be an object")
-        symbol = str(item.get("symbol", "")).strip().upper()
+        symbol = normalize_trade_symbol(item.get("symbol", ""))
         side = str(item.get("side", "LONG")).strip().upper()
         entry = _number(item.get("entry_price"), "entry_price")
         stop = _number(item.get("stop_price"), "stop_price")
