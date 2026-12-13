@@ -217,27 +217,31 @@ def evaluate_two_venue_depth(
     # Quote-currency P&L is useful for sizing and review. Keep each fee
     # on its own leg's executed notional; slippage remains an explicit
     # round-trip estimate against buy notional, never an observed fill cost.
-    buy_notional = buy["notional"] if complete else None
-    sell_notional = sell["notional"] if complete else None
-    buy_fee_amount = buy_notional * buy_fee / 10_000 if complete else None
-    sell_fee_amount = sell_notional * sell_fee / 10_000 if complete else None
-    slippage_amount = buy_notional * slippage / 10_000 if complete else None
-    gross_pnl = sell_notional - buy_notional if complete else None
+    # A complete book walk is not sufficient for a cash-flow estimate when
+    # its timestamp evidence is stale, future-dated or unsynchronized. Keep
+    # depth/edge diagnostics visible, but suppress all monetary P&L fields.
+    pnl_available = complete and freshness_valid
+    buy_notional = buy["notional"] if pnl_available else None
+    sell_notional = sell["notional"] if pnl_available else None
+    buy_fee_amount = buy_notional * buy_fee / 10_000 if pnl_available else None
+    sell_fee_amount = sell_notional * sell_fee / 10_000 if pnl_available else None
+    slippage_amount = buy_notional * slippage / 10_000 if pnl_available else None
+    gross_pnl = sell_notional - buy_notional if pnl_available else None
     net_pnl = (
         gross_pnl - buy_fee_amount - sell_fee_amount - slippage_amount
-        if complete else None
+        if pnl_available else None
     )
     return {
         "complete": complete, "requested_quantity": float(quantity),
         "buy": buy, "sell": sell,
         "matched_quantity": min(buy["filled_quantity"], sell["filled_quantity"]),
-        "buy_notional": round(buy_notional, 12) if complete else None,
-        "sell_notional": round(sell_notional, 12) if complete else None,
-        "gross_pnl_quote": round(gross_pnl, 12) if complete else None,
-        "estimated_buy_fee_quote": round(buy_fee_amount, 12) if complete else None,
-        "estimated_sell_fee_quote": round(sell_fee_amount, 12) if complete else None,
-        "estimated_slippage_quote": round(slippage_amount, 12) if complete else None,
-        "estimated_net_pnl_quote": round(net_pnl, 12) if complete else None,
+        "buy_notional": round(buy_notional, 12) if pnl_available else None,
+        "sell_notional": round(sell_notional, 12) if pnl_available else None,
+        "gross_pnl_quote": round(gross_pnl, 12) if pnl_available else None,
+        "estimated_buy_fee_quote": round(buy_fee_amount, 12) if pnl_available else None,
+        "estimated_sell_fee_quote": round(sell_fee_amount, 12) if pnl_available else None,
+        "estimated_slippage_quote": round(slippage_amount, 12) if pnl_available else None,
+        "estimated_net_pnl_quote": round(net_pnl, 12) if pnl_available else None,
         "pnl_quote_currency": "UNSPECIFIED_CALLER_INSTRUMENT_QUOTE",
         "gross_edge_bps": round(edge, 8) if edge is not None else None,
         "estimated_cost_bps": round(total_cost, 8),
