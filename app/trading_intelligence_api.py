@@ -690,7 +690,11 @@ class TwoVenueDepthRequest(BaseModel):
  def normalize_market_identifiers(cls, value):
   # Reject blank/control-character identifiers before they enter audit output.
   # Trim harmless surrounding whitespace so comparisons and logs are canonical.
-  normalized=value.strip()
+  # Canonical NFC normalization makes canonically equivalent Unicode labels
+  # compare and serialize identically (for example, composed/decomposed accents).
+  # NFKC is deliberately avoided: compatibility folding could change a venue's
+  # actual identifier rather than merely canonicalizing its Unicode encoding.
+  normalized=unicodedata.normalize("NFC", value.strip())
   # Reject Unicode control/format and line-separator characters as well as
   # ASCII controls. This prevents bidi/zero-width/log-injection ambiguity in
   # identifiers copied into audit records; ordinary Unicode letters remain valid.
