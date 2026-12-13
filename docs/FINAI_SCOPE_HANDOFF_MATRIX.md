@@ -295,3 +295,8 @@ Limitation: funding rates, contract IDs, timestamps and venue data remain caller
 - Commits: API 231ab0f7dd9cb73a18198f4b6e5f963580bc6f91; tests c45080e1e19f20cbd0b222549c69a0fce815283f; documentation ecd4ed33873bde3a8013549786ce209d3be9d7aa.
 - Exact-head CI on documentation head ecd4ed3: push Full Python Regression and Knowledge Substrate are queued at the last lookup; no PR-event runs were returned. This integration is committed but not yet CI-verified. Do not infer success from the earlier 1de5379 head.
 - Remaining: authenticated venue adapters, provider sequence/signature validation, clock synchronization, atomic cross-venue snapshots, latency/queue/market-impact modeling, taxes/funding/borrow and execution remain outstanding. No live orders or paid services.
+
+
+### Dec 13 CI triage — arbitrage API cost test fixture
+
+The first exact-head Core Validation run found one failing assertion in the new API test: the fixture used a 100 bps gross spread but only 60.1 bps of combined modeled costs, so the API correctly returned DEPTH_COMPLETE. This was a test-fixture error, not a calculation failure. Increased each fee/slippage assumption so modeled costs exceed the gross spread. The run reported 1 failed and 1,068 passed in the backend-keyless suite; frontend build, Windows launcher parse, RAG/keyless and research workflows passed. Corrected test commit follows; rerun exact-head CI before marking the API tranche verified.
