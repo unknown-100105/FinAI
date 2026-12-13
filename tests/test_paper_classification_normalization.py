@@ -24,3 +24,24 @@ def test_classification_normalization_collapses_unicode_case_and_whitespace(tmp_
 
     assert normalize("  technology   hardware ", "Sector") == "TECHNOLOGY HARDWARE"
     assert normalize("Straße   AG", "Issuer") == "STRASSE AG"
+
+
+def test_classification_normalization_uses_nfc_for_equivalent_unicode(tmp_path):
+    ledger = PaperTradingLedger(tmp_path / "classification-nfc.sqlite3")
+    normalize = ledger._normalize_classification_label
+
+    composed = normalize("Café Markets", "Issuer")
+    decomposed = normalize("Cafe\u0301 Markets", "Issuer")
+
+    assert composed == decomposed == "CAFÉ MARKETS"
+
+
+import pytest
+from paper_trading.ledger import LedgerError
+
+
+@pytest.mark.parametrize("unsafe", ["Tech\tHardware", "Issuer\nGroup", "A\u202eB", "A\u0085B", "A\u2028B"])
+def test_classification_group_rejects_invisible_or_line_control_characters(tmp_path, unsafe):
+    ledger = PaperTradingLedger(tmp_path / "classification-unsafe.sqlite3")
+    with pytest.raises(LedgerError, match="control, format, surrogate, or line-separator"):
+        ledger._normalize_classification_label(unsafe, "Sector")
