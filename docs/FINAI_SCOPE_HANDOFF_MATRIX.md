@@ -206,3 +206,10 @@ Commits: implementation `e06209c87d4a2b417df7d3b84aa727427ef1182b`; tests `27800
 Exact head: `886c0143ed67e8404c55438c8358736091c03377`. Push Core Validation #49051177184 is queued; Full Python Regression #49051177179 is in progress; Knowledge Substrate #49051177458 is queued. Pull-request event checks are being checked separately. **Implemented and regression-covered; exact-head CI is pending, not yet verified.**
 
 Limitation: funding rates, contract IDs, timestamps and venue data remain caller-supplied and unauthenticated. The calculation does not model exchange-specific funding caps, settlement timestamps, mark/index rules, changing rates, borrow, collateral, liquidation, transfer, latency or actual fills. This remains research screening only; no live orders.
+
+### Dec 13 — arbitrage leg-identity validation ordering correction
+
+- Exact-head Core Validation exposed one regression: when a funding-arbitrage pair used the same venue for both legs, the newly introduced missing-funding gate returned first and masked the more fundamental `CROSS_VENUE_QUOTES_REQUIRE_DISTINCT_VENUES` diagnostic.
+- Moved underlying, venue and contract identity checks immediately after quote timestamp/synchronization validation and before funding-specific evidence checks. No acceptance gate was weakened; this restores deterministic primary-reason reporting.
+- Fix commit: `60f93e3a0be973f52e58811d454ebeba91b5afdf`.
+- The failing parent Core run had 1,034 passed / 1 failed; full Python Regression was still running at last poll. New exact-head push and PR runs have started (Core, Full Python Regression, Knowledge Substrate; plus PR Research Schema, Concept Bottleneck and Agent Skills). Results are pending; do not treat the parent failure as resolved until the fix head is green.
