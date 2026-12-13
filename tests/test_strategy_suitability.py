@@ -863,3 +863,14 @@ def test_funding_arbitrage_rejects_invalid_or_non_integer_horizon(horizon):
     )
     assert result["decision"] == "NO_TRADE"
     assert "FUNDING_RATE_EVIDENCE_INVALID" in result["ranked_candidates"][0]["reasons"]
+
+
+def test_arbitrage_rejects_any_future_quote_timestamp_without_clock_grace():
+    future = _two_fresh_quotes()
+    future[1]["observed_at"] = (datetime.now(timezone.utc) + timedelta(seconds=1)).isoformat()
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(style="cross_venue_arbitrage", quote_evidence=future)],
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert "ARBITRAGE_QUOTE_FUTURE_TIMESTAMP" in result["ranked_candidates"][0]["reasons"]
