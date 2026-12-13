@@ -677,6 +677,9 @@ class TwoVenueDepthRequest(BaseModel):
  slippage_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
  minimum_net_edge_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
  buy_observed_at:str=Field(min_length=20,max_length=64)
+ instrument:str=Field(min_length=1,max_length=40)
+ buy_venue:str=Field(min_length=1,max_length=40)
+ sell_venue:str=Field(min_length=1,max_length=40)
  sell_observed_at:str=Field(min_length=20,max_length=64)
  max_quote_age_seconds:FiniteFloat=Field(default=5,gt=0,le=60)
  max_quote_skew_seconds:FiniteFloat=Field(default=1,ge=0,le=10)
@@ -696,6 +699,12 @@ class TwoVenueDepthRequest(BaseModel):
      if isinstance(level,dict) and any(isinstance(level.get(k),bool) for k in ("price","size")):
       raise ValueError(f"{side} price and size must be numeric, not boolean")
   return values
+
+ @model_validator(mode="after")
+ def require_distinct_venues(self):
+  if self.buy_venue.strip().casefold()==self.sell_venue.strip().casefold():
+   raise ValueError("buy_venue and sell_venue must identify different venues")
+  return self
 
 @router.post("/arbitrage/two-venue-depth")
 def two_venue_depth(payload:TwoVenueDepthRequest):
@@ -719,6 +728,9 @@ def two_venue_depth(payload:TwoVenueDepthRequest):
    max_quote_skew_seconds=payload.max_quote_skew_seconds,
   )
   result.update({
+   "instrument":payload.instrument,
+   "buy_venue":payload.buy_venue,
+   "sell_venue":payload.sell_venue,
    "status":"RESEARCH_ONLY",
    "data_source":"CALLER_SUPPLIED_UNVERIFIED_ORDER_BOOK",
    "live_market_data":False,
