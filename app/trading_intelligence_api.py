@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from typing import Literal
 from fastapi import APIRouter,HTTPException,Query
-from pydantic import BaseModel,Field,FiniteFloat,model_validator
+from pydantic import BaseModel,Field,FiniteFloat,field_validator,model_validator
 from trading_intelligence.engine import STRATEGIES,analyze_market
 from trading_intelligence.attribution import summarize_trade_attribution
 from trading_intelligence.backtest import run_backtest
@@ -683,6 +683,16 @@ class TwoVenueDepthRequest(BaseModel):
  sell_observed_at:str=Field(min_length=20,max_length=64)
  max_quote_age_seconds:FiniteFloat=Field(default=5,gt=0,le=60)
  max_quote_skew_seconds:FiniteFloat=Field(default=1,ge=0,le=10)
+
+ @field_validator("instrument","buy_venue","sell_venue")
+ @classmethod
+ def normalize_market_identifiers(cls, value):
+  # Reject blank/control-character identifiers before they enter audit output.
+  # Trim harmless surrounding whitespace so comparisons and logs are canonical.
+  normalized=value.strip()
+  if not normalized or any(ord(char)<32 or ord(char)==127 for char in normalized):
+   raise ValueError("instrument and venue identifiers must be non-empty printable text")
+  return normalized
 
  @model_validator(mode="before")
  @classmethod
