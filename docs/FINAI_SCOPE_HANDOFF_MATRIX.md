@@ -190,3 +190,19 @@ This verifies the prefix-invariance regression on the exact code commit. It chec
 - Commits: implementation `685188ac584c9104c3007911a40d77a3071d3571`; test `035b80de8867ba63e4f46c26765800fca1958fcf`.
 - Exact-head CI for the current branch head must be checked before marking this change verified. No local test run or Windows runtime verification is claimed.
 - Boundary: exchange lot/tick metadata remains caller supplied; the allocator still does not resolve instrument specifications or authorize broker orders.
+
+## Dec 13 — funding-arbitrage carry evidence (implementation head 886c014)
+
+`funding_arbitrage` no longer treats synchronized cross-venue prices alone as sufficient evidence of funding carry. It now requires two fresh funding observations matched to the exact quote venue and contract, comparable interval lengths, synchronized observation times, and an explicit integer funding horizon.
+
+Under the documented convention that positive funding is paid by longs to shorts, route-specific carry is calculated with the correct sign and added to quote-derived edge before costs. The response reports the funding component separately.
+
+Missing, stale, mismatched or incomparable funding records abstain with `NO_TRADE`; generic caller edge is not a fallback.
+
+Regression coverage: missing funding evidence, positive signed carry, stale/mismatched evidence and unequal intervals in `tests/test_strategy_suitability.py`. The file is included in Core Validation and the full Python regression.
+
+Commits: implementation `e06209c87d4a2b417df7d3b84aa727427ef1182b`; tests `27800cfe03ea0db1323b19e136b2771d0dde32a1`; documentation `886c0143ed67e8404c55438c8358736091c03377`.
+
+Exact head: `886c0143ed67e8404c55438c8358736091c03377`. Push Core Validation #49051177184 is queued; Full Python Regression #49051177179 is in progress; Knowledge Substrate #49051177458 is queued. Pull-request event checks are being checked separately. **Implemented and regression-covered; exact-head CI is pending, not yet verified.**
+
+Limitation: funding rates, contract IDs, timestamps and venue data remain caller-supplied and unauthenticated. The calculation does not model exchange-specific funding caps, settlement timestamps, mark/index rules, changing rates, borrow, collateral, liquidation, transfer, latency or actual fills. This remains research screening only; no live orders.
