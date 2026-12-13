@@ -237,3 +237,13 @@ Limitation: funding rates, contract IDs, timestamps and venue data remain caller
 - Current implementation branch head at the time of this note: `f00f23df359fd2c8fe0ec1036f4616074598960c`; this is test-only relative to the previously CI-verified arbitrage implementation.
 - Exact-head push and pull_request workflow lookups currently return no runs and combined status is empty. **Committed, CI pending; not locally executed.** The earlier green `3a44a89` head does not verify this newer test commit.
 - Research-only boundary unchanged: caller-provided quotes/funding data are not authenticated; no actual exchange schedule, settlement, fills, collateral, borrow, liquidation or live orders are modeled.
+
+
+## Dec 13 — cost-aware two-venue depth abstention
+
+- Extended the reusable order-book depth evaluator with explicit caller-supplied buy fee, sell fee, round-trip slippage and minimum net-edge inputs (basis points).
+- When both legs fully walk, the result now reports gross edge, estimated costs and net edge separately. It returns `NO_TRADE / NET_EDGE_BELOW_MINIMUM` unless net edge is strictly above the configured floor. Incomplete depth continues to abstain without calculating edge.
+- Added regressions for costs erasing the spread, a configured edge floor, invalid/non-finite/boolean cost assumptions, and preserved zero-cost backward compatibility.
+- Exact code commits: `abd5c308a6a00012155eb06bc8d9516de39bc9eb`; tests: `188260c6e57b0531edea5409c738a2bc6bcc1180`.
+- **Verification:** exact-head GitHub Actions must complete before this tranche is marked CI-verified. No local test run is claimed.
+- **Boundary:** cost values are estimates supplied by the caller, not authenticated venue schedules or observed fills. The helper still does not model fee tiers, taxes, funding, borrow, latency, queue priority, settlement, or hedge failure; it does not submit orders and is not a live arbitrage signal.
