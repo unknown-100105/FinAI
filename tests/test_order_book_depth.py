@@ -130,3 +130,84 @@ def test_fee_and_slippage_cashflow_identity_for_asymmetric_legs(
     assert result["gross_edge_bps"] - result["net_edge_bps"] == pytest.approx(
         result["estimated_cost_bps"]
     )
+
+
+def test_required_quote_timestamps_fail_closed_when_missing():
+    result = evaluate_two_venue_depth(
+        [[100, 1]], [[101, 1]], 1, require_quote_timestamps=True,
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert result["reason"] == "QUOTE_TIMESTAMP_EVIDENCE_MISSING"
+    assert result["quote_freshness"]["valid"] is False
+
+
+def test_quote_freshness_accepts_recent_synchronized_timezone_aware_quotes():
+    result = evaluate_two_venue_depth(
+        [[100, 1]], [[101, 1]], 1,
+        require_quote_timestamps=True,
+        buy_observed_at="2026-12-13T08:00:00Z",
+        sell_observed_at="2026-12-13T08:00:00.400Z",
+        now="2026-12-13T08:00:01Z",
+    )
+    assert result["decision"] == "DEPTH_COMPLETE"
+    assert result["quote_freshness"]["valid"] is True
+    assert result["quote_freshness"]["skew_seconds"] == pytest.approx(0.4)
+
+
+def test_quote_freshness_rejects_stale_leg_even_when_other_leg_is_fresh():
+    result = evaluate_two_venue_depth(
+        [[100, 1]], [[101, 1]], 1,
+        require_quote_timestamps=True,
+        buy_observed_at="2026-12-13T07:59:54Z",
+        sell_observed_at="2026-12-13T08:00:00Z",
+        now="2026-12-13T08:00:00Z",
+        max_quote_age_seconds=5,
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert result["reason"] == "QUOTE_DATA_STALE"
+
+
+def test_quote_freshness_rejects_excessive_cross_venue_timestamp_skew():
+    result = evaluate_two_venue_depth(
+        [[100, 1]], [[101, 1]], 1,
+        buy_observed_at="2026-12-13T08:00:00Z",
+        sell_observed_at="2026-12-13T08:00:02Z",
+        now="2026-12-13T08:00:02Z",
+        max_quote_skew_seconds=1,
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert result["reason"] == "QUOTE_TIMESTAMP_SKEW_EXCEEDED"
+
+
+def test_quote_freshness_rejects_materially_future_dated_observation():
+    result = evaluate_two_venue_depth(
+        [[100, 1]], [[101, 1]], 1,
+        require_quote_timestamps=True,
+        buy_observed_at="2026-12-13T08:00:31Z",
+        sell_observed_at="2026-12-13T08:00:00Z",
+        now="2026-12-13T08:00:00Z",
+    )
+    assert result["decision"] == "NO_TRADE"
+    assert result["reason"] == "QUOTE_TIMESTAMP_IN_FUTURE"
+
+
+@pytest.mark.parametrize("timestamp", [
+    "2026-12-13T08:00:00", "not-a-timestamp",
+])
+def test_quote_freshness_rejects_naive_or_malformed_timestamps(timestamp):
+    with pytest.raises(ValueError):
+        evaluate_two_venue_depth(
+            [[100, 1]], [[101, 1]], 1,
+            buy_observed_at=timestamp,
+            sell_observed_at="2026-12-13T08:00:00Z",
+            now="2026-12-13T08:00:00Z",
+        )
+
+
+@pytest.mark.parametrize("value", [1, "true", None])
+def test_quote_timestamp_policy_requires_strict_boolean(value):
+    with pytest.raises(ValueError):
+        evaluate_two_venue_depth(
+            [[100, 1]], [[101, 1]], 1,
+            require_quote_timestamps=value,
+        )
