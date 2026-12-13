@@ -326,3 +326,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - **Documented:** `docs/ARBITRAGE_ORDER_BOOK_DEPTH_WALK.md` distinguishes unauthenticated offline fixtures from timestamp-gated evidence.
 - **CI:** pending for this new code/test head; prior green runs do not verify this tranche.
 - **Limitations:** caller-supplied books and timestamps remain unauthenticated; valid timestamps do not establish venue sequence, atomic snapshots, actual fills, FX denomination, funding, borrow, taxes or settlement. Live execution remains disabled.
+
+
+## Dec 13 — arbitrage future-timestamp gate consistency
+
+- Removed the 30-second future-time grace from strategy suitability quote evidence. Any future-dated leg now returns `NO_TRADE / ARBITRAGE_QUOTE_FUTURE_TIMESTAMP`, consistent with the two-venue depth freshness policy.
+- Added a regression using a quote one second ahead of evaluation time.
+- Commits: implementation `9705a8b8a4b36aac07b3244dbc3634ee047235e9`; test `655ce1a3fe407bcbca56048886007bfbff454c7f`.
+- Exact latest head after this matrix update must be checked in GitHub Actions; no CI pass is claimed until exact-head runs complete.
+- Timestamp checks still rely on caller-supplied observations and the server process clock; authenticated feed receipt/sequence provenance remains outstanding. No order path was enabled.
