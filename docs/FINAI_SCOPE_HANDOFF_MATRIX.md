@@ -266,3 +266,12 @@ Limitation: funding rates, contract IDs, timestamps and venue data remain caller
 - Commits: implementation 4139fbdf4fd36fd091ec08094849563b402ebcf0; tests 2a5816df83cb0b1a2347682658a7ba3b0c43e052.
 - Status: implemented and regression tests committed; exact-head CI and local execution have not yet been verified in this run.
 - Boundary: timestamps remain caller supplied and unauthenticated. This is not exchange-feed authentication, atomic multi-venue snapshotting, executable arbitrage or a fill guarantee. No live orders.
+
+
+## Dec 13 — arbitrage quote-freshness regression expansion
+
+- Added a focused test module for the order-book quote freshness gate. It exercises synchronized fresh quotes, missing evidence, stale legs, cross-leg skew, materially future timestamps, naive/malformed timestamps, boolean/non-finite policy limits, and compatibility when freshness is not required.
+- Test commit: `e589a9a4fe139060b36358efe425245aee2144d0`.
+- This is test-only relative to the existing quote-freshness implementation. The assertions deliberately distinguish a positive gross spread from a permitted decision: invalid timing must still produce `NO_TRADE`.
+- Verification: exact-head GitHub Actions and local execution are not yet confirmed. Do not infer a pass from the earlier documentation head or other workflows.
+- Boundary: caller timestamps remain unauthenticated; no feed identity, sequence continuity, synchronized atomic snapshots, venue fees/taxes/funding, latency, queue priority, transfer, settlement or executable fill is established. No live order path is introduced.
