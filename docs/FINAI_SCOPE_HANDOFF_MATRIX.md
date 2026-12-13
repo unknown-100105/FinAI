@@ -352,3 +352,11 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Corrected the test values to actual tab and newline characters in commit `91cbaa901fceebc8b87fe519d4771560292fab7a`.
 - Exact-head Core Validation and Full Python Regression have been triggered by this test-only correction. Do not mark verified until the new SHA's runs complete. The previous head's failure was 2 invalid test fixtures; remaining tests passed (Core: 1,076 passed; Full suite: 1,472 passed).
 - Scope remains research-only: identifiers are normalized but not authenticated; no atomic venue snapshots, verified exchange contract identity, or live execution is implied.
+
+
+## Dec 13 — Unicode market-identifier hardening
+
+- Implemented: the two-venue research API now rejects Unicode control (Cc), format/bidi (Cf), surrogate (Cs) and line-separator (Zl/Zp) characters after trimming. Ordinary Unicode letters remain permitted. This closes log/audit ambiguity that ASCII-only control checks missed.
+- Regression coverage: added C1 next-line, bidi override and Unicode line-separator cases alongside existing ASCII tab/newline cases in tests/test_trading_intelligence.py.
+- Safety boundary: normalized printable identifiers are still caller labels, not authenticated venue or instrument identity. Feed provenance, exchange contract-master validation and live execution remain external/unimplemented.
+- Verification: code and tests are committed; exact-head Core Validation and Full Python Regression must pass before this tranche is marked verified. No local test execution is claimed.
