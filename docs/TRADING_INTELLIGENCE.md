@@ -587,3 +587,18 @@ This endpoint accepts caller-supplied order-book levels only. Its response label
 
 
 The request also names the instrument and both venues; identical venue identifiers are rejected case-insensitively. These labels make the comparison auditable but are caller assertions, not venue identity authentication.
+
+
+## Dec 13 — strict future-dated quote rejection
+
+The strategy suitability arbitrage gate now rejects every quote whose observation
+timestamp is later than the evaluator's UTC clock. The prior 30-second future
+grace was inconsistent with the separate order-book freshness policy and could
+admit a quote that had not yet been observed. Such candidates return
+`NO_TRADE / ARBITRAGE_QUOTE_FUTURE_TIMESTAMP`. A regression supplies a quote
+one second in the future and asserts fail-closed behavior.
+
+The evaluator still uses its process clock and caller-supplied timestamps;
+this does not authenticate source clocks or receipt times. Production adapters
+must supply server-observed receipt timestamps and authenticated venue/sequence
+provenance. This remains suitability screening, never order authorization.
