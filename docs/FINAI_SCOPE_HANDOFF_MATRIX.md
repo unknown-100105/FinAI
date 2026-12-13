@@ -219,3 +219,12 @@ Limitation: funding rates, contract IDs, timestamps and venue data remain caller
 - A second exact-head CI run showed the first ordering patch had added the explanatory comment but omitted the three identity-return checks. The same regression therefore remained.
 - Added the actual underlying, distinct-venue and distinct-contract returns before funding evidence evaluation in `0103cca145985b52e326aaa30470e6ad230d3447`. This is the corrective implementation head; the earlier `60f93e3` commit alone must not be treated as a fix.
 - Exact-head push/PR Actions had not yet appeared at documentation time. Verification remains pending until the new SHA's Core and Full Python Regression workflows pass.
+
+
+## Dec 13 — funding-arbitrage identity-ordering fix: exact-head CI verified
+
+- The implementation correction at `0103cca145985b52e326aaa30470e6ad230d3447` places same-underlying, distinct-venue and distinct-contract checks before funding-specific evidence evaluation. The earlier `60f93e3` patch alone was incomplete; do not use it as evidence of the fix.
+- Current PR branch head after the evidence reconciliation is `3a44a89c6bff1aa96512e1693e780a96bd8a0cb7`; the draft PR remains open/unmerged and targets `main`.
+- Exact-head pull_request workflows all completed successfully: Core Validation #2388, Full Python Regression #2225, Knowledge Substrate #2058, Research Schema #1289, Concept Bottleneck #980, and Agent Skills Validation #126. Each conclusion is `success` for this exact SHA.
+- The funding-arbitrage implementation remains research screening, not execution authorization. Funding/quote evidence and timestamps are caller-supplied and unauthenticated; actual exchange funding schedules, caps, settlement, borrow, collateral, liquidation, latency, transfer and fills are not modeled. No live orders or provider integrations are enabled.
+- No local test run or Windows interactive runtime verification is claimed. Exact-head GitHub Actions are green; this does not imply production readiness.
