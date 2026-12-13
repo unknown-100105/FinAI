@@ -22,6 +22,8 @@ from trading_intelligence.risk_budget import allocate_portfolio_risk, normalize_
 from trading_intelligence.correlation_guard import screen_correlated_exposure
 from trading_intelligence.correlation_risk import assess_portfolio_volatility
 from paper_trading.stop_risk import StopRiskError, summarize_open_stop_risk
+from trading_intelligence.order_book import evaluate_two_venue_depth
+from datetime import datetime, timezone
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
 class Candle(BaseModel):
  model_config={"extra":"forbid"}
@@ -658,6 +660,73 @@ def shared_cash_portfolio_backtest(payload:SharedCashPortfolioBacktestRequest):
   )
  except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
 
+
+class OrderBookLevelRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ price:FiniteFloat=Field(gt=0,le=1e12)
+ size:FiniteFloat=Field(gt=0,le=1e18)
+
+class TwoVenueDepthRequest(BaseModel):
+ """Caller-supplied depth snapshot; never an exchange-authenticated feed."""
+ model_config={"extra":"forbid"}
+ buy_asks:list[OrderBookLevelRequest]=Field(min_length=1,max_length=100)
+ sell_bids:list[OrderBookLevelRequest]=Field(min_length=1,max_length=100)
+ quantity:FiniteFloat=Field(gt=0,le=1e12)
+ buy_fee_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
+ sell_fee_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
+ slippage_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
+ minimum_net_edge_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
+ buy_observed_at:str=Field(min_length=20,max_length=64)
+ sell_observed_at:str=Field(min_length=20,max_length=64)
+ max_quote_age_seconds:FiniteFloat=Field(default=5,gt=0,le=60)
+ max_quote_skew_seconds:FiniteFloat=Field(default=1,ge=0,le=10)
+
+ @model_validator(mode="before")
+ @classmethod
+ def reject_boolean_depth_inputs(cls, values):
+  if isinstance(values,dict):
+   numeric=("quantity","buy_fee_bps","sell_fee_bps","slippage_bps",
+            "minimum_net_edge_bps","max_quote_age_seconds","max_quote_skew_seconds")
+   for field in numeric:
+    if isinstance(values.get(field),bool):
+     raise ValueError(f"{field} must be numeric, not boolean")
+   for side in ("buy_asks","sell_bids"):
+    rows=values.get(side,[])
+    for level in rows if isinstance(rows,list) else []:
+     if isinstance(level,dict) and any(isinstance(level.get(k),bool) for k in ("price","size")):
+      raise ValueError(f"{side} price and size must be numeric, not boolean")
+  return values
+
+@router.post("/arbitrage/two-venue-depth")
+def two_venue_depth(payload:TwoVenueDepthRequest):
+ """Research-only depth comparison using server time and mandatory quote timestamps."""
+ try:
+  result=evaluate_two_venue_depth(
+   [level.model_dump() for level in payload.buy_asks],
+   [level.model_dump() for level in payload.sell_bids],
+   payload.quantity,
+   buy_fee_bps=payload.buy_fee_bps,
+   sell_fee_bps=payload.sell_fee_bps,
+   slippage_bps=payload.slippage_bps,
+   minimum_net_edge_bps=payload.minimum_net_edge_bps,
+   require_quote_timestamps=True,
+   buy_observed_at=payload.buy_observed_at,
+   sell_observed_at=payload.sell_observed_at,
+   # Never accept a client-provided evaluation clock: it could backdate a
+   # stale quote and make it appear fresh.
+   now=datetime.now(timezone.utc),
+   max_quote_age_seconds=payload.max_quote_age_seconds,
+   max_quote_skew_seconds=payload.max_quote_skew_seconds,
+  )
+  result.update({
+   "status":"RESEARCH_ONLY",
+   "data_source":"CALLER_SUPPLIED_UNVERIFIED_ORDER_BOOK",
+   "live_market_data":False,
+   "broker_execution":False,
+  })
+  return result
+ except ValueError as exc:
+  raise HTTPException(status_code=422,detail=str(exc)) from None
 
 class TradingAlertCreateRequest(BaseModel):
  model_config={"extra":"forbid"}
