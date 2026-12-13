@@ -275,3 +275,12 @@ Limitation: funding rates, contract IDs, timestamps and venue data remain caller
 - This is test-only relative to the existing quote-freshness implementation. The assertions deliberately distinguish a positive gross spread from a permitted decision: invalid timing must still produce `NO_TRADE`.
 - Verification: exact-head GitHub Actions and local execution are not yet confirmed. Do not infer a pass from the earlier documentation head or other workflows.
 - Boundary: caller timestamps remain unauthenticated; no feed identity, sequence continuity, synchronized atomic snapshots, venue fees/taxes/funding, latency, queue priority, transfer, settlement or executable fill is established. No live order path is introduced.
+
+
+## Dec 13 — strict arbitrage future-timestamp rejection
+
+- Tightened `trading_intelligence/order_book.py`: any quote timestamp later than the evaluation clock now fails closed as `QUOTE_TIMESTAMP_IN_FUTURE`; removed the prior 30-second future tolerance.
+- Expanded regression tests for a one-microsecond future observation, negative age/skew limits, partial timestamp evidence, and exact zero-age/zero-skew boundaries.
+- Commits: implementation `2fed82c5c451858c44cb67effcc85c614b5de886`; regression tests `23b8b8dd3c9822577ad7f40ea668bac3f3b88390`; policy documentation `8218c892ba48b3744043f3a0c6d34eee8b500fd3`.
+- Status: implementation and regression cases committed. Exact-head Actions and local execution are pending; do not mark this tranche verified until they complete.
+- Limitation: both the quote timestamps and evaluation clock are still caller-supplied by this research primitive. This is not trusted feed provenance, authenticated venue time, an atomic cross-venue snapshot, or executable arbitrage. No live order path is enabled.
