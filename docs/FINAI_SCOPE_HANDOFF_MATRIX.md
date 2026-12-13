@@ -308,3 +308,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Extended the API request/result with explicit instrument, buy venue and sell venue identifiers; case-insensitive same-venue pairs are rejected. These identifiers remain caller assertions, not authenticated venue identity.
 - Commits: API `6ce3ae6ae5c4111f0de16d28090f2fd09e90e547`; tests `eb8721b78ffb3d34a5e0ef9a1d6823e07e199a1a`.
 - Exact test-head Core Validation and Full Python Regression have been queued. The earlier Core Validation failed only the erroneous cost-erasure assertion (1 failed, 1,068 passed); the exact corrective head must pass before this tranche is marked verified.
+
+
+## Dec 13 — two-venue arbitrage quote-currency P&L
+
+- **Implemented:** depth-complete two-venue evaluation now reports buy/sell notionals, gross quote-currency P&L, fee estimates charged on each leg's own notional, slippage estimate, and net quote-currency P&L.
+- **Tested (CI pending at handoff):** regression cases cover asymmetric buy/sell fee rates and assert that incomplete depth yields `NO_TRADE` with all P&L fields null. Code/test commits: `322d37f7d6e8ab973741b1920dcb24544ff16955` and `a103ec356060c020e10da606a29fba7d2adc61b0`.
+- **Documented:** assumptions and limitations in `docs/ARBITRAGE_ORDER_BOOK_DEPTH_WALK.md`; quote denomination intentionally remains unspecified because exchange contract metadata is not integrated.
+- **CI evidence:** for the exact test commit, push and PR Research Schema, Knowledge Substrate, Concept Bottleneck and Agent Skills checks passed where applicable; Core Validation and Full Python Regression were still in progress at the last check. The latest docs-only commit has no separate workflow run. Do not mark this tranche CI-verified until both core and full regression complete successfully on the test commit.
+- **Not integrated/verified:** authenticated feeds, exchange symbol/contract metadata, FX conversion, funding/borrow/tax/settlement, venue latency/queue priority, synchronized snapshots, atomic hedged execution, and live broker path. Research-only caller supplied inputs; no live execution.
