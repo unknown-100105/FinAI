@@ -172,6 +172,8 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
             return "ARBITRAGE_QUOTES_STALE"
         if abs((parsed[0][3] - parsed[1][3]).total_seconds()) > max_skew:
             return "ARBITRAGE_QUOTES_NOT_SYNCHRONIZED"
+        # Validate leg identity before any style-specific carry requirement so
+        # malformed two-leg structures report the primary structural defect.
         try:
             desired_quantity = _finite(candidate.get("desired_quantity"), "desired_quantity")
             slippage_bps = _finite(candidate.get("estimated_slippage_bps"), "estimated_slippage_bps")
