@@ -71,22 +71,69 @@ def walk_book(levels: Any, quantity: float, *, side: str) -> dict[str, Any]:
     }
 
 
-def evaluate_two_venue_depth(buy_asks: Any, sell_bids: Any, quantity: float) -> dict[str, Any]:
-    """Evaluate buy-at-asks / sell-at-bids using full depth and matched quantity."""
+def _cost_bps(value: Any, field: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{field} must be finite and between 0 and 10000 bps")
+    try:
+        result = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{field} must be finite and between 0 and 10000 bps") from exc
+    if not isfinite(result) or result < 0 or result > 10_000:
+        raise ValueError(f"{field} must be finite and between 0 and 10000 bps")
+    return result
+
+
+def evaluate_two_venue_depth(
+    buy_asks: Any,
+    sell_bids: Any,
+    quantity: float,
+    *,
+    buy_fee_bps: float = 0,
+    sell_fee_bps: float = 0,
+    slippage_bps: float = 0,
+    minimum_net_edge_bps: float = 0,
+) -> dict[str, Any]:
+    """Walk both legs and abstain unless estimated edge clears explicit costs.
+
+    Fees are charged independently on each leg. Slippage is a caller-supplied
+    round-trip allowance, subtracted once from gross edge. Neither is inferred
+    from the supplied book.
+    """
+    buy_fee = _cost_bps(buy_fee_bps, "buy_fee_bps")
+    sell_fee = _cost_bps(sell_fee_bps, "sell_fee_bps")
+    slippage = _cost_bps(slippage_bps, "slippage_bps")
+    minimum = _cost_bps(minimum_net_edge_bps, "minimum_net_edge_bps")
     buy = walk_book(buy_asks, quantity, side="buy")
     sell = walk_book(sell_bids, quantity, side="sell")
     complete = buy["complete"] and sell["complete"]
     edge = (sell["average_price"] / buy["average_price"] - 1) * 10_000 if complete else None
+    total_cost = buy_fee + sell_fee + slippage
+    net_edge = edge - total_cost if edge is not None else None
+    passes_edge = net_edge is not None and net_edge > minimum
+    reason = (
+        None if passes_edge else
+        "ORDER_BOOK_DEPTH_INSUFFICIENT" if not complete else
+        "NET_EDGE_BELOW_MINIMUM"
+    )
     return {
         "complete": complete, "requested_quantity": float(quantity),
         "buy": buy, "sell": sell,
         "matched_quantity": min(buy["filled_quantity"], sell["filled_quantity"]),
         "gross_edge_bps": round(edge, 8) if edge is not None else None,
-        "decision": "DEPTH_COMPLETE" if complete else "NO_TRADE",
-        "reason": None if complete else "ORDER_BOOK_DEPTH_INSUFFICIENT",
+        "estimated_cost_bps": round(total_cost, 8),
+        "net_edge_bps": round(net_edge, 8) if net_edge is not None else None,
+        "minimum_net_edge_bps": minimum,
+        "decision": "DEPTH_COMPLETE" if passes_edge else "NO_TRADE",
+        "reason": reason,
+        "cost_assumptions": {
+            "buy_fee_bps": buy_fee, "sell_fee_bps": sell_fee,
+            "round_trip_slippage_bps": slippage,
+            "source": "CALLER_SUPPLIED_ESTIMATES",
+        },
         "limitations": [
             "Caller-supplied levels are not authenticated market data.",
-            "Queue priority, cancellations, latency, fees, funding, borrow and residual hedge risk are not modeled.",
+            "Fees and slippage are caller-supplied estimates, not venue schedules or observed fills.",
+            "Queue priority, cancellations, latency, funding, borrow, taxes and residual hedge risk are not modeled.",
             "A complete depth walk is a research estimate, not a fill guarantee.",
         ],
     }
