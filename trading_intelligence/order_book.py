@@ -107,8 +107,18 @@ def evaluate_two_venue_depth(
     sell = walk_book(sell_bids, quantity, side="sell")
     complete = buy["complete"] and sell["complete"]
     edge = (sell["average_price"] / buy["average_price"] - 1) * 10_000 if complete else None
-    total_cost = buy_fee + sell_fee + slippage
-    net_edge = edge - total_cost if edge is not None else None
+    # Fees are charged against each leg's own notional, not as two
+    # percentages of the buy notional. This matters for asymmetric prices.
+    if edge is not None:
+        buy_fee_fraction = buy_fee / 10_000
+        sell_fee_fraction = sell_fee / 10_000
+        net_proceeds = sell["average_price"] * (1 - sell_fee_fraction)
+        gross_outlay = buy["average_price"] * (1 + buy_fee_fraction)
+        net_edge = ((net_proceeds - gross_outlay) / buy["average_price"]) * 10_000 - slippage
+        total_cost = edge - net_edge
+    else:
+        net_edge = None
+        total_cost = buy_fee + sell_fee + slippage
     passes_edge = net_edge is not None and net_edge > minimum
     reason = (
         None if passes_edge else
