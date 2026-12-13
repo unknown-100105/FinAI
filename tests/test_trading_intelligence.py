@@ -403,6 +403,9 @@ def test_two_venue_depth_api_uses_server_clock_and_requires_timestamps():
         "buy_asks": [{"price": 100, "size": 5}],
         "sell_bids": [{"price": 101, "size": 5}],
         "quantity": 1,
+        "instrument": "BTC-USD",
+        "buy_venue": "venue-a",
+        "sell_venue": "venue-b",
         "buy_observed_at": observed,
         "sell_observed_at": observed,
         "max_quote_age_seconds": 5,
@@ -414,6 +417,8 @@ def test_two_venue_depth_api_uses_server_clock_and_requires_timestamps():
     assert result["decision"] == "DEPTH_COMPLETE"
     assert result["status"] == "RESEARCH_ONLY"
     assert result["data_source"] == "CALLER_SUPPLIED_UNVERIFIED_ORDER_BOOK"
+    assert result["instrument"] == "BTC-USD"
+    assert (result["buy_venue"], result["sell_venue"]) == ("venue-a", "venue-b")
     assert result["live_market_data"] is False
     assert result["broker_execution"] is False
 
@@ -424,6 +429,9 @@ def test_two_venue_depth_api_rejects_client_backdated_evaluation_clock():
         "buy_asks": [{"price": 100, "size": 5}],
         "sell_bids": [{"price": 101, "size": 5}],
         "quantity": 1,
+        "instrument": "BTC-USD",
+        "buy_venue": "venue-a",
+        "sell_venue": "venue-b",
         "buy_observed_at": observed,
         "sell_observed_at": observed,
         "max_quote_age_seconds": 5,
@@ -439,6 +447,9 @@ def test_two_venue_depth_api_abstains_on_future_timestamp_and_cost_erased_edge()
         "buy_asks": [{"price": 100, "size": 5}],
         "sell_bids": [{"price": 101, "size": 5}],
         "quantity": 1,
+        "instrument": "BTC-USD",
+        "buy_venue": "venue-a",
+        "sell_venue": "venue-b",
         "buy_observed_at": future,
         "sell_observed_at": future,
     }
@@ -467,6 +478,9 @@ def test_two_venue_depth_api_rejects_boolean_and_missing_quote_inputs():
         "buy_asks": [{"price": 100, "size": 5}],
         "sell_bids": [{"price": 101, "size": 5}],
         "quantity": True,
+        "instrument": "BTC-USD",
+        "buy_venue": "venue-a",
+        "sell_venue": "venue-b",
         "buy_observed_at": observed,
         "sell_observed_at": observed,
     }
@@ -477,3 +491,19 @@ def test_two_venue_depth_api_rejects_boolean_and_missing_quote_inputs():
     response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
     assert response.status_code == 422
 
+
+
+def test_two_venue_depth_api_rejects_same_venue_pair():
+    observed = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "buy_asks": [{"price": 100, "size": 5}],
+        "sell_bids": [{"price": 101, "size": 5}],
+        "quantity": 1,
+        "instrument": "BTC-USD",
+        "buy_venue": "Venue-A",
+        "sell_venue": "venue-a",
+        "buy_observed_at": observed,
+        "sell_observed_at": observed,
+    }
+    response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
+    assert response.status_code == 422
