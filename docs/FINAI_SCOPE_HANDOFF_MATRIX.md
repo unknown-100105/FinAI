@@ -387,3 +387,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Regression commit: `5174f3cd4b78cf85a58de653a0d630316026e4b6`.
 - Exact-head CI for `5174f3c` is pending at this checkpoint; do not mark this change verified until the push and PR workflow families complete successfully. No local test execution is claimed.
 - This is a conservative simulator/research depth classification fix. It does not model exchange lot-size rounding, queue priority, partial-fill cancellation, atomic venue snapshots, latency or actual fillability. No orders are sent.
+
+
+## Dec 14 — paper concentration-key Unicode hardening
+
+- Sector and issuer grouping labels are now NFC-normalized before whitespace/case canonicalization. Canonically equivalent Unicode spellings therefore map to one concentration bucket.
+- Reject Unicode control, bidi/format, surrogate and line-separator characters before whitespace normalization. This prevents invisible formatting characters from being silently removed or used to disguise distinct grouping keys.
+- Regression coverage includes composed/decomposed accents, tab/newline, C1 next-line, bidi override and Unicode line separator.
+- **Boundary:** labels remain user-supplied classifications, not authoritative exchange/issuer master data. NFC/casefold prevents some representation-based bucket splitting; it does not solve visual confusables or verify sector/issuer identity. Concentration enforcement remains paper-ledger-only.
+- Exact-head CI must pass before this change is marked verified; no local execution or Windows runtime test is claimed.
