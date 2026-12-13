@@ -174,6 +174,12 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
             return "ARBITRAGE_QUOTES_NOT_SYNCHRONIZED"
         # Validate leg identity before any style-specific carry requirement so
         # malformed two-leg structures report the primary structural defect.
+        if parsed[0][2] != parsed[1][2]:
+            return "ARBITRAGE_QUOTES_REQUIRE_SAME_UNDERLYING"
+        if style in {"cross_venue_arbitrage", "funding_arbitrage"} and parsed[0][0] == parsed[1][0]:
+            return "CROSS_VENUE_QUOTES_REQUIRE_DISTINCT_VENUES"
+        if style in {"calendar_arbitrage", "basis_arbitrage"} and parsed[0][1] == parsed[1][1]:
+            return "ARBITRAGE_QUOTES_REQUIRE_DISTINCT_CONTRACTS"
         try:
             desired_quantity = _finite(candidate.get("desired_quantity"), "desired_quantity")
             slippage_bps = _finite(candidate.get("estimated_slippage_bps"), "estimated_slippage_bps")
