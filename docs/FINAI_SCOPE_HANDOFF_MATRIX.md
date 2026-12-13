@@ -228,3 +228,12 @@ Limitation: funding rates, contract IDs, timestamps and venue data remain caller
 - Exact-head pull_request workflows all completed successfully: Core Validation #2388, Full Python Regression #2225, Knowledge Substrate #2058, Research Schema #1289, Concept Bottleneck #980, and Agent Skills Validation #126. Each conclusion is `success` for this exact SHA.
 - The funding-arbitrage implementation remains research screening, not execution authorization. Funding/quote evidence and timestamps are caller-supplied and unauthenticated; actual exchange funding schedules, caps, settlement, borrow, collateral, liquidation, latency, transfer and fills are not modeled. No live orders or provider integrations are enabled.
 - No local test run or Windows interactive runtime verification is claimed. Exact-head GitHub Actions are green; this does not imply production readiness.
+
+
+## Dec 13 — funding-arbitrage route-selection regression coverage
+
+- Added tests that exercise signed carry selecting the reverse route when both multi-level depth routes are complete, plus invalid funding horizons (zero, negative, fractional, over-limit, boolean and non-finite).
+- Test commit: `f00f23df359fd2c8fe0ec1036f4616074598960c`.
+- Current implementation branch head at the time of this note: `f00f23df359fd2c8fe0ec1036f4616074598960c`; this is test-only relative to the previously CI-verified arbitrage implementation.
+- Exact-head push and pull_request workflow lookups currently return no runs and combined status is empty. **Committed, CI pending; not locally executed.** The earlier green `3a44a89` head does not verify this newer test commit.
+- Research-only boundary unchanged: caller-provided quotes/funding data are not authenticated; no actual exchange schedule, settlement, fills, collateral, borrow, liquidation or live orders are modeled.
