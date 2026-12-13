@@ -561,3 +561,65 @@ def test_two_venue_depth_does_not_report_pnl_for_incomplete_depth():
         "estimated_slippage_quote", "estimated_net_pnl_quote",
     ):
         assert result[field] is None
+
+
+def _two_venue_depth_payload(**changes):
+    payload = {
+        "buy_asks": [{"price": 100, "size": 2}],
+        "sell_bids": [{"price": 101, "size": 2}],
+        "quantity": 1,
+        "buy_fee_bps": 2,
+        "sell_fee_bps": 2,
+        "slippage_bps": 1,
+        "minimum_net_edge_bps": 1,
+        "instrument": "BTC/USDT",
+        "buy_venue": "Venue A",
+        "sell_venue": "Venue B",
+        "buy_observed_at": datetime.now(timezone.utc).isoformat(),
+        "sell_observed_at": datetime.now(timezone.utc).isoformat(),
+    }
+    payload.update(changes)
+    return payload
+
+
+def test_two_venue_depth_api_trims_identifiers_before_audit_response():
+    response = client.post(
+        "/api/v1/trading-intelligence/arbitrage/two-venue-depth",
+        json=_two_venue_depth_payload(
+            instrument="  BTC/USDT  ",
+            buy_venue="  Venue A ",
+            sell_venue=" Venue B  ",
+        ),
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["instrument"] == "BTC/USDT"
+    assert result["buy_venue"] == "Venue A"
+    assert result["sell_venue"] == "Venue B"
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("instrument", "   "),
+        ("buy_venue", "\\t"),
+        ("sell_venue", "Venue\\nB"),
+    ],
+)
+def test_two_venue_depth_api_rejects_blank_or_control_character_identifiers(field, value):
+    response = client.post(
+        "/api/v1/trading-intelligence/arbitrage/two-venue-depth",
+        json=_two_venue_depth_payload(**{field: value}),
+    )
+    assert response.status_code == 422
+
+
+def test_two_venue_depth_api_rejects_venue_identity_after_whitespace_normalization():
+    response = client.post(
+        "/api/v1/trading-intelligence/arbitrage/two-venue-depth",
+        json=_two_venue_depth_payload(
+            buy_venue="  Venue A ",
+            sell_venue="venue a  ",
+        ),
+    )
+    assert response.status_code == 422
