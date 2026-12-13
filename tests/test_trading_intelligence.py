@@ -451,9 +451,9 @@ def test_two_venue_depth_api_abstains_on_future_timestamp_and_cost_erased_edge()
     payload.update({
         "buy_observed_at": observed,
         "sell_observed_at": observed,
-        "buy_fee_bps": 20,
-        "sell_fee_bps": 20,
-        "slippage_bps": 20,
+        "buy_fee_bps": 100,
+        "sell_fee_bps": 100,
+        "slippage_bps": 100,
     })
     response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
     assert response.status_code == 200
