@@ -62,3 +62,19 @@ These are estimates from caller-supplied, unauthenticated books and fee/slippage
 assumptions, not executable returns. Funding, borrow, taxes, FX conversion, queue
 priority, latency, market impact beyond the supplied slippage assumption, and
 settlement are not inferred. Live feeds and brokerage execution remain disabled.
+
+
+## Fail-closed cash-flow reporting for invalid quote timing — Dec 13, 2026
+
+A depth-complete book is not sufficient evidence for a monetary P&L estimate when
+optional timestamp evidence is present but invalid. If either observation is
+future-dated, stale, missing from a partial pair, or outside the configured
+cross-venue skew, all quote-currency monetary fields (both notionals, gross P&L,
+per-leg fees, slippage amount and net P&L) are now null. Depth consumption and
+edge diagnostics remain available to explain the NO_TRADE decision.
+
+This prevents a stale or temporally inconsistent snapshot from being presented
+as a current cash-flow estimate. When timestamps are not supplied at all, the
+legacy offline fixture mode remains available and is explicitly not authenticated
+market evidence. Regression coverage includes future, stale and skewed quotes
+with otherwise complete depth.
