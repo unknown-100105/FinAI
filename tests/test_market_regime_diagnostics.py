@@ -61,3 +61,13 @@ def test_naive_timestamp_and_clock_are_rejected():
     bad_clock = classify_market_regime(closes, observed_at=NOW, now=datetime(2026, 12, 14))
     assert naive.reason == "TRUSTED_TIMESTAMP_REQUIRED"
     assert bad_clock.reason == "AWARE_CLOCK_REQUIRED"
+
+
+def test_extreme_finite_prices_with_overflowing_derived_trend_abstain():
+    closes = [1e-308] + [1e308] * 39
+    result = classify_market_regime(closes, observed_at=NOW, now=NOW)
+    assert result.regime == "UNCLASSIFIED"
+    assert result.decision == "NO_TRADE"
+    assert result.reason == "NON_FINITE_DERIVED_METRIC"
+    assert result.trend_strength is None
+    assert result.annualized_volatility is None
