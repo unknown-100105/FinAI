@@ -233,3 +233,35 @@ def test_quote_timestamp_policy_requires_strict_boolean(value):
 def test_order_book_rejects_finite_inputs_whose_notional_overflows(levels, quantity):
     with pytest.raises(ValueError, match="notional exceeds finite numeric range"):
         walk_book(levels, quantity, side="buy")
+
+
+def test_two_venue_depth_includes_ancillary_funding_borrow_and_tax_reserve():
+    result = evaluate_two_venue_depth(
+        [[100, 2]], [[101, 2]], 1,
+        other_cost_bps=75,
+    )
+    assert result["gross_edge_bps"] == pytest.approx(100)
+    assert result["estimated_cost_bps"] == pytest.approx(75)
+    assert result["net_edge_bps"] == pytest.approx(25)
+    assert result["estimated_other_cost_quote"] == pytest.approx(0.75)
+    assert result["estimated_net_pnl_quote"] == pytest.approx(0.25)
+    assert result["cost_assumptions"]["other_cost_bps_on_buy_notional"] == 75
+
+
+def test_two_venue_depth_abstains_when_ancillary_costs_erase_edge():
+    result = evaluate_two_venue_depth(
+        [[100, 1]], [[100.5, 1]], 1,
+        other_cost_bps=51,
+    )
+    assert result["gross_edge_bps"] == pytest.approx(50)
+    assert result["net_edge_bps"] == pytest.approx(-1)
+    assert result["decision"] == "NO_TRADE"
+    assert result["reason"] == "NET_EDGE_BELOW_MINIMUM"
+
+
+def test_ancillary_costs_reject_boolean_and_out_of_range_values():
+    for value in (True, -0.1, 10000.1, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="other_cost_bps"):
+            evaluate_two_venue_depth(
+                [[100, 1]], [[101, 1]], 1, other_cost_bps=value,
+            )
