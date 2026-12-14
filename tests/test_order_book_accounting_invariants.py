@@ -92,3 +92,11 @@ def test_order_book_accepts_exactly_the_configured_level_limit():
     result = walk_book(levels, 1.0, side="buy")
     assert result["complete"] is True
     assert result["levels_consumed"] == 1
+
+
+@pytest.mark.parametrize("invalid_side", [[], {}, None, 1])
+def test_walk_book_rejects_non_string_side_with_value_error(invalid_side):
+    from trading_intelligence.order_book import walk_book
+
+    with pytest.raises(ValueError, match="side must be"):
+        walk_book([(100.0, 1.0)], 1.0, side=invalid_side)
