@@ -61,7 +61,7 @@ def test_naive_timestamps_are_rejected():
 
 @pytest.mark.parametrize("field", ["fee_bps", "risk_required", "max_age_seconds"])
 def test_invalid_numeric_inputs_are_rejected(field):
-    with pytest.raises(ValueError, match="finite and non-negative"):
+    with pytest.raises(ValueError, match="finite non-negative number"):
         evaluate_suitability(candidate(**{field: -1}))
 
 
