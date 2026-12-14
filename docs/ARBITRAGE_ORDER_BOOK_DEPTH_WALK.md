@@ -88,3 +88,8 @@ The research-only two-venue depth endpoint now trims surrounding whitespace from
 ## Bounded input — Dec 14, 2026
 
 The pure depth walker rejects a book containing more than 5,000 levels per side before parsing individual entries. This bounds CPU and memory work for caller-supplied research payloads while leaving ordinary multi-level fixtures unaffected. The exact boundary (5,000 accepted; 5,001 rejected) is covered by regression tests. The cap is a defensive input limit, not a claim that any venue publishes 5,000 executable levels or that the supplied snapshot is authentic.
+
+
+## Ancillary cost reserve (Dec 14)
+
+The depth evaluator accepts an optional `other_cost_bps` estimate, applied to buy-leg notional after buy fee, sell fee and round-trip slippage. It is intended as a conservative aggregate reserve for caller-estimated funding, borrow, taxes, transfer or similar costs that are not independently sourced. The response exposes the assumption and quote-currency amount separately. The API rejects boolean/non-finite/out-of-range values and abstains when the reserve consumes the net edge. This is not a funding-rate, tax, borrow or settlement model; callers must not treat the field as verified venue cost data.
