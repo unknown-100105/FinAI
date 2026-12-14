@@ -429,3 +429,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Added regression cases for single-level multiplication overflow and multi-level accumulation overflow; the accumulation fixture is sorted by best ask first.
 - Commits: implementation `fe525d7b72d02eb1c4d314295d9825ac7ba356f6`; tests/fix `20a08e1aaa53d7c6ee998b3839d8f971e9523ff5`, `3570ce732f2dcf21bb3f2b2075e588c92cf3f44d`; documentation `2a6152c0cc1fc48c7d7e959a13fd4e5804a60c9f`.
 - **Verification:** awaiting exact-head CI. The connector does not run repository tests locally; no local test or Windows runtime result is claimed. This numeric guard does not authenticate book data or model executable fills.
+
+
+## Dec 14 — malformed order-book side input hardening
+
+- walk_book now type-checks side before set membership. Previously an unhashable value (for example a list or dict) raised an incidental TypeError; it now consistently fails closed with the documented ValueError contract.
+- Added parameterized regression cases for list, dict, None, and integer side values.
+- Commits: implementation f56f79938f33d4f8135df9ed22def8e37bffc4f8; tests 934f54b268140e6366fa5e6b3470ba6f26e22bad.
+- Exact latest commit workflow lookup returned no push or pull-request runs. This tranche is committed, not CI-verified; no local test execution is claimed.
+- Boundary: this validates input handling only. It does not authenticate venue books, model execution latency or guarantee fills.
