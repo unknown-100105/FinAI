@@ -227,7 +227,7 @@ def test_quote_timestamp_policy_requires_strict_boolean(value):
     "levels,quantity",
     [
         ([[1e308, 2.0]], 2.0),  # price × size overflows
-        ([[1e308, 1.0], [1e308 - 1e292, 1.0]], 2.0),  # accumulation overflows
+        ([[1e308 - 1e292, 1.0], [1e308, 1.0]], 2.0),  # accumulation overflows
     ],
 )
 def test_order_book_rejects_finite_inputs_whose_notional_overflows(levels, quantity):
