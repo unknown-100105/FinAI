@@ -649,3 +649,10 @@ The research depth evaluator and API now accept an explicit `other_cost_bps` res
 The research-only two-venue depth endpoint accepts separate caller-estimated basis-point reserves for funding, borrow, tax and transfer costs, in addition to the legacy `other_cost_bps` reserve. Each component is charged against buy-leg notional; the combined ancillary reserve is capped at 10,000 bps and is deducted from both net edge and estimated quote-currency P&L. Responses expose each component amount and the combined assumption so users can inspect which reserve consumes the apparent spread.
 
 These values are **not** exchange schedules or independently calculated liabilities. Funding intervals/rates, borrow availability, tax jurisdiction, transfer routes and settlement costs must be supplied from validated sources before any real-world interpretation. Missing or inaccurate assumptions can reverse the result. The endpoint remains caller-supplied-data research only; it does not create orders, authenticate venues, or establish executable arbitrage.
+
+### Dec 14 — ancillary arbitrage cost reconciliation regression
+
+Added a cash-flow identity regression for the explicit funding, borrow, tax, transfer and miscellaneous reserves. It checks that the sum of the five separately reported quote-currency reserves equals their combined basis-point assumption on buy notional, and that the resulting net cash P&L reconciles to net edge after both leg-specific fees and round-trip slippage. Additional cases reject boolean coercion for each component and reject an aggregate reserve above 10,000 bps even when each individual component is in range.
+
+This is accounting consistency for caller estimates, not validation of actual tax, borrow, funding, transfer or venue schedules. The checks are committed and require exact-head CI before verification.
+
