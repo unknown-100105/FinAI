@@ -83,3 +83,8 @@ with otherwise complete depth.
 ## API identifier hygiene — Dec 13, 2026
 
 The research-only two-venue depth endpoint now trims surrounding whitespace from the instrument and venue identifiers before returning them in audit metadata. Blank identifiers and ASCII control characters (including tabs/newlines) are rejected at request validation; venue identity is compared after normalization, so whitespace/case variants cannot disguise the same venue as two distinct venues. This is input hygiene only: it does not authenticate either venue or prove that both books describe the same contract specification. Regression coverage exercises normalization, blank/control-character rejection and normalized duplicate-venue detection.
+
+
+## Bounded input — Dec 14, 2026
+
+The pure depth walker rejects a book containing more than 5,000 levels per side before parsing individual entries. This bounds CPU and memory work for caller-supplied research payloads while leaving ordinary multi-level fixtures unaffected. The exact boundary (5,000 accepted; 5,001 rejected) is covered by regression tests. The cap is a defensive input limit, not a claim that any venue publishes 5,000 executable levels or that the supplied snapshot is authentic.
