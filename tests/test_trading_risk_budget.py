@@ -1383,7 +1383,7 @@ def test_api_rejects_unclassified_open_positions_for_group_exposure_cap():
             "observed_at": datetime.now(timezone.utc).isoformat(),
         }],
     )
-    with pytest.raises(HTTPException, match="exposure_group"):
+    with pytest.raises(HTTPException, match="Exposure group"):
         portfolio_risk_budget(request)
 
 
