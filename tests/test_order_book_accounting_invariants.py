@@ -127,3 +127,12 @@ def test_two_venue_depth_rejects_non_finite_quote_pnl_arithmetic():
             1.0,
             buy_fee_bps=10_000,
         )
+
+
+def test_walk_book_preserves_valid_sub_picounit_prices_and_notionals():
+    from trading_intelligence.order_book import walk_book
+
+    result = walk_book([(1e-308, 1.0)], 1.0, side="buy")
+    assert result["complete"] is True
+    assert result["average_price"] == 1e-308
+    assert result["notional"] == 1e-308
