@@ -136,3 +136,77 @@ def test_walk_book_preserves_valid_sub_picounit_prices_and_notionals():
     assert result["complete"] is True
     assert result["average_price"] == 1e-308
     assert result["notional"] == 1e-308
+
+def test_component_cost_reserves_reconcile_to_cash_pnl_and_net_edge():
+    result = evaluate_two_venue_depth(
+        [[100.0, 4.0]],
+        [[101.0, 4.0]],
+        2.0,
+        buy_fee_bps=10.0,
+        sell_fee_bps=20.0,
+        slippage_bps=5.0,
+        other_cost_bps=2.0,
+        funding_cost_bps=3.0,
+        borrow_cost_bps=4.0,
+        tax_cost_bps=5.0,
+        transfer_cost_bps=6.0,
+    )
+
+    reserve_fields = (
+        "estimated_other_cost_quote",
+        "estimated_funding_cost_quote",
+        "estimated_borrow_cost_quote",
+        "estimated_tax_cost_quote",
+        "estimated_transfer_cost_quote",
+    )
+    assert result["decision"] == "DEPTH_COMPLETE"
+    assert sum(result[name] for name in reserve_fields) == pytest.approx(
+        result["buy_notional"] * 20.0 / 10_000
+    )
+    cash_pnl = (
+        result["gross_pnl_quote"]
+        - result["estimated_buy_fee_quote"]
+        - result["estimated_sell_fee_quote"]
+        - result["estimated_slippage_quote"]
+        - sum(result[name] for name in reserve_fields)
+    )
+    assert result["estimated_net_pnl_quote"] == pytest.approx(cash_pnl)
+    assert result["net_edge_bps"] == pytest.approx(
+        cash_pnl / result["buy_notional"] * 10_000
+    )
+
+
+def test_combined_ancillary_reserves_are_bounded_after_aggregation():
+    # Every component is individually within range, but the combined reserve
+    # exceeds 10000 bps and must be rejected before a result is emitted.
+    with pytest.raises(ValueError, match="combined ancillary costs"):
+        evaluate_two_venue_depth(
+            [[100.0, 1.0]],
+            [[101.0, 1.0]],
+            1.0,
+            other_cost_bps=2500,
+            funding_cost_bps=2500,
+            borrow_cost_bps=2500,
+            tax_cost_bps=2500,
+            transfer_cost_bps=1,
+        )
+
+
+@pytest.mark.parametrize(
+    "field",
+    [
+        "funding_cost_bps",
+        "borrow_cost_bps",
+        "tax_cost_bps",
+        "transfer_cost_bps",
+    ],
+)
+def test_each_component_reserve_rejects_boolean_coercion(field):
+    with pytest.raises(ValueError, match=field):
+        evaluate_two_venue_depth(
+            [[100.0, 1.0]],
+            [[101.0, 1.0]],
+            1.0,
+            **{field: True},
+        )
+
