@@ -287,22 +287,27 @@ def evaluate_two_venue_depth(
         tax_cost_amount, transfer_cost_amount, gross_pnl, net_pnl,
     )):
         raise ValueError("order-book estimated P&L exceeds finite numeric range")
+    # Preserve raw quote-currency precision in accounting fields. Rounding to a
+    # fixed 12 decimal places can turn valid small-notional instruments (for
+    # example, sub-pico quote units) into zero and break P&L/edge reconciliation.
+    # Presentation layers may format values for display; the API keeps the
+    # underlying finite float for downstream sizing and audit calculations.
     return {
         "complete": complete, "requested_quantity": float(quantity),
         "buy": buy, "sell": sell,
         "matched_quantity": min(buy["filled_quantity"], sell["filled_quantity"]),
-        "buy_notional": round(buy_notional, 12) if pnl_available else None,
-        "sell_notional": round(sell_notional, 12) if pnl_available else None,
-        "gross_pnl_quote": round(gross_pnl, 12) if pnl_available else None,
-        "estimated_buy_fee_quote": round(buy_fee_amount, 12) if pnl_available else None,
-        "estimated_sell_fee_quote": round(sell_fee_amount, 12) if pnl_available else None,
-        "estimated_slippage_quote": round(slippage_amount, 12) if pnl_available else None,
-        "estimated_other_cost_quote": round(other_cost_amount, 12) if pnl_available else None,
-        "estimated_funding_cost_quote": round(funding_cost_amount, 12) if pnl_available else None,
-        "estimated_borrow_cost_quote": round(borrow_cost_amount, 12) if pnl_available else None,
-        "estimated_tax_cost_quote": round(tax_cost_amount, 12) if pnl_available else None,
-        "estimated_transfer_cost_quote": round(transfer_cost_amount, 12) if pnl_available else None,
-        "estimated_net_pnl_quote": round(net_pnl, 12) if pnl_available else None,
+        "buy_notional": buy_notional if pnl_available else None,
+        "sell_notional": sell_notional if pnl_available else None,
+        "gross_pnl_quote": gross_pnl if pnl_available else None,
+        "estimated_buy_fee_quote": buy_fee_amount if pnl_available else None,
+        "estimated_sell_fee_quote": sell_fee_amount if pnl_available else None,
+        "estimated_slippage_quote": slippage_amount if pnl_available else None,
+        "estimated_other_cost_quote": other_cost_amount if pnl_available else None,
+        "estimated_funding_cost_quote": funding_cost_amount if pnl_available else None,
+        "estimated_borrow_cost_quote": borrow_cost_amount if pnl_available else None,
+        "estimated_tax_cost_quote": tax_cost_amount if pnl_available else None,
+        "estimated_transfer_cost_quote": transfer_cost_amount if pnl_available else None,
+        "estimated_net_pnl_quote": net_pnl if pnl_available else None,
         "pnl_quote_currency": "UNSPECIFIED_CALLER_INSTRUMENT_QUOTE",
         "gross_edge_bps": round(edge, 8) if edge is not None else None,
         "estimated_cost_bps": round(total_cost, 8),
