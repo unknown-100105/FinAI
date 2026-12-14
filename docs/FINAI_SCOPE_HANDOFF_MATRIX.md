@@ -523,3 +523,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Status: test code committed; exact-head CI pending. No local execution is claimed.
 - The reserves remain caller-supplied assumptions. No real funding, borrow, tax, transfer, latency, venue depth authentication or executable arbitrage is established.
 
+
+## Dec 15 — arbitrage quote-currency precision
+
+- Fixed a precision-loss defect in two-venue depth accounting: fixed 12-decimal rounding could serialize small but valid quote-currency notionals and P&L as zero while retaining a positive basis-point edge.
+- The evaluator now returns the raw finite float values for notionals, leg fees, slippage, ancillary reserves and gross/net P&L. Currency-aware formatting belongs in the UI, not in the calculation boundary.
+- Regression coverage uses a 1e-15 quote notional and 1e-17 positive P&L, then recomputes net edge from the returned values.
+- Commits: code `613445a9123ee0838c8401fa463c2399ef4337b6`; test `8392d1edf65b9f78a4cf144c72e3c87364e208ef`; arbitrage documentation `efe3e133054dcf7adab18a6ca85a5433d0841ddc`.
+- Status: implemented and regression test committed. Exact final-head CI is pending; do not mark verified until Core Validation and Full Python Regression (plus applicable PR workflows) pass on the resulting SHA. No local test execution is claimed.
+- Boundary: preserves numeric precision only; books and fee/slippage/funding/borrow/tax/transfer assumptions remain caller-supplied and unauthenticated. No live feed, execution, funding model or broker capability is added.
