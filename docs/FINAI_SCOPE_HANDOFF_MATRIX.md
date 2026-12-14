@@ -404,3 +404,11 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Added standalone regression coverage in `tests/test_risk_budget_unicode.py` for canonical equivalence, case/whitespace normalization, unsafe controls, bidi/zero-width characters, non-text inputs and length bounds.
 - Commits: implementation `4fbf82bd37162ca78ef66a7fb9c5e0acc527f02f`; tests `131d3b75c69fbe0f30b6950208ef60eda704cf9c`.
 - **Verification:** committed; exact-head CI has not yet been observed. No local execution is claimed. This protects grouping-key parsing only; it does not authenticate sector/issuer classification or prove that caller-supplied group labels are truthful.
+
+
+## Dec 14 — two-venue arbitrage accounting invariants
+
+- Added `tests/test_order_book_accounting_invariants.py` with regression coverage for asymmetric buy/sell fee bases, reconciliation between quote-currency net P&L and reported net edge, incomplete depth abstention, and stale-quote P&L suppression.
+- The tests exercise the pure order-book evaluator without external feeds or credentials. They do not authenticate venue identity, prove fillability, or validate live execution.
+- Test commit: `485fdf00446254872308846257db676012e02016`.
+- Exact-head push and PR workflows must complete before this tranche is marked CI-verified. No local execution or Windows runtime test is claimed.
