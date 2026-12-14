@@ -614,3 +614,17 @@ Risk-budget exposure-group identifiers are NFC-normalized before whitespace and 
 The standalone risk allocator now requires candidate symbols to be text rather than coercing arbitrary JSON values with `str()`. It applies NFC normalization, trims surrounding whitespace, uppercases the identifier, enforces a 1–24 character bound, and rejects Unicode control, formatting, surrogate and line-separator characters. This prevents values such as booleans/containers or invisible formatting from becoming plausible-looking instrument keys in risk output.
 
 Regression coverage is in `tests/test_risk_budget_symbol_validation.py`. This is identifier hygiene only: it does not validate a symbol against an exchange instrument master, establish venue-specific tick/lot rules, or authenticate market data. Symbols remain caller-supplied.
+
+
+## Numeric overflow guard for order-book depth (Dec 14)
+
+The shared depth walker now checks each level notional and the running notional
+after multiplication/addition. Finite positive price and quantity inputs can
+still overflow IEEE-754 binary floating-point arithmetic; previously that could
+propagate infinity into VWAP and downstream edge/P&L diagnostics. The walker
+now raises a validation error rather than emitting non-finite derived values.
+
+Regression cases cover both a single price-times-size overflow and overflow
+during multi-level accumulation, using correctly price-sorted levels. This is
+numeric input hardening only; it does not improve source authenticity, depth
+availability, execution realism or arbitrage profitability.
