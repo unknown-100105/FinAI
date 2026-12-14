@@ -16,8 +16,12 @@ The optional `estimator="ewma"` uses the RiskMetrics-style recursion
 variance[t] = lambda * variance[t-1] + (1-lambda) * return[t]^2, initialized
 with the first squared log return. The final variance is a one-step conditional
 estimate. The default decay is 0.94: a fixed, visible assumption, not a fitted
-parameter or universally appropriate market constant. The response marks this
-as a forecast and returns the decay factor.
+parameter or universally appropriate market constant.
+
+The result also exposes the decay half-life in observation periods:
+`log(0.5) / log(lambda)`. This describes how quickly the weight of an old
+squared-return shock halves under the recursion; it is not the half-life of
+volatility itself and does not establish forecast quality.
 
 Both estimators are deterministic, inspectable, keyless, CPU-only and add no
 runtime dependency. The caller must select a defensible instrument/session

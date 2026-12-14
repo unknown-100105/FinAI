@@ -51,6 +51,7 @@ def estimate_realized_volatility(
         forecast = False
         method = "SAMPLE_STANDARD_DEVIATION_OF_CLOSE_TO_CLOSE_LOG_RETURNS"
         reported_decay = None
+        half_life = None
     else:
         variance = returns[0] ** 2
         for observed_return in returns[1:]:
@@ -61,6 +62,8 @@ def estimate_realized_volatility(
         forecast = True
         method = "EWMA_ONE_STEP_CONDITIONAL_VOLATILITY_FORECAST"
         reported_decay = decay
+        # Number of observations for the weight on an old shock to halve.
+        half_life = log(0.5) / log(decay)
     annualized = period_volatility * sqrt(annualization)
     if not isfinite(annualized):
         raise ValueError("Annualized volatility is outside the finite numeric domain")
@@ -70,6 +73,7 @@ def estimate_realized_volatility(
         "period_volatility": period_volatility,
         "annualized_realized_volatility": annualized,
         "forecast": forecast, "decay_factor": reported_decay,
+        "decay_half_life_periods": half_life,
         "limitations": (
             "Historical descriptive estimate only; not implied volatility, "
             "calibrated risk, or a guarantee of future range."

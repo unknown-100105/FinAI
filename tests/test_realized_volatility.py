@@ -10,12 +10,13 @@ def test_realized_volatility_is_zero_for_constant_prices():
     assert result["annualized_realized_volatility"] == 0
     assert result["forecast"] is False
     assert result["estimator"] == "sample"
+    assert result["decay_half_life_periods"] is None
 
 
 def test_realized_volatility_uses_sample_log_return_standard_deviation():
     prices = [100, 101, 99, 102, 100]
     result = estimate_realized_volatility(prices, periods_per_year=252)
-    returns = [math.log(prices[i] / prices[i - 1]) for i in range(1, len(prices))]
+    returns = [math.log(prices[i]) - math.log(prices[i - 1]) for i in range(1, len(prices))]
     expected = math.sqrt(sum((x - sum(returns) / len(returns)) ** 2 for x in returns) / (len(returns) - 1))
     assert result["period_volatility"] == pytest.approx(expected)
     assert result["annualized_realized_volatility"] == pytest.approx(expected * math.sqrt(252))
@@ -41,7 +42,7 @@ def test_realized_volatility_is_scale_invariant():
 
 def test_ewma_uses_recursive_squared_log_returns_and_marks_forecast():
     prices = [100, 102, 101, 104, 103]
-    returns = [math.log(prices[i] / prices[i - 1]) for i in range(1, len(prices))]
+    returns = [math.log(prices[i]) - math.log(prices[i - 1]) for i in range(1, len(prices))]
     decay = 0.94
     variance = returns[0] ** 2
     for observed in returns[1:]:
@@ -50,6 +51,7 @@ def test_ewma_uses_recursive_squared_log_returns_and_marks_forecast():
     assert result["method"] == "EWMA_ONE_STEP_CONDITIONAL_VOLATILITY_FORECAST"
     assert result["forecast"] is True
     assert result["decay_factor"] == decay
+    assert result["decay_half_life_periods"] == pytest.approx(math.log(0.5) / math.log(decay))
     assert result["period_volatility"] == pytest.approx(math.sqrt(variance))
     assert result["annualized_realized_volatility"] == pytest.approx(math.sqrt(variance * 252))
 
