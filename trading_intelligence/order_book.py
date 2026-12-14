@@ -207,12 +207,18 @@ def evaluate_two_venue_depth(
     buy = walk_book(buy_asks, quantity, side="buy")
     sell = walk_book(sell_bids, quantity, side="sell")
     complete = buy["complete"] and sell["complete"]
-    edge = (sell["average_price"] / buy["average_price"] - 1) * 10_000 if complete else None
-    # Finite inputs can still overflow in division, multiplication or
-    # accumulation. Reject unrepresentable economics rather than returning
-    # infinity/NaN as a plausible edge or P&L estimate.
-    if edge is not None and not isfinite(edge):
-        raise ValueError("order-book edge exceeds finite numeric range")
+    edge = None
+    if complete:
+        # Validate the relative price ratio before subtracting or scaling.
+        # Finite positive prices can still overflow to infinity or underflow
+        # to zero during division; both outcomes make the reported bps edge
+        # meaningless and must fail closed.
+        price_ratio = sell["average_price"] / buy["average_price"]
+        if not isfinite(price_ratio) or price_ratio <= 0:
+            raise ValueError("order-book edge exceeds finite numeric range")
+        edge = (price_ratio - 1.0) * 10_000
+        if not isfinite(edge):
+            raise ValueError("order-book edge exceeds finite numeric range")
     # Fees are charged against each leg's own notional, not as two
     # percentages of the buy notional. This matters for asymmetric prices.
     if edge is not None:
