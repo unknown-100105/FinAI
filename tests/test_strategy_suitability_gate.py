@@ -63,3 +63,25 @@ def test_naive_timestamps_are_rejected():
 def test_invalid_numeric_inputs_are_rejected(field):
     with pytest.raises(ValueError, match="finite and non-negative"):
         evaluate_suitability(candidate(**{field: -1}))
+
+
+@pytest.mark.parametrize("field", ["gross_edge_bps", "risk_available", "max_age_seconds"])
+def test_boolean_is_not_accepted_as_numeric_input(field):
+    with pytest.raises(ValueError, match="finite non-negative number"):
+        evaluate_suitability(candidate(**{field: True}))
+
+
+def test_evaluated_at_must_be_timezone_aware_even_when_observation_is_missing():
+    with pytest.raises(ValueError, match="evaluated_at.*timezone-aware"):
+        evaluate_suitability(candidate(observed_at=None, evaluated_at=datetime(2026, 12, 14, 12, 0)))
+
+
+@pytest.mark.parametrize("field", ["required_metadata", "available_metadata"])
+def test_metadata_must_be_tuple_of_non_empty_strings(field):
+    with pytest.raises(ValueError, match="tuple of non-empty strings"):
+        evaluate_suitability(candidate(**{field: ("currency", 7)}))
+
+
+def test_strategy_id_must_be_a_string():
+    with pytest.raises(ValueError, match="strategy_id"):
+        evaluate_suitability(candidate(strategy_id=None))
