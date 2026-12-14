@@ -43,7 +43,7 @@ def _levels(raw: Any, *, side: str) -> list[tuple[float, float]]:
 
 def walk_book(levels: Any, quantity: float, *, side: str) -> dict[str, Any]:
     """Walk asks to buy or bids to sell; never extrapolate partial depth."""
-    if side not in {"buy", "sell"}:
+    if not isinstance(side, str) or side not in {"buy", "sell"}:
         raise ValueError("side must be 'buy' or 'sell'")
     if isinstance(quantity, bool):
         raise ValueError("quantity must be finite and positive")
