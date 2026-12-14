@@ -1,0 +1,105 @@
+"""Fail-closed suitability gate shared by research and paper-trading workflows.
+
+This module does not generate alpha. It accepts an already estimated edge and
+checks whether the evidence and risk envelope permit a candidate to proceed.
+All amounts/rates must use consistent units supplied by the caller.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from math import isfinite
+from typing import Iterable
+
+
+@dataclass(frozen=True)
+class SuitabilityInput:
+    strategy_id: str
+    observed_at: datetime | None
+    evaluated_at: datetime
+    max_age_seconds: float
+    gross_edge_bps: float
+    fee_bps: float
+    slippage_bps: float
+    other_cost_bps: float = 0.0
+    risk_required: float = 0.0
+    risk_available: float = 0.0
+    required_metadata: tuple[str, ...] = ()
+    available_metadata: tuple[str, ...] = ()
+    event_context_required: bool = False
+    event_context_available: bool = False
+    minimum_net_edge_bps: float = 0.0
+
+
+@dataclass(frozen=True)
+class SuitabilityDecision:
+    strategy_id: str
+    recommendation: str
+    reasons: tuple[str, ...]
+    gross_edge_bps: float
+    estimated_cost_bps: float
+    net_edge_bps: float | None
+    evidence_age_seconds: float | None
+    risk_required: float
+    risk_available: float
+
+
+def _finite_nonnegative(name: str, value: float) -> None:
+    if not isfinite(value) or value < 0:
+        raise ValueError(f"{name} must be finite and non-negative")
+
+
+def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
+    """Return TRADE_CANDIDATE only when every explicit gate is satisfied.
+
+    TRADE_CANDIDATE is a research/paper candidate, never authorization to send
+    a live order. Missing timestamps or metadata cause abstention.
+    """
+    if not candidate.strategy_id.strip():
+        raise ValueError("strategy_id must be non-empty")
+    for name in ("max_age_seconds", "gross_edge_bps", "fee_bps",
+                 "slippage_bps", "other_cost_bps", "risk_required",
+                 "risk_available", "minimum_net_edge_bps"):
+        _finite_nonnegative(name, float(getattr(candidate, name)))
+
+    reasons: list[str] = []
+    age: float | None = None
+    if candidate.observed_at is None:
+        reasons.append("DATA_TIMESTAMP_MISSING")
+    else:
+        if candidate.observed_at.tzinfo is None or candidate.observed_at.utcoffset() is None:
+            raise ValueError("observed_at must be timezone-aware")
+        if candidate.evaluated_at.tzinfo is None or candidate.evaluated_at.utcoffset() is None:
+            raise ValueError("evaluated_at must be timezone-aware")
+        age = (candidate.evaluated_at - candidate.observed_at).total_seconds()
+        if age < 0:
+            reasons.append("DATA_TIMESTAMP_IN_FUTURE")
+        elif age > candidate.max_age_seconds:
+            reasons.append("DATA_STALE")
+
+    missing = sorted(set(candidate.required_metadata) - set(candidate.available_metadata))
+    if missing:
+        reasons.append("REQUIRED_METADATA_MISSING:" + ",".join(missing))
+    if candidate.event_context_required and not candidate.event_context_available:
+        reasons.append("REQUIRED_EVENT_CONTEXT_UNAVAILABLE")
+    if candidate.risk_required > candidate.risk_available:
+        reasons.append("RISK_BUDGET_EXCEEDED")
+
+    costs = candidate.fee_bps + candidate.slippage_bps + candidate.other_cost_bps
+    net = candidate.gross_edge_bps - costs
+    if costs >= candidate.gross_edge_bps:
+        reasons.append("COSTS_OVERWHELM_GROSS_EDGE")
+    if net <= candidate.minimum_net_edge_bps:
+        reasons.append("NET_EDGE_BELOW_MINIMUM")
+
+    return SuitabilityDecision(
+        strategy_id=candidate.strategy_id,
+        recommendation="NO_TRADE" if reasons else "TRADE_CANDIDATE",
+        reasons=tuple(dict.fromkeys(reasons)),
+        gross_edge_bps=candidate.gross_edge_bps,
+        estimated_cost_bps=costs,
+        net_edge_bps=net if age is not None and "DATA_TIMESTAMP_IN_FUTURE" not in reasons else None,
+        evidence_age_seconds=age,
+        risk_required=candidate.risk_required,
+        risk_available=candidate.risk_available,
+    )
