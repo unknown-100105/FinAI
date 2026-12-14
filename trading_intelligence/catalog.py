@@ -268,6 +268,22 @@ STRATEGY_CATALOG = [
         "risk_disclosure": "Pin, assignment, liquidity and legging risk are not represented by the terminal payoff diagram.",
     },
     {
+        "id": "short_strangle", "name": "Short strangle", "category": "options_volatility",
+        "styles": ["OPTIONS_MULTI_LEG", "VOLATILITY", "INCOME"], "asset_classes": ["OPTIONS"],
+        "horizons": ["SAME_EXPIRY"], "status": "implemented_limited",
+        "description": "Short out-of-the-money call plus short out-of-the-money put payoff can be inspected in the generic European multi-leg payoff engine; no probability-of-profit or margin estimate is implied.",
+        "prerequisites": ["same underlying and expiry", "one short call and one short put", "verified contract multipliers", "independent broker margin and assignment checks"],
+        "risk_disclosure": "Loss can be very large on either tail and theoretically unlimited on the call side; gap, volatility expansion, early assignment, margin liquidation and settlement are not modeled.",
+    },
+    {
+        "id": "long_strangle", "name": "Long strangle", "category": "options_volatility",
+        "styles": ["OPTIONS_MULTI_LEG", "VOLATILITY"], "asset_classes": ["OPTIONS"],
+        "horizons": ["SAME_EXPIRY"], "status": "implemented_limited",
+        "description": "Long out-of-the-money call plus long out-of-the-money put payoff can be inspected in the generic European multi-leg payoff engine.",
+        "prerequisites": ["same underlying and expiry", "one long call and one long put", "per-leg IV, multiplier and fees"],
+        "risk_disclosure": "Maximum theoretical loss is premium paid, but time decay and implied-volatility contraction can erode value; no volatility-surface or early-exercise model is provided.",
+    },
+    {
         "id": "options_multileg", "name": "Options multi-leg strategies", "category": "derivatives",
         "styles": ["OPTIONS_MULTI_LEG", "HEDGING"], "asset_classes": ["OPTIONS"],
         "horizons": ["SAME_EXPIRY"], "status": "implemented_limited",
