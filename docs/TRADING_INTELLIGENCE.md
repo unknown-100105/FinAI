@@ -637,3 +637,8 @@ availability, execution realism or arbitrage profitability.
 - Regression coverage includes a finite `1e-308` to `1e308` endpoint range.
 - This is a numerical safety guard for a descriptive heuristic. It does not calibrate regimes, validate thresholds across assets/timeframes, authenticate data or turn a regime label into a trade signal.
 - Code commit: `ee673f7a5115383b7eb0aac4116728ea63df3024`; test commit: `41ea02ed49dbf51dd7c44a2b93a7e7242844a3bb`. Exact-head Actions lookup currently returns no push or pull_request runs; verification is pending.
+
+
+### Dec 14 — ancillary cost reserve in two-venue depth research
+
+The research depth evaluator and API now accept an explicit `other_cost_bps` reserve for costs not represented by per-leg fees or round-trip slippage. It is charged against buy notional and included in both net-edge screening and estimated quote-currency P&L; the response reports it separately. Intended examples include caller-estimated funding, borrow, taxes or transfer charges. No such costs are inferred from market data or instrument metadata. The feature is fail-closed for invalid numeric inputs and tested for both positive residual edge and cost-erased NO_TRADE outcomes. Exact-head CI is required before verification.
