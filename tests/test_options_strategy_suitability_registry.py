@@ -1,6 +1,7 @@
 """Explicit option strategy registry contracts for suitability ranking."""
 import pytest
 
+from trading_intelligence.catalog import build_catalog
 from trading_intelligence.strategy_suitability import (
     OPTIONS_STRATEGY_STYLES,
     rank_strategy_candidates,
@@ -68,3 +69,21 @@ def test_option_strategy_registry_is_distinct_from_ai_model_taxonomy():
     # payoff engine, exchange margin rule or live contract feed is available.
     assert "iron_condor" in OPTIONS_STRATEGY_STYLES
     assert "GARCH" not in OPTIONS_STRATEGY_STYLES
+
+
+
+@pytest.mark.parametrize(
+    "strategy_id,expected_warning",
+    [
+        ("long_strangle", "Maximum theoretical loss is premium paid"),
+        ("short_strangle", "theoretically unlimited on the call side"),
+    ],
+)
+def test_strangle_catalog_distinguishes_long_and_short_tail_risk(strategy_id, expected_warning):
+    strategies = {item["id"]: item for item in build_catalog()["strategies"]}
+    assert strategy_id in strategies
+    entry = strategies[strategy_id]
+    assert entry["status"] == "implemented_limited"
+    assert "OPTIONS" in entry["asset_classes"]
+    assert expected_warning in entry["risk_disclosure"]
+    assert "verified contract multipliers" in entry["prerequisites"] or strategy_id == "long_strangle"
