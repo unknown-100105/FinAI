@@ -208,6 +208,11 @@ def evaluate_two_venue_depth(
     sell = walk_book(sell_bids, quantity, side="sell")
     complete = buy["complete"] and sell["complete"]
     edge = (sell["average_price"] / buy["average_price"] - 1) * 10_000 if complete else None
+    # Finite inputs can still overflow in division, multiplication or
+    # accumulation. Reject unrepresentable economics rather than returning
+    # infinity/NaN as a plausible edge or P&L estimate.
+    if edge is not None and not isfinite(edge):
+        raise ValueError("order-book edge exceeds finite numeric range")
     # Fees are charged against each leg's own notional, not as two
     # percentages of the buy notional. This matters for asymmetric prices.
     if edge is not None:
@@ -217,9 +222,13 @@ def evaluate_two_venue_depth(
         gross_outlay = buy["average_price"] * (1 + buy_fee_fraction)
         net_edge = ((net_proceeds - gross_outlay) / buy["average_price"]) * 10_000 - slippage
         total_cost = edge - net_edge
+        if not all(isfinite(value) for value in (net_proceeds, gross_outlay, net_edge, total_cost)):
+            raise ValueError("order-book cost-adjusted edge exceeds finite numeric range")
     else:
         net_edge = None
         total_cost = buy_fee + sell_fee + slippage
+        if not isfinite(total_cost):
+            raise ValueError("order-book estimated costs exceed finite numeric range")
     freshness_valid = freshness is None or freshness["valid"]
     passes_edge = net_edge is not None and net_edge > minimum and freshness_valid
     reason = (
@@ -245,6 +254,11 @@ def evaluate_two_venue_depth(
         gross_pnl - buy_fee_amount - sell_fee_amount - slippage_amount
         if pnl_available else None
     )
+    if pnl_available and not all(isfinite(value) for value in (
+        buy_notional, sell_notional, buy_fee_amount, sell_fee_amount,
+        slippage_amount, gross_pnl, net_pnl,
+    )):
+        raise ValueError("order-book estimated P&L exceeds finite numeric range")
     return {
         "complete": complete, "requested_quantity": float(quantity),
         "buy": buy, "sell": sell,
