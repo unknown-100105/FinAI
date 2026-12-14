@@ -628,3 +628,12 @@ Regression cases cover both a single price-times-size overflow and overflow
 during multi-level accumulation, using correctly price-sorted levels. This is
 numeric input hardening only; it does not improve source authenticity, depth
 availability, execution realism or arbitrage profitability.
+
+
+## Market-regime numeric safety follow-up (Dec 14)
+
+- Regime trend and volatility diagnostics now compute log returns by subtracting log prices rather than dividing raw prices first. This avoids ratio overflow/underflow for finite positive prices.
+- If the derived endpoint trend or annualized volatility is still non-finite (for example, an extreme but finite endpoint price ratio), the diagnostic returns `NO_TRADE / NON_FINITE_DERIVED_METRIC` with no numeric metric values.
+- Regression coverage includes a finite `1e-308` to `1e308` endpoint range.
+- This is a numerical safety guard for a descriptive heuristic. It does not calibrate regimes, validate thresholds across assets/timeframes, authenticate data or turn a regime label into a trade signal.
+- Code commit: `ee673f7a5115383b7eb0aac4116728ea63df3024`; test commit: `41ea02ed49dbf51dd7c44a2b93a7e7242844a3bb`. Exact-head Actions lookup currently returns no push or pull_request runs; verification is pending.
