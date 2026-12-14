@@ -532,3 +532,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Commits: code `613445a9123ee0838c8401fa463c2399ef4337b6`; test `8392d1edf65b9f78a4cf144c72e3c87364e208ef`; arbitrage documentation `efe3e133054dcf7adab18a6ca85a5433d0841ddc`.
 - Status: implemented and regression test committed. Exact final-head CI is pending; do not mark verified until Core Validation and Full Python Regression (plus applicable PR workflows) pass on the resulting SHA. No local test execution is claimed.
 - Boundary: preserves numeric precision only; books and fee/slippage/funding/borrow/tax/transfer assumptions remain caller-supplied and unauthenticated. No live feed, execution, funding model or broker capability is added.
+
+
+## Dec 15 — risk allocator venue-grid and grouped-exposure regression
+
+- Added focused regression coverage for venue tick-size alignment: off-grid entry and stop prices are rejected, while aligned prices remain eligible for paper sizing.
+- Added a ranked-batch test proving the group exposure cap is shared across candidates after canonical group normalization; the first higher-net-edge candidate consumes the available group capacity and the next candidate returns NO_TRADE / GROUP_EXPOSURE_CAP_EXHAUSTED.
+- Test commit: fafd2a7e62669648f74953eaf839223507d812aa.
+- The implementation already enforced these rules; this tranche closes a regression-coverage gap and does not claim new market-data, exchange-specification or live-order integration.
+- Exact-head CI must pass before this tranche is marked verified. No local execution or Windows runtime smoke test is claimed.
