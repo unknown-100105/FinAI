@@ -712,3 +712,61 @@ def test_suitability_compare_rejects_duplicate_strategy_ids_case_insensitively()
         ]},
     )
     assert response.status_code == 422
+
+
+def test_two_venue_depth_api_applies_ancillary_cost_reserve_to_edge_and_pnl():
+    observed = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "buy_asks": [{"price": 100, "size": 5}],
+        "sell_bids": [{"price": 101, "size": 5}],
+        "quantity": 2,
+        "instrument": "BTC-USD",
+        "buy_venue": "venue-a",
+        "sell_venue": "venue-b",
+        "buy_observed_at": observed,
+        "sell_observed_at": observed,
+        "other_cost_bps": 25,
+    }
+    response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["estimated_other_cost_quote"] == 0.5
+    assert result["estimated_net_pnl_quote"] == pytest.approx(1.5)
+    assert result["net_edge_bps"] == pytest.approx(75)
+    assert result["cost_assumptions"]["other_cost_bps_on_buy_notional"] == 25
+
+
+def test_two_venue_depth_api_abstains_when_ancillary_costs_consume_edge():
+    observed = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "buy_asks": [{"price": 100, "size": 5}],
+        "sell_bids": [{"price": 100.5, "size": 5}],
+        "quantity": 1,
+        "instrument": "BTC-USD",
+        "buy_venue": "venue-a",
+        "sell_venue": "venue-b",
+        "buy_observed_at": observed,
+        "sell_observed_at": observed,
+        "other_cost_bps": 60,
+    }
+    response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
+    assert response.status_code == 200, response.text
+    assert response.json()["decision"] == "NO_TRADE"
+    assert response.json()["reason"] == "NET_EDGE_BELOW_MINIMUM"
+
+
+def test_two_venue_depth_api_rejects_boolean_ancillary_cost():
+    observed = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "buy_asks": [{"price": 100, "size": 5}],
+        "sell_bids": [{"price": 101, "size": 5}],
+        "quantity": 1,
+        "instrument": "BTC-USD",
+        "buy_venue": "venue-a",
+        "sell_venue": "venue-b",
+        "buy_observed_at": observed,
+        "sell_observed_at": observed,
+        "other_cost_bps": True,
+    }
+    response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
+    assert response.status_code == 422
