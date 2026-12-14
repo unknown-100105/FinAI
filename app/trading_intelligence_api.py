@@ -23,6 +23,7 @@ from trading_intelligence.correlation_guard import screen_correlated_exposure
 from trading_intelligence.correlation_risk import assess_portfolio_volatility
 from paper_trading.stop_risk import StopRiskError, summarize_open_stop_risk
 from trading_intelligence.order_book import evaluate_two_venue_depth
+from trading_intelligence.suitability_gate import SuitabilityInput, evaluate_suitability
 from datetime import datetime, timezone
 import unicodedata
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
@@ -758,6 +759,76 @@ def two_venue_depth(payload:TwoVenueDepthRequest):
   return result
  except ValueError as exc:
   raise HTTPException(status_code=422,detail=str(exc)) from None
+
+class StrategySuitabilityRequest(BaseModel):
+ """Evidence-and-cost gate; timestamps are evaluated against server UTC time."""
+ model_config={"extra":"forbid"}
+ strategy_id:str=Field(min_length=1,max_length=80)
+ observed_at:datetime|None=None
+ max_age_seconds:FiniteFloat=Field(default=300,gt=0,le=86400)
+ gross_edge_bps:FiniteFloat=Field(ge=0,le=100000)
+ fee_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
+ slippage_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
+ other_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
+ risk_required:FiniteFloat=Field(default=0,ge=0,le=1e15)
+ risk_available:FiniteFloat=Field(default=0,ge=0,le=1e15)
+ required_metadata:list[str]=Field(default_factory=list,max_length=30)
+ available_metadata:list[str]=Field(default_factory=list,max_length=30)
+ event_context_required:bool=False
+ event_context_available:bool=False
+ minimum_net_edge_bps:FiniteFloat=Field(default=0,ge=0,le=100000)
+
+ @field_validator("strategy_id")
+ @classmethod
+ def normalize_strategy_id(cls,value):
+  normalized=value.strip()
+  if not normalized or any(unicodedata.category(c) in {"Cc","Cf","Cs","Zl","Zp"} for c in normalized):
+   raise ValueError("strategy_id must be non-empty printable text")
+  return normalized
+
+ @field_validator("required_metadata","available_metadata")
+ @classmethod
+ def normalize_metadata(cls,values):
+  normalized=[item.strip() for item in values]
+  if any(not item or len(item)>80 for item in normalized):
+   raise ValueError("metadata names must be non-empty and at most 80 characters")
+  if len({item.casefold() for item in normalized})!=len(normalized):
+   raise ValueError("metadata names must be unique")
+  return normalized
+
+
+@router.post("/suitability/evaluate")
+def evaluate_strategy_suitability(payload:StrategySuitabilityRequest):
+ """Fail-closed research/paper suitability decision; never an order authorization."""
+ try:
+  decision=evaluate_suitability(SuitabilityInput(
+   strategy_id=payload.strategy_id,
+   observed_at=payload.observed_at,
+   evaluated_at=datetime.now(timezone.utc),
+   max_age_seconds=payload.max_age_seconds,
+   gross_edge_bps=payload.gross_edge_bps,
+   fee_bps=payload.fee_bps,
+   slippage_bps=payload.slippage_bps,
+   other_cost_bps=payload.other_cost_bps,
+   risk_required=payload.risk_required,
+   risk_available=payload.risk_available,
+   required_metadata=tuple(payload.required_metadata),
+   available_metadata=tuple(payload.available_metadata),
+   event_context_required=payload.event_context_required,
+   event_context_available=payload.event_context_available,
+   minimum_net_edge_bps=payload.minimum_net_edge_bps,
+  ))
+  return {
+   **decision.__dict__,
+   "status":"RESEARCH_ONLY",
+   "confidence_semantics":"Deterministic gate; no probability or alpha estimate.",
+   "live_market_data":False,
+   "broker_execution":False,
+   "disclaimer":"TRADE_CANDIDATE permits further research or paper review only. It is not a trade signal, order authorization or guarantee. All evidence and cost inputs remain caller-supplied and unverified.",
+  }
+ except ValueError as exc:
+  raise HTTPException(status_code=422,detail=str(exc)) from None
+
 
 class TradingAlertCreateRequest(BaseModel):
  model_config={"extra":"forbid"}
