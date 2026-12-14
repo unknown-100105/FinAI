@@ -797,6 +797,19 @@ class StrategySuitabilityRequest(BaseModel):
   return normalized
 
 
+class StrategySuitabilityCompareRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ candidates:list[StrategySuitabilityRequest]=Field(min_length=1,max_length=20)
+
+ @field_validator("candidates")
+ @classmethod
+ def require_unique_strategy_ids(cls,values):
+  ids=[item.strategy_id.casefold() for item in values]
+  if len(set(ids))!=len(ids):
+   raise ValueError("candidate strategy_id values must be unique")
+  return values
+
+
 @router.post("/suitability/evaluate")
 def evaluate_strategy_suitability(payload:StrategySuitabilityRequest):
  """Fail-closed research/paper suitability decision; never an order authorization."""
@@ -912,3 +925,57 @@ def trading_model_selection(
   return select_engine(task,profile,hosted_provider_available=False)
  except ValueError as exc:
   raise HTTPException(status_code=422,detail=str(exc)) from None
+
+
+@router.post("/suitability/compare")
+def compare_strategy_suitability(payload:StrategySuitabilityCompareRequest):
+ """Compare candidate strategies under identical fail-closed suitability rules.
+
+ This ranks only caller-supplied edge estimates. It does not estimate alpha,
+ authenticate market data, or authorize paper/live orders.
+ """
+ evaluated=[]
+ try:
+  now=datetime.now(timezone.utc)
+  for candidate in payload.candidates:
+   decision=evaluate_suitability(SuitabilityInput(
+    strategy_id=candidate.strategy_id,
+    observed_at=candidate.observed_at,
+    evaluated_at=now,
+    max_age_seconds=candidate.max_age_seconds,
+    gross_edge_bps=candidate.gross_edge_bps,
+    fee_bps=candidate.fee_bps,
+    slippage_bps=candidate.slippage_bps,
+    other_cost_bps=candidate.other_cost_bps,
+    risk_required=candidate.risk_required,
+    risk_available=candidate.risk_available,
+    required_metadata=tuple(candidate.required_metadata),
+    available_metadata=tuple(candidate.available_metadata),
+    event_context_required=candidate.event_context_required,
+    event_context_available=candidate.event_context_available,
+    minimum_net_edge_bps=candidate.minimum_net_edge_bps,
+   ))
+   evaluated.append(decision)
+ except ValueError as exc:
+  raise HTTPException(status_code=422,detail=str(exc)) from None
+ eligible=sorted(
+  (item for item in evaluated if item.recommendation=="TRADE_CANDIDATE"),
+  key=lambda item:(-(item.net_edge_bps or 0.0),item.strategy_id.casefold()),
+ )
+ abstained=sorted(
+  (item for item in evaluated if item.recommendation=="NO_TRADE"),
+  key=lambda item:item.strategy_id.casefold(),
+ )
+ return {
+  "recommendation":"NO_TRADE" if not eligible else "RESEARCH_CANDIDATE",
+  "ranked_candidates":[item.__dict__ for item in eligible],
+  "abstentions":[item.__dict__ for item in abstained],
+  "candidate_count":len(evaluated),
+  "eligible_count":len(eligible),
+  "ranking_basis":"Net edge after caller-supplied fees, slippage and other costs; ties use normalized strategy ID.",
+  "evidence_semantics":"All edge, cost, metadata, event-context and risk inputs are caller-supplied. No alpha or probability is estimated.",
+  "status":"RESEARCH_ONLY",
+  "live_market_data":False,
+  "broker_execution":False,
+  "disclaimer":"A ranked research candidate is not a signal guarantee, paper order, live order authorization or investment advice. NO_TRADE is the default when every candidate fails a gate.",
+ }
