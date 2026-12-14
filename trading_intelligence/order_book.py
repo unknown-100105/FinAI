@@ -175,6 +175,7 @@ def evaluate_two_venue_depth(
     buy_fee_bps: float = 0,
     sell_fee_bps: float = 0,
     slippage_bps: float = 0,
+    other_cost_bps: float = 0,
     minimum_net_edge_bps: float = 0,
     require_quote_timestamps: bool = False,
     buy_observed_at: Any = None,
@@ -192,6 +193,7 @@ def evaluate_two_venue_depth(
     buy_fee = _cost_bps(buy_fee_bps, "buy_fee_bps")
     sell_fee = _cost_bps(sell_fee_bps, "sell_fee_bps")
     slippage = _cost_bps(slippage_bps, "slippage_bps")
+    other_cost = _cost_bps(other_cost_bps, "other_cost_bps")
     minimum = _cost_bps(minimum_net_edge_bps, "minimum_net_edge_bps")
     if not isinstance(require_quote_timestamps, bool):
         raise ValueError("require_quote_timestamps must be a boolean")
@@ -228,13 +230,13 @@ def evaluate_two_venue_depth(
         sell_fee_fraction = sell_fee / 10_000
         net_proceeds = sell["average_price"] * (1 - sell_fee_fraction)
         gross_outlay = buy["average_price"] * (1 + buy_fee_fraction)
-        net_edge = ((net_proceeds - gross_outlay) / buy["average_price"]) * 10_000 - slippage
+        net_edge = ((net_proceeds - gross_outlay) / buy["average_price"]) * 10_000 - slippage - other_cost
         total_cost = edge - net_edge
         if not all(isfinite(value) for value in (net_proceeds, gross_outlay, net_edge, total_cost)):
             raise ValueError("order-book cost-adjusted edge exceeds finite numeric range")
     else:
         net_edge = None
-        total_cost = buy_fee + sell_fee + slippage
+        total_cost = buy_fee + sell_fee + slippage + other_cost
         if not isfinite(total_cost):
             raise ValueError("order-book estimated costs exceed finite numeric range")
     freshness_valid = freshness is None or freshness["valid"]
@@ -257,14 +259,15 @@ def evaluate_two_venue_depth(
     buy_fee_amount = buy_notional * buy_fee / 10_000 if pnl_available else None
     sell_fee_amount = sell_notional * sell_fee / 10_000 if pnl_available else None
     slippage_amount = buy_notional * slippage / 10_000 if pnl_available else None
+    other_cost_amount = buy_notional * other_cost / 10_000 if pnl_available else None
     gross_pnl = sell_notional - buy_notional if pnl_available else None
     net_pnl = (
-        gross_pnl - buy_fee_amount - sell_fee_amount - slippage_amount
+        gross_pnl - buy_fee_amount - sell_fee_amount - slippage_amount - other_cost_amount
         if pnl_available else None
     )
     if pnl_available and not all(isfinite(value) for value in (
         buy_notional, sell_notional, buy_fee_amount, sell_fee_amount,
-        slippage_amount, gross_pnl, net_pnl,
+        slippage_amount, other_cost_amount, gross_pnl, net_pnl,
     )):
         raise ValueError("order-book estimated P&L exceeds finite numeric range")
     return {
@@ -277,6 +280,7 @@ def evaluate_two_venue_depth(
         "estimated_buy_fee_quote": round(buy_fee_amount, 12) if pnl_available else None,
         "estimated_sell_fee_quote": round(sell_fee_amount, 12) if pnl_available else None,
         "estimated_slippage_quote": round(slippage_amount, 12) if pnl_available else None,
+        "estimated_other_cost_quote": round(other_cost_amount, 12) if pnl_available else None,
         "estimated_net_pnl_quote": round(net_pnl, 12) if pnl_available else None,
         "pnl_quote_currency": "UNSPECIFIED_CALLER_INSTRUMENT_QUOTE",
         "gross_edge_bps": round(edge, 8) if edge is not None else None,
@@ -289,13 +293,15 @@ def evaluate_two_venue_depth(
         "cost_assumptions": {
             "buy_fee_bps": buy_fee, "sell_fee_bps": sell_fee,
             "round_trip_slippage_bps": slippage,
+            "other_cost_bps_on_buy_notional": other_cost,
             "source": "CALLER_SUPPLIED_ESTIMATES",
         },
         "limitations": [
             "Caller-supplied levels are not authenticated market data.",
             "Fees and slippage are caller-supplied estimates, not venue schedules or observed fills.",
             "Optional timestamp checks validate caller-supplied age/skew only; they do not authenticate the feed or venue clock.",
-            "Queue priority, cancellations, latency, funding, borrow, taxes and residual hedge risk are not modeled.",
+            "Other costs are caller estimates on buy notional; funding, borrow, taxes and transfer charges are not independently derived or verified.",
+            "Queue priority, cancellations, latency and residual hedge risk are not modeled.",
             "A complete depth walk is a research estimate, not a fill guarantee.",
         ],
     }
