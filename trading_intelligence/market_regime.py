@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from math import isfinite, sqrt
+from math import expm1, isfinite, log, sqrt
 from typing import Iterable, Optional, Sequence
 
 
@@ -68,14 +68,22 @@ def classify_market_regime(
         return RegimeResult("UNCLASSIFIED", "NO_TRADE", "INVALID_CONFIGURATION",
                             len(values), None, None, values[-1], age)
 
-    returns = tuple((values[i] / values[i - 1]) - 1.0 for i in range(1, len(values)))
-    log_returns = tuple(__import__("math").log(values[i] / values[i - 1])
+    # Subtract logarithms rather than dividing prices first: two finite positive
+    # floats can still produce an infinite/zero ratio through overflow/underflow.
+    log_returns = tuple(log(values[i]) - log(values[i - 1])
                         for i in range(1, len(values)))
-    mean = sum(log_returns) / len(log_returns)
-    variance = sum((r - mean) ** 2 for r in log_returns) / len(log_returns)
+    average = sum(log_returns) / len(log_returns)
+    variance = sum((value - average) ** 2 for value in log_returns) / len(log_returns)
     volatility = sqrt(variance) * sqrt(annualization_periods)
-    trend = abs(values[-1] / values[0] - 1.0)
-    direction = "UP" if values[-1] > values[0] else "DOWN" if values[-1] < values[0] else "FLAT"
+    log_move = log(values[-1]) - log(values[0])
+    try:
+        trend = abs(expm1(log_move))
+    except OverflowError:
+        trend = float("inf")
+    if not isfinite(volatility) or not isfinite(trend):
+        return RegimeResult("UNCLASSIFIED", "NO_TRADE", "NON_FINITE_DERIVED_METRIC",
+                            len(values), None, None, values[-1], age)
+    direction = "UP" if log_move > 0 else "DOWN" if log_move < 0 else "FLAT"
 
     if volatility >= volatility_threshold:
         regime = "HIGH_VOLATILITY"
