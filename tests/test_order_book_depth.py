@@ -221,3 +221,15 @@ def test_quote_timestamp_policy_requires_strict_boolean(value):
             [[100, 1]], [[101, 1]], 1,
             require_quote_timestamps=value,
         )
+
+
+@pytest.mark.parametrize(
+    "levels,quantity",
+    [
+        ([[1e308, 2.0]], 2.0),  # price × size overflows
+        ([[1e308, 1.0], [1e308 - 1e292, 1.0]], 2.0),  # accumulation overflows
+    ],
+)
+def test_order_book_rejects_finite_inputs_whose_notional_overflows(levels, quantity):
+    with pytest.raises(ValueError, match="notional exceeds finite numeric range"):
+        walk_book(levels, quantity, side="buy")
