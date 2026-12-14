@@ -26,12 +26,12 @@ TASKS: dict[str, dict[str, Any]] = {
         "reason": "Risk arithmetic must be reproducible and must not depend on an LLM.",
     },
     "volatility": {
-        "engine": "realized_log_return_volatility_baseline",
+        "engine": "sample_and_ewma_realized_volatility_estimators",
         "family": "Statistical Forecasting",
-        "purpose": "Descriptive annualized close-to-close log-return volatility",
-        "alternative": "EWMA or GARCH after chronological holdout and calibration checks",
+        "purpose": "Descriptive sample volatility and optional one-step EWMA conditional volatility",
+        "alternative": "GARCH after chronological holdout, parameter sensitivity and calibration checks",
         "hosted_required": False,
-        "reason": "A transparent sample-volatility baseline is dependency-free; it is not a forecast and must not be promoted without out-of-sample evidence.",
+        "reason": "The sample estimator is the transparent baseline; EWMA is an explicit fixed-decay alternative. Neither is calibrated risk or alpha without out-of-sample evidence.",
     },
     "forecast": {
         "engine": "statistical_baseline",
