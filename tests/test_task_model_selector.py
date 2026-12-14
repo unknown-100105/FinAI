@@ -75,3 +75,12 @@ def test_research_profile_does_not_promote_trading_research_to_live_authority():
     result = recommend_engine("arbitrage", "research")
     assert result["selected_engine"] == "deterministic_executable_net_edge_gate"
     assert "Research models require leakage-safe" in result["limitations"][1]
+
+
+def test_volatility_selects_descriptive_statistical_baseline_without_provider():
+    result = recommend_engine("volatility")
+    assert result["selected_engine"] == "realized_log_return_volatility_baseline"
+    assert result["model_family"] == "Statistical Forecasting"
+    assert result["status"] == "RECOMMENDED"
+    assert result["hosted_inference_required"] is False
+    assert result["benchmark_evidence"] == "NOT_MEASURED"

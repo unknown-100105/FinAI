@@ -25,6 +25,14 @@ TASKS: dict[str, dict[str, Any]] = {
         "hosted_required": False,
         "reason": "Risk arithmetic must be reproducible and must not depend on an LLM.",
     },
+    "volatility": {
+        "engine": "realized_log_return_volatility_baseline",
+        "family": "Statistical Forecasting",
+        "purpose": "Descriptive annualized close-to-close log-return volatility",
+        "alternative": "EWMA or GARCH after chronological holdout and calibration checks",
+        "hosted_required": False,
+        "reason": "A transparent sample-volatility baseline is dependency-free; it is not a forecast and must not be promoted without out-of-sample evidence.",
+    },
     "forecast": {
         "engine": "statistical_baseline",
         "family": "Statistical Forecasting",
