@@ -100,3 +100,30 @@ def test_walk_book_rejects_non_string_side_with_value_error(invalid_side):
 
     with pytest.raises(ValueError, match="side must be"):
         walk_book([(100.0, 1.0)], 1.0, side=invalid_side)
+
+
+@pytest.mark.parametrize(
+    "buy_price,sell_price",
+    [(1e-308, 1e308), (1e308, 1e-308)],
+)
+def test_two_venue_depth_rejects_non_finite_edge_arithmetic(buy_price, sell_price):
+    from trading_intelligence.order_book import evaluate_two_venue_depth
+
+    with pytest.raises(ValueError, match="finite numeric range"):
+        evaluate_two_venue_depth(
+            [(buy_price, 1.0)],
+            [(sell_price, 1.0)],
+            1.0,
+        )
+
+
+def test_two_venue_depth_rejects_non_finite_quote_pnl_arithmetic():
+    from trading_intelligence.order_book import evaluate_two_venue_depth
+
+    with pytest.raises(ValueError, match="finite numeric range"):
+        evaluate_two_venue_depth(
+            [(1e308, 1.0)],
+            [(1e308, 1.0)],
+            1.0,
+            buy_fee_bps=10_000,
+        )
