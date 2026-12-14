@@ -457,3 +457,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Commits: catalog `520288562bc1b15c49c73f0aad311c3302cbaf75`; tests `408d2e5fef994e21bc056e17d428b0c99e10203d`.
 - Exact-head CI has been triggered by the branch updates; no test pass is claimed until Core Validation and Full Python Regression complete on the final head. No local test run or Windows runtime test is claimed.
 - Boundary: strategy catalogue coverage is not a recommendation or a live options chain. American exercise, early assignment, exchange margin, lot/tick metadata, taxes and settlement remain external/unverified. Live brokerage stays disabled.
+
+
+## Dec 14 — sub-picounit order-book precision regression
+
+- Exact prior head `3cc58b72a5453ccaf97249eafccf8649385e9357` ran Full Python Regression #2410 and failed one case: `1,552 passed, 1 failed`. The tiny-price case exposed an additional defect: `walk_book` rounded a valid average price/notional (for example `1e-308`) to 12 decimal places, turning it into zero before the ratio check and causing `ZeroDivisionError`.
+- Fixed `trading_intelligence/order_book.py` to preserve the raw finite float precision in returned average price and notional. The two extreme-ratio cases now reach the finite/positive ratio guard and fail closed with `ValueError`, rather than leaking division errors. Added a regression proving a valid sub-picounit price and notional remain non-zero.
+- Commits: implementation `db7760baaab2654dfeb10736b88cec9ae84793d8`; regression `5d69a71a1207f6f51098ae3c5e4e90fb1f1747fa`.
+- Exact-head CI for the new test head has not yet been observed. This is committed, **not yet CI-verified**; no local test run is claimed.
+- Existing boundary remains: caller-supplied order books and cost assumptions are research inputs, not authenticated feeds or executable fills.
