@@ -210,3 +210,20 @@ def test_each_component_reserve_rejects_boolean_coercion(field):
             **{field: True},
         )
 
+
+
+def test_small_quote_currency_pnl_retains_precision_instead_of_rounding_to_zero():
+    result = evaluate_two_venue_depth(
+        [[1e-15, 1.0]],
+        [[1.01e-15, 1.0]],
+        1.0,
+    )
+
+    assert result["decision"] == "DEPTH_COMPLETE"
+    assert result["buy_notional"] == pytest.approx(1e-15)
+    assert result["sell_notional"] == pytest.approx(1.01e-15)
+    assert result["gross_pnl_quote"] == pytest.approx(1e-17)
+    assert result["estimated_net_pnl_quote"] == pytest.approx(1e-17)
+    assert result["net_edge_bps"] == pytest.approx(
+        result["estimated_net_pnl_quote"] / result["buy_notional"] * 10_000
+    )
