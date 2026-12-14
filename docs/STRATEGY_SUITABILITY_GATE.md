@@ -34,3 +34,14 @@ context, risk-budget breach, costs overwhelming edge, and minimum net edge.
 No local run is claimed by the GitHub connector. Exact-head GitHub Actions
 results are the verification source; CI status must be checked on the commit
 being handed off.
+
+
+## Dec 14 regression follow-up — arbitrage edge ratio bounds
+
+The full Python regression suite exposed two extreme finite-price cases in the
+shared two-venue depth evaluator: division could overflow to infinity or
+underflow to zero before the existing finite-edge check. The evaluator now
+validates the relative sell/buy price ratio as finite and strictly positive
+before converting it to basis points. This is fail-closed arithmetic hardening;
+normal market-price behavior is unchanged. Regression tests already cover
+both extremes. Exact-head CI must pass before this fix is marked verified.
