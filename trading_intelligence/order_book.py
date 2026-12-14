@@ -58,7 +58,13 @@ def walk_book(levels: Any, quantity: float, *, side: str) -> dict[str, Any]:
     for price, available in parsed:
         taken = min(remaining, available)
         if taken > 0:
-            notional += taken * price
+            level_notional = taken * price
+            next_notional = notional + level_notional
+            # Finite inputs can still overflow during multiplication or
+            # accumulation. Never return inf/NaN as apparently valid VWAP/P&L.
+            if not isfinite(level_notional) or not isfinite(next_notional):
+                raise ValueError("order-book notional exceeds finite numeric range")
+            notional = next_notional
             fills.append({"price": price, "quantity": taken})
             remaining -= taken
         # `taken` is bounded by `remaining`, so an exact full-level fill
