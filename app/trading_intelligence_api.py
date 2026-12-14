@@ -678,6 +678,10 @@ class TwoVenueDepthRequest(BaseModel):
  sell_fee_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
  slippage_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
  other_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
+ funding_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
+ borrow_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
+ tax_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
+ transfer_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
  minimum_net_edge_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
  buy_observed_at:str=Field(min_length=20,max_length=64)
  instrument:str=Field(min_length=1,max_length=40)
@@ -710,6 +714,7 @@ class TwoVenueDepthRequest(BaseModel):
  def reject_boolean_depth_inputs(cls, values):
   if isinstance(values,dict):
    numeric=("quantity","buy_fee_bps","sell_fee_bps","slippage_bps","other_cost_bps",
+            "funding_cost_bps","borrow_cost_bps","tax_cost_bps","transfer_cost_bps",
             "minimum_net_edge_bps","max_quote_age_seconds","max_quote_skew_seconds")
    for field in numeric:
     if isinstance(values.get(field),bool):
@@ -739,6 +744,10 @@ def two_venue_depth(payload:TwoVenueDepthRequest):
    sell_fee_bps=payload.sell_fee_bps,
    slippage_bps=payload.slippage_bps,
    other_cost_bps=payload.other_cost_bps,
+   funding_cost_bps=payload.funding_cost_bps,
+   borrow_cost_bps=payload.borrow_cost_bps,
+   tax_cost_bps=payload.tax_cost_bps,
+   transfer_cost_bps=payload.transfer_cost_bps,
    minimum_net_edge_bps=payload.minimum_net_edge_bps,
    require_quote_timestamps=True,
    buy_observed_at=payload.buy_observed_at,

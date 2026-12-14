@@ -770,3 +770,48 @@ def test_two_venue_depth_api_rejects_boolean_ancillary_cost():
     }
     response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
     assert response.status_code == 422
+
+
+def test_two_venue_depth_api_breaks_out_funding_borrow_tax_and_transfer_reserves():
+    observed = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "buy_asks": [{"price": 100, "size": 5}],
+        "sell_bids": [{"price": 101, "size": 5}],
+        "quantity": 2,
+        "instrument": "BTC-USD",
+        "buy_venue": "venue-a",
+        "sell_venue": "venue-b",
+        "buy_observed_at": observed,
+        "sell_observed_at": observed,
+        "funding_cost_bps": 10,
+        "borrow_cost_bps": 5,
+        "tax_cost_bps": 10,
+        "transfer_cost_bps": 5,
+    }
+    response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["cost_assumptions"]["combined_ancillary_cost_bps"] == 30
+    assert result["estimated_funding_cost_quote"] == pytest.approx(0.2)
+    assert result["estimated_borrow_cost_quote"] == pytest.approx(0.1)
+    assert result["estimated_tax_cost_quote"] == pytest.approx(0.2)
+    assert result["estimated_transfer_cost_quote"] == pytest.approx(0.1)
+    assert result["estimated_net_pnl_quote"] == pytest.approx(1.4)
+
+
+def test_two_venue_depth_rejects_combined_ancillary_cost_over_10000_bps():
+    observed = datetime.now(timezone.utc).isoformat()
+    payload = {
+        "buy_asks": [{"price": 100, "size": 2}],
+        "sell_bids": [{"price": 101, "size": 2}],
+        "quantity": 1,
+        "instrument": "BTC-USD",
+        "buy_venue": "venue-a",
+        "sell_venue": "venue-b",
+        "buy_observed_at": observed,
+        "sell_observed_at": observed,
+        "funding_cost_bps": 5000,
+        "borrow_cost_bps": 5001,
+    }
+    response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
+    assert response.status_code == 422
