@@ -44,8 +44,13 @@ class SuitabilityDecision:
 
 
 def _finite_nonnegative(name: str, value: float) -> None:
-    if not isfinite(value) or value < 0:
-        raise ValueError(f"{name} must be finite and non-negative")
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) or value < 0:
+        raise ValueError(f"{name} must be a finite non-negative number")
+
+
+def _aware_datetime(name: str, value: datetime) -> None:
+    if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
+        raise ValueError(f"{name} must be a timezone-aware datetime")
 
 
 def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
@@ -54,22 +59,27 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
     TRADE_CANDIDATE is a research/paper candidate, never authorization to send
     a live order. Missing timestamps or metadata cause abstention.
     """
-    if not candidate.strategy_id.strip():
-        raise ValueError("strategy_id must be non-empty")
+    if not isinstance(candidate.strategy_id, str) or not candidate.strategy_id.strip():
+        raise ValueError("strategy_id must be a non-empty string")
+    _aware_datetime("evaluated_at", candidate.evaluated_at)
     for name in ("max_age_seconds", "gross_edge_bps", "fee_bps",
                  "slippage_bps", "other_cost_bps", "risk_required",
                  "risk_available", "minimum_net_edge_bps"):
-        _finite_nonnegative(name, float(getattr(candidate, name)))
+        _finite_nonnegative(name, getattr(candidate, name))
+
+    for name in ("required_metadata", "available_metadata"):
+        values = getattr(candidate, name)
+        if not isinstance(values, tuple) or any(not isinstance(item, str) or not item.strip() for item in values):
+            raise ValueError(f"{name} must be a tuple of non-empty strings")
+    if not isinstance(candidate.event_context_required, bool) or not isinstance(candidate.event_context_available, bool):
+        raise ValueError("event context flags must be booleans")
 
     reasons: list[str] = []
     age: float | None = None
     if candidate.observed_at is None:
         reasons.append("DATA_TIMESTAMP_MISSING")
     else:
-        if candidate.observed_at.tzinfo is None or candidate.observed_at.utcoffset() is None:
-            raise ValueError("observed_at must be timezone-aware")
-        if candidate.evaluated_at.tzinfo is None or candidate.evaluated_at.utcoffset() is None:
-            raise ValueError("evaluated_at must be timezone-aware")
+        _aware_datetime("observed_at", candidate.observed_at)
         age = (candidate.evaluated_at - candidate.observed_at).total_seconds()
         if age < 0:
             reasons.append("DATA_TIMESTAMP_IN_FUTURE")
