@@ -514,3 +514,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Commits: engine `d6d1b5f`; API `90ae6d7`; helper tests `94d0c4f`; API tests `0c9a908`; docs `27a9b7f`, `81ee1ef`.
 - **Status:** implemented and regression tests committed; exact-head CI has not yet been queried for the final head. Not verified until Core Validation and Full Python Regression pass on the exact final SHA.
 - Boundary: `other_cost_bps` is an unauthenticated caller estimate on buy notional. It is not a funding, borrow, tax, transfer, settlement or venue-cost model; no live quotes or orders are involved.
+
+## Dec 14 — ancillary arbitrage reserve accounting regressions
+
+- Added a reconciliation test spanning all five ancillary reserve components (miscellaneous, funding, borrow, tax, transfer). It verifies component quote amounts sum to the combined buy-notional reserve and that fee/slippage/reserve-adjusted cash P&L reconciles to the reported net edge.
+- Added strict boolean rejection for each individual component and an aggregate 10,000-bps ceiling test where every component is individually within its own bound.
+- Test commit: `1dd349c6f8e4c0acf3dfe5dd97aeb5db5d186312`.
+- Status: test code committed; exact-head CI pending. No local execution is claimed.
+- The reserves remain caller-supplied assumptions. No real funding, borrow, tax, transfer, latency, venue depth authentication or executable arbitrage is established.
+
