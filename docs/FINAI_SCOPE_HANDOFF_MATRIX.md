@@ -412,3 +412,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - The tests exercise the pure order-book evaluator without external feeds or credentials. They do not authenticate venue identity, prove fillability, or validate live execution.
 - Test commit: `485fdf00446254872308846257db676012e02016`.
 - Exact-head push and PR workflows must complete before this tranche is marked CI-verified. No local execution or Windows runtime test is claimed.
+
+
+## Dec 14 — bounded order-book depth inputs
+
+- **Implemented:** `trading_intelligence/order_book.py` now rejects more than 5,000 levels per side before parsing entries. This bounds CPU/memory work on untrusted caller-supplied research payloads.
+- **Regression coverage:** `tests/test_order_book_accounting_invariants.py` asserts 5,001 levels are rejected and the 5,000-level boundary remains accepted.
+- **Commits:** implementation `aca191b97b040a2beb4a2de30eb79fbb318988b2`; tests `1eef40a933f8c3ec46a07171401dbbfdc8360ad7`; depth contract docs `432f47ae0c8f4014f2d485bae6282a31b8dd4edc`.
+- **Verification:** the preceding test-correction head `a8c8731433782519e9e6a4c5fea5e44d62a0b9c6` passed push Core Validation, Full Python Regression and Knowledge Substrate, and PR Core Validation, Full Python Regression, Knowledge Substrate, Research Schema, Concept Bottleneck and Agent Skills Validation. The new bounded-input commits have no returned exact-head Actions runs yet; they are committed, not CI-verified. No local execution or Windows runtime check is claimed.
+- **Boundary:** the cap is a defensive parser bound, not exchange metadata, authenticated feed provenance, queue/fillability evidence or a live execution control. No orders are sent.
