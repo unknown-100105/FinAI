@@ -34,3 +34,8 @@ forward forecast, an option volatility surface, a guaranteed risk bound or a
 standalone trading signal. It must not bypass freshness, liquidity, suitability,
 portfolio-risk or NO_TRADE gates. No market data is fetched and no trades are
 created.
+
+
+## Regression coverage
+
+`tests/test_realized_volatility.py` covers constant-price zero volatility, sample log-return standard deviation, annualization, scale invariance, insufficient history, invalid/non-finite prices, boolean coercion and invalid annualization windows. `tests/test_task_model_selector.py` verifies the keyless task recommendation. These are committed tests; their execution status must be read from Actions for the exact branch head.
