@@ -484,3 +484,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - **Commits:** code `ee673f7a5115383b7eb0aac4116728ea63df3024`; test `41ea02ed49dbf51dd7c44a2b93a7e7242844a3bb`; documentation `ac3aea09b5f3d5d9f13cb92be6ca1510725bea51`.
 - **Verification:** GitHub Actions lookup for the exact code/test head returned no push or pull_request runs at the time of recording. Committed; CI verification pending. No local execution or Windows runtime test is claimed.
 - **Boundary:** numerical robustness only; regime thresholds remain heuristic and regime diagnostics are not calibrated alpha, trade signals or portfolio risk authorization.
+
+
+## Dec 14 — suitability-gate validation assertion correction
+
+- The exact-head Full Python Regression run for `f88bdda02e648fc985800f00bc55576304547f4d` failed 3 tests (1,566 passed): the implementation correctly emitted `finite non-negative number`, while three negative-input tests expected the different phrase `finite and non-negative`.
+- Corrected only the three test regex expectations to match the existing explicit validation contract; production logic was not weakened or changed.
+- Test commit: `5a6f76c58eb46aa172021703bddeed611e07aa9a`.
+- Exact-head Actions lookup currently returns no push or PR workflow runs for this correction. **Committed, CI pending; not verified.** No local test execution is claimed.
+- This correction does not close the separate integration gap: the suitability gate is not yet wired atomically into scanner ranking and paper order placement. Market-regime diagnostics remain screen-only. Live execution remains disabled.
