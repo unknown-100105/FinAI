@@ -57,3 +57,14 @@ requires actual boolean event-context flags. These checks prevent malformed
 in-process callers from bypassing the documented fail-closed contract. Regression
 coverage is in `tests/test_strategy_suitability_gate.py`. This remains a primitive;
 scanner and serialized paper-order integration is still outstanding.
+
+
+## Dec 14 — suitability gate exposed as an API
+
+- Added `POST /api/v1/trading-intelligence/suitability/evaluate`, using server UTC evaluation time and the shared deterministic `evaluate_suitability` domain gate.
+- The strict request schema rejects unknown fields, bounds costs/risk/age/metadata, normalizes strategy IDs and metadata labels, and requires timestamps to be timezone-aware when supplied.
+- Response includes stable abstention reasons, net edge after caller-declared fees/slippage/other costs, and explicit `RESEARCH_ONLY`, `live_market_data=false`, `broker_execution=false` metadata. `TRADE_CANDIDATE` is not order authorization.
+- Added API tests for pass, costs erasing edge, missing/stale timestamps, missing metadata, missing event context, risk breach and strict schema/timestamp validation; included the new tests in Core Validation.
+- **Integration boundary:** edge, cost, risk, metadata and observation timestamp are still caller-supplied; the API does not authenticate data or infer expected returns. It is not yet atomically wired into scanner ranking or the paper-order transaction. Do not use it as live trade permission.
+- Commits: API `6556d1f948ec103d7781c6fdebf5e4f585983973`; tests `49c9d607b48f6f3638cdfa60b7d1d1c59669a337`; Core workflow `d721e1e430b8e21994c54e85735241b3daafc651`.
+- Exact-head CI is triggered by the workflow update; pending until the exact head's push and PR checks finish. No local execution or Windows runtime testing is claimed.
