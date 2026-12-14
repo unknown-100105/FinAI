@@ -45,3 +45,15 @@ validates the relative sell/buy price ratio as finite and strictly positive
 before converting it to basis points. This is fail-closed arithmetic hardening;
 normal market-price behavior is unchanged. Regression tests already cover
 both extremes. Exact-head CI must pass before this fix is marked verified.
+
+
+## Dec 14 — strict input validation hardening
+
+The domain boundary now validates the evaluation clock even when the observation
+is missing, rejects naive/non-datetime timestamps, rejects booleans and non-numeric
+values in numeric fields (Python otherwise treats booleans as integers), requires
+a string strategy ID, validates metadata as tuples of non-empty strings, and
+requires actual boolean event-context flags. These checks prevent malformed
+in-process callers from bypassing the documented fail-closed contract. Regression
+coverage is in `tests/test_strategy_suitability_gate.py`. This remains a primitive;
+scanner and serialized paper-order integration is still outstanding.
