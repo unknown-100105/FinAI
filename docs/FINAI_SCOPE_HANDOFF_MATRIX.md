@@ -438,3 +438,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Commits: implementation f56f79938f33d4f8135df9ed22def8e37bffc4f8; tests 934f54b268140e6366fa5e6b3470ba6f26e22bad.
 - Exact latest commit workflow lookup returned no push or pull-request runs. This tranche is committed, not CI-verified; no local test execution is claimed.
 - Boundary: this validates input handling only. It does not authenticate venue books, model execution latency or guarantee fills.
+
+
+## Dec 14 — arbitrage numeric overflow abstention
+
+- Hardened `evaluate_two_venue_depth` against finite inputs whose derived edge, cost-adjusted edge or quote-currency P&L overflows IEEE-754 finite range. The evaluator now raises a validation `ValueError` rather than returning an infinite/NaN economic result.
+- Added regression cases for extreme buy/sell price ratios and fee arithmetic overflow in `tests/test_order_book_accounting_invariants.py`.
+- Commits: implementation `658c90cab3c6c4b7c33b544ab13e73cd3871a329`; tests `c6367b15794f74149a78d9ca5309bb4f872682ef`.
+- Exact test-head CI is pending: push Core Validation and Knowledge Substrate are running; push Full Python Regression is queued; PR Full Python Regression and Research Schema are running; Agent Skills and PR Knowledge Substrate are queued. No test pass is claimed until the exact head completes.
+- This is numeric-domain hardening only. It does not authenticate books, guarantee fillability, model queue/latency, funding, borrow, taxes or settlement, or enable brokerage execution.
