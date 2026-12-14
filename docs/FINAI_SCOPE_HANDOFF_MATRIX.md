@@ -421,3 +421,11 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - **Commits:** implementation `aca191b97b040a2beb4a2de30eb79fbb318988b2`; tests `1eef40a933f8c3ec46a07171401dbbfdc8360ad7`; depth contract docs `432f47ae0c8f4014f2d485bae6282a31b8dd4edc`.
 - **Verification:** the preceding test-correction head `a8c8731433782519e9e6a4c5fea5e44d62a0b9c6` passed push Core Validation, Full Python Regression and Knowledge Substrate, and PR Core Validation, Full Python Regression, Knowledge Substrate, Research Schema, Concept Bottleneck and Agent Skills Validation. The new bounded-input commits have no returned exact-head Actions runs yet; they are committed, not CI-verified. No local execution or Windows runtime check is claimed.
 - **Boundary:** the cap is a defensive parser bound, not exchange metadata, authenticated feed provenance, queue/fillability evidence or a live execution control. No orders are sent.
+
+
+## Dec 14 — order-book floating-point overflow rejection
+
+- Hardened `trading_intelligence/order_book.py`: after each price × filled-size multiplication and cumulative notional addition, reject non-finite results. Finite inputs alone do not guarantee finite arithmetic.
+- Added regression cases for single-level multiplication overflow and multi-level accumulation overflow; the accumulation fixture is sorted by best ask first.
+- Commits: implementation `fe525d7b72d02eb1c4d314295d9825ac7ba356f6`; tests/fix `20a08e1aaa53d7c6ee998b3839d8f971e9523ff5`, `3570ce732f2dcf21bb3f2b2075e588c92cf3f44d`; documentation `2a6152c0cc1fc48c7d7e959a13fd4e5804a60c9f`.
+- **Verification:** awaiting exact-head CI. The connector does not run repository tests locally; no local test or Windows runtime result is claimed. This numeric guard does not authenticate book data or model executable fills.
