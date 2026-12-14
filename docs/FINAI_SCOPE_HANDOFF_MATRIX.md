@@ -447,3 +447,13 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Commits: implementation `658c90cab3c6c4b7c33b544ab13e73cd3871a329`; tests `c6367b15794f74149a78d9ca5309bb4f872682ef`.
 - Exact test-head CI is pending: push Core Validation and Knowledge Substrate are running; push Full Python Regression is queued; PR Full Python Regression and Research Schema are running; Agent Skills and PR Knowledge Substrate are queued. No test pass is claimed until the exact head completes.
 - This is numeric-domain hardening only. It does not authenticate books, guarantee fillability, model queue/latency, funding, borrow, taxes or settlement, or enable brokerage execution.
+
+## Dec 14 — explicit long/short strangle strategy coverage
+
+- Added separate `long_strangle` and `short_strangle` entries to the market strategy catalog rather than treating the two positions as one interchangeable strategy.
+- Both entries are labelled `implemented_limited` because the existing generic European multi-leg payoff engine can inspect their leg payoffs; this does not imply a probability-of-profit model, volatility-surface model, broker margin calculation or exchange contract validation.
+- The short-strangle disclosure explicitly calls out very large two-sided tail loss and theoretically unlimited call-side loss; prerequisites require same-underlying/same-expiry legs and verified contract multipliers plus independent margin/assignment checks.
+- Added catalogue regression coverage for both distinct IDs, status, asset class, prerequisites and risk disclosures.
+- Commits: catalog `520288562bc1b15c49c73f0aad311c3302cbaf75`; tests `408d2e5fef994e21bc056e17d428b0c99e10203d`.
+- Exact-head CI has been triggered by the branch updates; no test pass is claimed until Core Validation and Full Python Regression complete on the final head. No local test run or Windows runtime test is claimed.
+- Boundary: strategy catalogue coverage is not a recommendation or a live options chain. American exercise, early assignment, exchange margin, lot/tick metadata, taxes and settlement remain external/unverified. Live brokerage stays disabled.
