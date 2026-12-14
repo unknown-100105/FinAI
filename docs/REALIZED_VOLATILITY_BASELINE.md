@@ -1,41 +1,40 @@
-# Realized-volatility baseline
+# Realized-volatility estimators
 
-FinAI now includes a dependency-free statistical baseline at
+FinAI provides dependency-free sample and EWMA estimators in
 `trading_intelligence/realized_volatility.py`.
 
-## Method
+## Sample baseline
 
-- Compute close-to-close logarithmic returns.
-- Estimate period volatility using sample standard deviation (Bessel correction).
-- Annualize by multiplying by the square root of caller-supplied periods per year.
-- Require at least three finite, strictly positive close prices.
+Close-to-close log returns are summarized using sample standard deviation
+(Bessel correction), then annualized by the square root of the caller-supplied
+period count. At least three finite, strictly positive closes are required.
+This is descriptive historical volatility, not a forecast.
 
-## Why this baseline
+## EWMA alternative
 
-It is deterministic, inspectable, keyless, CPU-only and has no additional runtime
-dependency. It is appropriate as a descriptive baseline for risk context and
-for comparison against more complex estimators. It does not infer an exchange
-calendar; the caller must select a defensible annualization factor and adjusted,
-point-in-time price series.
+The optional `estimator="ewma"` uses the RiskMetrics-style recursion
+variance[t] = lambda * variance[t-1] + (1-lambda) * return[t]^2, initialized
+with the first squared log return. The final variance is a one-step conditional
+estimate. The default decay is 0.94: a fixed, visible assumption, not a fitted
+parameter or universally appropriate market constant. The response marks this
+as a forecast and returns the decay factor.
+
+Both estimators are deterministic, inspectable, keyless, CPU-only and add no
+runtime dependency. The caller must select a defensible instrument/session
+calendar, annualization factor and adjusted point-in-time price series.
 
 ## Alternatives and promotion rule
 
-GARCH-family conditional volatility, EWMA, range-based estimators and
-realized-kernel methods may be evaluated against this baseline. They are not
-selected merely because they are more complex. Promotion requires chronological
-walk-forward and untouched holdout comparisons, parameter sensitivity,
-calibration/coverage checks where applicable, and recorded latency/resource
-measurements. No benchmark advantage is claimed by this implementation.
+GARCH-family conditional volatility, range-based estimators and realized-kernel
+methods may be evaluated against these baselines. Complexity alone is not a
+promotion criterion. Promotion requires chronological walk-forward and
+untouched holdout comparisons, parameter sensitivity, calibration/coverage
+checks where applicable, and recorded latency/resource measurements. No
+benchmark advantage is claimed here.
 
 ## Boundaries
 
-The result is historical descriptive volatility, not implied volatility, a
-forward forecast, an option volatility surface, a guaranteed risk bound or a
-standalone trading signal. It must not bypass freshness, liquidity, suitability,
-portfolio-risk or NO_TRADE gates. No market data is fetched and no trades are
-created.
-
-
-## Regression coverage
-
-`tests/test_realized_volatility.py` covers constant-price zero volatility, sample log-return standard deviation, annualization, scale invariance, insufficient history, invalid/non-finite prices, boolean coercion and invalid annualization windows. `tests/test_task_model_selector.py` verifies the keyless task recommendation. These are committed tests; their execution status must be read from Actions for the exact branch head.
+Neither result is option-implied volatility, a calibrated portfolio risk limit,
+a guaranteed future range, or a standalone trading signal. Neither bypasses
+freshness, liquidity, suitability, portfolio-risk or NO_TRADE gates. No market
+data is fetched and no trades are created.
