@@ -466,3 +466,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Commits: implementation `db7760baaab2654dfeb10736b88cec9ae84793d8`; regression `5d69a71a1207f6f51098ae3c5e4e90fb1f1747fa`.
 - Exact-head CI for the new test head has not yet been observed. This is committed, **not yet CI-verified**; no local test run is claimed.
 - Existing boundary remains: caller-supplied order books and cost assumptions are research inputs, not authenticated feeds or executable fills.
+
+
+## Dec 14 — suitability gate strict input validation
+
+- Hardened `evaluate_suitability` to validate the evaluation timestamp independently, reject boolean/non-numeric sizing and cost inputs, validate strategy IDs, metadata tuples and event-context flags, and reject naive or malformed datetime objects.
+- This closes Python-specific type-coercion and malformed-caller gaps at the domain boundary; it does not integrate the gate into scanner selection or the atomic paper-order transaction.
+- Implementation: `2bed27ce8643ec0b03db9eb817d5ca54bf9e8943`; regressions: `586b4fb65d778297e622614f9599d0b961444971`; documentation: `78509f679036a3d606c509dbedeaf19abc9a6a2e`.
+- Status: committed; exact-head CI is required and pending at the time of this entry. No local test execution or Windows runtime check is claimed.
+- Live brokerage remains disabled; no paid services, provider credentials or live market data used.
