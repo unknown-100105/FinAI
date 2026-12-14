@@ -642,3 +642,10 @@ availability, execution realism or arbitrage profitability.
 ### Dec 14 — ancillary cost reserve in two-venue depth research
 
 The research depth evaluator and API now accept an explicit `other_cost_bps` reserve for costs not represented by per-leg fees or round-trip slippage. It is charged against buy notional and included in both net-edge screening and estimated quote-currency P&L; the response reports it separately. Intended examples include caller-estimated funding, borrow, taxes or transfer charges. No such costs are inferred from market data or instrument metadata. The feature is fail-closed for invalid numeric inputs and tested for both positive residual edge and cost-erased NO_TRADE outcomes. Exact-head CI is required before verification.
+
+
+## Arbitrage cost reserve breakdown
+
+The research-only two-venue depth endpoint accepts separate caller-estimated basis-point reserves for funding, borrow, tax and transfer costs, in addition to the legacy `other_cost_bps` reserve. Each component is charged against buy-leg notional; the combined ancillary reserve is capped at 10,000 bps and is deducted from both net edge and estimated quote-currency P&L. Responses expose each component amount and the combined assumption so users can inspect which reserve consumes the apparent spread.
+
+These values are **not** exchange schedules or independently calculated liabilities. Funding intervals/rates, borrow availability, tax jurisdiction, transfer routes and settlement costs must be supplied from validated sources before any real-world interpretation. Missing or inaccurate assumptions can reverse the result. The endpoint remains caller-supplied-data research only; it does not create orders, authenticate venues, or establish executable arbitrage.
