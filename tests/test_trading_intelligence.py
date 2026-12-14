@@ -648,3 +648,67 @@ def test_two_venue_depth_api_detects_same_venue_after_unicode_canonicalization()
         ),
     )
     assert response.status_code == 422
+
+
+def _suitability_candidate(strategy_id, *, edge=100, fee=5, slippage=5, risk_required=10,
+                           risk_available=20, observed_at=None, required_metadata=None,
+                           available_metadata=None, event_required=False, event_available=False):
+    return {
+        "strategy_id": strategy_id,
+        "observed_at": observed_at or datetime.now(timezone.utc).isoformat(),
+        "gross_edge_bps": edge,
+        "fee_bps": fee,
+        "slippage_bps": slippage,
+        "risk_required": risk_required,
+        "risk_available": risk_available,
+        "required_metadata": required_metadata or [],
+        "available_metadata": available_metadata or [],
+        "event_context_required": event_required,
+        "event_context_available": event_available,
+        "minimum_net_edge_bps": 0,
+    }
+
+
+def test_suitability_compare_ranks_only_candidates_passing_all_gates():
+    response = client.post(
+        "/api/v1/trading-intelligence/suitability/compare",
+        json={"candidates": [
+            _suitability_candidate("trend", edge=90),
+            _suitability_candidate("breakout", edge=120, fee=10, slippage=10),
+            _suitability_candidate("event", edge=500, event_required=True, event_available=False),
+        ]},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["recommendation"] == "RESEARCH_CANDIDATE"
+    assert [item["strategy_id"] for item in body["ranked_candidates"]] == ["breakout", "trend"]
+    assert body["abstentions"][0]["strategy_id"] == "event"
+    assert body["abstentions"][0]["recommendation"] == "NO_TRADE"
+    assert body["live_market_data"] is False
+    assert body["broker_execution"] is False
+
+
+def test_suitability_compare_returns_no_trade_when_all_candidates_fail():
+    response = client.post(
+        "/api/v1/trading-intelligence/suitability/compare",
+        json={"candidates": [
+            _suitability_candidate("stale", observed_at=(datetime.now(timezone.utc)-timedelta(hours=2)).isoformat()),
+            _suitability_candidate("costly", edge=10, fee=10),
+        ]},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["recommendation"] == "NO_TRADE"
+    assert body["ranked_candidates"] == []
+    assert {item["strategy_id"] for item in body["abstentions"]} == {"stale", "costly"}
+
+
+def test_suitability_compare_rejects_duplicate_strategy_ids_case_insensitively():
+    response = client.post(
+        "/api/v1/trading-intelligence/suitability/compare",
+        json={"candidates": [
+            _suitability_candidate("Trend"),
+            _suitability_candidate("trend"),
+        ]},
+    )
+    assert response.status_code == 422
