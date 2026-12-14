@@ -73,3 +73,11 @@ def test_realized_volatility_rejects_unknown_estimators(estimator):
 def test_realized_volatility_rejects_invalid_ewma_decay(decay):
     with pytest.raises(ValueError):
         estimate_realized_volatility([100, 101, 99], estimator="ewma", decay_factor=decay)
+
+
+def test_extreme_finite_price_ratio_does_not_overflow_log_return():
+    prices = [1e-308, 1e308, 1e-308]
+    for estimator in ("sample", "ewma"):
+        result = estimate_realized_volatility(prices, estimator=estimator)
+        assert math.isfinite(result["period_volatility"])
+        assert math.isfinite(result["annualized_realized_volatility"])
