@@ -504,3 +504,13 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - **Integration boundary:** edge, cost, risk, metadata and observation timestamp are still caller-supplied; the API does not authenticate data or infer expected returns. It is not yet atomically wired into scanner ranking or the paper-order transaction. Do not use it as live trade permission.
 - Commits: API `6556d1f948ec103d7781c6fdebf5e4f585983973`; tests `49c9d607b48f6f3638cdfa60b7d1d1c59669a337`; Core workflow `d721e1e430b8e21994c54e85735241b3daafc651`.
 - Exact-head CI is triggered by the workflow update; pending until the exact head's push and PR checks finish. No local execution or Windows runtime testing is claimed.
+
+
+## Dec 14 — two-venue arbitrage ancillary cost reserve
+
+- Extended the deterministic order-book evaluator and `POST /api/v1/trading-intelligence/arbitrage/two-venue-depth` with optional `other_cost_bps`, applied against buy-leg notional after per-leg fees and round-trip slippage.
+- Response exposes the reserve in `cost_assumptions` and `estimated_other_cost_quote`; the amount is included in net edge and estimated net P&L. This lets callers conservatively include aggregate funding/borrow/tax/transfer estimates without pretending FinAI has those provider schedules.
+- Added helper and API tests for cost accounting, cost-erased NO_TRADE and boolean rejection. Updated the arbitrage and trading-intelligence docs.
+- Commits: engine `d6d1b5f`; API `90ae6d7`; helper tests `94d0c4f`; API tests `0c9a908`; docs `27a9b7f`, `81ee1ef`.
+- **Status:** implemented and regression tests committed; exact-head CI has not yet been queried for the final head. Not verified until Core Validation and Full Python Regression pass on the exact final SHA.
+- Boundary: `other_cost_bps` is an unauthenticated caller estimate on buy notional. It is not a funding, borrow, tax, transfer, settlement or venue-cost model; no live quotes or orders are involved.
