@@ -45,7 +45,7 @@ def estimate_realized_volatility(
         if not isfinite(price) or price <= 0:
             raise ValueError("close prices must be finite and positive")
         prices.append(price)
-    returns = [log(prices[i] / prices[i - 1]) for i in range(1, len(prices))]
+    returns = [log(prices[i]) - log(prices[i - 1]) for i in range(1, len(prices))]
     if estimator == "sample":
         period_volatility = stdev(returns)
         forecast = False
