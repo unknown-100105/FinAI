@@ -475,3 +475,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Implementation: `2bed27ce8643ec0b03db9eb817d5ca54bf9e8943`; regressions: `586b4fb65d778297e622614f9599d0b961444971`; documentation: `78509f679036a3d606c509dbedeaf19abc9a6a2e`.
 - Status: committed; exact-head CI is required and pending at the time of this entry. No local test execution or Windows runtime check is claimed.
 - Live brokerage remains disabled; no paid services, provider credentials or live market data used.
+
+
+## Dec 14 — market-regime derived-metric overflow guard
+
+- **Implemented:** `trading_intelligence/market_regime.py` computes log returns with log-price differences, avoiding raw-price ratio overflow/underflow. Non-finite derived trend/volatility now abstains as `NO_TRADE / NON_FINITE_DERIVED_METRIC` and omits the invalid metrics.
+- **Regression added:** `tests/test_market_regime_diagnostics.py` covers an extreme but finite `1e-308` → `1e308` endpoint range.
+- **Commits:** code `ee673f7a5115383b7eb0aac4116728ea63df3024`; test `41ea02ed49dbf51dd7c44a2b93a7e7242844a3bb`; documentation `ac3aea09b5f3d5d9f13cb92be6ca1510725bea51`.
+- **Verification:** GitHub Actions lookup for the exact code/test head returned no push or pull_request runs at the time of recording. Committed; CI verification pending. No local execution or Windows runtime test is claimed.
+- **Boundary:** numerical robustness only; regime thresholds remain heuristic and regime diagnostics are not calibrated alpha, trade signals or portfolio risk authorization.
