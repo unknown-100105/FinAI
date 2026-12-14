@@ -93,3 +93,19 @@ The pure depth walker rejects a book containing more than 5,000 levels per side 
 ## Ancillary cost reserve (Dec 14)
 
 The depth evaluator accepts an optional `other_cost_bps` estimate, applied to buy-leg notional after buy fee, sell fee and round-trip slippage. It is intended as a conservative aggregate reserve for caller-estimated funding, borrow, taxes, transfer or similar costs that are not independently sourced. The response exposes the assumption and quote-currency amount separately. The API rejects boolean/non-finite/out-of-range values and abstains when the reserve consumes the net edge. This is not a funding-rate, tax, borrow or settlement model; callers must not treat the field as verified venue cost data.
+
+## Quote-currency precision preservation — Dec 15, 2026
+
+The evaluator returns the raw finite quote-currency float for notionals, fees,
+slippage, reserves and P&L instead of rounding those accounting values to a
+fixed 12 decimal places. Fixed-decimal rounding could silently turn valid
+small-notional instruments into zero (for example, a buy notional of 1e-15
+and a positive net P&L of 1e-17), while the basis-point edge remained non-zero.
+This broke cash-P&L/edge reconciliation and could mislead downstream sizing
+or attribution.
+
+The API now preserves calculation precision; presentation clients are
+responsible for currency-aware display formatting. A regression test covers
+sub-picounit quote values and recomputes net edge from the returned monetary
+fields. This does not improve the accuracy of caller-supplied books or cost
+assumptions and does not make the estimate executable.
