@@ -79,8 +79,10 @@ def walk_book(levels: Any, quantity: float, *, side: str) -> dict[str, Any]:
     return {
         "side": side, "requested_quantity": requested,
         "filled_quantity": filled, "unfilled_quantity": remaining,
-        "complete": complete, "notional": round(notional, 12),
-        "average_price": round(average, 12) if average is not None else None,
+        "complete": complete, "notional": notional,
+        # Do not round small but valid prices/notionals to zero. Rounding here
+        # destroys the scale needed by downstream ratio checks and accounting.
+        "average_price": average,
         "levels_consumed": len(fills), "fills": fills,
         "reason": None if complete else "ORDER_BOOK_DEPTH_INSUFFICIENT",
     }
