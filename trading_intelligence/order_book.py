@@ -8,9 +8,14 @@ from datetime import datetime, timezone
 from typing import Any, Mapping, Sequence
 
 
+MAX_ORDER_BOOK_LEVELS = 5_000
+
+
 def _levels(raw: Any, *, side: str) -> list[tuple[float, float]]:
     if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes)) or not raw:
         raise ValueError(f"{side} levels must be a non-empty sequence")
+    if len(raw) > MAX_ORDER_BOOK_LEVELS:
+        raise ValueError(f"{side} levels must not exceed {MAX_ORDER_BOOK_LEVELS}")
     parsed = []
     for level in raw:
         if isinstance(level, Mapping):
