@@ -75,3 +75,20 @@ def test_stale_quote_keeps_diagnostics_but_suppresses_pnl():
     assert result["net_edge_bps"] is not None
     assert result["estimated_net_pnl_quote"] is None
     assert result["buy_notional"] is None
+
+
+def test_order_book_depth_is_bounded_before_level_parsing():
+    # Prevent an untrusted research request from forcing unbounded parsing.
+    from trading_intelligence.order_book import MAX_ORDER_BOOK_LEVELS, walk_book
+
+    with pytest.raises(ValueError, match="must not exceed"):
+        walk_book([(100.0, 1.0)] * (MAX_ORDER_BOOK_LEVELS + 1), 1.0, side="buy")
+
+
+def test_order_book_accepts_exactly_the_configured_level_limit():
+    from trading_intelligence.order_book import MAX_ORDER_BOOK_LEVELS, walk_book
+
+    levels = [(100.0 + index, 1.0) for index in range(MAX_ORDER_BOOK_LEVELS)]
+    result = walk_book(levels, 1.0, side="buy")
+    assert result["complete"] is True
+    assert result["levels_consumed"] == 1
