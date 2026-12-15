@@ -283,3 +283,60 @@ def test_correlation_estimate_recent_timestamp_remains_review_only():
     assert body["preview_only"] is True
     assert body["orders_created"] == 0
     assert body["live_execution"] is False
+
+
+
+def test_correlation_preview_can_apply_pairwise_limit_to_same_portfolio_snapshot():
+    response = client.post("/api/v1/portfolio-risk/correlation-preview", json={
+        "positions": [
+            {"symbol": "AAA", "weight": 0.4, "annualized_volatility": 0.2},
+            {"symbol": "BBB", "weight": 0.4, "annualized_volatility": 0.2, "candidate": True},
+        ],
+        "correlations": {
+            "AAA": {"AAA": 1, "BBB": -0.96},
+            "BBB": {"AAA": -0.96, "BBB": 1},
+        },
+        "max_annualized_volatility": 1.0,
+        "max_absolute_correlation": 0.90,
+        "observed_at": datetime.now(timezone.utc).isoformat(),
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["decision"] == "NO_TRADE"
+    assert body["reason"] == "PAIRWISE_CORRELATION_LIMIT"
+    assert body["pairwise_correlation_screen"]["blocked_pairs"][0]["absolute_correlation"] == 0.96
+    assert body["orders_created"] == 0
+    assert body["live_execution"] is False
+
+
+def test_correlation_preview_pairwise_screen_fails_closed_on_missing_pair():
+    response = client.post("/api/v1/portfolio-risk/correlation-preview", json={
+        "positions": [
+            {"symbol": "AAA", "weight": 0.4, "annualized_volatility": 0.2},
+            {"symbol": "BBB", "weight": 0.4, "annualized_volatility": 0.2},
+        ],
+        "correlations": {
+            "AAA": {"AAA": 1},
+            "BBB": {"BBB": 1},
+        },
+        "max_annualized_volatility": 1.0,
+        "max_absolute_correlation": 0.90,
+    })
+    assert response.status_code == 422
+    assert "numeric" in response.json()["detail"]
+
+
+def test_correlation_preview_pairwise_limit_rejects_boolean_threshold():
+    response = client.post("/api/v1/portfolio-risk/correlation-preview", json={
+        "positions": [
+            {"symbol": "AAA", "weight": 0.4, "annualized_volatility": 0.2},
+            {"symbol": "BBB", "weight": 0.4, "annualized_volatility": 0.2},
+        ],
+        "correlations": {
+            "AAA": {"AAA": 1, "BBB": 0.2},
+            "BBB": {"AAA": 0.2, "BBB": 1},
+        },
+        "max_annualized_volatility": 1.0,
+        "max_absolute_correlation": True,
+    })
+    assert response.status_code == 422
