@@ -1042,7 +1042,7 @@ class ProbabilityCalibrationRequest(BaseModel):
  def reject_boolean_and_non_binary_outcomes(cls,values):
   if isinstance(values,dict):
    outcomes=values.get("outcomes")
-   if isinstance(outcomes,list) and any(isinstance(item,bool) or item not in (0,1) for item in outcomes):
+   if isinstance(outcomes,list) and any(type(item) is not int or item not in (0,1) for item in outcomes):
     raise ValueError("outcomes must contain only integer 0 or 1 values")
    probabilities=values.get("predicted_probabilities")
    if isinstance(probabilities,list) and any(isinstance(item,bool) for item in probabilities):

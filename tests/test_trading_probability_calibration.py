@@ -41,7 +41,7 @@ def test_invalid_probability_inputs_are_rejected(probabilities):
 
 
 @pytest.mark.parametrize("outcomes", [
-    [0, 1] * 9, [0, 1] * 9 + [2, 0], [False] + [0, 1] * 9 + [1],
+    [0, 1] * 9, [0, 1] * 9 + [2, 0], [False] + [0, 1] * 9 + [1], [0.0, 1] * 10,
 ])
 def test_invalid_or_misaligned_outcomes_are_rejected(outcomes):
     with pytest.raises(ValueError):

@@ -41,7 +41,7 @@ def evaluate_probability_calibration(
             raise ValueError("probabilities must be finite numbers") from None
         if not isfinite(p) or not 0.0 <= p <= 1.0:
             raise ValueError("probabilities must be finite and in [0, 1]")
-        if isinstance(outcome, bool) or outcome not in (0, 1):
+        if type(outcome) is not int or outcome not in (0, 1):
             raise ValueError("outcomes must contain only integer 0 or 1 values")
         probabilities.append(p)
         labels.append(int(outcome))

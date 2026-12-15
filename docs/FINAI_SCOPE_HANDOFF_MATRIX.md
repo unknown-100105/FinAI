@@ -627,3 +627,14 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - The new Core Validation workflow explicitly includes tests/test_ipo_diligence_api.py. Exact-head push and pull_request runs have been created for the implementation head; final documentation head verification remains pending.
 
 - Follow-up hardening: numeric IPO request fields now use strict finite-number validation so JSON booleans cannot be coerced into financial values; regression added for boolean issue size. Commits 90d7cee and b8bbd73. Exact final head CI pending.
+
+
+## Dec 15 — historical probability calibration diagnostics
+
+- Added a deterministic calibration evaluator for aligned historical binary forecasts: Brier score, log loss, base-rate Brier skill, equal-width reliability bins and sample-weighted expected calibration error.
+- Added `POST /api/v1/trading-intelligence/calibration/evaluate` with strict aligned sample limits (20–10,000), finite [0,1] probabilities, strict integer 0/1 outcomes and bounded bin count.
+- Exact 0/1 forecasts are clipped only for finite log-loss; original values are retained for Brier and reliability calculations. One-class samples return null Brier skill rather than NaN.
+- Tests cover perfect forecasts, baseline skill, one-class samples, probability=1 final-bin inclusion, empty bins, invalid booleans/floats/non-finite values and mismatched samples.
+- Documentation: [Historical probability calibration diagnostics](PROBABILITY_CALIBRATION_DIAGNOSTICS.md).
+- **Status:** committed; exact-head GitHub Actions must pass before this tranche is marked CI-verified. No local test run is claimed.
+- **Limitations:** caller-supplied forecasts/outcomes; chronological out-of-sample alignment cannot be authenticated; no confidence intervals, calibration transform, regime-conditional calibration or profitability claim. This endpoint is descriptive only and never authorizes an order.
