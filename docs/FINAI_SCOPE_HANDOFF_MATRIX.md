@@ -567,3 +567,13 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - CI for prior head `882d0985ce1ea39f9c34e763b846608b42f681f0` failed Core Validation and Full Python Regression on one brittle exact-float assertion in the zero-cost two-venue depth test. The implementation's raw gross/net edge calculations differed by approximately 9e-14 bps due to floating-point evaluation order; all other returned workflow families passed.
 - Replaced the exact equality with `pytest.approx` in `tests/test_order_book_depth.py`; production logic and thresholds unchanged.
 - Repair commit: `b6ce9630854998a2792ded9127c43b6e12a57e11`. Exact-head CI has not yet returned; this repair is committed, not yet CI-verified.
+
+
+## Dec 15 — suitability API freshness fixture correction
+
+- Exact-head Full Python Regression on `5a2fda6374ae8d1cd228f194913f4414328f815d` reported 1,633 passed / 1 failed: `tests/test_strategy_suitability_api.py::test_suitability_api_returns_research_candidate_not_order_authorization`.
+- Root cause: the API test captured `NOW` once at module import and reused a timestamp 10 seconds old. Full-suite collection/execution can take longer than the 60-second freshness policy, so the supposedly fresh fixture legitimately became stale and the production gate correctly returned `NO_TRADE`.
+- Changed only the valid-fixture timestamp to be computed at payload construction (`datetime.now(timezone.utc) - 10 seconds`). The explicit stale/future/missing timestamp cases remain unchanged. No production freshness gate was weakened.
+- Test fix commit: `92368ae2ba3f726e1417a765ec946034107a0644`.
+- Exact-head push/PR Actions were not yet returned at documentation time. Status: fixture correction committed; exact-head CI pending; no local test execution claimed.
+- This is a deterministic test-fixture timing repair, not evidence that caller-supplied timestamps are authenticated. Live feeds and brokerage remain disabled.
