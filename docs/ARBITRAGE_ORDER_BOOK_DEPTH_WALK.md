@@ -109,3 +109,15 @@ responsible for currency-aware display formatting. A regression test covers
 sub-picounit quote values and recomputes net edge from the returned monetary
 fields. This does not improve the accuracy of caller-supplied books or cost
 assumptions and does not make the estimate executable.
+
+
+## Partial-fill quantity precision — Dec 15, 2026
+
+The depth walker accumulates executed quantity from each consumed level rather
+than deriving it as `requested_quantity - unfilled_quantity`. IEEE-754
+subtraction can erase a small but real fill when the requested quantity is
+many orders of magnitude larger (for example, a request of `1e16` with one
+unit available). The response now preserves the one-unit partial fill, its
+VWAP and notional while keeping the request incomplete and reporting the
+unfilled remainder. This is reporting correctness, not permission to execute
+or extrapolate unavailable depth.
