@@ -605,3 +605,16 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Test fix commit: `4e747c3dee76bf6f83d8a3857fab8fb7e561877c`.
 - Exact-head push and PR workflows must complete before this correction is marked verified. No local execution or Windows runtime verification is claimed.
 - Paper-only sizing; caller-supplied tick metadata remains unauthenticated. PR #27 remains draft/open/unmerged; `main` untouched. No live orders, provider credentials, paid resources or billing.
+
+
+## Dec 15 — IPO / new-listing diligence checklist
+
+- Added a deterministic IPO prospectus-review endpoint at POST /api/v1/trading-intelligence/ipo/diligence, separate from secondary-market equity signals.
+- It reports required-field disclosure coverage, missing fields and explicit review flags for supplied negative revenue growth, negative EBITDA margin, elevated debt/equity, short promoter lock-up and low fresh-issue share.
+- The coverage value is field completeness only, not issuer quality, valuation or expected listing return. All inputs are labelled USER_SUPPLIED_UNVERIFIED.
+- The endpoint always abstains with trading_decision=NO_TRADE; no listing-gain prediction, live market data, filing parser or broker execution is claimed.
+- Added API tests for complete checklist, missing fields, risk flags, invalid offer range and strict rejection of unknown fields; added the test to Core Validation.
+- Added docs/IPO_NEW_LISTING_DILIGENCE.md.
+- Commits: module f6ab5f5; API 16ca798; tests 0c56a6c; docs 59a08a0; CI inclusion 9b6eeb5.
+- **Verification:** implementation committed; exact-head Actions results must pass before this tranche is CI-verified. No local test execution is claimed.
+- EPO remains unresolved; equity, IPO and options remain separate scopes.
