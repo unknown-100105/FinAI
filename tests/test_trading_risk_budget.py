@@ -2237,7 +2237,11 @@ def test_tick_alignment_handles_extreme_decimal_quotients_without_context_errors
             "expected_edge_bps": 100,
         }],
     })
-    assert aligned["allocations"][0]["reason"] == "NO_AFFORDABLE_POSITION"
+    # Tick validation succeeded: the candidate then fails at the shared
+    # notional ceiling because its notional dwarfs the account. This proves
+    # the extreme decimal ratio did not raise or get rejected as off-grid.
+    assert aligned["allocations"][0]["reason"] == "AGGREGATE_NEW_NOTIONAL_CAP_EXHAUSTED"
+    assert aligned["allocations"][0]["allocated_units"] == 0
 
     unaligned = {
         "account_equity": 1_000_000,
