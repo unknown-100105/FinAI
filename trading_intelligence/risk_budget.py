@@ -302,7 +302,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         if entry_notional_per_unit <= 0 or risk_per_unit <= 0:
             raise ValueError("Derived entry notional and stop risk per unit must be positive")
         normalized.append({
-            "symbol": symbol, "side": side, "entry": entry,
+            "symbol": symbol, "side": side, "entry": entry, "stop": stop,
             "multiplier": multiplier, "quantity_step": quantity_step, "tick_size": tick_size,
             "max_position_percent": min(max_position_pct, candidate_position_pct),
             "exposure_group": exposure_group,
