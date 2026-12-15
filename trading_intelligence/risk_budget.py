@@ -147,16 +147,24 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
     if len(candidates) > 100:
         raise ValueError("At most 100 candidates are supported")
 
-    budget = equity * budget_pct / 100
-    remaining = max(0.0, budget - open_risk)
+    # Validate derived portfolio amounts as well as raw inputs: finite values
+    # can overflow when multiplied by percentages or aggregated.
+    budget = _number(equity * budget_pct / 100, "derived portfolio risk budget")
+    remaining = max(0.0, _number(budget - open_risk, "remaining portfolio risk budget"))
     drawdown_breached = max_drawdown > 0 and current_drawdown >= max_drawdown
     kill_switch_active = payload.get("kill_switch_active", False)
     if not isinstance(kill_switch_active, bool):
         raise ValueError("kill_switch_active must be a boolean")
     halted = kill_switch_active or drawdown_breached
-    remaining_new_notional = equity * max_new_notional_pct / 100
-    total_exposure_cap = equity * max_total_exposure_pct / 100 if max_total_exposure_pct is not None else None
-    remaining_gross_exposure = max(0.0, total_exposure_cap - existing_exposure) if total_exposure_cap is not None else None
+    remaining_new_notional = _number(equity * max_new_notional_pct / 100, "derived new-notional budget")
+    total_exposure_cap = (
+        _number(equity * max_total_exposure_pct / 100, "derived total-exposure cap")
+        if max_total_exposure_pct is not None else None
+    )
+    remaining_gross_exposure = (
+        max(0.0, _number(total_exposure_cap - existing_exposure, "remaining gross exposure"))
+        if total_exposure_cap is not None else None
+    )
     normalized = []
     seen_symbols: set[str] = set()
     for item in candidates:
@@ -282,8 +290,19 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         seen_symbols.add(symbol)
         if not 0 <= confidence <= 1 or costs < 0 or edge < -10000 or edge > 100000 or costs > 10000:
             raise ValueError("Candidate confidence or edge/cost values are outside supported bounds")
+        entry_notional_per_unit = _number(entry * multiplier, "derived entry notional per unit")
+        stop_execution_cost_per_unit = _number(
+            stop * multiplier * stop_execution_cost_bps / 10000,
+            "derived stop execution cost per unit",
+        )
+        risk_per_unit = _number(
+            abs(entry - stop) * multiplier + stop_execution_cost_per_unit,
+            "derived stop risk per unit",
+        )
+        if entry_notional_per_unit <= 0 or risk_per_unit <= 0:
+            raise ValueError("Derived entry notional and stop risk per unit must be positive")
         normalized.append({
-            "symbol": symbol, "side": side, "entry": entry, "stop": stop,
+            "symbol": symbol, "side": side, "entry": entry,
             "multiplier": multiplier, "quantity_step": quantity_step, "tick_size": tick_size,
             "max_position_percent": min(max_position_pct, candidate_position_pct),
             "exposure_group": exposure_group,
@@ -292,9 +311,9 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             # Reserve an explicit adverse stop-fill cost in the same currency
             # as stop risk. This is separate from expected round-trip costs used
             # for edge ranking; callers must avoid double-counting the same fee.
-            "stop_execution_cost_per_unit": stop * multiplier * stop_execution_cost_bps / 10000,
-            "risk_per_unit": abs(entry - stop) * multiplier
-                + stop * multiplier * stop_execution_cost_bps / 10000,
+            "entry_notional_per_unit": entry_notional_per_unit,
+            "stop_execution_cost_per_unit": stop_execution_cost_per_unit,
+            "risk_per_unit": risk_per_unit,
             "stop_execution_cost_bps": stop_execution_cost_bps,
             "edge": edge - costs, "confidence": confidence, "data_status": data_status,
             "observed_at": observed_at, "max_data_age_seconds": max_data_age_seconds,
@@ -328,19 +347,20 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             if item["max_risk_percent"] is not None:
                 risk_allowance = min(risk_allowance, equity * item["max_risk_percent"] / 100)
             raw_units = min(risk_allowance / item["risk_per_unit"],
-                            max_notional / (item["entry"] * item["multiplier"]))
+                            max_notional / item["entry_notional_per_unit"])
             if remaining_gross_exposure is not None:
-                raw_units = min(raw_units, remaining_gross_exposure / (item["entry"] * item["multiplier"]))
+                raw_units = min(raw_units, remaining_gross_exposure / item["entry_notional_per_unit"])
             if remaining_group_exposure is not None:
                 group_remaining = remaining_group_exposure.get(item["exposure_group"], max(0.0, equity * max_group_exposure_pct / 100))
-                raw_units = min(raw_units, group_remaining / (item["entry"] * item["multiplier"]))
+                raw_units = min(raw_units, group_remaining / item["entry_notional_per_unit"])
             if item["initial_margin_per_unit"] is not None:
                 raw_units = min(raw_units, remaining_margin / item["initial_margin_per_unit"])
             step = item["quantity_step"]
             # Round down to a valid venue/instrument quantity increment; never round risk upward.
             units = floor(raw_units / step) * step
             risk_amount = units * item["risk_per_unit"]
-            notional = units * item["entry"] * item["multiplier"]
+            notional = _number(units * item["entry_notional_per_unit"], "derived allocated notional")
+            risk_amount = _number(risk_amount, "derived allocated stop risk")
             if units <= 0:
                 minimum_step_notional = item["entry"] * item["multiplier"] * step
                 if item["initial_margin_per_unit"] is not None and remaining_margin + 1e-9 < item["initial_margin_per_unit"] * step:
