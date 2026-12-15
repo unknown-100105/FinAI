@@ -2180,3 +2180,41 @@ def test_api_allocation_response_preserves_entry_and_stop_prices():
     assert allocation["decision"] == "PAPER_SIZING_CANDIDATE"
     assert allocation["entry_price"] == pytest.approx(123.45)
     assert allocation["stop_price"] == pytest.approx(117.25)
+
+
+
+def test_tick_alignment_uses_decimal_price_precision_at_large_notional():
+    payload = {
+        "account_equity": 1_000_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "max_position_percent": 100,
+        "candidates": [{
+            "symbol": "HIGHVALUE",
+            "entry_price": 1_000_000_000_000,
+            "stop_price": 999_999_999_999.5,
+            "tick_size": 1,
+            "expected_edge_bps": 100,
+        }],
+    }
+    # A tolerance proportional to the number of ticks previously grew to
+    # thousands of ticks at this price and incorrectly accepted this stop.
+    with pytest.raises(ValueError, match="stop_price must align to tick_size"):
+        allocate_portfolio_risk(payload)
+
+
+def test_decimal_tick_alignment_accepts_exact_decimal_increment():
+    result = allocate_portfolio_risk({
+        "account_equity": 1_000_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "max_position_percent": 100,
+        "candidates": [{
+            "symbol": "DECIMALTICK",
+            "entry_price": 0.3,
+            "stop_price": 0.2,
+            "tick_size": 0.1,
+            "expected_edge_bps": 100,
+        }],
+    })
+    assert result["allocations"][0]["decision"] == "PAPER_SIZING_CANDIDATE"
