@@ -150,8 +150,17 @@ def _classify(legs: Sequence[Mapping[str, Any]]) -> str:
         if len(calls)==len(puts)==2:
             sc=[x for x in calls if x["side"]=="SHORT"];lc=[x for x in calls if x["side"]=="LONG"]
             sp=[x for x in puts if x["side"]=="SHORT"];lp=[x for x in puts if x["side"]=="LONG"]
-            if len(sc)==len(lc)==len(sp)==len(lp)==1 and lp[0]["strike"]<sp[0]["strike"]<sc[0]["strike"]<lc[0]["strike"]:
-                return "iron_condor"
+            if len(sc)==len(lc)==len(sp)==len(lp)==1:
+                # A textbook iron condor has four legs in one expiry and
+                # equal absolute contract units. Otherwise the payoff is a
+                # ratio/unequal-expiry structure and must remain custom.
+                condor_legs = [lp[0], sp[0], sc[0], lc[0]]
+                units = [x["quantity"] * x["multiplier"] for x in condor_legs]
+                expiries = {x["days_to_expiry"] for x in condor_legs}
+                equal_units = all(abs(value - units[0]) <= 1e-9 * max(1.0, units[0]) for value in units[1:])
+                ordered_wings = lp[0]["strike"] < sp[0]["strike"] < sc[0]["strike"] < lc[0]["strike"]
+                if len(expiries) == 1 and equal_units and ordered_wings:
+                    return "iron_condor"
     return "custom_multi_leg"
 
 

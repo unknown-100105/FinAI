@@ -656,3 +656,14 @@ Added a cash-flow identity regression for the explicit funding, borrow, tax, tra
 
 This is accounting consistency for caller estimates, not validation of actual tax, borrow, funding, transfer or venue schedules. The checks are committed and require exact-head CI before verification.
 
+
+
+## Options strategy classification guard — Dec 15
+
+The four-leg **iron condor** label is reserved for the standard equal-unit,
+single-expiry structure: long put wing < short put < short call < long call,
+with identical absolute contract units (quantity × multiplier) on every leg.
+Unequal ratios or mixed expiries remain `custom_multi_leg` rather than being
+given a misleading named-strategy label. The payoff engine still computes the
+supplied legs; the classification is deliberately conservative. This does
+not validate exchange margin, assignment, liquidity, or broker contract rules.

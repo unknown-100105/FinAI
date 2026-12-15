@@ -288,3 +288,36 @@ def test_black_scholes_rejects_boolean_numeric_arguments(index):
 def test_options_strategy_rejects_boolean_numeric_inputs(change):
     with pytest.raises(ValueError, match="not boolean"):
         analyze_options_strategy(base(**change))
+
+
+@pytest.mark.parametrize("change", [
+    {"quantity": 2},
+    {"multiplier": 2},
+])
+def test_unequal_contract_units_are_not_misclassified_as_iron_condor(change):
+    legs = [
+        {"instrument_type":"OPTION","side":"LONG","quantity":1,"multiplier":1,
+         "option_type":"PUT","strike":80,"implied_volatility_percent":20},
+        {"instrument_type":"OPTION","side":"SHORT","quantity":1,"multiplier":1,
+         "option_type":"PUT","strike":90,"implied_volatility_percent":20},
+        {"instrument_type":"OPTION","side":"SHORT","quantity":1,"multiplier":1,
+         "option_type":"CALL","strike":110,"implied_volatility_percent":20},
+        {"instrument_type":"OPTION","side":"LONG","quantity":1,"multiplier":1,
+         "option_type":"CALL","strike":120,"implied_volatility_percent":20},
+    ]
+    legs[2].update(change)
+    assert analyze_options_strategy(base(legs=legs))["strategy_classification"] == "custom_multi_leg"
+
+
+def test_mixed_expiry_four_leg_condor_shape_is_not_misclassified():
+    legs = [
+        {"instrument_type":"OPTION","side":"LONG","quantity":1,"multiplier":1,
+         "option_type":"PUT","strike":80,"implied_volatility_percent":20,"days_to_expiry":30},
+        {"instrument_type":"OPTION","side":"SHORT","quantity":1,"multiplier":1,
+         "option_type":"PUT","strike":90,"implied_volatility_percent":20,"days_to_expiry":30},
+        {"instrument_type":"OPTION","side":"SHORT","quantity":1,"multiplier":1,
+         "option_type":"CALL","strike":110,"implied_volatility_percent":20,"days_to_expiry":45},
+        {"instrument_type":"OPTION","side":"LONG","quantity":1,"multiplier":1,
+         "option_type":"CALL","strike":120,"implied_volatility_percent":20,"days_to_expiry":45},
+    ]
+    assert analyze_options_strategy(base(legs=legs))["strategy_classification"] == "custom_multi_leg"
