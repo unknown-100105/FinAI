@@ -550,3 +550,13 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Regression: `tests/test_order_book_depth.py::test_partial_fill_quantity_is_not_lost_when_requested_size_is_huge`.
 - Code commit: `5391a47fbc88ad4c470e0722eae8dfdd1940826b`; test commit: `2086aec0364a3c7f868a8b827020ddabda9d25e5`.
 - Documentation is committed separately below. Exact-head CI must complete on the final resulting SHA; no local test run is claimed. No feed authentication, fill guarantee or live execution is added.
+
+
+## Dec 15 — arbitrage edge precision consistency
+
+- Code: `trading_intelligence/order_book.py` now returns unrounded finite `gross_edge_bps`, `estimated_cost_bps` and `net_edge_bps`. The decision already used raw values; this avoids a contradictory response where a positive edge passes the strict floor but is rounded to `0.0` in the API.
+- Regression: `tests/test_order_book_accounting_invariants.py::test_reported_net_edge_preserves_precision_used_by_strict_decision_gate` covers a positive edge smaller than the former eight-decimal-bps rounding threshold.
+- Documentation: `docs/ARBITRAGE_ORDER_BOOK_DEPTH_WALK.md` records that API consumers should format only at presentation time.
+- Commits: code `eb674ac287bc734556eeb9ae63fc5af8061ce477`; test `5ba2738de511a6ae3019ff52bff1b1ff4ac69cd9`; docs `7d53ca27c0368390c5e1969245674f952f792ca9`.
+- Verification: GitHub Actions push and pull_request lookups for the documentation head returned no runs. This tranche is committed but **not CI-verified**; no local test run is claimed. The immediately preceding head `6f5dfee05ef27ca5c599b523be3d9ec96aed5b0b` had the returned push and PR workflow families successful, but those checks do not verify this change.
+- Boundary: this is numerical response consistency only. It does not validate quote authenticity, executable fills, fee schedules, funding, borrow, taxes, venue permissions or live arbitrage. No live order path was added.
