@@ -4,14 +4,14 @@
 
 The deterministic portfolio risk allocator now validates finite **derived** values, not only raw request fields. Finite JSON numbers can overflow during multiplication, aggregation, division or venue-step conversion.
 
-The allocator rejects non-finite derived portfolio risk budgets, remaining risk, aggregate notional/exposure caps, group-exposure allowances, candidate entry notional, stop-risk-per-unit, adverse stop-fill reserve, position quantity, quantity-step count, stepped quantity, allocated notional and stop risk. Rejection uses the existing `ValueError` validation contract so an API caller cannot receive an apparently valid allocation containing `Infinity` or `NaN`.
+The allocator rejects non-finite derived portfolio risk budgets, remaining risk, aggregate notional/exposure caps, group-exposure allowances, candidate entry notional, stop-risk-per-unit, adverse stop-fill reserve, position quantity, quantity-step count, stepped quantity, allocated notional and stop risk. Rejection uses the existing `ValueError` validation contract when a required derived output remains non-finite. An overflowing intermediate bound may safely be dominated by a finite independent cap; the allocator then returns the finite capped quantity rather than rejecting it.
 
 ## Regression coverage
 
 `tests/test_trading_risk_budget.py` covers:
 - finite account equity and risk percentage whose product overflows the derived risk budget;
 - finite entry price and multiplier whose product overflows per-unit notional;
-- a tiny positive stop distance whose computed position quantity exceeds the finite floating-point range.
+- a tiny positive stop distance whose unconstrained risk-based quantity exceeds the finite floating-point range while the independent notional cap remains finite; the allocator applies the tighter finite cap and returns a finite candidate.
 
 Existing ordinary sizing, long/short, cap, freshness, margin and precision cases remain in the same regression module.
 
@@ -22,3 +22,13 @@ This is numeric-domain hardening, not exchange contract metadata validation. It 
 ## Verification
 
 The change is committed on `work/finai-completion-research`. Exact-head GitHub Actions must pass before this tranche is considered CI-verified. No local Windows runtime result is claimed.
+
+
+## Dec 15 CI correction — finite cap dominates an overflowing intermediate
+
+Exact-head CI for `a2c82c03fe8d227f905c4c49e325d97068903a1b` exposed two incorrect expectations in the new arithmetic regressions:
+
+- The sub-cent precision fixture's risk budget permitted 20 units, not the asserted one. The fixture is now constrained to one unit by setting its risk budget to the corresponding amount; the precision assertions remain unchanged.
+- The tiny-stop fixture's raw risk-derived quantity overflows, but the independently calculated notional cap is finite and tighter. The implementation correctly takes the minimum and returns a finite capped allocation. The regression now asserts that safe behavior rather than expecting an exception.
+
+No allocator calculation or risk gate was weakened. Exact-head CI for the corrective commit is pending.
