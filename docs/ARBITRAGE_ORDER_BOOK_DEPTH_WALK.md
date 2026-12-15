@@ -121,3 +121,8 @@ unit available). The response now preserves the one-unit partial fill, its
 VWAP and notional while keeping the request incomplete and reporting the
 unfilled remainder. This is reporting correctness, not permission to execute
 or extrapolate unavailable depth.
+
+
+## Decision precision preservation — Dec 15, 2026
+
+The API now preserves the unrounded finite gross-edge, estimated-cost and net-edge basis-point values. The decision gate already compared the unrounded net edge against the configured minimum; rounding the returned value to eight decimal places could therefore display `0.0` while returning `DEPTH_COMPLETE` for a very small positive edge. The response now exposes the same precision used by the gate. Consumers should format values for display without changing the raw API values used for audit/reconciliation. A regression covers a positive spread below the former rounding threshold. This is a numeric consistency fix, not a claim that such a spread is economically tradable after unmodeled costs or market frictions.
