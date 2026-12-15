@@ -638,3 +638,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Documentation: [Historical probability calibration diagnostics](PROBABILITY_CALIBRATION_DIAGNOSTICS.md).
 - **Status:** committed; exact-head GitHub Actions must pass before this tranche is marked CI-verified. No local test run is claimed.
 - **Limitations:** caller-supplied forecasts/outcomes; chronological out-of-sample alignment cannot be authenticated; no confidence intervals, calibration transform, regime-conditional calibration or profitability claim. This endpoint is descriptive only and never authorizes an order.
+
+
+## Dec 16 — probability calibration sampling uncertainty
+
+- Added two-sided 95% Wilson score intervals to every non-empty reliability bin in `trading_intelligence/calibration.py`; empirical observed frequency is now accompanied by finite-sample uncertainty.
+- Added regressions for a sparse one-success bin and the all-zero/all-one boundaries. Updated `docs/PROBABILITY_CALIBRATION_DIAGNOSTICS.md` with interpretation limits.
+- Commits: implementation `f03bf9fd5cf22eef289cb32af58699a0a5830fe1`; tests `dc4b254b7c76bdf1c1925514bfdf1ec5d69b4e0b`; feature documentation `a7e91a65ad242092025be75faf0d33f281fa7d88`.
+- Exact latest feature head: `a7e91a65ad242092025be75faf0d33f281fa7d88`. Immediate push and pull_request workflow lookups returned no runs. **Implemented and regression tests committed; CI pending; not verified.** No local execution is claimed.
+- Wilson intervals assume independent Bernoulli observations; they do not correct serial dependence, regime shifts, repeated model selection, overlapping labels or multiple testing. Inputs remain caller-supplied and chronology is not authenticated. This diagnostic never authorizes an order.
