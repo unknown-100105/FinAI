@@ -1,0 +1,27 @@
+# Historical probability calibration diagnostics
+
+FinAI now exposes `POST /api/v1/trading-intelligence/calibration/evaluate` for
+evaluating probability forecasts against realized binary outcomes.
+
+## Contract
+
+- Supply 20–10,000 aligned rows of probabilities in [0, 1] and outcomes 0/1.
+- The endpoint returns Brier score, log loss, Brier skill versus a constant
+  prevalence baseline, equal-width reliability bins and sample-weighted ECE.
+- Exact 0/1 probabilities are clipped only for finite log-loss calculation;
+  Brier score and calibration bins use the original values.
+- Empty bins are omitted. The final bin includes probability 1.0.
+- Boolean values, non-finite values, invalid labels and mismatched lengths fail.
+
+## Interpretation and safety
+
+This is a descriptive diagnostic, not a probability model, calibration
+transform, signal generator or proof of trading edge. Inputs must be genuinely
+out-of-sample and chronologically aligned; the API cannot verify that property.
+ECE depends on bin count and sample size; no confidence intervals are currently
+reported. A low Brier score can reflect a low base rate, so compare the returned
+base-rate Brier and skill score. A one-class sample has undefined skill and
+returns null rather than NaN.
+
+No market feed, model provider, broker, paid service or local model is required.
+The endpoint returns historical diagnostics only and never authorizes an order.

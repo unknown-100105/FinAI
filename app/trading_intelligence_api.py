@@ -25,6 +25,7 @@ from paper_trading.stop_risk import StopRiskError, summarize_open_stop_risk
 from trading_intelligence.order_book import evaluate_two_venue_depth
 from trading_intelligence.suitability_gate import SuitabilityInput, evaluate_suitability
 from trading_intelligence.ipo_analysis import analyze_ipo_diligence
+from trading_intelligence.calibration import evaluate_probability_calibration
 from datetime import datetime, timezone
 import unicodedata
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
@@ -1025,5 +1026,55 @@ def ipo_diligence(payload:IpoDiligenceRequest):
  """Evidence-completeness checklist; never a valuation or IPO trade signal."""
  try:
   return analyze_ipo_diligence(payload.model_dump(exclude_none=True))
+ except ValueError as exc:
+  raise HTTPException(status_code=422,detail=str(exc)) from None
+
+
+class ProbabilityCalibrationRequest(BaseModel):
+ """Historical forecast outcomes for calibration diagnostics; not a predictor."""
+ model_config={"extra":"forbid"}
+ predicted_probabilities:list[FiniteFloat]=Field(min_length=20,max_length=10000)
+ outcomes:list[int]=Field(min_length=20,max_length=10000)
+ bins:int=Field(default=10,ge=2,le=20,strict=True)
+
+ @model_validator(mode="before")
+ @classmethod
+ def reject_boolean_and_non_binary_outcomes(cls,values):
+  if isinstance(values,dict):
+   outcomes=values.get("outcomes")
+   if isinstance(outcomes,list) and any(isinstance(item,bool) or item not in (0,1) for item in outcomes):
+    raise ValueError("outcomes must contain only integer 0 or 1 values")
+   probabilities=values.get("predicted_probabilities")
+   if isinstance(probabilities,list) and any(isinstance(item,bool) for item in probabilities):
+    raise ValueError("predicted_probabilities must be numeric, not boolean")
+  return values
+
+ @model_validator(mode="after")
+ def validate_aligned_samples(self):
+  if len(self.predicted_probabilities)!=len(self.outcomes):
+   raise ValueError("predicted_probabilities and outcomes must have equal length")
+  return self
+
+
+@router.post("/calibration/evaluate")
+def evaluate_probability_calibration_api(payload:ProbabilityCalibrationRequest):
+ """Evaluate out-of-sample probability forecasts against realized binary outcomes."""
+ try:
+  result=evaluate_probability_calibration(
+   payload.predicted_probabilities,payload.outcomes,bins=payload.bins
+  )
+  return {
+   **result,
+   "status":"HISTORICAL_DIAGNOSTIC_ONLY",
+   "forecast_source":"CALLER_SUPPLIED",
+   "live_market_data":False,
+   "broker_execution":False,
+   "limitations":[
+    "Requires genuinely out-of-sample, chronologically aligned forecasts and outcomes.",
+    "Calibration metrics do not establish profitability, causal validity or future performance.",
+    "No calibration mapping is fitted or applied; this endpoint only measures reliability.",
+    "Results are sensitive to sample size, base rate, regime changes and bin selection."
+   ]
+  }
  except ValueError as exc:
   raise HTTPException(status_code=422,detail=str(exc)) from None
