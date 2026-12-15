@@ -2141,3 +2141,31 @@ def test_allocation_response_preserves_candidate_stop_price():
     assert allocation["decision"] == "PAPER_SIZING_CANDIDATE"
     assert allocation["entry_price"] == 100
     assert allocation["stop_price"] == 95
+
+
+
+def test_api_allocation_response_preserves_entry_and_stop_prices():
+    from datetime import datetime, timezone
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
+
+    request = PortfolioRiskBudgetRequest(
+        account_equity=25_000,
+        portfolio_risk_percent=1,
+        open_risk_amount=0,
+        max_position_percent=100,
+        candidates=[{
+            "symbol": "API-STOP-ECHO",
+            "entry_price": 123.45,
+            "stop_price": 117.25,
+            "expected_edge_bps": 125,
+            "confidence": 1,
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+        }],
+    )
+
+    response = portfolio_risk_budget(request)
+    allocation = response["allocations"][0]
+    assert response["live_execution"] is False
+    assert allocation["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert allocation["entry_price"] == pytest.approx(123.45)
+    assert allocation["stop_price"] == pytest.approx(117.25)
