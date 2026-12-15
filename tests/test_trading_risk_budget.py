@@ -2054,3 +2054,32 @@ def test_exposure_group_keys_colliding_after_whitespace_normalization_are_reject
                 "exposure_group": "Technology Services",
             }],
         })
+
+
+def test_allocation_response_preserves_sub_cent_notional_and_stop_risk_precision():
+    # The allocator may be used for instruments whose quote currency and
+    # contract units are far below one major currency unit. API rounding must
+    # not turn a non-zero sized candidate into an apparent zero-risk trade.
+    result = allocate_portfolio_risk({
+        "account_equity": 1e-12,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "max_position_percent": 100,
+        "max_new_notional_percent": 100,
+        "candidates": [{
+            "symbol": "TINY",
+            "entry_price": 1e-15,
+            "stop_price": 5e-16,
+            "quantity_step": 1,
+            "expected_edge_bps": 100,
+            "confidence": 1,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert allocation["units"] == 1
+    assert allocation["notional"] == pytest.approx(1e-15)
+    assert allocation["risk_per_unit"] == pytest.approx(5e-16)
+    assert allocation["risk_amount"] == pytest.approx(5e-16)
+    assert allocation["notional"] > 0
+    assert allocation["risk_amount"] > 0
