@@ -66,6 +66,7 @@ def assess_portfolio_volatility(
     *,
     max_annualized_volatility: object,
     candidate: Mapping[str, object] | None = None,
+    max_absolute_correlation: object | None = None,
 ) -> dict[str, object]:
     """Return volatility and an optional fail-closed candidate decision.
 
@@ -100,6 +101,17 @@ def assess_portfolio_volatility(
     if any(row["volatility"] < 0 or row["volatility"] > 10 for row in normalized):
         raise ValueError("annualized volatility must be in [0, 10]")
     corr = _validate_correlation_matrix(symbols, correlations)
+    correlation_limit = None
+    if max_absolute_correlation is not None:
+        correlation_limit = _finite(max_absolute_correlation, "max_absolute_correlation")
+        if not 0 < correlation_limit <= 1:
+            raise ValueError("max_absolute_correlation must be in (0, 1]")
+    blocked_pairs = [
+        {"left": symbols[i], "right": symbols[j], "correlation": corr[i][j]}
+        for i in range(len(symbols)) for j in range(i + 1, len(symbols))
+        if correlation_limit is not None and abs(corr[i][j]) > correlation_limit
+        and (candidate is None or i == len(symbols) - 1 or j == len(symbols) - 1)
+    ]
     exposures = [row["weight"] * row["volatility"] for row in normalized]
     variance = sum(
         exposures[i] * corr[i][j] * exposures[j]
@@ -153,11 +165,13 @@ def assess_portfolio_volatility(
         })
     breached = portfolio_vol > cap + 1e-12
     decision = (
-        "NO_TRADE" if candidate is not None and breached
-        else "LIMIT_BREACHED" if breached
+        "NO_TRADE" if candidate is not None and (breached or blocked_pairs)
+        else "LIMIT_BREACHED" if breached or blocked_pairs
         else "WITHIN_VOLATILITY_LIMIT"
     )
     reason = (
+        "PAIRWISE_CORRELATION_LIMIT" if blocked_pairs
+        else
         "EXISTING_PORTFOLIO_VOLATILITY_LIMIT"
         if breached and candidate is not None and existing_portfolio_limit_breached
         else "CORRELATED_PORTFOLIO_VOLATILITY_LIMIT"
@@ -174,7 +188,10 @@ def assess_portfolio_volatility(
         "diversification_ratio": round(sum(abs(value) for value in exposures) / portfolio_vol, 10) if portfolio_vol > 1e-12 else None,
         "component_contributions_sum_to_portfolio_volatility": abs(sum(item["component_volatility_contribution"] for item in component) - portfolio_vol) <= 1e-7,
         "max_annualized_volatility": cap,
-        "limit_breached": breached,
+        "max_absolute_correlation": correlation_limit,
+        "blocked_correlation_pairs": blocked_pairs,
+        "correlation_limit_breached": bool(blocked_pairs),
+        "limit_breached": breached or bool(blocked_pairs),
         "candidate_included": candidate is not None,
         "existing_portfolio_volatility_before_candidate": (
             round(existing_portfolio_volatility, 10)
