@@ -371,12 +371,15 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "effective_max_position_percent": item["max_position_percent"],
             "effective_max_risk_percent": item["max_risk_percent"],
             "initial_margin_per_unit": item["initial_margin_per_unit"], "margin_required": item["margin_required"],
-            "estimated_initial_margin": round(units * item["initial_margin_per_unit"], 2) if item["initial_margin_per_unit"] is not None else None,
-            "risk_per_unit": round(item["risk_per_unit"], 8),
+            # Preserve calculation precision at the API boundary. Formatting
+            # to currency minor units belongs in clients; rounding here can
+            # report zero risk/notional for a non-zero allocation.
+            "estimated_initial_margin": units * item["initial_margin_per_unit"] if item["initial_margin_per_unit"] is not None else None,
+            "risk_per_unit": item["risk_per_unit"],
             "stop_execution_cost_bps": item["stop_execution_cost_bps"],
-            "stop_execution_cost_per_unit": round(item["stop_execution_cost_per_unit"], 8),
-            "units": round(units, 8), "notional": round(notional, 2),
-            "risk_amount": round(risk_amount, 2),
+            "stop_execution_cost_per_unit": item["stop_execution_cost_per_unit"],
+            "units": units, "notional": notional,
+            "risk_amount": risk_amount,
             "net_expected_edge_bps": round(item["edge"], 4),
             "confidence": item["confidence"], "data_status": item["data_status"],
             "observed_at": item["observed_at"], "max_data_age_seconds": item["max_data_age_seconds"],
