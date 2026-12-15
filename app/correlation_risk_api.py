@@ -27,6 +27,7 @@ class CorrelationRiskRequest(BaseModel):
 def correlation_risk_preview(payload: CorrelationRiskRequest) -> dict[str, Any]:
     """Evaluate supplied holdings and optional candidate without creating orders."""
     positions = list(payload.positions)
+    portfolio_symbols = [position.get("symbol") for position in positions]
     allowed_position_keys = {"symbol", "weight", "annualized_volatility", "candidate"}
     for index, position in enumerate(positions):
         unknown = set(position) - allowed_position_keys
@@ -107,7 +108,7 @@ def correlation_risk_preview(payload: CorrelationRiskRequest) -> dict[str, Any]:
         # Reuse the same explicit, caller-supplied correlation snapshot for a
         # pairwise concentration screen. Missing pairs fail closed in the
         # guard; no absent coefficient is imputed as zero.
-        symbols = [position["symbol"] for position in positions]
+        symbols = portfolio_symbols
         matrix = [
             [payload.correlations.get(left, {}).get(right) for right in symbols]
             for left in symbols
