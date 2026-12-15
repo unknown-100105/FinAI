@@ -2111,17 +2111,13 @@ def test_finite_inputs_that_overflow_derived_portfolio_or_unit_amounts_fail_clos
 
 
 def test_tiny_stop_distance_cannot_overflow_derived_position_quantity():
-    result = allocate_portfolio_risk({
-        "account_equity": 10_000, "portfolio_risk_percent": 1,
-        "open_risk_amount": 0, "max_position_percent": 100,
-        "candidates": [{
-            "symbol": "TINY-RISK", "entry_price": 1e-300,
-            "stop_price": 9.99999999999999e-301,
-            "expected_edge_bps": 100,
-        }],
-    })
-    allocation = result["allocations"][0]
-    assert allocation["decision"] == "NO_TRADE"
-    assert allocation["units"] == 0
-    assert allocation["risk_amount"] == 0
-    assert result["decision_summary"] == "NO_TRADE"
+    with pytest.raises(ValueError, match="derived raw position quantity"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "open_risk_amount": 0, "max_position_percent": 100,
+            "candidates": [{
+                "symbol": "TINY-RISK", "entry_price": 1e-300,
+                "stop_price": 9.99999999999999e-301,
+                "expected_edge_bps": 100,
+            }],
+        })
