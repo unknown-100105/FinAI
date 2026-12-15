@@ -586,3 +586,13 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - **Commits:** allocator `5c8190a05db7aed55bba9c8673bb914d486f9c92`; regression `daf415f731c47e46d372c79af1cefc582043a38c`; documentation `9d3628afacb759b2ca20c02679205ecde3040ae2`.
 - **Verification:** exact-head Core Validation, Full Python Regression and applicable PR workflows must complete before this change is marked verified. No local test execution or Windows runtime check is claimed.
 - **Boundary:** numeric response precision only. This does not add authenticated instrument precision, exchange margin, live feeds or order execution. Consumers must format for display without feeding rounded values back into calculations.
+
+
+## Dec 15 — risk allocator CI regression repair
+
+- **Exact failing head:** `a2c82c03fe8d227f905c4c49e325d97068903a1b`.
+- **Evidence:** push Core Validation #2724 and PR Core Validation #2725 failed in `backend-keyless`; push Full Python Regression #2561 and PR Full Python Regression #2562 failed. The exact pytest output showed two incorrect expectations in `tests/test_trading_risk_budget.py`: the sub-cent fixture allowed 20 units while asserting 1, and the tiny-stop case expected rejection although a finite notional ceiling safely dominated the overflowing intermediate risk quantity. Other listed jobs passed: frontend build, RAG keyless, Windows launcher parse, Knowledge Substrate, Research Schema, Concept Bottleneck and Agent Skills.
+- **Correction:** test-only fixture corrections on the branch. The sub-cent case now sets a risk budget that sizes exactly one unit. The tiny-stop case now asserts the finite capped allocation. Production allocator behavior was not changed.
+- **Commits:** test correction `5a0f11909930aa6b807f3ec85d71271b60609230`; explanatory docs `ac5916015629207fde96bd15d042d72395471f5e`.
+- **Status:** corrective tests/docs committed; latest exact-head CI must complete before verified status. No local test execution or Windows runtime verification is claimed.
+- **Safety:** paper sizing only; no live orders, paid services, or credentials. PR #27 remains draft/open/unmerged; `main` untouched.
