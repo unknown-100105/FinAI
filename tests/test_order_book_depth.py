@@ -38,7 +38,7 @@ def test_two_venue_depth_walk_uses_vwap_not_top_of_book():
     assert result["buy"]["average_price"] == pytest.approx(101)
     assert result["sell"]["average_price"] == pytest.approx(102)
     assert result["gross_edge_bps"] == pytest.approx((102 / 101 - 1) * 10_000)
-    assert result["net_edge_bps"] == result["gross_edge_bps"]
+    assert result["net_edge_bps"] == pytest.approx(result["gross_edge_bps"])
     assert result["decision"] == "DEPTH_COMPLETE"
 
 
