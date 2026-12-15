@@ -667,3 +667,11 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Implementation commits: API `d22bec8db67da68711e144c2acc31cff7ea1fd9a`; tests `a897497718d47c48c35eb4b1af4305580fb3de37`; candidate-inclusion correction `a0de17320065bdc2996b358be6f435d1de430ebe`.
 - Status: implemented and committed; exact-head CI not yet returned at the time of this update. No local test run is claimed.
 - Boundary: correlations remain caller-supplied, timestamp freshness is caller-asserted rather than authenticated, and this preview is not atomically enforced by paper-order placement or a live broker.
+
+
+## Dec 16 — reusable pairwise correlation threshold
+
+- Extended `assess_portfolio_volatility` with an optional strict `max_absolute_correlation` threshold. It reports blocked pairs and returns `NO_TRADE / PAIRWISE_CORRELATION_LIMIT` when a proposed candidate breaches the absolute-correlation threshold, including strongly negative pairs.
+- Existing portfolio pair breaches are reported when evaluating the book without a candidate. Equality to the threshold is allowed; omission preserves prior behavior.
+- Added regressions for positive/negative candidate pairs, exact-threshold behavior and invalid/boolean/non-finite thresholds.
+- This helper is deterministic and caller-data-only; it does not authenticate correlations or reserve risk atomically for a paper order. Exact-head CI is required before verification.
