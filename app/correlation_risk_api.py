@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from trading_intelligence.correlation_risk import assess_portfolio_volatility
+from trading_intelligence.correlation_guard import screen_correlated_exposure
 
 router = APIRouter(prefix="/api/v1/portfolio-risk", tags=["portfolio-risk"])
 
@@ -19,6 +20,7 @@ class CorrelationRiskRequest(BaseModel):
     max_annualized_volatility: Any
     observed_at: str | None = None
     max_data_age_seconds: Any = 300
+    max_absolute_correlation: Any | None = None
 
 
 @router.post("/correlation-preview")
@@ -101,6 +103,26 @@ def correlation_risk_preview(payload: CorrelationRiskRequest) -> dict[str, Any]:
                 result["reason"] = "MARKET_DATA_STALE_OR_MISSING"
             else:
                 result["freshness"] = "RECENT_CALLER_ASSERTION"
+    if payload.max_absolute_correlation is not None:
+        # Reuse the same explicit, caller-supplied correlation snapshot for a
+        # pairwise concentration screen. Missing pairs fail closed in the
+        # guard; no absent coefficient is imputed as zero.
+        symbols = [position["symbol"] for position in positions]
+        matrix = [
+            [payload.correlations.get(left, {}).get(right) for right in symbols]
+            for left in symbols
+        ]
+        try:
+            pairwise = screen_correlated_exposure(
+                symbols, matrix,
+                max_absolute_correlation=payload.max_absolute_correlation,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from None
+        result["pairwise_correlation_screen"] = pairwise
+        if pairwise["status"] == "NO_TRADE":
+            result["decision"] = "NO_TRADE"
+            result["reason"] = "PAIRWISE_CORRELATION_LIMIT"
     result["freshness_is_authenticated"] = False
     return result
 
