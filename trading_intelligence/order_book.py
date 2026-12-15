@@ -54,7 +54,7 @@ def walk_book(levels: Any, quantity: float, *, side: str) -> dict[str, Any]:
     if not isfinite(requested) or requested <= 0:
         raise ValueError("quantity must be finite and positive")
     parsed = _levels(levels, side="asks" if side == "buy" else "bids")
-    remaining, notional, fills = requested, 0.0, []
+    remaining, filled, notional, fills = requested, 0.0, 0.0, []
     for price, available in parsed:
         taken = min(remaining, available)
         if taken > 0:
@@ -65,6 +65,10 @@ def walk_book(levels: Any, quantity: float, *, side: str) -> dict[str, Any]:
             if not isfinite(level_notional) or not isfinite(next_notional):
                 raise ValueError("order-book notional exceeds finite numeric range")
             notional = next_notional
+            next_filled = filled + taken
+            if not isfinite(next_filled):
+                raise ValueError("order-book filled quantity exceeds finite numeric range")
+            filled = next_filled
             fills.append({"price": price, "quantity": taken})
             remaining -= taken
         # `taken` is bounded by `remaining`, so an exact full-level fill
@@ -73,7 +77,6 @@ def walk_book(levels: Any, quantity: float, *, side: str) -> dict[str, Any]:
         # complete fill and overstate executable depth.
         if remaining == 0.0:
             break
-    filled = requested - remaining
     complete = remaining == 0.0
     average = notional / filled if filled > 0 else None
     return {
