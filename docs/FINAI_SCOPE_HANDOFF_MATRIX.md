@@ -675,3 +675,13 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Existing portfolio pair breaches are reported when evaluating the book without a candidate. Equality to the threshold is allowed; omission preserves prior behavior.
 - Added regressions for positive/negative candidate pairs, exact-threshold behavior and invalid/boolean/non-finite thresholds.
 - This helper is deterministic and caller-data-only; it does not authenticate correlations or reserve risk atomically for a paper order. Exact-head CI is required before verification.
+
+
+## Dec 16 CI repair — correlation API missing-pair regression
+
+- Recovered the actual PR head before this run: `330145f129dadd44ffe4852cc557a840a570626b` (draft/open/unmerged, base `main`). This supersedes earlier conversational head assumptions.
+- Exact-head push Core Validation #2803 and Full Python Regression #2640, and PR Core #2805 / Full Python Regression #2642, failed on one assertion in `tests/test_correlation_risk_api.py`. The test omitted the AAA/BBB matrix entries, so the API correctly rejected the incomplete row with `correlation row AAA must contain every portfolio symbol`; the test incorrectly expected the error text for a present-but-null coefficient.
+- Corrected the missing-pair assertion and added a separate explicit-null-pair regression, which continues to require the numeric-value validation error. No production guard behavior was weakened.
+- Test commits: `8b0ae684de3f5929aaf01ef48ed127be96f9ccd9` and `8e7e3c13709d2fabd73601b01a2ec0627dac4826`.
+- Exact-head Actions must be checked on the resulting branch head. The pre-fix failures remain evidence for the old SHA only; this repair is not verified until Core Validation and Full Python Regression (push and PR events) pass.
+- No local execution is claimed. The correlation estimates remain caller-supplied and unauthenticated; the endpoint is preview-only and does not atomically reserve paper-order risk. No live execution, provider keys or paid resources.
