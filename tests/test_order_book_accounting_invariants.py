@@ -227,3 +227,19 @@ def test_small_quote_currency_pnl_retains_precision_instead_of_rounding_to_zero(
     assert result["net_edge_bps"] == pytest.approx(
         result["estimated_net_pnl_quote"] / result["buy_notional"] * 10_000
     )
+
+
+def test_reported_net_edge_preserves_precision_used_by_strict_decision_gate():
+    # The raw spread is positive but smaller than the old 8-decimal-bps
+    # presentation rounding. A DEPTH_COMPLETE decision must not report zero.
+    result = evaluate_two_venue_depth(
+        [[1.0, 1.0]],
+        [[1.0 + 1e-13, 1.0]],
+        1.0,
+        minimum_net_edge_bps=0.0,
+    )
+
+    assert result["decision"] == "DEPTH_COMPLETE"
+    assert result["net_edge_bps"] > 0.0
+    assert result["gross_edge_bps"] == result["net_edge_bps"]
+    assert result["estimated_cost_bps"] == 0.0
