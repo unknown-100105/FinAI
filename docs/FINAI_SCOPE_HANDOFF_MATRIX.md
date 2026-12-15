@@ -618,3 +618,10 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Commits: module f6ab5f5; API 16ca798; tests 0c56a6c; docs 59a08a0; CI inclusion 9b6eeb5.
 - **Verification:** implementation committed; exact-head Actions results must pass before this tranche is CI-verified. No local test execution is claimed.
 - EPO remains unresolved; equity, IPO and options remain separate scopes.
+
+
+### IPO strategy registry integration — Dec 15 follow-up
+
+- The existing IPO_NEW_LISTING registry entry is now marked implemented_limited and points to the prospectus-field checklist. Official prospectus ingestion, allocation/listing calendar, lock-up feeds and issuer verification remain provider-required.
+- Registry commit: 108ebe32ac014dc90a61ec68a3c1f7dded04d9fa.
+- The new Core Validation workflow explicitly includes tests/test_ipo_diligence_api.py. Exact-head push and pull_request runs have been created for the implementation head; final documentation head verification remains pending.
