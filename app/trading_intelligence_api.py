@@ -24,6 +24,7 @@ from trading_intelligence.correlation_risk import assess_portfolio_volatility
 from paper_trading.stop_risk import StopRiskError, summarize_open_stop_risk
 from trading_intelligence.order_book import evaluate_two_venue_depth
 from trading_intelligence.suitability_gate import SuitabilityInput, evaluate_suitability
+from trading_intelligence.ipo_analysis import analyze_ipo_diligence
 from datetime import datetime, timezone
 import unicodedata
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
@@ -923,6 +924,34 @@ def cancel_trading_alert(alert_id:int):
   _alert_error(exc)
 
 
+class IpoDiligenceRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ exchange:str|None=Field(default=None,min_length=2,max_length=24)
+ offer_price_low:FiniteFloat|None=Field(default=None,gt=0,le=1e9)
+ offer_price_high:FiniteFloat|None=Field(default=None,gt=0,le=1e9)
+ issue_size_crore:FiniteFloat|None=Field(default=None,gt=0,le=1e9)
+ fresh_issue_percent:FiniteFloat|None=Field(default=None,ge=0,le=100)
+ revenue_growth_percent:FiniteFloat|None=Field(default=None,ge=-100,le=10000)
+ ebitda_margin_percent:FiniteFloat|None=Field(default=None,ge=-100,le=100)
+ debt_to_equity:FiniteFloat|None=Field(default=None,ge=0,le=10000)
+ promoter_lockup_days:FiniteFloat|None=Field(default=None,ge=0,le=36500)
+ use_of_proceeds_disclosed:bool|None=Field(default=None,strict=True)
+ audited_financials_available:bool|None=Field(default=None,strict=True)
+ risk_factors_disclosed:bool|None=Field(default=None,strict=True)
+
+ @field_validator("exchange")
+ @classmethod
+ def normalize_exchange(cls,value):
+  return value.strip().upper() if value else value
+
+ @model_validator(mode="after")
+ def validate_offer_range(self):
+  if self.offer_price_low is not None and self.offer_price_high is not None and self.offer_price_high < self.offer_price_low:
+   raise ValueError("offer_price_high must be greater than or equal to offer_price_low")
+  return self
+
+
 @router.get("/model-selection")
 def trading_model_selection(
  task:str=Query(...,min_length=2,max_length=40),
@@ -990,3 +1019,11 @@ def compare_strategy_suitability(payload:StrategySuitabilityCompareRequest):
   "broker_execution":False,
   "disclaimer":"A ranked research candidate is not a signal guarantee, paper order, live order authorization or investment advice. NO_TRADE is the default when every candidate fails a gate.",
  }
+
+@router.post("/ipo/diligence")
+def ipo_diligence(payload:IpoDiligenceRequest):
+ """Evidence-completeness checklist; never a valuation or IPO trade signal."""
+ try:
+  return analyze_ipo_diligence(payload.model_dump(exclude_none=True))
+ except ValueError as exc:
+  raise HTTPException(status_code=422,detail=str(exc)) from None
