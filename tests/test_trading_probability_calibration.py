@@ -57,7 +57,10 @@ def test_empty_bins_are_omitted_and_ece_is_sample_weighted():
 
 def test_reliability_bins_include_wilson_uncertainty_for_small_samples():
     result = evaluate_probability_calibration([0.5] * 20, [1] + [0] * 19, bins=5)
-    interval = result["reliability_bins"][2]["observed_frequency_wilson_95_ci"]
+    # Empty bins are intentionally omitted; locate the populated bin by its
+    # explicit index instead of assuming it occupies row 2 of the compact list.
+    populated = next(row for row in result["reliability_bins"] if row["bin"] == 2)
+    interval = populated["observed_frequency_wilson_95_ci"]
     assert interval["lower"] < 0.05
     assert interval["upper"] > 0.05
     assert interval["upper"] < 0.5
