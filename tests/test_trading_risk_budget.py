@@ -2218,3 +2218,39 @@ def test_decimal_tick_alignment_accepts_exact_decimal_increment():
         }],
     })
     assert result["allocations"][0]["decision"] == "PAPER_SIZING_CANDIDATE"
+
+
+def test_tick_alignment_handles_extreme_decimal_quotients_without_context_errors():
+    # The exact quotient has hundreds of digits. Decimal's context-limited
+    # remainder can raise InvalidOperation here; validation must still return
+    # a deterministic aligned/unaligned decision.
+    aligned = allocate_portfolio_risk({
+        "account_equity": 1_000_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "max_position_percent": 100,
+        "candidates": [{
+            "symbol": "EXTREME-ALIGNED",
+            "entry_price": 9e300,
+            "stop_price": 6e300,
+            "tick_size": 3e-300,
+            "expected_edge_bps": 100,
+        }],
+    })
+    assert aligned["allocations"][0]["decision"] == "PAPER_SIZING_CANDIDATE"
+
+    unaligned = {
+        "account_equity": 1_000_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "max_position_percent": 100,
+        "candidates": [{
+            "symbol": "EXTREME-UNALIGNED",
+            "entry_price": 1e300,
+            "stop_price": 9e299,
+            "tick_size": 3e-300,
+            "expected_edge_bps": 100,
+        }],
+    }
+    with pytest.raises(ValueError, match="entry_price must align to tick_size"):
+        allocate_portfolio_risk(unaligned)
