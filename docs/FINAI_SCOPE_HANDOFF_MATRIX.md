@@ -656,3 +656,14 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Unit/API regression tests cover threshold decisions, finite bounds and schema propagation.
 - This is a heuristic screen on caller-supplied edge/cost assumptions, not calibrated expectancy or live-order authorization. It does not replace portfolio correlation, exchange margin, option payoff, funding, taxes or settlement controls.
 - Code, tests and documentation are committed on the working branch. Exact-head Actions must pass before this tranche is marked verified. PR #27 remains draft/open/unmerged; `main` untouched.
+
+
+## Dec 16 implementation — integrated pairwise correlation abstention
+
+- Added optional `max_absolute_correlation` to `POST /api/v1/portfolio-risk/correlation-preview`.
+- The same holdings-plus-candidate snapshot is now screened by the deterministic pairwise correlation guard. Both positive and negative high-magnitude correlations count as concentration; malformed, missing, asymmetric or non-positive-semidefinite matrices fail closed rather than imputing zero.
+- A blocked pair returns `NO_TRADE / PAIRWISE_CORRELATION_LIMIT` with the blocked pair evidence. The endpoint remains preview-only: zero orders, live execution false.
+- Regression tests cover a highly negative correlated candidate, missing pair data, and boolean thresholds.
+- Implementation commits: API `d22bec8db67da68711e144c2acc31cff7ea1fd9a`; tests `a897497718d47c48c35eb4b1af4305580fb3de37`; candidate-inclusion correction `a0de17320065bdc2996b358be6f435d1de430ebe`.
+- Status: implemented and committed; exact-head CI not yet returned at the time of this update. No local test run is claimed.
+- Boundary: correlations remain caller-supplied, timestamp freshness is caller-asserted rather than authenticated, and this preview is not atomically enforced by paper-order placement or a live broker.
