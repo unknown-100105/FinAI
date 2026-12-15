@@ -2083,3 +2083,45 @@ def test_allocation_response_preserves_sub_cent_notional_and_stop_risk_precision
     assert allocation["risk_amount"] == pytest.approx(5e-16)
     assert allocation["notional"] > 0
     assert allocation["risk_amount"] > 0
+
+
+@pytest.mark.parametrize("payload,field", [
+    (
+        {
+            "account_equity": 1e308, "portfolio_risk_percent": 10,
+            "open_risk_amount": 0,
+            "candidates": [{"symbol": "X", "entry_price": 100, "stop_price": 90,
+                            "expected_edge_bps": 100}],
+        },
+        "derived portfolio risk budget",
+    ),
+    (
+        {
+            "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "open_risk_amount": 0,
+            "candidates": [{"symbol": "X", "entry_price": 1e308, "stop_price": 5e307,
+                            "multiplier": 10, "expected_edge_bps": 100}],
+        },
+        "derived entry notional per unit",
+    ),
+])
+def test_finite_inputs_that_overflow_derived_portfolio_or_unit_amounts_fail_closed(payload, field):
+    with pytest.raises(ValueError, match=field):
+        allocate_portfolio_risk(payload)
+
+
+def test_tiny_stop_distance_cannot_overflow_derived_position_quantity():
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000, "portfolio_risk_percent": 1,
+        "open_risk_amount": 0, "max_position_percent": 100,
+        "candidates": [{
+            "symbol": "TINY-RISK", "entry_price": 1e-300,
+            "stop_price": 9.99999999999999e-301,
+            "expected_edge_bps": 100,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["decision"] == "NO_TRADE"
+    assert allocation["units"] == 0
+    assert allocation["risk_amount"] == 0
+    assert result["decision_summary"] == "NO_TRADE"
