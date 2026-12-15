@@ -312,9 +312,12 @@ def evaluate_two_venue_depth(
         "estimated_transfer_cost_quote": transfer_cost_amount if pnl_available else None,
         "estimated_net_pnl_quote": net_pnl if pnl_available else None,
         "pnl_quote_currency": "UNSPECIFIED_CALLER_INSTRUMENT_QUOTE",
-        "gross_edge_bps": round(edge, 8) if edge is not None else None,
-        "estimated_cost_bps": round(total_cost, 8),
-        "net_edge_bps": round(net_edge, 8) if net_edge is not None else None,
+        # Preserve the decision precision in the API response. Rounding to 8
+        # decimal bps can report zero while the unrounded edge passed a strict
+        # positive minimum-net-edge gate.
+        "gross_edge_bps": edge if edge is not None else None,
+        "estimated_cost_bps": total_cost,
+        "net_edge_bps": net_edge if net_edge is not None else None,
         "minimum_net_edge_bps": minimum,
         "decision": "DEPTH_COMPLETE" if passes_edge else "NO_TRADE",
         "reason": reason,
