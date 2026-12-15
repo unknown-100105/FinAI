@@ -148,6 +148,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         raise ValueError("available_margin_amount must be non-negative")
     minimum_confidence = _number(payload.get("minimum_confidence", 0), "minimum_confidence")
     minimum_net_edge_bps = _number(payload.get("minimum_net_edge_bps", 0), "minimum_net_edge_bps")
+    minimum_reward_risk_ratio = _number(payload.get("minimum_reward_risk_ratio", 0), "minimum_reward_risk_ratio")
     max_drawdown = _number(payload.get("max_drawdown_percent", 20), "max_drawdown_percent")
     current_drawdown = _number(payload.get("current_drawdown_percent", 0), "current_drawdown_percent")
     if equity <= 0 or not 0 < budget_pct <= 10 or open_risk < 0:
@@ -156,6 +157,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         raise ValueError("minimum_confidence must be in [0, 1]")
     if not 0 <= minimum_net_edge_bps <= 100000:
         raise ValueError("minimum_net_edge_bps must be in [0, 100000]")
+    if not 0 <= minimum_reward_risk_ratio <= 1000:
+        raise ValueError("minimum_reward_risk_ratio must be in [0, 1000]")
     if not 0 < max_position_pct <= 100 or not 0 < max_new_notional_pct <= 100 or not 0 <= max_drawdown <= 100:
         raise ValueError("Position and aggregate new-notional caps must be in (0, 100]% and drawdown limit in [0, 100]%")
     if not 0 <= current_drawdown <= 100:
@@ -336,6 +339,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             "entry_notional_per_unit": entry_notional_per_unit,
             "stop_execution_cost_per_unit": stop_execution_cost_per_unit,
             "risk_per_unit": risk_per_unit,
+            "risk_distance_bps": _number(risk_per_unit / entry_notional_per_unit * 10000, "derived stop-risk distance bps"),
+            "reward_risk_ratio": _number((edge - costs) / (risk_per_unit / entry_notional_per_unit * 10000), "derived reward-to-risk ratio"),
             "stop_execution_cost_bps": stop_execution_cost_bps,
             "edge": edge - costs, "confidence": confidence, "data_status": data_status,
             "observed_at": observed_at, "max_data_age_seconds": max_data_age_seconds,
@@ -370,6 +375,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             reason = "COSTS_OVERWHELM_EXPECTED_EDGE"
         elif item["edge"] <= minimum_net_edge_bps:
             reason = "NET_EDGE_BELOW_MINIMUM"
+        elif item["reward_risk_ratio"] < minimum_reward_risk_ratio:
+            reason = "REWARD_RISK_BELOW_MINIMUM"
         elif remaining <= 0:
             reason = "PORTFOLIO_RISK_BUDGET_EXHAUSTED"
         else:
@@ -448,6 +455,9 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             # report zero risk/notional for a non-zero allocation.
             "estimated_initial_margin": units * item["initial_margin_per_unit"] if item["initial_margin_per_unit"] is not None else None,
             "risk_per_unit": item["risk_per_unit"],
+            "risk_distance_bps": item["risk_distance_bps"],
+            "reward_risk_ratio": item["reward_risk_ratio"],
+            "minimum_reward_risk_ratio": minimum_reward_risk_ratio,
             "stop_execution_cost_bps": item["stop_execution_cost_bps"],
             "stop_execution_cost_per_unit": item["stop_execution_cost_per_unit"],
             "units": units, "notional": notional,
@@ -499,6 +509,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         "max_position_percent": max_position_pct,
         "minimum_confidence": minimum_confidence,
         "minimum_net_edge_bps": minimum_net_edge_bps,
+        "minimum_reward_risk_ratio": minimum_reward_risk_ratio,
         "max_drawdown_percent": max_drawdown,
         "current_drawdown_percent": current_drawdown,
         "assumptions": [
