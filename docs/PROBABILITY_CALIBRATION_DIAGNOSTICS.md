@@ -36,3 +36,8 @@ not a correction for serial dependence, regime shifts, repeated model
 selection, overlapping labels or multiple testing. Use independent,
 chronologically held-out observations and treat the bins as diagnostics, not
 trade authorization.
+
+
+## Portfolio pairwise-correlation gate
+
+The reusable deterministic portfolio-volatility evaluator also accepts an optional `max_absolute_correlation` threshold. When enabled, any off-diagonal pair whose absolute correlation is strictly greater than the threshold is reported in `blocked_correlation_pairs`. For a proposed candidate, only pairs involving that candidate trigger the pairwise abstention; existing-book pairs remain separately visible as existing portfolio diagnostics. Both positive and negative high-magnitude correlations are screened. Equality to the threshold is allowed. The threshold is disabled when omitted for backward compatibility. This is a caller-supplied matrix diagnostic, not an estimate, authenticated feed, or atomic paper-order control.
