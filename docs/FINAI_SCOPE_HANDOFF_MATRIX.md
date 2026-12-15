@@ -541,3 +541,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Test commit: fafd2a7e62669648f74953eaf839223507d812aa.
 - The implementation already enforced these rules; this tranche closes a regression-coverage gap and does not claim new market-data, exchange-specification or live-order integration.
 - Exact-head CI must pass before this tranche is marked verified. No local execution or Windows runtime smoke test is claimed.
+
+
+## Dec 15 — large-request partial-fill precision
+
+- Fixed a floating-point reporting defect in `walk_book`: computing filled quantity as requested minus remaining could erase a small real partial fill when the requested quantity was very large (e.g. request `1e16`, one unit available).
+- The walker now accumulates executed quantity directly from consumed levels, preserving partial fill quantity, VWAP and notional while still abstaining on incomplete depth.
+- Regression: `tests/test_order_book_depth.py::test_partial_fill_quantity_is_not_lost_when_requested_size_is_huge`.
+- Code commit: `5391a47fbc88ad4c470e0722eae8dfdd1940826b`; test commit: `2086aec0364a3c7f868a8b827020ddabda9d25e5`.
+- Documentation is committed separately below. Exact-head CI must complete on the final resulting SHA; no local test run is claimed. No feed authentication, fill guarantee or live execution is added.
