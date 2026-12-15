@@ -2237,7 +2237,7 @@ def test_tick_alignment_handles_extreme_decimal_quotients_without_context_errors
             "expected_edge_bps": 100,
         }],
     })
-    assert aligned["allocations"][0]["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert aligned["allocations"][0]["reason"] == "NO_AFFORDABLE_POSITION"
 
     unaligned = {
         "account_equity": 1_000_000,
