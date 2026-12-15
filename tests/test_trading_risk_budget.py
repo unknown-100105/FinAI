@@ -2241,7 +2241,7 @@ def test_tick_alignment_handles_extreme_decimal_quotients_without_context_errors
     # notional ceiling because its notional dwarfs the account. This proves
     # the extreme decimal ratio did not raise or get rejected as off-grid.
     assert aligned["allocations"][0]["reason"] == "AGGREGATE_NEW_NOTIONAL_CAP_EXHAUSTED"
-    assert aligned["allocations"][0]["allocated_units"] == 0
+    assert aligned["allocations"][0]["units"] == 0
 
     unaligned = {
         "account_equity": 1_000_000,
