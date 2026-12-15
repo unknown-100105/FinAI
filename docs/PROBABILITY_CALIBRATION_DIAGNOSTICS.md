@@ -25,3 +25,14 @@ returns null rather than NaN.
 
 No market feed, model provider, broker, paid service or local model is required.
 The endpoint returns historical diagnostics only and never authorizes an order.
+
+## Sampling uncertainty
+
+Each non-empty reliability bin also reports a two-sided 95% Wilson score
+interval for its observed outcome frequency. This avoids presenting a small
+bin's empirical hit rate as if it were known precisely; intervals remain wide
+when sample counts are low. The interval is descriptive binomial uncertainty,
+not a correction for serial dependence, regime shifts, repeated model
+selection, overlapping labels or multiple testing. Use independent,
+chronologically held-out observations and treat the bins as diagnostics, not
+trade authorization.
