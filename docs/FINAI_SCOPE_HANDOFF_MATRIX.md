@@ -596,3 +596,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - **Commits:** test correction `5a0f11909930aa6b807f3ec85d71271b60609230`; explanatory docs `ac5916015629207fde96bd15d042d72395471f5e`.
 - **Status:** corrective tests/docs committed; latest exact-head CI must complete before verified status. No local test execution or Windows runtime verification is claimed.
 - **Safety:** paper sizing only; no live orders, paid services, or credentials. PR #27 remains draft/open/unmerged; `main` untouched.
+
+
+## Dec 15 — exact-head CI repair: extreme tick test field name
+
+- Exact failing head Actions runs: Core Validation [49563987625](https://github.com/unknown-100105/FinAI/actions/runs/49563987625) and Full Python Regression [49563987679](https://github.com/unknown-100105/FinAI/actions/runs/49563987679) each had one failure in the new extreme-scale tick regression; the remaining selected tests passed (1,189 and 1,642 respectively). Knowledge Substrate passed.
+- Log inspection identified a test-only KeyError: the allocator response contract exposes `units`, while the new assertion incorrectly read `allocated_units`. Corrected the assertion to inspect `units == 0`; no production code or risk behavior changed.
+- Test fix commit: `4e747c3dee76bf6f83d8a3857fab8fb7e561877c`.
+- Exact-head push and PR workflows must complete before this correction is marked verified. No local execution or Windows runtime verification is claimed.
+- Paper-only sizing; caller-supplied tick metadata remains unauthenticated. PR #27 remains draft/open/unmerged; `main` untouched. No live orders, provider credentials, paid resources or billing.
