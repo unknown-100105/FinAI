@@ -577,3 +577,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Test fix commit: `92368ae2ba3f726e1417a765ec946034107a0644`.
 - Exact-head push/PR Actions were not yet returned at documentation time. Status: fixture correction committed; exact-head CI pending; no local test execution claimed.
 - This is a deterministic test-fixture timing repair, not evidence that caller-supplied timestamps are authenticated. Live feeds and brokerage remain disabled.
+
+
+## Dec 15 — risk allocator response precision
+
+- **Implemented:** portfolio risk allocation responses now preserve raw finite units, quote notional, risk-per-unit, total stop risk, stop execution reserve and estimated initial margin. Currency/venue display formatting is left to clients.
+- **Regression:** `tests/test_trading_risk_budget.py::test_allocation_response_preserves_sub_cent_notional_and_stop_risk_precision` verifies a positive 1e-15 notional and 5e-16 stop risk remain positive in the response instead of rounding to zero.
+- **Commits:** allocator `5c8190a05db7aed55bba9c8673bb914d486f9c92`; regression `daf415f731c47e46d372c79af1cefc582043a38c`; documentation `9d3628afacb759b2ca20c02679205ecde3040ae2`.
+- **Verification:** exact-head Core Validation, Full Python Regression and applicable PR workflows must complete before this change is marked verified. No local test execution or Windows runtime check is claimed.
+- **Boundary:** numeric response precision only. This does not add authenticated instrument precision, exchange margin, live feeds or order execution. Consumers must format for display without feeding rounded values back into calculations.
