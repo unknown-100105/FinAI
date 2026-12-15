@@ -2062,7 +2062,7 @@ def test_allocation_response_preserves_sub_cent_notional_and_stop_risk_precision
     # not turn a non-zero sized candidate into an apparent zero-risk trade.
     result = allocate_portfolio_risk({
         "account_equity": 1e-12,
-        "portfolio_risk_percent": 1,
+        "portfolio_risk_percent": 0.05,
         "open_risk_amount": 0,
         "max_position_percent": 100,
         "max_new_notional_percent": 100,
@@ -2110,17 +2110,28 @@ def test_finite_inputs_that_overflow_derived_portfolio_or_unit_amounts_fail_clos
         allocate_portfolio_risk(payload)
 
 
-def test_tiny_stop_distance_cannot_overflow_derived_position_quantity():
-    with pytest.raises(ValueError, match="derived raw position quantity"):
-        allocate_portfolio_risk({
-            "account_equity": 10_000, "portfolio_risk_percent": 1,
-            "open_risk_amount": 0, "max_position_percent": 100,
-            "candidates": [{
-                "symbol": "TINY-RISK", "entry_price": 1e-300,
-                "stop_price": 9.99999999999999e-301,
-                "expected_edge_bps": 100,
-            }],
-        })
+def test_tiny_stop_distance_is_bounded_by_notional_cap_before_quantity_is_returned():
+    # The unconstrained stop-risk quantity is too large for binary64, but the
+    # independently finite notional ceiling is tighter. The allocator must
+    # apply that ceiling and return a finite paper-sizing candidate rather than
+    # rejecting a safe capped result or emitting infinity.
+    import math
+
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000, "portfolio_risk_percent": 1,
+        "open_risk_amount": 0, "max_position_percent": 100,
+        "candidates": [{
+            "symbol": "TINY-RISK", "entry_price": 1e-300,
+            "stop_price": 9.99999999999999e-301,
+            "expected_edge_bps": 100,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert math.isfinite(allocation["units"])
+    assert math.isfinite(allocation["notional"])
+    assert allocation["notional"] <= 10_000
+    assert math.isfinite(allocation["risk_amount"])
 
 
 def test_allocation_response_preserves_candidate_stop_price():
