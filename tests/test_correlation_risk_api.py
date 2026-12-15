@@ -326,6 +326,25 @@ def test_correlation_preview_pairwise_screen_fails_closed_on_missing_pair():
     assert "every portfolio symbol" in response.json()["detail"]
 
 
+
+def test_correlation_preview_pairwise_screen_rejects_explicit_null_pair():
+    response = client.post("/api/v1/portfolio-risk/correlation-preview", json={
+        "positions": [
+            {"symbol": "AAA", "weight": 0.4, "annualized_volatility": 0.2},
+            {"symbol": "BBB", "weight": 0.4, "annualized_volatility": 0.2},
+        ],
+        "correlations": {
+            "AAA": {"AAA": 1, "BBB": None},
+            "BBB": {"AAA": None, "BBB": 1},
+        },
+        "max_annualized_volatility": 1.0,
+        "max_absolute_correlation": 0.90,
+    })
+    assert response.status_code == 422
+    assert "numeric" in response.json()["detail"]
+
+
+
 def test_correlation_preview_pairwise_limit_rejects_boolean_threshold():
     response = client.post("/api/v1/portfolio-risk/correlation-preview", json={
         "positions": [
