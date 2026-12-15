@@ -84,3 +84,8 @@ The deterministic allocator validates `kill_switch_active` as an actual JSON/Pyt
 ## Numeric input type safety
 
 The domain allocator rejects Python booleans anywhere a numeric financial value is expected. This is intentional because bool subclasses int in Python and float(True) evaluates to 1.0; silently accepting a JSON boolean as equity, price, multiplier, quantity step, edge, cost or confidence could produce a plausible but invalid sizing result. API schema validation is not the only boundary: direct Python callers receive the same fail-closed behavior. Numeric strings remain accepted by the domain helper for backwards compatibility; public API requests should use JSON numbers. This guard does not validate exchange contract metadata or authenticate caller-supplied values.
+
+
+## Tick-size validation precision correction (Dec 15, 2026)
+
+The risk-budget allocator validates entry and stop prices against the caller-supplied tick size using decimal-string arithmetic (Decimal(str(price)) % Decimal(str(tick_size))). It deliberately avoids a tolerance proportional to the number of ticks: that tolerance grows with price and can accept materially off-tick values for very high-notional instruments. Regression coverage includes a half-tick stop near the maximum supported price and exact decimal increments such as 0.3 on a 0.1 tick. This validates arithmetic against supplied metadata only; it does not authenticate an exchange instrument master or establish that the supplied tick size is correct.
