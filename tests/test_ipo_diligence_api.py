@@ -44,3 +44,9 @@ def test_ipo_diligence_rejects_invalid_offer_range_and_unknown_fields():
     payload = _payload()
     payload["guaranteed_listing_gain"] = True
     assert client.post("/api/v1/trading-intelligence/ipo/diligence", json=payload).status_code == 422
+
+def test_ipo_diligence_rejects_boolean_numeric_fields():
+    payload = _payload()
+    payload["issue_size_crore"] = True
+    response = client.post("/api/v1/trading-intelligence/ipo/diligence", json=payload)
+    assert response.status_code == 422
