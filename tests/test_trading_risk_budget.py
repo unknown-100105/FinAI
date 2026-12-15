@@ -2121,3 +2121,23 @@ def test_tiny_stop_distance_cannot_overflow_derived_position_quantity():
                 "expected_edge_bps": 100,
             }],
         })
+
+
+def test_allocation_response_preserves_candidate_stop_price():
+    result = allocate_portfolio_risk({
+        "account_equity": 10_000,
+        "portfolio_risk_percent": 1,
+        "open_risk_amount": 0,
+        "max_position_percent": 100,
+        "candidates": [{
+            "symbol": "STOP-ECHO",
+            "entry_price": 100,
+            "stop_price": 95,
+            "expected_edge_bps": 100,
+            "confidence": 1,
+        }],
+    })
+    allocation = result["allocations"][0]
+    assert allocation["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert allocation["entry_price"] == 100
+    assert allocation["stop_price"] == 95
