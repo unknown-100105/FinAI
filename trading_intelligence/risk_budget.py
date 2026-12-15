@@ -322,7 +322,16 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
 
     normalized.sort(key=lambda x: (-x["edge"], -x["confidence"], x["symbol"]))
     remaining_margin = available_margin
-    remaining_group_exposure = ({key: max(0.0, equity * max_group_exposure_pct / 100 - amount) for key, amount in existing_group_exposure.items()} if existing_group_exposure is not None else None)
+    remaining_group_exposure = (
+        {
+            key: max(0.0, _number(
+                equity * max_group_exposure_pct / 100 - amount,
+                "derived remaining group exposure",
+            ))
+            for key, amount in existing_group_exposure.items()
+        }
+        if existing_group_exposure is not None else None
+    )
     allocations = []
     for item in normalized:
         reason = None
@@ -342,23 +351,43 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         elif remaining <= 0:
             reason = "PORTFOLIO_RISK_BUDGET_EXHAUSTED"
         else:
-            max_notional = min(equity * item["max_position_percent"] / 100, remaining_new_notional)
+            max_notional = min(
+                _number(equity * item["max_position_percent"] / 100, "derived position notional cap"),
+                remaining_new_notional,
+            )
             risk_allowance = remaining
             if item["max_risk_percent"] is not None:
-                risk_allowance = min(risk_allowance, equity * item["max_risk_percent"] / 100)
-            raw_units = min(risk_allowance / item["risk_per_unit"],
-                            max_notional / item["entry_notional_per_unit"])
+                risk_allowance = min(
+                    risk_allowance,
+                    _number(equity * item["max_risk_percent"] / 100, "derived candidate risk cap"),
+                )
+            raw_units = _number(
+                min(
+                    risk_allowance / item["risk_per_unit"],
+                    max_notional / item["entry_notional_per_unit"],
+                ),
+                "derived raw position quantity",
+            )
             if remaining_gross_exposure is not None:
-                raw_units = min(raw_units, remaining_gross_exposure / item["entry_notional_per_unit"])
+                raw_units = min(raw_units, _number(
+                    remaining_gross_exposure / item["entry_notional_per_unit"],
+                    "quantity under total-exposure cap",
+                ))
             if remaining_group_exposure is not None:
                 group_remaining = remaining_group_exposure.get(item["exposure_group"], max(0.0, equity * max_group_exposure_pct / 100))
-                raw_units = min(raw_units, group_remaining / item["entry_notional_per_unit"])
+                raw_units = min(raw_units, _number(
+                    group_remaining / item["entry_notional_per_unit"],
+                    "quantity under group-exposure cap",
+                ))
             if item["initial_margin_per_unit"] is not None:
-                raw_units = min(raw_units, remaining_margin / item["initial_margin_per_unit"])
+                raw_units = min(raw_units, _number(
+                    remaining_margin / item["initial_margin_per_unit"],
+                    "quantity under available-margin cap",
+                ))
             step = item["quantity_step"]
             # Round down to a valid venue/instrument quantity increment; never round risk upward.
-            units = floor(raw_units / step) * step
-            risk_amount = units * item["risk_per_unit"]
+            units = _number(floor(raw_units / step) * step, "derived stepped position quantity")
+            risk_amount = _number(units * item["risk_per_unit"], "derived allocated stop risk")
             notional = _number(units * item["entry_notional_per_unit"], "derived allocated notional")
             risk_amount = _number(risk_amount, "derived allocated stop risk")
             if units <= 0:
