@@ -386,7 +386,8 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
                 ))
             step = item["quantity_step"]
             # Round down to a valid venue/instrument quantity increment; never round risk upward.
-            units = _number(floor(raw_units / step) * step, "derived stepped position quantity")
+            step_count = _number(raw_units / step, "derived venue quantity-step count")
+            units = _number(floor(step_count) * step, "derived stepped position quantity")
             risk_amount = _number(units * item["risk_per_unit"], "derived allocated stop risk")
             notional = _number(units * item["entry_notional_per_unit"], "derived allocated notional")
             risk_amount = _number(risk_amount, "derived allocated stop risk")
