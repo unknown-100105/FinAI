@@ -265,3 +265,16 @@ def test_ancillary_costs_reject_boolean_and_out_of_range_values():
             evaluate_two_venue_depth(
                 [[100, 1]], [[101, 1]], 1, other_cost_bps=value,
             )
+
+
+def test_partial_fill_quantity_is_not_lost_when_requested_size_is_huge():
+    # Subtracting a tiny fill from a huge requested quantity can leave the
+    # floating-point remainder unchanged. The fill must still be reported.
+    result = walk_book([[100.0, 1.0]], 1e16, side="buy")
+    assert result["complete"] is False
+    assert result["filled_quantity"] == pytest.approx(1.0)
+    assert result["unfilled_quantity"] == pytest.approx(1e16)
+    assert result["average_price"] == pytest.approx(100.0)
+    assert result["notional"] == pytest.approx(100.0)
+    assert result["levels_consumed"] == 1
+    assert result["reason"] == "ORDER_BOOK_DEPTH_INSUFFICIENT"
