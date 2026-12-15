@@ -281,9 +281,12 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
         if tick_size is not None:
             if not 0 < tick_size <= 1_000_000:
                 raise ValueError("Candidate tick_size must be in (0, 1000000]")
+            # Compare decimal representations rather than a relative tolerance
+            # on the tick count. A relative tolerance grows with price and can
+            # accept materially off-tick prices for high-notional instruments.
+            decimal_tick = Decimal(str(tick_size))
             for price_name, price in (("entry_price", entry), ("stop_price", stop)):
-                ticks = price / tick_size
-                if abs(ticks - round(ticks)) > 1e-8 * max(1.0, abs(ticks)):
+                if Decimal(str(price)) % decimal_tick != 0:
                     raise ValueError(f"Candidate {price_name} must align to tick_size")
         if symbol in seen_symbols:
             raise ValueError(f"Duplicate candidate symbol is not allowed: {symbol}")
