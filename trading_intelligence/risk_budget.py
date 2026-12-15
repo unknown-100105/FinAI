@@ -23,6 +23,25 @@ def _number(value: Any, name: str) -> float:
         raise ValueError(f"{name} must be finite")
     return result
 
+def _decimal_multiple(value: Decimal, step: Decimal) -> bool:
+    """Check exact decimal divisibility without Decimal context precision limits.
+
+    Decimal remainder can raise InvalidOperation when the quotient has more
+    digits than the active context. Align integer coefficients at the smaller
+    exponent instead; this remains exact for very large price/tick ratios.
+    """
+    value_tuple = value.as_tuple()
+    step_tuple = step.as_tuple()
+    if value_tuple.sign or step_tuple.sign or not value.is_finite() or not step.is_finite() or step <= 0:
+        return False
+    exponent = min(value_tuple.exponent, step_tuple.exponent)
+    value_coefficient = int("".join(map(str, value_tuple.digits)) or "0")
+    step_coefficient = int("".join(map(str, step_tuple.digits)) or "0")
+    value_integer = value_coefficient * (10 ** (value_tuple.exponent - exponent))
+    step_integer = step_coefficient * (10 ** (step_tuple.exponent - exponent))
+    return step_integer != 0 and value_integer % step_integer == 0
+
+
 def normalize_trade_symbol(value: str) -> str:
     """Validate and canonicalize a user-supplied instrument symbol.
 
@@ -286,7 +305,7 @@ def allocate_portfolio_risk(payload: Mapping[str, Any]) -> dict[str, Any]:
             # accept materially off-tick prices for high-notional instruments.
             decimal_tick = Decimal(str(tick_size))
             for price_name, price in (("entry_price", entry), ("stop_price", stop)):
-                if Decimal(str(price)) % decimal_tick != 0:
+                if not _decimal_multiple(Decimal(str(price)), decimal_tick):
                     raise ValueError(f"Candidate {price_name} must align to tick_size")
         if symbol in seen_symbols:
             raise ValueError(f"Duplicate candidate symbol is not allowed: {symbol}")
