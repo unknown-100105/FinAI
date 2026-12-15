@@ -9,6 +9,18 @@ from math import isfinite, log
 from typing import Sequence
 
 
+def _wilson_interval(successes: int, count: int, *, z: float = 1.959963984540054) -> tuple[float, float]:
+    """Two-sided 95% Wilson score interval for a binomial frequency."""
+    if count <= 0:
+        raise ValueError("count must be positive")
+    proportion = successes / count
+    z2 = z * z
+    denominator = 1.0 + z2 / count
+    center = (proportion + z2 / (2.0 * count)) / denominator
+    margin = z * ((proportion * (1.0 - proportion) / count + z2 / (4.0 * count * count)) ** 0.5) / denominator
+    return max(0.0, center - margin), min(1.0, center + margin)
+
+
 def evaluate_probability_calibration(
     predicted_probabilities: Sequence[float],
     outcomes: Sequence[int],
@@ -74,6 +86,7 @@ def evaluate_probability_calibration(
         observed_frequency = group["outcome_sum"] / n
         error = abs(mean_probability - observed_frequency)
         weighted_error += n / count * error
+        observed_ci_lower, observed_ci_upper = _wilson_interval(group["outcome_sum"], n)
         reliability.append({
             "bin": index,
             "lower_bound": index / bins,
@@ -81,6 +94,10 @@ def evaluate_probability_calibration(
             "count": n,
             "mean_predicted_probability": mean_probability,
             "observed_frequency": observed_frequency,
+            "observed_frequency_wilson_95_ci": {
+                "lower": observed_ci_lower,
+                "upper": observed_ci_upper,
+            },
             "absolute_calibration_error": error,
         })
 
