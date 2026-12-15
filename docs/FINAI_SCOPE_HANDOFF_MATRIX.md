@@ -625,3 +625,5 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - The existing IPO_NEW_LISTING registry entry is now marked implemented_limited and points to the prospectus-field checklist. Official prospectus ingestion, allocation/listing calendar, lock-up feeds and issuer verification remain provider-required.
 - Registry commit: 108ebe32ac014dc90a61ec68a3c1f7dded04d9fa.
 - The new Core Validation workflow explicitly includes tests/test_ipo_diligence_api.py. Exact-head push and pull_request runs have been created for the implementation head; final documentation head verification remains pending.
+
+- Follow-up hardening: numeric IPO request fields now use strict finite-number validation so JSON booleans cannot be coerced into financial values; regression added for boolean issue size. Commits 90d7cee and b8bbd73. Exact final head CI pending.
