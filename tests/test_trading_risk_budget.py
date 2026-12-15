@@ -2258,3 +2258,48 @@ def test_tick_alignment_handles_extreme_decimal_quotients_without_context_errors
     }
     with pytest.raises(ValueError, match="entry_price must align to tick_size"):
         allocate_portfolio_risk(unaligned)
+
+
+def test_minimum_reward_risk_ratio_abstains_after_costs_and_reports_ratio():
+    base = {
+        "account_equity": 100_000, "portfolio_risk_percent": 1,
+        "open_risk_amount": 0, "minimum_reward_risk_ratio": 0.5,
+        "candidates": [{"symbol": "RRLOW", "entry_price": 100, "stop_price": 95,
+                        "expected_edge_bps": 100, "estimated_cost_bps": 80,
+                        "confidence": 0.9}],
+    }
+    blocked = allocate_portfolio_risk(base)["allocations"][0]
+    assert blocked["decision"] == "NO_TRADE"
+    assert blocked["reason"] == "REWARD_RISK_BELOW_MINIMUM"
+    assert blocked["risk_distance_bps"] == pytest.approx(500)
+    assert blocked["reward_risk_ratio"] == pytest.approx(0.04)
+    passing = allocate_portfolio_risk({**base, "minimum_reward_risk_ratio": 0.03})["allocations"][0]
+    assert passing["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert passing["reward_risk_ratio"] == pytest.approx(0.04)
+
+
+@pytest.mark.parametrize("minimum", [-0.01, 1000.01, float("nan"), float("inf")])
+def test_minimum_reward_risk_ratio_must_be_finite_and_bounded(minimum):
+    with pytest.raises(ValueError, match="minimum_reward_risk_ratio"):
+        allocate_portfolio_risk({
+            "account_equity": 10_000, "portfolio_risk_percent": 1,
+            "open_risk_amount": 0, "minimum_reward_risk_ratio": minimum,
+            "candidates": [{"symbol": "RRBAD", "entry_price": 100,
+                            "stop_price": 95, "expected_edge_bps": 100}],
+        })
+
+
+def test_risk_budget_api_exposes_minimum_reward_risk_ratio():
+    from datetime import datetime, timezone
+    from app.trading_intelligence_api import PortfolioRiskBudgetRequest, portfolio_risk_budget
+    request = PortfolioRiskBudgetRequest(
+        account_equity=10_000, portfolio_risk_percent=1, open_risk_amount=0,
+        minimum_reward_risk_ratio=0.5,
+        candidates=[{"symbol": "RRAPI", "entry_price": 100, "stop_price": 95,
+                     "expected_edge_bps": 100, "estimated_cost_bps": 80,
+                     "observed_at": datetime.now(timezone.utc).isoformat()}],
+    )
+    response = portfolio_risk_budget(request)
+    assert response["minimum_reward_risk_ratio"] == 0.5
+    assert response["allocations"][0]["decision"] == "NO_TRADE"
+    assert response["allocations"][0]["reason"] == "REWARD_RISK_BELOW_MINIMUM"
