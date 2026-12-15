@@ -53,3 +53,22 @@ def test_empty_bins_are_omitted_and_ece_is_sample_weighted():
     assert len(result["reliability_bins"]) == 1
     assert result["reliability_bins"][0]["bin"] == 1
     assert result["expected_calibration_error"] == pytest.approx(0.1)
+
+
+def test_reliability_bins_include_wilson_uncertainty_for_small_samples():
+    result = evaluate_probability_calibration([0.5] * 20, [1] + [0] * 19, bins=5)
+    interval = result["reliability_bins"][2]["observed_frequency_wilson_95_ci"]
+    assert interval["lower"] < 0.05
+    assert interval["upper"] > 0.05
+    assert interval["upper"] < 0.5
+
+
+def test_wilson_interval_does_not_collapse_at_zero_or_one():
+    from trading_intelligence.calibration import _wilson_interval
+
+    lower_zero, upper_zero = _wilson_interval(0, 20)
+    lower_one, upper_one = _wilson_interval(20, 20)
+    assert lower_zero == 0
+    assert 0 < upper_zero < 0.5
+    assert 0.5 < lower_one < 1
+    assert upper_one == 1
