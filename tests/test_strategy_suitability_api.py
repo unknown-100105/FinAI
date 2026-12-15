@@ -11,7 +11,7 @@ NOW = datetime.now(timezone.utc)
 def payload(**changes):
     value = {
         "strategy_id": "swing_breakout",
-        "observed_at": (NOW - timedelta(seconds=10)).isoformat(),
+        "observed_at": (datetime.now(timezone.utc) - timedelta(seconds=10)).isoformat(),
         "max_age_seconds": 60,
         "gross_edge_bps": 80,
         "fee_bps": 5,
