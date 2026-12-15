@@ -647,3 +647,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Commits: implementation `f03bf9fd5cf22eef289cb32af58699a0a5830fe1`; tests `dc4b254b7c76bdf1c1925514bfdf1ec5d69b4e0b`; feature documentation `a7e91a65ad242092025be75faf0d33f281fa7d88`.
 - Exact latest feature head: `a7e91a65ad242092025be75faf0d33f281fa7d88`. Immediate push and pull_request workflow lookups returned no runs. **Implemented and regression tests committed; CI pending; not verified.** No local execution is claimed.
 - Wilson intervals assume independent Bernoulli observations; they do not correct serial dependence, regime shifts, repeated model selection, overlapping labels or multiple testing. Inputs remain caller-supplied and chronology is not authenticated. This diagnostic never authorizes an order.
+
+
+## Dec 16 — minimum net reward-to-risk abstention gate
+
+- Added optional `minimum_reward_risk_ratio` to the deterministic portfolio risk-budget API. The ratio uses net expected edge after estimated costs divided by stop-risk distance, including the configured adverse stop-execution reserve.
+- Candidates below the configured floor fail closed as `NO_TRADE / REWARD_RISK_BELOW_MINIMUM`; results expose the risk-distance basis points and ratio. Default threshold is zero for backward compatibility.
+- Unit/API regression tests cover threshold decisions, finite bounds and schema propagation.
+- This is a heuristic screen on caller-supplied edge/cost assumptions, not calibrated expectancy or live-order authorization. It does not replace portfolio correlation, exchange margin, option payoff, funding, taxes or settlement controls.
+- Code, tests and documentation are committed on the working branch. Exact-head Actions must pass before this tranche is marked verified. PR #27 remains draft/open/unmerged; `main` untouched.
