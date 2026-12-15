@@ -560,3 +560,10 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Commits: code `eb674ac287bc734556eeb9ae63fc5af8061ce477`; test `5ba2738de511a6ae3019ff52bff1b1ff4ac69cd9`; docs `7d53ca27c0368390c5e1969245674f952f792ca9`.
 - Verification: GitHub Actions push and pull_request lookups for the documentation head returned no runs. This tranche is committed but **not CI-verified**; no local test run is claimed. The immediately preceding head `6f5dfee05ef27ca5c599b523be3d9ec96aed5b0b` had the returned push and PR workflow families successful, but those checks do not verify this change.
 - Boundary: this is numerical response consistency only. It does not validate quote authenticity, executable fills, fee schedules, funding, borrow, taxes, venue permissions or live arbitrage. No live order path was added.
+
+
+## Dec 15 — exact-head CI repair
+
+- CI for prior head `882d0985ce1ea39f9c34e763b846608b42f681f0` failed Core Validation and Full Python Regression on one brittle exact-float assertion in the zero-cost two-venue depth test. The implementation's raw gross/net edge calculations differed by approximately 9e-14 bps due to floating-point evaluation order; all other returned workflow families passed.
+- Replaced the exact equality with `pytest.approx` in `tests/test_order_book_depth.py`; production logic and thresholds unchanged.
+- Repair commit: `b6ce9630854998a2792ded9127c43b6e12a57e11`. Exact-head CI has not yet returned; this repair is committed, not yet CI-verified.
