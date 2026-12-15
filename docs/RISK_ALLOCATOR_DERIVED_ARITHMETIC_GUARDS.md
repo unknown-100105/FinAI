@@ -32,3 +32,10 @@ Exact-head CI for `a2c82c03fe8d227f905c4c49e325d97068903a1b` exposed two incorre
 - The tiny-stop fixture's raw risk-derived quantity overflows, but the independently calculated notional cap is finite and tighter. The implementation correctly takes the minimum and returns a finite capped allocation. The regression now asserts that safe behavior rather than expecting an exception.
 
 No allocator calculation or risk gate was weakened. Exact-head CI for the corrective commit is pending.
+
+
+## Dec 15 — exact tick divisibility at extreme decimal scales
+
+The tick-alignment check now scales Decimal coefficients to a common exponent and performs integer modulo. This avoids context-precision-dependent `Decimal %` failures for valid finite prices whose tick quotient contains more digits than the default Decimal context. It still rejects off-grid values and uses the decimal representation of the parsed numeric input; it does not infer or authenticate exchange tick metadata.
+
+Regression coverage includes a valid ratio around 10^600 and an off-grid price at the same scale. Exact-head Actions must pass before this change is marked verified. No exchange feed or broker integration is implied.
