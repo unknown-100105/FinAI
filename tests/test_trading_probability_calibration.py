@@ -8,7 +8,7 @@ def test_perfect_forecasts_have_zero_brier_and_ece():
     probabilities = [float(value) for value in outcomes]
     result = evaluate_probability_calibration(probabilities, outcomes)
     assert result["brier_score"] == 0
-    assert result["log_loss"] > 0  # finite clipping at exact 0/1
+    assert result["log_loss"] == 0  # exact correct 0/1 forecasts have zero loss
     assert result["expected_calibration_error"] == 0
     assert result["sample_count"] == 20
 
