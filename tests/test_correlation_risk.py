@@ -123,3 +123,42 @@ def test_candidate_marginal_change_is_not_applicable_without_candidate():
     )
     assert result["candidate_marginal_volatility_change"] is None
     assert result["existing_portfolio_volatility_before_candidate"] is None
+
+
+def test_pairwise_absolute_correlation_gate_blocks_positive_and_negative_candidate_pairs():
+    for correlation in (0.95, -0.95):
+        result = assess_portfolio_volatility(
+            [{"symbol": "AAA", "weight": 0.2, "annualized_volatility": 0.2}],
+            {"AAA": {"AAA": 1, "BBB": correlation}, "BBB": {"AAA": correlation, "BBB": 1}},
+            max_annualized_volatility=0.5,
+            candidate={"symbol": "BBB", "weight": 0.1, "annualized_volatility": 0.2},
+            max_absolute_correlation=0.9,
+        )
+        assert result["decision"] == "NO_TRADE"
+        assert result["reason"] == "PAIRWISE_CORRELATION_LIMIT"
+        assert result["blocked_correlation_pairs"] == [
+            {"left": "AAA", "right": "BBB", "correlation": correlation}
+        ]
+
+
+def test_pairwise_correlation_gate_is_strictly_greater_than_limit():
+    result = assess_portfolio_volatility(
+        [{"symbol": "AAA", "weight": 0.2, "annualized_volatility": 0.2}],
+        {"AAA": {"AAA": 1, "BBB": 0.9}, "BBB": {"AAA": 0.9, "BBB": 1}},
+        max_annualized_volatility=0.5,
+        candidate={"symbol": "BBB", "weight": 0.1, "annualized_volatility": 0.2},
+        max_absolute_correlation=0.9,
+    )
+    assert result["blocked_correlation_pairs"] == []
+    assert result["decision"] == "WITHIN_VOLATILITY_LIMIT"
+
+
+@pytest.mark.parametrize("value", [True, 0, -0.1, 1.01, float("nan"), float("inf")])
+def test_pairwise_correlation_limit_rejects_invalid_values(value):
+    with pytest.raises(ValueError):
+        assess_portfolio_volatility(
+            [{"symbol": "AAA", "weight": 0.2, "annualized_volatility": 0.2}],
+            {"AAA": {"AAA": 1}},
+            max_annualized_volatility=0.5,
+            max_absolute_correlation=value,
+        )
