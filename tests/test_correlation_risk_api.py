@@ -323,7 +323,7 @@ def test_correlation_preview_pairwise_screen_fails_closed_on_missing_pair():
         "max_absolute_correlation": 0.90,
     })
     assert response.status_code == 422
-    assert "numeric" in response.json()["detail"]
+    assert "every portfolio symbol" in response.json()["detail"]
 
 
 def test_correlation_preview_pairwise_limit_rejects_boolean_threshold():
