@@ -198,9 +198,9 @@ STRATEGY_CATALOG = [
     {
         "id": "ipo_new_listing", "name": "IPO / new-listing analysis", "category": "primary_market",
         "styles": ["IPO_NEW_LISTING"], "asset_classes": ["EQUITY"],
-        "horizons": ["LISTING_WINDOW"], "status": "provider_required",
-        "description": "Research-only until authoritative issue, allocation, prospectus, lock-up and listing data sources are configured.",
-        "prerequisites": ["official prospectus and exchange notices", "issue/allocation calendar", "lock-up and corporate-action data"],
+        "horizons": ["LISTING_WINDOW"], "status": "implemented_limited",
+        "description": "A user-supplied prospectus diligence checklist reports disclosure coverage and review flags; official filings, allocation and listing feeds are not integrated.",
+        "prerequisites": ["user-supplied prospectus fields", "manual verification against official filings", "issue/allocation calendar before listing-window analysis"],
         "risk_disclosure": "IPO allocation, price bands, lock-ups, limited history and opening volatility differ from seasoned equities.",
     },
     {
