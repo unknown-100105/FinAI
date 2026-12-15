@@ -79,7 +79,7 @@ def test_research_profile_does_not_promote_trading_research_to_live_authority():
 
 def test_volatility_selects_descriptive_statistical_baseline_without_provider():
     result = recommend_engine("volatility")
-    assert result["selected_engine"] == "realized_log_return_volatility_baseline"
+    assert result["selected_engine"] == "sample_and_ewma_realized_volatility_estimators"
     assert result["model_family"] == "Statistical Forecasting"
     assert result["status"] == "RECOMMENDED"
     assert result["hosted_inference_required"] is False
