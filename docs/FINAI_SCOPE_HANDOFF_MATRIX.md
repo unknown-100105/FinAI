@@ -772,3 +772,14 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Implementation: `31a6138668b591148b4ba41c5cdb2180449f4164`; tests: `7f51d19f90cd36f8cf3fe94bfe0cb9db971498c9`.
 - **Verification:** committed to the draft PR branch. Exact-head CI lookup has not yet returned runs for the latest test commit; do not mark this tranche CI-verified until the exact SHA's Core Validation and Full Python Regression (and other required PR workflows) pass.
 - Boundary: these are caller-supplied context-availability flags, not proof that an event/news provider is configured, complete, timely or trustworthy. The endpoint remains research/suitability screening, not an order authorization path. No provider keys, paid services, live feeds or brokerage execution.
+
+
+## Dec 16 — event-context freshness gate
+
+- Strategy suitability now requires timezone-aware `event_context_observed_at` whenever event context is both required and caller-declared available. Default maximum age is 900 seconds (bounded to 24 hours).
+- The endpoint independently checks age against server UTC time; stale observations and timestamps more than 30 seconds in the future are treated as unavailable and cause the event-required strategy to abstain.
+- Response exposes caller availability, observation time, computed age, freshness and an explicit `source_authenticated: false` marker. This does not authenticate the source, prove news coverage/completeness, or validate an event's truth.
+- Added API regressions for missing timestamps, stale/future evidence and bounded age configuration; existing boolean coercion tests remain.
+- Code: `fcc0abbfaa8c3249146847bf13124d288f764244`; tests: `d1f7735b5aa56fdb303db220ee402e3ee0898adb`.
+- Exact latest head at documentation time: `d1f7735b5aa56fdb303db220ee402e3ee0898adb`. CI must be checked on this exact SHA; no pass is claimed here.
+- Scope: research suitability only. Scanner state remains caller-supplied; this is not feed authentication, order authorization or live event ingestion. No provider keys, paid services or live orders.
