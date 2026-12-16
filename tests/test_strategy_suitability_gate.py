@@ -85,3 +85,26 @@ def test_metadata_must_be_tuple_of_non_empty_strings(field):
 def test_strategy_id_must_be_a_string():
     with pytest.raises(ValueError, match="strategy_id"):
         evaluate_suitability(candidate(strategy_id=None))
+
+
+def test_active_kill_switch_forces_no_trade_even_when_edge_is_positive():
+    result = evaluate_suitability(candidate(kill_switch_active=True))
+    assert result.recommendation == "NO_TRADE"
+    assert "KILL_SWITCH_ACTIVE" in result.reasons
+    assert result.net_edge_bps == 60
+
+
+def test_drawdown_limit_forces_no_trade_at_strictly_exceeded_threshold():
+    result = evaluate_suitability(candidate(current_drawdown_percent=12, max_drawdown_percent=10))
+    assert result.recommendation == "NO_TRADE"
+    assert "DRAWDOWN_LIMIT_EXCEEDED" in result.reasons
+
+
+def test_drawdown_equal_to_limit_is_not_exceeded_by_this_gate():
+    result = evaluate_suitability(candidate(current_drawdown_percent=10, max_drawdown_percent=10))
+    assert result.recommendation == "TRADE_CANDIDATE"
+
+
+def test_kill_switch_requires_a_boolean_not_truthy_integer():
+    with pytest.raises(ValueError, match="kill_switch_active must be a boolean"):
+        evaluate_suitability(candidate(kill_switch_active=1))

@@ -28,6 +28,9 @@ class SuitabilityInput:
     event_context_required: bool = False
     event_context_available: bool = False
     minimum_net_edge_bps: float = 0.0
+    kill_switch_active: bool = False
+    current_drawdown_percent: float = 0.0
+    max_drawdown_percent: float = 100.0
 
 
 @dataclass(frozen=True)
@@ -64,7 +67,8 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
     _aware_datetime("evaluated_at", candidate.evaluated_at)
     for name in ("max_age_seconds", "gross_edge_bps", "fee_bps",
                  "slippage_bps", "other_cost_bps", "risk_required",
-                 "risk_available", "minimum_net_edge_bps"):
+                 "risk_available", "minimum_net_edge_bps",
+                 "current_drawdown_percent", "max_drawdown_percent"):
         _finite_nonnegative(name, getattr(candidate, name))
 
     for name in ("required_metadata", "available_metadata"):
@@ -74,7 +78,14 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
     if not isinstance(candidate.event_context_required, bool) or not isinstance(candidate.event_context_available, bool):
         raise ValueError("event context flags must be booleans")
 
+    if not isinstance(candidate.kill_switch_active, bool):
+        raise ValueError("kill_switch_active must be a boolean")
+
     reasons: list[str] = []
+    if candidate.kill_switch_active:
+        reasons.append("KILL_SWITCH_ACTIVE")
+    if candidate.current_drawdown_percent > candidate.max_drawdown_percent:
+        reasons.append("DRAWDOWN_LIMIT_EXCEEDED")
     age: float | None = None
     if candidate.observed_at is None:
         reasons.append("DATA_TIMESTAMP_MISSING")

@@ -28,3 +28,22 @@ Trend following, momentum, mean reversion, breakout, pairs, market-neutral, hedg
 ## Next integration boundary
 
 Before API/UI integration, add strict request/response schemas and mount this function behind the existing capability/feature-flag pattern. Wire only server-observed market timestamps and data provenance; never let browser-supplied freshness assert trust. Keep final paper BUY risk enforcement in the ledger transaction. Do not connect this screen to live brokerage execution.
+
+
+## Portfolio circuit-breaker inputs (Dec 17, 2026)
+
+The shared suitability gate now accepts an explicit boolean kill-switch state and
+caller-supplied current/max drawdown percentages. An active switch or drawdown
+strictly above the configured limit adds a reason and forces `NO_TRADE`, even
+when the candidate's modeled net edge is positive. Equality with the drawdown
+limit is not treated as exceeded by this helper; systems requiring pre-emptive
+shutdown at equality should configure the limit or apply a stricter upstream
+policy. Numeric values must be finite and non-negative. The kill-switch flag is
+strictly boolean (integers such as 1 are rejected).
+
+These are explicit inputs, not a persistent global switch or a trusted portfolio
+measurement. Callers must derive drawdown from their authoritative account/equity
+ledger and provide the actual switch state. The helper does not independently
+read holdings, compute peak-to-trough equity drawdown, persist a switch, reserve
+risk atomically, or authorize orders. It remains a research/paper suitability
+screen; live brokerage remains disabled.
