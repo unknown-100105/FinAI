@@ -762,3 +762,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Code commit: `ba53062bc9cc37a8e777c729f1bc6f24f5c7f22b`; test commit: `881f29e9a35543fea28d9b4770a0c34c92bd1ada`.
 - Exact-head CI is triggered by the branch commits; results must be checked against the final documentation head before this tranche is marked verified. No local execution is claimed.
 - This is input-schema hardening only. Scanner portfolio state remains caller-supplied; it does not replace ledger-derived kill-switch persistence or atomic order admission. No live orders.
+
+
+## Dec 16 — strict event-context evidence booleans
+
+- The strategy suitability API now uses strict JSON booleans for `event_context_required` and `event_context_available`. Pydantic's coercive `bool` parsing previously allowed strings such as `"false"` and integers such as `0/1` to be silently interpreted as evidence flags.
+- The fields now use `StrictBool`; omitted fields retain their safe defaults, while explicit strings, numbers and `null` are rejected with HTTP 422.
+- Regression tests cover both fields across string/number/null inputs and all meaningful explicit boolean combinations, including required-but-unavailable event context abstaining with `NO_TRADE`.
+- Implementation: `31a6138668b591148b4ba41c5cdb2180449f4164`; tests: `7f51d19f90cd36f8cf3fe94bfe0cb9db971498c9`.
+- **Verification:** committed to the draft PR branch. Exact-head CI lookup has not yet returned runs for the latest test commit; do not mark this tranche CI-verified until the exact SHA's Core Validation and Full Python Regression (and other required PR workflows) pass.
+- Boundary: these are caller-supplied context-availability flags, not proof that an event/news provider is configured, complete, timely or trustworthy. The endpoint remains research/suitability screening, not an order authorization path. No provider keys, paid services, live feeds or brokerage execution.
