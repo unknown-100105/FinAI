@@ -143,3 +143,5 @@ def test_reload_detects_direct_database_tampering(tmp_path):
     result = store.get_dataset(dataset_id)
     assert result["status"] == "INTEGRITY_CHECK_FAILED"
     assert result["checksum_verified"] is False
+    # Corrupted values must never be handed to strategy/backtest callers.
+    assert result["bars"] == []
