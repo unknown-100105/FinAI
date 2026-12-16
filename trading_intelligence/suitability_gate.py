@@ -60,7 +60,9 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
     """Return TRADE_CANDIDATE only when every explicit gate is satisfied.
 
     TRADE_CANDIDATE is a research/paper candidate, never authorization to send
-    a live order. Missing timestamps or metadata cause abstention.
+    a live order. Missing timestamps or metadata cause abstention. Drawdown
+    limits are inclusive: reaching the configured circuit-breaker threshold
+    is sufficient to stop new candidates.
     """
     if not isinstance(candidate.strategy_id, str) or not candidate.strategy_id.strip():
         raise ValueError("strategy_id must be a non-empty string")
@@ -70,6 +72,9 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
                  "risk_available", "minimum_net_edge_bps",
                  "current_drawdown_percent", "max_drawdown_percent"):
         _finite_nonnegative(name, getattr(candidate, name))
+
+    if candidate.current_drawdown_percent > 100 or candidate.max_drawdown_percent > 100:
+        raise ValueError("drawdown percentages must be between 0 and 100")
 
     for name in ("required_metadata", "available_metadata"):
         values = getattr(candidate, name)
@@ -84,8 +89,8 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
     reasons: list[str] = []
     if candidate.kill_switch_active:
         reasons.append("KILL_SWITCH_ACTIVE")
-    if candidate.current_drawdown_percent > candidate.max_drawdown_percent:
-        reasons.append("DRAWDOWN_LIMIT_EXCEEDED")
+    if candidate.current_drawdown_percent >= candidate.max_drawdown_percent:
+        reasons.append("DRAWDOWN_LIMIT_REACHED")
     age: float | None = None
     if candidate.observed_at is None:
         reasons.append("DATA_TIMESTAMP_MISSING")
