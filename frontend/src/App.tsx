@@ -365,6 +365,7 @@ function Overview({
     {label:"Finance calculators",status:readiness.capabilities.finance_calculators.status,detail:"Deterministic calculations; no model or provider required.",tab:"calculators" as Tab},
     {label:"FinAI Chat",status:readiness.capabilities.chat.status,detail:"Local model: "+readiness.capabilities.chat.local_model+". Deterministic and retrieval fallback remains available.",tab:"chat" as Tab},
     {label:"Knowledge retrieval",status:readiness.capabilities.knowledge_retrieval.status,detail:readiness.capabilities.knowledge_retrieval.mode,tab:"knowledge" as Tab},
+    {label:"Historical OHLCV storage",status:readiness.capabilities.historical_market_data.status,detail:readiness.capabilities.historical_market_data.mode+". User-provided only; no live feed.",tab:"trading" as Tab},
     {label:"Market data",status:readiness.capabilities.market_data.status,detail:"Live data: "+(readiness.capabilities.market_data.live_data?"enabled":"not connected")+".",tab:"trading" as Tab},
     {label:"Trading analysis",status:readiness.capabilities.trading_analysis.status,detail:readiness.capabilities.trading_analysis.synthetic_demo_available?"Requires supplied OHLCV or the labeled synthetic sample; not a live feed.":"Historical data input is unavailable.",tab:"trading" as Tab},
     {label:"Paper trading",status:readiness.capabilities.paper_trading.status,detail:readiness.capabilities.paper_trading.broker_connected?"Broker status is connected.":"Local simulator only; no broker connection.",tab:"paper" as Tab},
