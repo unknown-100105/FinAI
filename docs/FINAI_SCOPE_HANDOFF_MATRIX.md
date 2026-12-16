@@ -695,3 +695,13 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Code/test commits: `42c24a1fcb683edb40b8906f4464d60c9613d24b`, `9949bbbc6feed26618c59f7187ef40db7889956f`.
 - Status: implemented and regression added; exact-head CI is pending. No local test execution or runtime verification is claimed.
 - Boundary: correlation inputs and timestamps remain caller-supplied and unauthenticated; this endpoint is preview-only and is not an atomic paper-order correlation reservation.
+
+
+## Dec 16 implementation — independent correlation-snapshot freshness
+
+- `POST /api/v1/portfolio-risk/correlation-preview` now accepts `correlation_observed_at` and bounded `max_correlation_age_seconds` independently of the candidate quote's `observed_at`.
+- Pairwise correlation screening abstains with `CORRELATION_FRESHNESS_UNVERIFIED` when its own timestamp is absent and `CORRELATION_ESTIMATES_STALE` when older than the configured limit. A recent quote timestamp can no longer refresh an older correlation matrix.
+- Preserves simultaneous pairwise, market-data and volatility abstention reasons in `no_trade_reasons`.
+- Regression tests cover missing and stale independent timestamps; existing pairwise threshold tests now provide an independent timestamp.
+- Commits: API `d8cea45`, tests `d9b6e2e`, docs `ebd92d6`.
+- Exact-head CI and test execution remain pending; this change is implemented but not yet verified. Timestamps are caller-asserted, not authenticated feed provenance. This remains a preview, not atomic order admission; no orders or live execution.
