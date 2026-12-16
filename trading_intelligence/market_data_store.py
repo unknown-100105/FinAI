@@ -330,9 +330,12 @@ class HistoricalOhlcvStore:
             for row in rows
         ]
         verified = len(bars) == metadata["bar_count"] and _bars_checksum(bars) == metadata["content_sha256"]
+        # Never hand unverified persisted candles to downstream strategy or
+        # backtest code. Keep metadata/status available for diagnosis, but fail
+        # closed on the data payload itself.
         return {
             "status": "FOUND" if verified else "INTEGRITY_CHECK_FAILED",
-            "dataset": metadata, "bars": bars,
+            "dataset": metadata, "bars": bars if verified else [],
             "checksum_verified": verified, "live_data": False,
             "disclaimer": (
                 "Locally stored user-provided historical OHLCV. Checksum verifies stored bytes against the import record; "
