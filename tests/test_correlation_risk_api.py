@@ -359,3 +359,32 @@ def test_correlation_preview_pairwise_limit_rejects_boolean_threshold():
         "max_absolute_correlation": True,
     })
     assert response.status_code == 422
+
+
+def test_correlation_preview_preserves_freshness_and_pairwise_abstention_reasons():
+    response = client.post("/api/v1/portfolio-risk/correlation-preview", json={
+        "positions": [
+            {"symbol": "AAA", "weight": 0.4, "annualized_volatility": 0.2},
+            {"symbol": "BBB", "weight": 0.4, "annualized_volatility": 0.2, "candidate": True},
+        ],
+        "correlations": {
+            "AAA": {"AAA": 1, "BBB": -0.96},
+            "BBB": {"AAA": -0.96, "BBB": 1},
+        },
+        "max_annualized_volatility": 1.0,
+        "max_absolute_correlation": 0.90,
+        "observed_at": "2020-01-01T00:00:00Z",
+        "max_data_age_seconds": 300,
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["decision"] == "NO_TRADE"
+    assert body["reason"] == "MARKET_DATA_STALE_OR_MISSING"
+    assert body["no_trade_reasons"] == [
+        "MARKET_DATA_STALE_OR_MISSING",
+        "PAIRWISE_CORRELATION_LIMIT",
+    ]
+    assert body["freshness"] == "STALE"
+    assert body["pairwise_correlation_screen"]["status"] == "NO_TRADE"
+    assert body["orders_created"] == 0
+    assert body["live_execution"] is False
