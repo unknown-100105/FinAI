@@ -15,7 +15,7 @@ import OptionsLab from "./components/OptionsLab";
 import PaperRiskControls from "./components/PaperRiskControls";
 import PaperJournalPanel from "./components/PaperJournalPanel";
 import ModelTechnologyExplorer from "./components/ModelTechnologyExplorer";
-import { api, type PaperOrder, type PaperPortfolio, type PaperStatistics, type PaperTradingControl, type KnowledgeDocumentTemporal } from "./api/client";
+import { api, type PaperOrder, type PaperPortfolio, type PaperStatistics, type PaperTradingControl, type KnowledgeDocumentTemporal, type SystemReadiness } from "./api/client";
 
 type Tab = "overview" | "chat" | "knowledge" | "calculators" | "budget" | "portfolio" | "paper" | "study" | "trading" | "options" | "models";
 type Calc = "emi" | "sip" | "compound";
@@ -34,6 +34,10 @@ const createClientOrderId = () => (typeof crypto !== "undefined" && typeof crypt
 export default function App() {
   const [tab, setTab] = useState<Tab>("overview");
   const [apiStatus, setApiStatus] = useState<"checking" | "online" | "offline">("checking");
+  const [systemReadiness, setSystemReadiness] = useState<SystemReadiness | null>(null);
+  const [readinessBusy, setReadinessBusy] = useState(false);
+  const [readinessError, setReadinessError] = useState("");
+  const [readinessCheckedAt, setReadinessCheckedAt] = useState<string | null>(null);
   const [calc, setCalc] = useState<Calc>("emi");
   const [chatInput, setChatInput] = useState("");
   const [chatLanguage, setChatLanguage] = useState<"English"|"Tamil"|"Telugu"|"Kannada"|"Malayalam">("English");
@@ -64,8 +68,23 @@ export default function App() {
   const [paperControl, setPaperControl] = useState<PaperTradingControl | null>(null);
   const [paperNotice, setPaperNotice] = useState("");
 
+  async function refreshSystemReadiness() {
+    setReadinessBusy(true);
+    setReadinessError("");
+    try {
+      const result = await api.systemReadiness();
+      setSystemReadiness(result);
+      setReadinessCheckedAt(new Date().toISOString());
+    } catch (error) {
+      setReadinessError(error instanceof Error ? error.message : "Could not load capability readiness.");
+    } finally {
+      setReadinessBusy(false);
+    }
+  }
+
   useEffect(() => {
     api.health().then(() => setApiStatus("online")).catch(() => setApiStatus("offline"));
+    void refreshSystemReadiness();
   }, []);
 
   useEffect(() => {
@@ -304,7 +323,7 @@ export default function App() {
     <main className="main-panel">
       <header className="topbar"><div className="breadcrumb">FinAI <span>/</span> {navigation.find(n=>n.id===tab)?.label}</div><div className="topbar-right"><span className={apiStatus==="online"?"api-pill online":"api-pill"}><span className="status-dot"/>{apiStatus==="checking"?"Checking API":apiStatus==="online"?"Core API online":"API offline"}</span><div className="avatar">F</div></div></header>
       <div className="page-content">
-        {tab==="overview"&&<Overview setTab={setTab} apiStatus={apiStatus}/>}
+        {tab==="overview"&&<Overview setTab={setTab} apiStatus={apiStatus} readiness={systemReadiness} readinessBusy={readinessBusy} readinessError={readinessError} readinessCheckedAt={readinessCheckedAt} onRefreshReadiness={refreshSystemReadiness}/>}
         {tab==="chat"&&<section className="chat-page"><div className="page-heading"><div><p className="eyebrow">OFFLINE ASSISTANT</p><h1>Ask FinAI</h1><p className="muted">Finance explanations with deterministic calculations, local evidence and optional loopback model inference. Live market data and bank connections are not enabled.</p></div><span className="mode-tag"><Sparkles size={14}/> Local demo</span></div><div className="chat-controls">
           <label><span>Response language</span><select value={chatLanguage} onChange={event=>setChatLanguage(event.target.value as typeof chatLanguage)}><option>English</option><option>Tamil</option><option>Telugu</option><option>Kannada</option><option>Malayalam</option></select></label>
           <label><span>Assistant persona</span><select value={chatPersona} onChange={event=>setChatPersona(event.target.value as typeof chatPersona)}><option value="neutral">Neutral</option><option value="hype">Financial Hype Man</option><option value="stern">Stern Accountant</option></select></label>
@@ -325,8 +344,72 @@ export default function App() {
   </div>;
 }
 
-function Overview({setTab,apiStatus}:{setTab:(tab:Tab)=>void;apiStatus:string}) {
-  return <section className="overview-page"><div className="hero-panel"><div className="hero-copy"><p className="eyebrow">FINANCE WORKSPACE · KEYLESS MODE</p><h1>Understand your money.<br/>Make better-informed decisions.</h1><p>Explore financial concepts, model scenarios with deterministic calculators and inspect portfolio concentration—without connecting accounts.</p><div className="hero-actions"><button className="primary-button" onClick={()=>setTab("chat")}><MessageCircle size={16}/> Start a conversation</button><button className="secondary-button" onClick={()=>setTab("calculators")}>Open calculators <ArrowRight size={15}/></button></div></div><div className="hero-art"><div className="art-ring ring-one"/><div className="art-ring ring-two"/><div className="art-center"><CircleDollarSign size={38}/></div><div className="art-float float-top"><Activity size={16}/><span>Scenario modeling</span></div><div className="art-float float-bottom"><ShieldCheck size={16}/><span>Transparent calculations</span></div></div></div><div className="stat-grid"><Stat icon={<CheckCircle2 size={17}/>} title="Offline ready" detail={apiStatus==="online"?"Local API reachable":"No provider keys required"}/><Stat icon={<Calculator size={17}/>} title="3 calculators" detail="EMI · SIP · Compound interest"/><Stat icon={<Wallet size={17}/>} title="Portfolio tools" detail="Weights · P/L · Concentration"/><Stat icon={<GraduationCap size={17}/>} title="Study library" detail="Concepts & official sources"/></div><div className="section-head"><div><p className="eyebrow">QUICK ACCESS</p><h2>Explore the workspace</h2></div><span className="muted">Choose a tool to get started</span></div><div className="quick-grid"><QuickCard icon={<MessageCircle size={18}/>} title="Ask FinAI" description="Offline cards and local retrieval citations for broader finance questions." onClick={()=>setTab("chat")}/><QuickCard icon={<Calculator size={18}/>} title="Financial projections" description="Model loan EMI, recurring investments and compound interest." onClick={()=>setTab("calculators")}/><QuickCard icon={<PieChart size={18}/>} title="Budget planner" description="Analyze monthly spending, cash flow and a savings target." onClick={()=>setTab("budget")}/><QuickCard icon={<Wallet size={18}/>} title="Portfolio analysis" description="Review market value, cost basis, P/L and concentration." onClick={()=>setTab("portfolio")}/><QuickCard icon={<Activity size={18}/>} title="Trading intelligence" description="Screen technical strategies on supplied candles with data/cost gates." onClick={()=>setTab("trading")}/><QuickCard icon={<BarChart3 size={18}/>} title="Options strategy lab" description="Inspect multi-leg payoff, theoretical Greeks and model assumptions." onClick={()=>setTab("options")}/><QuickCard icon={<BookOpen size={18}/>} title="Learn finance" description="Study markets, funds, tax, fixed income and more." onClick={()=>setTab("study")}/><QuickCard icon={<Search size={18}/>} title="Knowledge search" description="Search offline evidence and inspect source links." onClick={()=>setTab("knowledge")}/></div><div className="notice-panel"><ShieldCheck size={17}/><div><strong>Designed for honest offline behavior</strong><p>Live market data, banking actions and hosted AI providers are not enabled. FinAI displays their status instead of generating fake data.</p></div></div></section>;
+function Overview({
+  setTab,
+  apiStatus,
+  readiness,
+  readinessBusy,
+  readinessError,
+  readinessCheckedAt,
+  onRefreshReadiness,
+}: {
+  setTab: (tab: Tab) => void;
+  apiStatus: string;
+  readiness: SystemReadiness | null;
+  readinessBusy: boolean;
+  readinessError: string;
+  readinessCheckedAt: string | null;
+  onRefreshReadiness: () => Promise<void>;
+}) {
+  const items = readiness ? [
+    {label:"Finance calculators",status:readiness.capabilities.finance_calculators.status,detail:"Deterministic calculations; no model or provider required.",tab:"calculators" as Tab},
+    {label:"FinAI Chat",status:readiness.capabilities.chat.status,detail:"Local model: "+readiness.capabilities.chat.local_model+". Deterministic and retrieval fallback remains available.",tab:"chat" as Tab},
+    {label:"Knowledge retrieval",status:readiness.capabilities.knowledge_retrieval.status,detail:readiness.capabilities.knowledge_retrieval.mode,tab:"knowledge" as Tab},
+    {label:"Market data",status:readiness.capabilities.market_data.status,detail:"Live data: "+(readiness.capabilities.market_data.live_data?"enabled":"not connected")+".",tab:"trading" as Tab},
+    {label:"Trading analysis",status:readiness.capabilities.trading_analysis.status,detail:readiness.capabilities.trading_analysis.synthetic_demo_available?"Requires supplied OHLCV or the labeled synthetic sample; not a live feed.":"Historical data input is unavailable.",tab:"trading" as Tab},
+    {label:"Paper trading",status:readiness.capabilities.paper_trading.status,detail:readiness.capabilities.paper_trading.broker_connected?"Broker status is connected.":"Local simulator only; no broker connection.",tab:"paper" as Tab},
+    {label:"Broker execution",status:readiness.capabilities.broker_execution.status,detail:"Real-money order execution is disabled.",tab:"paper" as Tab},
+    {label:"Hosted model inference",status:readiness.capabilities.hosted_model_inference.status,detail:"No hosted provider is enabled in this configuration.",tab:"models" as Tab},
+  ] : [];
+
+  return <section className="overview-page"><div className="hero-panel"><div className="hero-copy"><p className="eyebrow">FINANCE WORKSPACE · KEYLESS MODE</p><h1>Understand your money.<br/>Make better-informed decisions.</h1><p>Explore financial concepts, model scenarios with deterministic calculators and inspect portfolio concentration—without connecting accounts.</p><div className="hero-actions"><button className="primary-button" onClick={()=>setTab("chat")}><MessageCircle size={16}/> Start a conversation</button><button className="secondary-button" onClick={()=>setTab("calculators")}>Open calculators <ArrowRight size={15}/></button></div></div><div className="hero-art"><div className="art-ring ring-one"/><div className="art-ring ring-two"/><div className="art-center"><CircleDollarSign size={38}/></div><div className="art-float float-top"><Activity size={16}/><span>Scenario modeling</span></div><div className="art-float float-bottom"><ShieldCheck size={16}/><span>Transparent calculations</span></div></div></div><div className="stat-grid"><Stat icon={<CheckCircle2 size={17}/>} title="Offline core" detail={apiStatus==="online"?"Core API reachable":"No provider keys required"}/><Stat icon={<Calculator size={17}/>} title="3 calculators" detail="EMI · SIP · Compound interest"/><Stat icon={<Wallet size={17}/>} title="Portfolio tools" detail="Weights · P/L · Concentration"/><Stat icon={<GraduationCap size={17}/>} title="Study library" detail="Concepts & official sources"/></div>
+    <section className="readiness-panel">
+      <div className="readiness-panel-head">
+        <div>
+          <p className="eyebrow">LIVE CAPABILITY CHECK</p>
+          <h2>What is actually available?</h2>
+          <p>These states come from the running backend. API health does not mean every FinAI capability is connected.</p>
+        </div>
+        <button className="secondary-button" type="button" onClick={() => void onRefreshReadiness()} disabled={readinessBusy}>
+          {readinessBusy ? "Checking…" : "Refresh checks"}
+        </button>
+      </div>
+      {readinessCheckedAt && <p className="readiness-checked">Last checked {new Date(readinessCheckedAt).toLocaleTimeString()}</p>}
+      {readinessError && <div className="error-banner" role="alert">{readinessError}</div>}
+      {!readiness && readinessBusy && <div className="readiness-empty">Checking backend capabilities…</div>}
+      {!readiness && readinessError && <div className="readiness-empty">Capability details are unavailable. The core API indicator above is a separate health check.</div>}
+      {readiness && <>
+        <div className="readiness-core">
+          <span className="readiness-core-dot"/>
+          <strong>{readiness.status.replaceAll("_"," ")}</strong>
+          <span>API process readiness only · {readiness.app_version}</span>
+        </div>
+        <div className="readiness-grid">
+          {items.map(item => {
+            const ready = item.status === "READY" || item.status === "DATABASE_PRESENT" || item.status === "SIMULATION_ONLY";
+            const disabled = item.status === "DISABLED" || item.status === "NOT_CONFIGURED" || item.status === "DATABASE_MISSING";
+            const tone = ready ? "ready" : disabled ? "disabled" : "limited";
+            return <button type="button" key={item.label} className="readiness-item" onClick={() => setTab(item.tab)}>
+              <span className={"readiness-state " + tone}>{item.status.replaceAll("_"," ")}</span>
+              <strong>{item.label}</strong>
+              <span>{item.detail}</span>
+            </button>;
+          })}
+        </div>
+        <p className="readiness-footnote">{readiness.note}</p>
+      </>}
+    </section>
+    <div className="section-head"><div><p className="eyebrow">QUICK ACCESS</p><h2>Explore the workspace</h2></div><span className="muted">Choose a tool to get started</span></div><div className="quick-grid"><QuickCard icon={<MessageCircle size={18}/>} title="Ask FinAI" description="Offline cards and local retrieval citations for broader finance questions." onClick={()=>setTab("chat")}/><QuickCard icon={<Calculator size={18}/>} title="Financial projections" description="Model loan EMI, recurring investments and compound interest." onClick={()=>setTab("calculators")}/><QuickCard icon={<PieChart size={18}/>} title="Budget planner" description="Analyze monthly spending, cash flow and a savings target." onClick={()=>setTab("budget")}/><QuickCard icon={<Wallet size={18}/>} title="Portfolio analysis" description="Review market value, cost basis, P/L and concentration." onClick={()=>setTab("portfolio")}/><QuickCard icon={<Activity size={18}/>} title="Trading intelligence" description="Screen technical strategies on supplied candles with data/cost gates." onClick={()=>setTab("trading")}/><QuickCard icon={<BarChart3 size={18}/>} title="Options strategy lab" description="Inspect multi-leg payoff, theoretical Greeks and model assumptions." onClick={()=>setTab("options")}/><QuickCard icon={<BookOpen size={18}/>} title="Learn finance" description="Study markets, funds, tax, fixed income and more." onClick={()=>setTab("study")}/><QuickCard icon={<Search size={18}/>} title="Knowledge search" description="Search offline evidence and inspect source links." onClick={()=>setTab("knowledge")}/></div><div className="notice-panel"><ShieldCheck size={17}/><div><strong>Designed for honest offline behavior</strong><p>Live market data, banking actions and hosted AI providers are not enabled. FinAI displays their status instead of generating fake data.</p></div></div></section>;
 }
 function Stat({icon,title,detail}:{icon:ReactNode;title:string;detail:string}){return <div className="stat-card"><div className="stat-icon">{icon}</div><div><strong>{title}</strong><span>{detail}</span></div></div>}
 function QuickCard({icon,title,description,onClick}:{icon:ReactNode;title:string;description:string;onClick:()=>void}){return <button className="quick-card" onClick={onClick}><div className="quick-icon">{icon}</div><div><strong>{title}</strong><p>{description}</p></div><ArrowRight size={16} className="quick-arrow"/></button>}
