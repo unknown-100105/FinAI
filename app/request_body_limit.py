@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 from typing import Any, Callable
 
+IMPORT_PATH = "/api/v1/paper-trading/import"
+MARKET_DATA_IMPORT_PATH = "/api/v1/trading-intelligence/market-data/import"
 IMPORT_PATHS = {
     "/api/v1/paper-trading/import": "Paper-trading backups",
     "/api/v1/trading-intelligence/market-data/import": "Market-data imports",
@@ -74,7 +76,7 @@ class ImportBodyLimitMiddleware:
     async def _reject(self, send):
         payload = json.dumps(
             {
-                "detail": f"{IMPORT_PATHS.get(scope.get('path'), 'Import payloads')} must be 10 MB or smaller.",
+                "detail": f"{IMPORT_PATHS.get(scope.get('path'), 'Import payloads')} must not exceed {self.limit} bytes.",
                 "code": "IMPORT_BODY_TOO_LARGE",
                 "limit_bytes": self.limit,
             }
