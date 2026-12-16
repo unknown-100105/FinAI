@@ -783,3 +783,12 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Code: `fcc0abbfaa8c3249146847bf13124d288f764244`; tests: `d1f7735b5aa56fdb303db220ee402e3ee0898adb`.
 - Exact latest head at documentation time: `d1f7735b5aa56fdb303db220ee402e3ee0898adb`. CI must be checked on this exact SHA; no pass is claimed here.
 - Scope: research suitability only. Scanner state remains caller-supplied; this is not feed authentication, order authorization or live event ingestion. No provider keys, paid services or live orders.
+
+
+## Dec 16 — probability-calibration API contract coverage
+
+- Added keyless FastAPI integration regressions for `POST /api/v1/trading-intelligence/calibration/evaluate`: a balanced 20-observation fixture checks the returned Brier/ECE diagnostics and historical-only/broker-disabled semantics; malformed sample alignment, boolean probabilities and non-binary outcomes must return HTTP 422.
+- Test commit: `8738f9bd38c643eb518cecb7171f43ae0e994c16`.
+- API-contract documentation commit: `154b03200fcf0867f86f29c5f5ee739f9e3cbf64`.
+- Exact current head at this note: `154b03200fcf0867f86f29c5f5ee739f9e3cbf64`. No exact-head Actions runs had appeared at the time of the check; this tranche is committed but **not yet CI-verified**. The repository's test runner is not available through the GitHub connector, so no local execution is claimed.
+- The endpoint measures supplied historical forecasts; it does not fit/apply a calibrator, authenticate timestamps or prove forecasts are out-of-sample. No signal, order authorization, live feed, provider key or paid service is introduced.
