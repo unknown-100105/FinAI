@@ -842,3 +842,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Existing backend CRUD/validation tests: `tests/test_portfolio_workspace_api.py` and `tests/test_portfolio_workspace_store.py`. No frontend component-test framework is configured; TypeScript/Vite CI build is the available automated UI contract. Windows browser/runtime remains unverified.
 - UI commits: `4a71e550cafc3adabab211cfca826d84f18db1fc` (component), `a623e21645abbb9385c26bc244ba0bf53f0960bc` (styles), `a9f7099ea7c86b82494726ddcaeb4a13be9366d1` (Portfolio tab integration). Documentation commit follows.
 - Exact UI integration head had no PR-event runs returned at first lookup; push Knowledge Substrate run `49860896051` was queued. This tranche is implemented/integrated but not yet exact-head CI-verified. No local browser test is claimed.
+
+
+## Dec 17 — saved Portfolio workspace frontend CI repair
+
+- Exact preceding head `260cf15e970a5527c7963e3c8f4a9ecc70f53135` passed Full Python Regression and Knowledge Substrate on push and PR events, but Core Validation failed at the frontend TypeScript build.
+- The build error was a missing closing brace in the edit-draft object literal in `frontend/src/components/SavedPortfolioWorkspace.tsx` (TS1005 at line 17). Backend-keyless, RAG-keyless and Windows launcher parse jobs passed.
+- Fixed the syntax-only defect in `43657851f88a513939d44048091e4725ad44cfe4`; no feature behavior was changed.
+- Exact-head Actions on `43657851f88a513939d44048091e4725ad44cfe4`: push Knowledge Substrate passed; push Core Validation and Full Python Regression were in progress at lookup. PR Core/Full Regression/Knowledge and Research Schema were queued/in progress. This head is not yet fully CI-verified.
+- The saved Portfolio workspace is implemented in React and backed by the local SQLite holdings API; values are user-entered, not live quotes. No frontend component-test runner or Windows interactive browser test is currently claimed.
+- PR #27 remains draft/open/unmerged; `main` untouched. No live trades, provider credentials, paid services or billing.
