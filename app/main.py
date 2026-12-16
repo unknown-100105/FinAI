@@ -62,7 +62,7 @@ app.add_middleware(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(dict.fromkeys(origins + extra_origins)),
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PUT", "DELETE"],
     allow_headers=["*"],
     allow_credentials=False,
 )
@@ -76,6 +76,7 @@ from app.portfolio_rebalance_api import router as portfolio_rebalance_router
 from app.trading_intelligence_api import router as trading_intelligence_router
 from app.correlation_risk_api import router as correlation_risk_router
 from app.scenario_analysis_api import router as scenario_analysis_router
+from app.portfolio_workspace_api import router as portfolio_workspace_router
 
 app.include_router(system_router)
 app.include_router(models_router)
@@ -86,6 +87,7 @@ app.include_router(portfolio_rebalance_router)
 app.include_router(trading_intelligence_router)
 app.include_router(correlation_risk_router)
 app.include_router(scenario_analysis_router)
+app.include_router(portfolio_workspace_router)
 
 
 class EMIRequest(BaseModel):
