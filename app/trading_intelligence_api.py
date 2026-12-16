@@ -37,6 +37,15 @@ class Candle(BaseModel):
  close:FiniteFloat=Field(gt=0,le=1e12)
  volume:FiniteFloat=Field(ge=0,le=1e18)
  timestamp:str|None=Field(default=None,max_length=64)
+
+ @model_validator(mode="after")
+ def validate_ohlc_range(self):
+  if self.high < max(self.open, self.close, self.low):
+   raise ValueError("OHLC range: high must be at least open, close, and low")
+  if self.low > min(self.open, self.close, self.high):
+   raise ValueError("OHLC range: low must be at most open, close, and high")
+  return self
+
 class AnalysisRequest(BaseModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
