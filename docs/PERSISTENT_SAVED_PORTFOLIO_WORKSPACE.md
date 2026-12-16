@@ -39,3 +39,15 @@ The component uses the existing typed API client methods. It does not write to t
 - `frontend/src/api/client.ts` (typed client methods added in the preceding commit)
 - `app/portfolio_workspace_api.py`
 - `portfolio/workspace_store.py`
+
+
+## Dec 17 — deterministic manual valuation and allocation summary
+
+The workspace now exposes `GET /api/v1/portfolio/workspace/summary` and renders the result above the holdings table.
+
+- Reports manually valued market total and asset-class/sector allocation using quantity × user-entered price.
+- Reports total known cost basis and unrealized P&L only for holdings with a supplied total cost basis. It exposes cost-basis coverage and never substitutes zero P&L for missing cost basis.
+- Explicitly labels INR as an assumption; no FX conversion, live quote, broker reconciliation, taxes, fees, corporate actions, derivatives margin or financing are included.
+- Backend implementation: `portfolio/workspace_analytics.py`; API integration: `app/portfolio_workspace_api.py`; React client/UI: `frontend/src/api/client.ts`, `SavedPortfolioWorkspace.tsx` and its CSS.
+- Regression coverage: `tests/test_portfolio_workspace_analytics.py` includes partial cost-basis coverage, empty portfolio, boolean/non-finite rejection and API integration.
+- Status: implementation and test cases committed. Exact-head CI is pending; the GitHub Actions result must be checked before marking this tranche verified. No local Windows/browser execution is claimed.
