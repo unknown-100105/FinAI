@@ -802,3 +802,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Commits: test `c93572f13fa3f3b2a73c680b39977fbf9e863ad9`; CI integration `9c36f038bb8f4a36e06c2ed8b2c681f252d9ea30`.
 - Current branch head after this note: pending commit. Exact-head CI must pass before this tranche is marked verified; no local test execution is claimed.
 - This is a catalogue integrity guard, not evidence that every listed strategy is implemented or profitable. Provider-required and research-only statuses remain unchanged.
+
+
+## Dec 16 — preserve unresolved literal scope terms in API catalogue
+
+- The trading catalogue now exposes the literal user terms `stair` and `STAI` under `unresolved_terms`, alongside the already-unresolved `EPO`.
+- No silent acronym expansion is made. The catalogue explicitly distinguishes the literal `stair` spelling from the paper-faithful STAIR research scope already tracked elsewhere; equivalence is not assumed.
+- Added a regression test requiring all three terms to remain present and the ambiguity to remain explicit.
+- Implementation commit: `a64423651b4f9ecc71074fc3833dd6435ae8a502`; regression commit: `4fc05c9bcd9826907fbf33e69af03ec033a4a8a8`.
+- Core Validation already includes `tests/test_trading_catalog_integrity.py`; no workflow edit was needed.
+- Exact-head Actions for this follow-up must be checked before verification. No local test execution is claimed.
