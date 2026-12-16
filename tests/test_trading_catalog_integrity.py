@@ -45,3 +45,12 @@ def test_catalogue_keeps_primary_market_and_options_separate_and_live_execution_
     assert catalogue["execution_policy"]["scalping_live_execution_enabled"] is False
     assert catalogue["execution_policy"]["arbitrage_realtime_enabled"] is False
     assert catalogue["unresolved_terms"]["EPO"]
+
+
+def test_unresolved_user_terms_are_preserved_without_silent_aliasing():
+    unresolved = build_catalog()["unresolved_terms"]
+
+    assert {"EPO", "stair", "STAI"} <= set(unresolved)
+    assert "not confirmed" in unresolved["stair"]
+    assert "not assumed" in unresolved["stair"]
+    assert "unresolved" in unresolved["STAI"].lower()
