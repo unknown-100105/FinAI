@@ -69,6 +69,9 @@ def correlation_risk_preview(payload: CorrelationRiskRequest) -> dict[str, Any]:
     result["preview_only"] = True
     result["orders_created"] = 0
     result["live_execution"] = False
+    no_trade_reasons: list[str] = []
+    if result.get("decision") == "NO_TRADE" and result.get("reason"):
+        no_trade_reasons.append(result["reason"])
     if candidate is None:
         result["freshness"] = "NOT_APPLICABLE_EXISTING_HOLDINGS_ONLY"
     else:
@@ -86,6 +89,7 @@ def correlation_risk_preview(payload: CorrelationRiskRequest) -> dict[str, Any]:
             result["freshness"] = "UNVERIFIED_TIMESTAMP_NOT_SUPPLIED"
             result["decision"] = "NO_TRADE"
             result["reason"] = "MARKET_DATA_FRESHNESS_UNVERIFIED"
+            no_trade_reasons.append("MARKET_DATA_FRESHNESS_UNVERIFIED")
         else:
             try:
                 observed = datetime.fromisoformat(payload.observed_at.replace("Z", "+00:00"))
@@ -102,6 +106,7 @@ def correlation_risk_preview(payload: CorrelationRiskRequest) -> dict[str, Any]:
                 result["freshness"] = "STALE"
                 result["decision"] = "NO_TRADE"
                 result["reason"] = "MARKET_DATA_STALE_OR_MISSING"
+                no_trade_reasons.append("MARKET_DATA_STALE_OR_MISSING")
             else:
                 result["freshness"] = "RECENT_CALLER_ASSERTION"
     if payload.max_absolute_correlation is not None:
@@ -122,8 +127,13 @@ def correlation_risk_preview(payload: CorrelationRiskRequest) -> dict[str, Any]:
             raise HTTPException(status_code=422, detail=str(exc)) from None
         result["pairwise_correlation_screen"] = pairwise
         if pairwise["status"] == "NO_TRADE":
-            result["decision"] = "NO_TRADE"
-            result["reason"] = "PAIRWISE_CORRELATION_LIMIT"
+            no_trade_reasons.append("PAIRWISE_CORRELATION_LIMIT")
+    if no_trade_reasons:
+        # Preserve every independent abstention cause. A later correlation
+        # screen must not overwrite an earlier stale-data or risk-limit reason.
+        result["decision"] = "NO_TRADE"
+        result["reason"] = no_trade_reasons[0]
+        result["no_trade_reasons"] = list(dict.fromkeys(no_trade_reasons))
     result["freshness_is_authenticated"] = False
     return result
 
