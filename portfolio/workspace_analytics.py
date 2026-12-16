@@ -43,6 +43,8 @@ def summarize_manual_holdings(holdings: Sequence[Mapping[str, Any]]) -> dict[str
             cost = holding.get("cost_basis")
         except (KeyError, TypeError, ValueError, OverflowError):
             raise ValueError(f"Holding {index} has invalid valuation fields") from None
+        if isinstance(holding.get("quantity"), bool) or isinstance(holding.get("current_price"), bool):
+            raise ValueError(f"Holding {index} quantity and price must be numeric, not boolean")
         if not isfinite(quantity) or quantity <= 0 or not isfinite(price) or price < 0:
             raise ValueError(f"Holding {index} has invalid quantity or price")
         value = quantity * price
