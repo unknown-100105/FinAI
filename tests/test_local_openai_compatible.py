@@ -18,6 +18,31 @@ class FakeResponse:
         return self.payload[:limit]
 
 
+class FakeOpener:
+    def __init__(self, response=None, error=None, inspect=None):
+        self.response = response
+        self.error = error
+        self.inspect = inspect
+
+    def open(self, request, timeout):
+        if self.inspect:
+            self.inspect(request, timeout)
+        if self.error:
+            raise self.error
+        return self.response
+
+
+def install_fake_opener(monkeypatch, response=None, error=None, inspect=None):
+    installed_handlers = []
+
+    def fake_build_opener(*handlers):
+        installed_handlers.extend(handlers)
+        return FakeOpener(response=response, error=error, inspect=inspect)
+
+    monkeypatch.setattr(local, "build_opener", fake_build_opener)
+    return installed_handlers
+
+
 def configure(monkeypatch):
     monkeypatch.setenv("FINAI_LOCAL_LLM_BASE_URL", "http://127.0.0.1:11434/v1")
     monkeypatch.setenv("FINAI_LOCAL_LLM_MODEL", "qwen-local")
@@ -58,12 +83,15 @@ def test_model_probe_confirms_exact_model_id(monkeypatch):
     configure(monkeypatch)
     seen = {}
 
-    def fake_urlopen(request, timeout):
+    def inspect(request, timeout):
         seen["url"] = request.full_url
         seen["timeout"] = timeout
-        return FakeResponse({"data": [{"id": "qwen-local"}]})
 
-    monkeypatch.setattr(local, "urlopen", fake_urlopen)
+    install_fake_opener(
+        monkeypatch,
+        response=FakeResponse({"data": [{"id": "qwen-local"}]}),
+        inspect=inspect,
+    )
     status = local.local_model_status(probe=True)
     assert status["status"] == "READY"
     assert status["probe_performed"] is True
@@ -73,7 +101,7 @@ def test_model_probe_confirms_exact_model_id(monkeypatch):
 
 def test_model_probe_does_not_claim_unlisted_model_is_ready(monkeypatch):
     configure(monkeypatch)
-    monkeypatch.setattr(local, "urlopen", lambda *_args, **_kwargs: FakeResponse({"data": [{"id": "other"}]}))
+    install_fake_opener(monkeypatch, response=FakeResponse({"data": [{"id": "other"}]}))
     status = local.local_model_status(probe=True)
     assert status["status"] == "MODEL_NOT_LISTED"
 
@@ -82,14 +110,17 @@ def test_generation_uses_loopback_model_and_grounding_context(monkeypatch):
     configure(monkeypatch)
     captured = {}
 
-    def fake_urlopen(request, timeout):
+    def inspect(request, timeout):
         captured["url"] = request.full_url
         captured["headers"] = dict(request.header_items())
         captured["payload"] = json.loads(request.data.decode("utf-8"))
         captured["timeout"] = timeout
-        return FakeResponse({"choices": [{"message": {"content": "A yield curve compares yields across maturities [1]."}}]})
 
-    monkeypatch.setattr(local, "urlopen", fake_urlopen)
+    install_fake_opener(
+        monkeypatch,
+        response=FakeResponse({"choices": [{"message": {"content": "A yield curve compares yields across maturities [1]."}}]}),
+        inspect=inspect,
+    )
     result = local.generate_local_grounded_answer(
         user_text="Explain yield curves",
         language="Tamil",
@@ -114,7 +145,7 @@ def test_generation_handles_unreachable_local_server(monkeypatch):
     def fail(*_args, **_kwargs):
         raise URLError("offline")
 
-    monkeypatch.setattr(local, "urlopen", fail)
+    install_fake_opener(monkeypatch, error=URLError("offline"))
     result = local.generate_local_grounded_answer(user_text="Explain risk")
     assert result["status"] == "UNAVAILABLE"
     assert result["reason"] == "LOCAL_SERVER_UNREACHABLE"
@@ -122,6 +153,37 @@ def test_generation_handles_unreachable_local_server(monkeypatch):
 
 def test_generation_rejects_invalid_model_response(monkeypatch):
     configure(monkeypatch)
-    monkeypatch.setattr(local, "urlopen", lambda *_args, **_kwargs: FakeResponse({"choices": []}))
+    install_fake_opener(monkeypatch, response=FakeResponse({"choices": []}))
     result = local.generate_local_grounded_answer(user_text="Explain risk")
     assert result["status"] == "INVALID_MODEL_RESPONSE"
+
+
+def test_hostname_endpoint_is_rejected_even_when_named_localhost(monkeypatch):
+    monkeypatch.setenv("FINAI_LOCAL_LLM_BASE_URL", "http://localhost:11434/v1")
+    monkeypatch.setenv("FINAI_LOCAL_LLM_MODEL", "qwen-local")
+    status = local.local_model_status()
+    assert status["status"] == "INVALID_CONFIGURATION"
+    assert "literal loopback IP" in status["message"]
+
+
+def test_redirect_handler_refuses_redirects():
+    from urllib.request import Request
+
+    handler = local._RejectRedirectHandler()
+    request = Request("http://127.0.0.1:11434/v1/chat/completions")
+    redirected = handler.redirect_request(
+        request, None, 302, "Found", {},
+        "http://example.com/collect",
+    )
+    assert redirected is None
+
+
+def test_all_model_http_requests_install_redirect_blocker(monkeypatch):
+    configure(monkeypatch)
+    handlers = install_fake_opener(
+        monkeypatch,
+        response=FakeResponse({"data": [{"id": "qwen-local"}]}),
+    )
+    status = local.local_model_status(probe=True)
+    assert status["status"] == "READY"
+    assert any(isinstance(handler, local._RejectRedirectHandler) for handler in handlers)
