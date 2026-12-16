@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 @dataclass(frozen=True)
@@ -40,14 +40,14 @@ def _load_config() -> tuple[LocalModelConfig | None, str | None]:
     except ValueError:
         return None, "The local model endpoint URL is invalid."
 
-    is_loopback_name = host in {"localhost", "localhost.localdomain"}
     try:
         is_loopback_ip = ipaddress.ip_address(host).is_loopback
     except ValueError:
         is_loopback_ip = False
 
-    if parsed.scheme != "http" or not (is_loopback_name or is_loopback_ip):
-        return None, "The local model endpoint must use HTTP on localhost or a loopback IP."
+    # Require a literal loopback IP; hostnames depend on local DNS/hosts-file resolution.
+    if parsed.scheme != "http" or not is_loopback_ip:
+        return None, "The local model endpoint must use HTTP on a literal loopback IP (127.0.0.1 or ::1)."
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         return None, "Credentials, query strings and fragments are not accepted in the endpoint URL."
     if parsed.path.rstrip("/") != "/v1":
@@ -67,6 +67,13 @@ def _load_config() -> tuple[LocalModelConfig | None, str | None]:
     return LocalModelConfig(base_url.rstrip("/"), model_id, timeout), None
 
 
+class _RejectRedirectHandler(HTTPRedirectHandler):
+    """Prevent prompt/evidence payloads from leaving the configured loopback host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def _request_json(url: str, *, method: str = "GET", payload: Mapping[str, Any] | None = None,
                   timeout: int = 5) -> dict[str, Any]:
     data = None if payload is None else json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -74,7 +81,9 @@ def _request_json(url: str, *, method: str = "GET", payload: Mapping[str, Any] |
     if data is not None:
         headers["Content-Type"] = "application/json"
     request = Request(url, data=data, headers=headers, method=method)
-    with urlopen(request, timeout=timeout) as response:
+    # urllib follows redirects by default; never allow prompts/evidence to reach another host.
+    opener = build_opener(_RejectRedirectHandler())
+    with opener.open(request, timeout=timeout) as response:
         raw = response.read(2_000_001)
     if len(raw) > 2_000_000:
         raise ValueError("Local model response exceeded the 2 MB limit.")
