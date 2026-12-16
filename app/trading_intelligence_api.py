@@ -799,7 +799,18 @@ class StrategySuitabilityRequest(BaseModel):
  available_metadata:list[str]=Field(default_factory=list,max_length=30)
  event_context_required:StrictBool=False
  event_context_available:StrictBool=False
+ event_context_observed_at:datetime|None=None
+ max_event_context_age_seconds:FiniteFloat=Field(default=900,gt=0,le=86400)
  minimum_net_edge_bps:FiniteFloat=Field(default=0,ge=0,le=100000)
+
+ @model_validator(mode="after")
+ def validate_event_evidence_timestamp(self):
+  if self.event_context_required and self.event_context_available:
+   if self.event_context_observed_at is None:
+    raise ValueError("available required event context must include event_context_observed_at")
+   if self.event_context_observed_at.tzinfo is None or self.event_context_observed_at.utcoffset() is None:
+    raise ValueError("event_context_observed_at must include a timezone")
+  return self
 
  @field_validator("strategy_id")
  @classmethod
@@ -851,11 +862,32 @@ def evaluate_strategy_suitability(payload:StrategySuitabilityRequest):
    required_metadata=tuple(payload.required_metadata),
    available_metadata=tuple(payload.available_metadata),
    event_context_required=payload.event_context_required,
-   event_context_available=payload.event_context_available,
+   event_context_available=(
+    payload.event_context_available
+    and payload.event_context_observed_at is not None
+    and -30 <= (datetime.now(timezone.utc)-payload.event_context_observed_at.astimezone(timezone.utc)).total_seconds()
+    <= payload.max_event_context_age_seconds
+   ),
    minimum_net_edge_bps=payload.minimum_net_edge_bps,
   ))
+  event_age = (
+   (datetime.now(timezone.utc)-payload.event_context_observed_at.astimezone(timezone.utc)).total_seconds()
+   if payload.event_context_observed_at is not None else None
+  )
+  event_fresh = (
+   event_age is not None and -30 <= event_age <= payload.max_event_context_age_seconds
+  )
   return {
    **decision.__dict__,
+   "event_context_evidence": {
+    "required":payload.event_context_required,
+    "caller_available":payload.event_context_available,
+    "observed_at":payload.event_context_observed_at.isoformat() if payload.event_context_observed_at else None,
+    "age_seconds":event_age,
+    "max_age_seconds":payload.max_event_context_age_seconds,
+    "fresh":event_fresh if payload.event_context_required else None,
+    "source_authenticated":False,
+   },
    "status":"RESEARCH_ONLY",
    "confidence_semantics":"Deterministic gate; no probability or alpha estimate.",
    "live_market_data":False,
