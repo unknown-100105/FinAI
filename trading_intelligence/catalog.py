@@ -362,7 +362,9 @@ def build_catalog() -> dict:
         "strategies": STRATEGY_CATALOG,
         "status_definitions": STATUS_DEFINITIONS,
         "unresolved_terms": {
-            "EPO": "Undefined in the project context. Do not treat it as a proprietary instrument acronym; equity, IPO/new listing and options are separate categories until a definition is supplied."
+            "EPO": "Undefined in the project context. Do not treat it as a proprietary instrument acronym; equity, IPO/new listing and options are separate categories until a definition is supplied.",
+            "stair": "Literal term preserved from the project request. Its intended expansion is not confirmed; the paper-faithful STAIR research scope is tracked separately and is not assumed to be equivalent.",
+            "STAI": "Literal acronym preserved as unresolved. No expansion or feature mapping is assumed without evidence."
         },
         "execution_policy": {
             "live_brokerage_enabled": False,
