@@ -1,6 +1,8 @@
 """Keyless Trading Intelligence endpoints for caller-supplied candles."""
 from __future__ import annotations
 import os
+import re
+from pathlib import Path
 from typing import Literal
 from fastapi import APIRouter,HTTPException,Query
 from pydantic import BaseModel,Field,FiniteFloat,StrictBool,field_validator,model_validator
@@ -26,6 +28,7 @@ from trading_intelligence.order_book import evaluate_two_venue_depth
 from trading_intelligence.suitability_gate import SuitabilityInput, evaluate_suitability
 from trading_intelligence.ipo_analysis import analyze_ipo_diligence
 from trading_intelligence.calibration import evaluate_probability_calibration
+from trading_intelligence.market_data_store import HistoricalOhlcvStore, MarketDataStoreError
 from datetime import datetime, timezone
 import unicodedata
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
@@ -45,6 +48,31 @@ class Candle(BaseModel):
   if self.low > min(self.open, self.close, self.high):
    raise ValueError("OHLC range: low must be at most open, close, and high")
   return self
+
+class MarketDataImportRequest(BaseModel):
+ model_config={"extra":"forbid"}
+ symbol:str=Field(min_length=1,max_length=24)
+ asset_class:Literal["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"]
+ timeframe:Literal["1m","5m","15m","1h","4h","1d","1w","1mo"]
+ source_name:str=Field(min_length=1,max_length=120)
+ bars:list[Candle]=Field(min_length=2,max_length=2000)
+
+ @field_validator("symbol")
+ @classmethod
+ def normalize_market_data_symbol(cls,value):
+  normalized=value.strip().upper()
+  if not re.fullmatch(r"[A-Z0-9][A-Z0-9._:/-]{0,23}",normalized):
+   raise ValueError("Symbol must contain 1–24 supported ticker characters.")
+  return normalized
+
+ @field_validator("source_name")
+ @classmethod
+ def validate_market_data_source_name(cls,value):
+  normalized=value.strip()
+  if not normalized or any(ord(char)<32 for char in normalized):
+   raise ValueError("Source name must be non-empty and contain no control characters.")
+  return normalized
+
 
 class AnalysisRequest(BaseModel):
  model_config={"extra":"forbid"}
@@ -583,6 +611,49 @@ def option_strategies():
 def options_analyze(payload:OptionsAnalysisRequest):
  try:return analyze_options_strategy(payload.model_dump())
  except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
+
+def _market_data_store() -> HistoricalOhlcvStore:
+ db_path=os.environ.get("FINAI_MARKET_DATA_DB","data/market_data.sqlite3")
+ return HistoricalOhlcvStore(Path(db_path))
+
+
+@router.post("/market-data/import")
+def import_market_data(payload:MarketDataImportRequest):
+ """Persist a validated user-supplied OHLCV dataset locally; never claims live provenance."""
+ try:
+  return _market_data_store().import_dataset(
+   symbol=payload.symbol,
+   asset_class=payload.asset_class,
+   timeframe=payload.timeframe,
+   source_name=payload.source_name,
+   bars=[bar.model_dump() for bar in payload.bars],
+  )
+ except MarketDataStoreError as exc:
+  raise HTTPException(status_code=422,detail=str(exc)) from None
+
+
+@router.get("/market-data/datasets")
+def list_market_data_datasets(
+ symbol:str|None=Query(default=None,max_length=24),
+ limit:int=Query(default=50,ge=1,le=100),
+):
+ try:
+  return {"status":"OK","datasets":_market_data_store().list_datasets(symbol=symbol,limit=limit),"live_data":False}
+ except MarketDataStoreError as exc:
+  raise HTTPException(status_code=422,detail=str(exc)) from None
+
+
+@router.get("/market-data/datasets/{dataset_id}")
+def get_market_data_dataset(dataset_id:str):
+ try:
+  result=_market_data_store().get_dataset(dataset_id)
+ except MarketDataStoreError as exc:
+  status_code=404 if "not found" in str(exc).lower() else 422
+  raise HTTPException(status_code=status_code,detail=str(exc)) from None
+ if not result["checksum_verified"]:
+  raise HTTPException(status_code=409,detail="Stored dataset checksum verification failed.")
+ return result
+
 
 @router.get("/status")
 def status():
