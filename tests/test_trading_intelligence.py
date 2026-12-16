@@ -848,3 +848,23 @@ def test_scanner_kill_switch_requires_json_boolean():
     assert result["portfolio_risk_controls"]["kill_switch_active"] is True
     assert "PORTFOLIO_KILL_SWITCH_ACTIVE" in result["portfolio_risk_controls"]["global_block_reasons"]
     assert result["summary"]["selected_count"] == 0
+
+@pytest.mark.parametrize("invalid_kill_switch", ["false", "true", "yes", 0, 1, None])
+def test_scanner_kill_switch_requires_a_real_boolean(invalid_kill_switch):
+    payload = _scanner_request([
+        _scanner_instrument("AAA", bars(slope=0.35)),
+        _scanner_instrument("BBB", bars(slope=-0.35)),
+    ], kill_switch_active=invalid_kill_switch)
+    response = scanner_client.post("/api/v1/trading-intelligence/scan", json=payload)
+    assert response.status_code == 422
+
+
+def test_scanner_accepts_explicit_boolean_false_for_kill_switch():
+    payload = _scanner_request([
+        _scanner_instrument("AAA", bars(slope=0.35)),
+        _scanner_instrument("BBB", bars(slope=-0.35)),
+    ], kill_switch_active=False)
+    response = scanner_client.post("/api/v1/trading-intelligence/scan", json=payload)
+    assert response.status_code == 200, response.text
+    assert response.json()["portfolio_risk_controls"]["status"] != "BLOCKED"
+
