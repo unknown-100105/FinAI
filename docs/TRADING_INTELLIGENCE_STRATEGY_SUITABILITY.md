@@ -33,12 +33,10 @@ Before API/UI integration, add strict request/response schemas and mount this fu
 ## Portfolio circuit-breaker inputs (Dec 17, 2026)
 
 The shared suitability gate now accepts an explicit boolean kill-switch state and
-caller-supplied current/max drawdown percentages. An active switch or drawdown
-strictly above the configured limit adds a reason and forces `NO_TRADE`, even
-when the candidate's modeled net edge is positive. Equality with the drawdown
-limit is not treated as exceeded by this helper; systems requiring pre-emptive
-shutdown at equality should configure the limit or apply a stricter upstream
-policy. Numeric values must be finite and non-negative. The kill-switch flag is
+caller-supplied current/max drawdown percentages. An active switch or drawdown at or above the configured limit adds a reason
+and forces `NO_TRADE`, even when the candidate's modeled net edge is positive.
+The drawdown values are constrained to the 0–100 percent domain; invalid,
+non-finite and boolean-as-number values are rejected. Numeric values must be finite and non-negative. The kill-switch flag is
 strictly boolean (integers such as 1 are rejected).
 
 These are explicit inputs, not a persistent global switch or a trusted portfolio
