@@ -439,6 +439,13 @@ class PaperTradeJournal:
             turnover = sum((_decimal(row["gross_turnover"], "Turnover") for row in rows), Decimal("0"))
             total_pnl = sum(pnls, Decimal("0"))
             count = len(rows)
+            ordered_pnls = sorted(pnls)
+            middle = count // 2
+            median_pnl = (
+                ordered_pnls[middle]
+                if count % 2
+                else (ordered_pnls[middle - 1] + ordered_pnls[middle]) / Decimal("2")
+            )
             average_win = gross_profit / Decimal(wins) if wins else None
             average_loss = gross_loss / Decimal(losses) if losses else None
             output.append({
@@ -451,6 +458,9 @@ class PaperTradeJournal:
                 "total_realized_pl": str(total_pnl.quantize(Decimal("0.01"))),
                 "average_realized_pl": str((total_pnl / Decimal(count)).quantize(Decimal("0.01"))),
                 "expectancy_per_closed_trade": str((total_pnl / Decimal(count)).quantize(Decimal("0.01"))),
+                "median_realized_pl": str(median_pnl.quantize(Decimal("0.01"))),
+                "best_trade_realized_pl": str(ordered_pnls[-1].quantize(Decimal("0.01"))),
+                "worst_trade_realized_pl": str(ordered_pnls[0].quantize(Decimal("0.01"))),
                 "average_winning_trade": str(average_win.quantize(Decimal("0.01"))) if average_win is not None else None,
                 "average_losing_trade": str(average_loss.quantize(Decimal("0.01"))) if average_loss is not None else None,
                 "payoff_ratio": str((average_win / abs(average_loss)).quantize(Decimal("0.01"))) if average_win is not None and average_loss is not None and average_loss < 0 else None,
