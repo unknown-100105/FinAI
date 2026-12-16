@@ -34,7 +34,7 @@ def status() -> dict[str, Any]:
         ],
         "capabilities": {
             "finance_calculators": "DETERMINISTIC",
-            "chat": "LOCAL_MODEL" if local_model["configured"] else "DETERMINISTIC_AND_RETRIEVAL_ONLY",
+            "chat": local_model["status"] if local_model["configured"] else "DETERMINISTIC_AND_RETRIEVAL_ONLY",
             "market_data": "NOT_CONFIGURED",
             "trading_analysis": "USER_SUPPLIED_OR_SYNTHETIC_CANDLES_ONLY",
             "broker_execution": "DISABLED",
@@ -60,7 +60,7 @@ def readiness() -> dict[str, Any]:
         "capabilities": {
             "finance_calculators": {"status": "READY", "mode": "deterministic"},
             "chat": {
-                "status": "LOCAL_MODEL_CONFIGURED" if local_model["configured"] else "DETERMINISTIC_AND_RETRIEVAL_ONLY",
+                "status": local_model["status"] if local_model["configured"] else "DETERMINISTIC_AND_RETRIEVAL_ONLY",
                 "local_model": local_model["status"],
             },
             "knowledge_retrieval": {

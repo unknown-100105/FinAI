@@ -46,6 +46,7 @@ export default function ModelTechnologyExplorer() {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [localModel, setLocalModel] = useState<LocalModelStatus | null>(null);
+  const [probingModel, setProbingModel] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -68,6 +69,18 @@ export default function ModelTechnologyExplorer() {
     });
     return () => { cancelled = true; };
   }, [task, profile]);
+
+  async function probeLocalModel() {
+    setProbingModel(true);
+    setError("");
+    try {
+      setLocalModel(await api.localModelStatus(true));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Local model probe failed.");
+    } finally {
+      setProbingModel(false);
+    }
+  }
 
   const filteredCategories = useMemo(() => {
     const categories = taxonomy?.categories ?? [];
@@ -107,7 +120,7 @@ export default function ModelTechnologyExplorer() {
               <span>Start an OpenAI-compatible local model server first, set these variables in the backend terminal, then restart FinAI. No cloud API key is used.</span>
             </div>
           )}
-          {localModel.configured && <p className="model-explorer-muted">Use the Probe local model API action to verify that the server lists this model. Configuration alone is not proof that inference works.</p>}
+          {localModel.configured && <><button type="button" className="secondary-button" onClick={probeLocalModel} disabled={probingModel}>{probingModel ? "Probing local model…" : "Probe local model"}</button><p className="model-explorer-muted">The probe checks the loopback model list only. A listed model is not proof that a chat completion succeeds.</p></>}
         </article>
       )}
 

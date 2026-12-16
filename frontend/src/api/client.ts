@@ -321,6 +321,9 @@ export type ReverseStressResult = {
   disclaimer: string;
 };
 export type ChatResponse = APIResponse & {
+  model?: {provider:string;model_id:string;api_key_required:boolean};
+  local_model_status?: string;
+  retrieval_status?: "RETRIEVED"|"NO_MATCH"|"UNAVAILABLE";
   rag?: {
     query: string;
     retrieval_method: string;
