@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { api, type TradingScannerExposureInput, type TradingScannerInstrumentInput, type TradingScannerResponse } from "../api/client";
+import { useEffect, useState } from "react";
+import { api, type TradingScannerExposureInput, type TradingScannerInstrumentInput, type TradingScannerResponse, type TradingMarketDataDataset } from "../api/client";
 import "./TradingScannerPanel.css";
 
 function demoBars(base:number, drift:number, amplitude:number, phase:number) {
@@ -54,6 +54,60 @@ export default function TradingScannerPanel() {
   const [busy,setBusy] = useState(false);
   const [paperLoading,setPaperLoading] = useState(false);
   const [paperAccountStatus,setPaperAccountStatus] = useState("");
+  const [savedDatasets,setSavedDatasets] = useState<TradingMarketDataDataset[]>([]);
+  const [selectedDatasetIds,setSelectedDatasetIds] = useState<string[]>([]);
+  const [datasetLoading,setDatasetLoading] = useState(false);
+  const [datasetStatus,setDatasetStatus] = useState("");
+
+
+  useEffect(() => {
+    api.tradingMarketDataDatasets(undefined, 100)
+      .then(response => setSavedDatasets(response.datasets))
+      .catch(error => setDatasetStatus(error instanceof Error ? error.message : "Could not list local OHLCV datasets."));
+  }, []);
+
+  async function loadSavedUniverse() {
+    setError("");
+    setDatasetStatus("");
+    if (selectedDatasetIds.length < 2 || selectedDatasetIds.length > 10) {
+      setError("Select between 2 and 10 saved datasets for a multi-market scan.");
+      return;
+    }
+    setDatasetLoading(true);
+    try {
+      const loaded = await Promise.all(selectedDatasetIds.map(async datasetId => {
+        const response = await api.tradingMarketDataDataset(datasetId);
+        if (response.status !== "FOUND" || !response.checksum_verified) {
+          throw new Error("A selected dataset failed checksum verification.");
+        }
+        if (response.bars.length < 50) {
+          throw new Error(response.dataset.symbol + " has fewer than 50 candles; it cannot enter the scanner.");
+        }
+        const bars = response.bars.slice(-500);
+        return {
+          symbol: response.dataset.symbol,
+          asset_class: response.dataset.asset_class,
+          timeframe: response.dataset.timeframe,
+          bars,
+        } satisfies TradingScannerInstrumentInput;
+      }));
+      const symbols = loaded.map(item => item.symbol.toUpperCase());
+      if (new Set(symbols).size !== symbols.length) {
+        throw new Error("The scanner accepts one dataset per symbol. Select different symbols.");
+      }
+      setJson(JSON.stringify(loaded, null, 2));
+      setSource("user_provided");
+      setResult(null);
+      setDatasetStatus(
+        "Loaded " + loaded.length + " checksum-verified local datasets as user-provided history. "
+        + "At most the latest 500 candles per instrument were selected. Sector/issuer labels must be added separately when concentration caps require them."
+      );
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not load saved datasets into the scanner.");
+    } finally {
+      setDatasetLoading(false);
+    }
+  }
 
   async function loadPaperAccountRisk() {
     setError("");
@@ -135,6 +189,20 @@ export default function TradingScannerPanel() {
       <span className="mode-tag">No live data · No orders</span>
     </div>
     <div className="ti-safety"><strong>Data boundary</strong><span>Default bars are synthetic. Replace them with timestamped OHLCV from a source you trust and select User provided. Event/news feeds remain unavailable. Use Load paper-account risk to import local paper positions and guard state; no live brokerage holdings are fetched.</span></div>
+    <div className="tis-saved-universe">
+      <label className="field">
+        <span>Saved historical datasets (select 2–10 different symbols)</span>
+        <select multiple size={5} value={selectedDatasetIds} onChange={event=>setSelectedDatasetIds(Array.from(event.currentTarget.selectedOptions,option=>option.value))}>
+          {savedDatasets.map(item=><option key={item.dataset_id} value={item.dataset_id}>{item.symbol} · {item.timeframe} · {item.bar_count} bars · {item.source_name}</option>)}
+        </select>
+      </label>
+      <div className="tis-saved-universe-actions">
+        <button type="button" onClick={()=>void loadSavedUniverse()} disabled={datasetLoading||selectedDatasetIds.length<2||selectedDatasetIds.length>10}>{datasetLoading?"Loading datasets…":"Load selected datasets into scanner"}</button>
+        <button type="button" onClick={()=>api.tradingMarketDataDatasets(undefined,100).then(response=>{setSavedDatasets(response.datasets);setDatasetStatus("Saved dataset list refreshed.");}).catch(error=>setDatasetStatus(error instanceof Error?error.message:"Could not refresh datasets."))} disabled={datasetLoading}>Refresh saved datasets</button>
+      </div>
+      {datasetStatus&&<p className="tis-saved-status" role="status">{datasetStatus}</p>}
+      <p className="disclaimer-text">Only checksum-verified user-provided historical datasets are loaded. This does not authenticate their original market-data source or make them live quotes.</p>
+    </div>
     <div className="tis-controls">
       <label className="field"><span>Account equity</span><input type="number" min="1" value={equity} onChange={e=>setEquity(e.target.value)}/></label>
       <label className="field"><span>Total risk budget (%)</span><input type="number" min=".01" max="2" step=".01" value={risk} onChange={e=>setRisk(e.target.value)}/></label>
