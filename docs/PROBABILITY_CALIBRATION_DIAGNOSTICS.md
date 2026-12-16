@@ -44,3 +44,14 @@ trade authorization.
 ## Portfolio pairwise-correlation gate
 
 The reusable deterministic portfolio-volatility evaluator also accepts an optional `max_absolute_correlation` threshold. When enabled, any off-diagonal pair whose absolute correlation is strictly greater than the threshold is reported in `blocked_correlation_pairs`. For a proposed candidate, only pairs involving that candidate trigger the pairwise abstention; existing-book pairs remain separately visible as existing portfolio diagnostics. Both positive and negative high-magnitude correlations are screened. Equality to the threshold is allowed. The threshold is disabled when omitted for backward compatibility. This is a caller-supplied matrix diagnostic, not an estimate, authenticated feed, or atomic paper-order control.
+
+
+## API integration verification
+
+The keyless FastAPI contract is exercised in
+`tests/test_strategy_suitability_api.py`: a balanced 20-row fixture verifies
+that the endpoint returns diagnostics with explicit historical-only and
+broker-disabled flags; malformed length, boolean probability and non-binary
+outcome payloads must return HTTP 422. This test uses synthetic fixtures and
+does not validate the caller's out-of-sample chronology or a live forecast
+source.
