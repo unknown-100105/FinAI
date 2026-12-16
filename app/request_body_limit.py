@@ -57,7 +57,7 @@ class ImportBodyLimitMiddleware:
                 continue
             body.extend(message.get("body", b""))
             if len(body) > self.limit:
-                await self._reject(send)
+                await self._reject(send, scope.get("path"))
                 return
             if not message.get("more_body", False):
                 break
