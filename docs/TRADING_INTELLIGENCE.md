@@ -672,7 +672,7 @@ not validate exchange margin, assignment, liquidity, or broker contract rules.
 ## Dec 16 — primary-market instrument taxonomy separation
 
 - The market taxonomy now treats ordinary listed cash shares and IPO / primary-market offerings as distinct instrument domains. EQUITY contains CASH_SHARE; the new non-directly-tradable PRIMARY_MARKET category covers IPO offerings and new-listing allocations with offer-band, prospectus, subscription, allotment, listing-date, lock-up and use-of-proceeds metadata.
-- The existing IPO diligence strategy remains separately identified and limited to user-supplied prospectus fields; this change does not claim allocation access, official filing ingestion or a listing signal.
+- The existing IPO diligence strategy is now attached to PRIMARY_MARKET rather than EQUITY and remains limited to user-supplied prospectus fields; this change does not claim allocation access, official filing ingestion or a listing signal.
 - Added tests/test_trading_primary_market_taxonomy.py and included it in the Core Validation pytest selection.
 - Verification status: code, regression and CI wiring committed. Exact-head GitHub Actions must pass before this tranche is called CI-verified.
 - This is a taxonomy/API catalogue correction, not a new trading capability. EPO remains unresolved and is not reinterpreted.
