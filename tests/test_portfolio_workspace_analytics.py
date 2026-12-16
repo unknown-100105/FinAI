@@ -33,7 +33,7 @@ def test_summary_empty_portfolio_has_no_fake_zero_return():
 
 
 def test_summary_rejects_boolean_and_non_finite_valuation_inputs():
-    with pytest.raises(ValueError, match="quantity or price"):
+    with pytest.raises(ValueError, match="quantity and price"):
         summarize_manual_holdings([{"quantity": True, "current_price": 10, "cost_basis": 10}])
     with pytest.raises(ValueError, match="cost basis must be numeric"):
         summarize_manual_holdings([{"quantity": 1, "current_price": 10, "cost_basis": True}])
