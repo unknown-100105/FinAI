@@ -556,6 +556,17 @@ export type PaperMarkToMarketResponse = {
   alert_evaluations:PaperMarkAlertEvaluation[];disclaimer:string;
 };
 
+export type LocalModelStatus = {
+  status: string;
+  configured: boolean;
+  provider: string;
+  endpoint: string | null;
+  model_id: string | null;
+  probe_performed: boolean;
+  api_key_required: boolean;
+  message: string;
+};
+
 export const api = {
   systemCapabilities: () => request<SystemCapabilities>("/api/v1/system/capabilities"),
   tradingStrategies: () => request<{strategies:TradingStrategyInfo[]}>("/api/v1/trading-intelligence/strategies"),
@@ -578,6 +589,8 @@ export const api = {
   tradingPortfolioBacktest: (payload: {timeframe:string;source:"user_provided"|"synthetic_demo";strategy:TradingBacktestStrategy;initial_capital:number;risk_percent:number;max_position_percent:number;max_portfolio_exposure_percent:number;max_drawdown_percent:number;max_sector_exposure_percent:number;max_issuer_exposure_percent:number;correlation_penalty:number;correlation_lookback_bars:number;transaction_cost_bps:number;slippage_bps:number;instruments:TradingPortfolioInstrumentInput[]}) => request<TradingSharedCashPortfolioBacktestResponse>("/api/v1/trading-intelligence/shared-cash-backtest", payload),
   cyclicStress: (payload: CyclicStressPayload) => request<CyclicStressResponse>("/api/v1/research/portfolio-risk/cyclic/propagate", payload),
   health: () => request<{status: string; mode: string; version: string}>("/health"),
+  localModelStatus: (probe = false) => request<LocalModelStatus>("/api/v1/system/local-model-status" + (probe ? "?probe=true" : "")),
+  systemReadiness: () => request<Record<string, unknown>>("/api/v1/system/readiness"),
   knowledgeSearch: (payload: {query: string; top_k?: number}) => request<KnowledgeSearchResponse>("/api/v1/knowledge/search", payload),
   conceptResearch: (payload: {text: string; mode?: "english"|"multilingual"; top_k?: number}) => request<ConceptResearchResponse>("/api/v1/research/concepts", payload),
   provenanceRank: (payload: ProvenanceRankPayload) => request<ProvenanceRankResponse>("/api/v1/research/provenance/rank", payload),
@@ -586,7 +599,7 @@ export const api = {
   provenanceRecords: (query = "", limit = 20) => request<ProvenanceStoredListResponse>(`/api/v1/research/provenance/records?q=${encodeURIComponent(query)}&limit=${limit}`),
   provenanceRecord: (evidenceId: string) => request<ProvenanceStoredDetailResponse>(`/api/v1/research/provenance/records/${encodeURIComponent(evidenceId)}`),
 
-  chat: (text: string, language = "English") => request<ChatResponse>("/api/v1/chat", {text, language}),
+  chat: (text: string, language = "English", persona: "neutral"|"hype"|"stern" = "neutral") => request<ChatResponse>("/api/v1/chat", {text, language, persona}),
   emi: (payload: {principal: number; annual_rate: number; tenure_months: number}) => request<APIResponse>("/api/v1/finance/emi", payload),
   sip: (payload: {monthly_investment: number; annual_return: number; years: number}) => request<APIResponse>("/api/v1/finance/sip", payload),
   compound: (payload: {principal: number; annual_rate: number; years: number; compounding_frequency: number}) => request<APIResponse>("/api/v1/finance/compound-interest", payload),

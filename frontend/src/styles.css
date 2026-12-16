@@ -57,3 +57,37 @@
 .chat-source-freshness.state-aging{color:var(--blue)}
 .chat-source-freshness.state-stale,.chat-source-freshness.state-future{color:var(--danger)}
 .chat-source-warning{color:var(--muted);line-height:1.4}
+
+
+.chat-controls {
+  display: grid;
+  grid-template-columns: minmax(180px, 220px) minmax(180px, 220px) minmax(240px, 1fr);
+  gap: 12px;
+  align-items: end;
+  margin: 0 0 14px;
+}
+.chat-controls label { display: grid; gap: 6px; color: var(--muted, #94a3b8); font-size: 13px; }
+.chat-controls select {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid var(--border, #263548);
+  border-radius: 9px;
+  background: var(--panel, #101d2e);
+  color: inherit;
+  padding: 8px 10px;
+}
+.chat-controls p { margin: 0; color: var(--muted, #94a3b8); font-size: 12px; line-height: 1.5; }
+.model-runtime-status { margin: 14px 0 18px; }
+.model-runtime-status .model-explorer-callout code {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+}
+@media (max-width: 850px) {
+  .chat-controls { grid-template-columns: 1fr 1fr; }
+  .chat-controls p { grid-column: 1 / -1; }
+}
+@media (max-width: 520px) {
+  .chat-controls { grid-template-columns: 1fr; }
+  .chat-controls p { grid-column: auto; }
+}

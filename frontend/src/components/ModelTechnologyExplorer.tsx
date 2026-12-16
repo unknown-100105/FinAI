@@ -8,6 +8,7 @@ import {
   type ModelTechnologyTaxonomy,
   type TradingModelSelection,
 } from "../api/models";
+import { api, type LocalModelStatus } from "../api/client";
 import "./ModelTechnologyExplorer.css";
 
 const TASKS: Array<{ id: ModelTaskId; label: string }> = [
@@ -44,6 +45,7 @@ export default function ModelTechnologyExplorer() {
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
+  const [localModel, setLocalModel] = useState<LocalModelStatus | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -52,10 +54,12 @@ export default function ModelTechnologyExplorer() {
     Promise.all([
       getModelTechnologyTaxonomy(),
       getTradingModelSelection(task, profile),
-    ]).then(([catalogue, recommendation]) => {
+      api.localModelStatus(),
+    ]).then(([catalogue, recommendation, localRuntime]) => {
       if (cancelled) return;
       setTaxonomy(catalogue);
       setSelection(recommendation);
+      setLocalModel(localRuntime);
     }).catch((reason: unknown) => {
       if (cancelled) return;
       setError(reason instanceof Error ? reason.message : "Could not load model-selection evidence.");
@@ -86,6 +90,26 @@ export default function ModelTechnologyExplorer() {
         </div>
         <div className="model-explorer-hero-icon"><ShieldCheck size={28} /></div>
       </div>
+
+      {localModel && (
+        <article className="model-explorer-card model-explorer-criteria model-runtime-status">
+          <div className="model-explorer-card-head">
+            <span>Local language-model runtime</span>
+            <span className={"model-explorer-status " + localModel.status.toLowerCase().replaceAll("_", "-")}>{statusLabel(localModel.status)}</span>
+          </div>
+          <p>{localModel.message}</p>
+          {localModel.configured && <p className="model-explorer-muted">Endpoint: {localModel.endpoint} · Model ID: {localModel.model_id}</p>}
+          {!localModel.configured && (
+            <div className="model-explorer-callout">
+              <strong>Enable keyless local inference</strong>
+              <code>$env:FINAI_LOCAL_LLM_BASE_URL = "http://127.0.0.1:11434/v1"</code>
+              <code>$env:FINAI_LOCAL_LLM_MODEL = "your-local-model-id"</code>
+              <span>Start an OpenAI-compatible local model server first, set these variables in the backend terminal, then restart FinAI. No cloud API key is used.</span>
+            </div>
+          )}
+          {localModel.configured && <p className="model-explorer-muted">Use the Probe local model API action to verify that the server lists this model. Configuration alone is not proof that inference works.</p>}
+        </article>
+      )}
 
       <div className="model-explorer-controls">
         <label>

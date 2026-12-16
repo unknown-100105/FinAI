@@ -43,6 +43,46 @@ npm run dev
 Open http://localhost:5173. If the backend is hosted elsewhere, create
 `frontend/.env.local` with `VITE_API_BASE_URL=http://your-host:8000`.
 
+## Optional keyless local language model
+
+FinAI can use a local OpenAI-compatible chat-completions server. The connector
+is loopback-only (localhost, 127.0.0.1 or ::1), does not send requests to
+cloud providers, does not require an API key, and never downloads model weights.
+It is disabled until both settings below are supplied to the backend process.
+
+Example for a local server exposing an OpenAI-compatible /v1 API:
+
+    $env:FINAI_LOCAL_LLM_BASE_URL = "http://127.0.0.1:11434/v1"
+    $env:FINAI_LOCAL_LLM_MODEL = "your-exact-model-id"
+    $env:FINAI_LOCAL_LLM_TIMEOUT_SECONDS = "30"
+    python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+
+Use the exact model ID reported by your local server. The example URL is a
+common local-server address; FinAI does not install or start that server for you.
+No API key is needed or read by this connector.
+
+Check configuration without sending a request:
+
+    Invoke-RestMethod http://127.0.0.1:8000/api/v1/system/local-model-status
+
+Opt in to a bounded loopback /v1/models probe:
+
+    Invoke-RestMethod "http://127.0.0.1:8000/api/v1/system/local-model-status?probe=true"
+
+READY means the server listed the configured model ID. It does not prove a chat
+completion succeeds; send a test question in FinAI Chat to verify generation.
+The chat response reports the local model ID and includes retrieved source links
+when the local corpus returns evidence. If the server is absent or fails, FinAI
+falls back to deterministic finance cards and/or literal local evidence excerpts.
+EMI/SIP/compound calculations remain deterministic and are never delegated to
+the language model.
+
+Chat supports English, Tamil, Telugu, Kannada and Malayalam response selection,
+plus Neutral, Financial Hype Man and Stern Accountant personas. Persona changes
+affect tone only; they cannot weaken evidence, risk or calculation controls.
+The local model response is not independently fact-verified and must not be
+treated as a live quote, professional advice or a calibrated trading signal.
+
 ## Keyless functionality
 - Chat provides small offline knowledge cards and routes EMI/SIP/compound-interest
   requests to deterministic calculators.
