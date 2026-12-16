@@ -724,3 +724,22 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - This verifies the IPO/PRIMARY_MARKET taxonomy and its test as included at this exact head. It does not mean every feature in the overall product scope is complete.
 - Windows launcher parse is not an interactive Windows 11 runtime smoke test. External market feeds, authenticated point-in-time data, exchange contract metadata, live arbitrage, hosted inference capacity/failover, broker integration and user-machine Windows testing remain outstanding or externally gated.
 - Live brokerage remains disabled; no paid resources or credentials were used. The PR remains draft/open/unmerged and `main` remains untouched. User-confirmed completion deadline: 2026-12-20 (IST).
+
+
+## Dec 16 — exact-head CI verification: `19738d9d869822faabced353d3a8dc9b07dddf39`
+
+The documentation reconciliation commit currently at the PR head has completed all returned GitHub Actions workflows on both push and pull-request events.
+
+- Push Core Validation #49719560554 — success.
+- Push Full Python Regression #49719560537 — success.
+- Push Knowledge Substrate Research #49719560639 — success.
+- PR Core Validation #49719566681 — success.
+- PR Full Python Regression #49719566770 — success.
+- PR Knowledge Substrate Research #49719566665 — success.
+- PR Research Schema Checks #49719566693 — success.
+- PR Concept Bottleneck Research #49719566683 — success.
+- PR Agent Skills Validation #49719566666 — success.
+
+This verifies the repository's configured CI workflows against this exact head. It does not constitute an actual Windows 11 interactive run, validate real market feeds/provider credentials, or prove trading profitability or broker safety. Paper trading remains simulation-only and live brokerage execution remains disabled.
+
+PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources, live orders, or credentials were used.
