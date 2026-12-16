@@ -298,6 +298,7 @@ def test_correlation_preview_can_apply_pairwise_limit_to_same_portfolio_snapshot
         },
         "max_annualized_volatility": 1.0,
         "max_absolute_correlation": 0.90,
+        "correlation_observed_at": datetime.now(timezone.utc).isoformat(),
         "observed_at": datetime.now(timezone.utc).isoformat(),
     })
     assert response.status_code == 200
@@ -321,6 +322,7 @@ def test_correlation_preview_pairwise_screen_fails_closed_on_missing_pair():
         },
         "max_annualized_volatility": 1.0,
         "max_absolute_correlation": 0.90,
+        "correlation_observed_at": datetime.now(timezone.utc).isoformat(),
     })
     assert response.status_code == 422
     assert "every portfolio symbol" in response.json()["detail"]
@@ -339,6 +341,7 @@ def test_correlation_preview_pairwise_screen_rejects_explicit_null_pair():
         },
         "max_annualized_volatility": 1.0,
         "max_absolute_correlation": 0.90,
+        "correlation_observed_at": datetime.now(timezone.utc).isoformat(),
     })
     assert response.status_code == 422
     assert "numeric" in response.json()["detail"]
@@ -373,6 +376,7 @@ def test_correlation_preview_preserves_freshness_and_pairwise_abstention_reasons
         },
         "max_annualized_volatility": 1.0,
         "max_absolute_correlation": 0.90,
+        "correlation_observed_at": datetime.now(timezone.utc).isoformat(),
         "observed_at": "2020-01-01T00:00:00Z",
         "max_data_age_seconds": 300,
     })
@@ -388,3 +392,50 @@ def test_correlation_preview_preserves_freshness_and_pairwise_abstention_reasons
     assert body["pairwise_correlation_screen"]["status"] == "NO_TRADE"
     assert body["orders_created"] == 0
     assert body["live_execution"] is False
+
+
+def test_pairwise_correlation_preview_abstains_without_its_own_timestamp():
+    response = client.post("/api/v1/portfolio-risk/correlation-preview", json={
+        "positions": [
+            {"symbol": "AAA", "weight": 0.4, "annualized_volatility": 0.2},
+            {"symbol": "BBB", "weight": 0.4, "annualized_volatility": 0.2},
+        ],
+        "correlations": {
+            "AAA": {"AAA": 1, "BBB": 0.2},
+            "BBB": {"AAA": 0.2, "BBB": 1},
+        },
+        "max_annualized_volatility": 1.0,
+        "max_absolute_correlation": 0.90,
+        "observed_at": datetime.now(timezone.utc).isoformat(),
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["decision"] == "NO_TRADE"
+    assert body["reason"] == "CORRELATION_FRESHNESS_UNVERIFIED"
+    assert body["correlation_freshness"] == "UNVERIFIED_TIMESTAMP_NOT_SUPPLIED"
+    assert body["no_trade_reasons"] == ["CORRELATION_FRESHNESS_UNVERIFIED"]
+    assert body["orders_created"] == 0
+    assert body["live_execution"] is False
+
+
+def test_pairwise_correlation_preview_abstains_on_stale_independent_snapshot():
+    response = client.post("/api/v1/portfolio-risk/correlation-preview", json={
+        "positions": [
+            {"symbol": "AAA", "weight": 0.4, "annualized_volatility": 0.2},
+            {"symbol": "BBB", "weight": 0.4, "annualized_volatility": 0.2},
+        ],
+        "correlations": {
+            "AAA": {"AAA": 1, "BBB": 0.2},
+            "BBB": {"AAA": 0.2, "BBB": 1},
+        },
+        "max_annualized_volatility": 1.0,
+        "max_absolute_correlation": 0.90,
+        "correlation_observed_at": "2020-01-01T00:00:00Z",
+        "max_correlation_age_seconds": 300,
+    })
+    assert response.status_code == 200
+    body = response.json()
+    assert body["decision"] == "NO_TRADE"
+    assert body["reason"] == "CORRELATION_ESTIMATES_STALE"
+    assert body["correlation_freshness"] == "STALE"
+    assert body["orders_created"] == 0
