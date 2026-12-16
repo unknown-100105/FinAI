@@ -16,6 +16,10 @@ runs without provider API keys and does not fabricate live market or account dat
 - Keyless Trading Intelligence screen for user-supplied or synthetic OHLCV: EMA trend, momentum, mean reversion, breakout, data/cost gates and capped illustrative risk sizing; options and provider-dependent strategies abstain.
 - Market/crypto endpoint contracts that clearly report providers as unconfigured
 
+## Windows clone and test runbook
+
+For a clean Windows 11 checkout of the active review branch, follow [Clone, run and verify FinAI](docs/CLONE_AND_TEST_WINDOWS.md). It includes branch-safe clone/pull commands, the supported Python/Node versions, launch steps and local test commands.
+
 ## Quick start
 Quick launch on Windows 11: run `powershell -ExecutionPolicy Bypass -File .\scripts\start-finai.ps1` (it creates the Python virtual environment, installs dependencies, starts the local API and frontend, and opens the app). See [Local setup](docs/LOCAL_SETUP.md). Requires Python 3.11 and Node 20.
 
