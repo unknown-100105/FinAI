@@ -91,3 +91,40 @@ def test_suitability_api_rejects_unknown_fields_and_naive_timestamps():
     )
     assert unknown.status_code == 422
     assert naive.status_code == 422
+
+
+def test_probability_calibration_api_returns_historical_diagnostics_only():
+    outcomes = [0, 1] * 10
+    response = client.post(
+        "/api/v1/trading-intelligence/calibration/evaluate",
+        json={"predicted_probabilities": [0.5] * 20, "outcomes": outcomes, "bins": 5},
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["status"] == "HISTORICAL_DIAGNOSTIC_ONLY"
+    assert result["sample_count"] == 20
+    assert result["brier_score"] == 0.25
+    assert result["brier_skill_score_vs_base_rate"] == 0
+    assert result["expected_calibration_error"] == 0
+    assert result["live_market_data"] is False
+    assert result["broker_execution"] is False
+    assert "No calibration mapping is fitted or applied" in result["limitations"][2]
+
+
+def test_probability_calibration_api_rejects_misaligned_boolean_and_nonbinary_rows():
+    valid = {"predicted_probabilities": [0.5] * 20, "outcomes": [0, 1] * 10}
+    misaligned = client.post(
+        "/api/v1/trading-intelligence/calibration/evaluate",
+        json={**valid, "outcomes": [0, 1] * 9},
+    )
+    boolean_probability = client.post(
+        "/api/v1/trading-intelligence/calibration/evaluate",
+        json={**valid, "predicted_probabilities": [True] + [0.5] * 19},
+    )
+    nonbinary_outcome = client.post(
+        "/api/v1/trading-intelligence/calibration/evaluate",
+        json={**valid, "outcomes": [2] + [0, 1] * 9 + [0]},
+    )
+    assert misaligned.status_code == 422
+    assert boolean_probability.status_code == 422
+    assert nonbinary_outcome.status_code == 422
