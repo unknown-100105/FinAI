@@ -792,3 +792,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - API-contract documentation commit: `154b03200fcf0867f86f29c5f5ee739f9e3cbf64`.
 - Exact current head at this note: `154b03200fcf0867f86f29c5f5ee739f9e3cbf64`. No exact-head Actions runs had appeared at the time of the check; this tranche is committed but **not yet CI-verified**. The repository's test runner is not available through the GitHub connector, so no local execution is claimed.
 - The endpoint measures supplied historical forecasts; it does not fit/apply a calibrator, authenticate timestamps or prove forecasts are out-of-sample. No signal, order authorization, live feed, provider key or paid service is introduced.
+
+
+## Dec 16 — trading catalogue referential-integrity guard
+
+- Added `tests/test_trading_catalog_integrity.py` to assert unique asset/strategy/style IDs, closed references between strategy asset classes and styles, valid coverage statuses, and closed strategy references from each style.
+- Added explicit regression assertions that IPO/primary-market instruments remain non-directly-tradable, options remain a separate instrument class, EPO stays unresolved, and live brokerage/scalping execution/realtime arbitrage remain disabled.
+- Included the new test module in the Core Validation workflow so registry drift fails CI rather than silently reaching the UI/API catalogue.
+- Commits: test `c93572f13fa3f3b2a73c680b39977fbf9e863ad9`; CI integration `9c36f038bb8f4a36e06c2ed8b2c681f252d9ea30`.
+- Current branch head after this note: pending commit. Exact-head CI must pass before this tranche is marked verified; no local test execution is claimed.
+- This is a catalogue integrity guard, not evidence that every listed strategy is implemented or profitable. Provider-required and research-only statuses remain unchanged.
