@@ -820,3 +820,11 @@ def test_two_venue_depth_rejects_combined_ancillary_cost_over_10000_bps():
     }
     response = client.post("/api/v1/trading-intelligence/arbitrage/two-venue-depth", json=payload)
     assert response.status_code == 422
+
+
+def test_analysis_api_rejects_malformed_ohlc_candle_before_engine():
+    data = request()
+    data["bars"][-1]["high"] = data["bars"][-1]["low"] - 1
+    response = client.post("/api/v1/trading-intelligence/analyze", json=data)
+    assert response.status_code == 422
+    assert "OHLC range" in response.text
