@@ -871,3 +871,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Corrected the test expectation to match the established validation message without weakening validation or changing runtime behavior. Fix commit: `9e29324f98ac38c1ac547a4deefba264c0a4f8a2`.
 - The fix is committed; exact-head CI is pending and must pass before this tranche is marked verified. No local Windows/browser execution is claimed.
 - Limits remain: prices and labels are user-supplied, all values are assumed INR, no FX conversion, live feed, fees/taxes/corporate actions, derivatives margin or broker reconciliation.
+
+
+## Dec 17 — inclusive drawdown circuit breaker in shared suitability gate
+
+- The shared `evaluate_suitability` helper now fails closed when current drawdown is **at or above** the configured maximum. Reaching the configured limit is a circuit-breaker event, not a candidate that may continue because the threshold was not strictly exceeded.
+- Both current and maximum drawdown inputs are constrained to the finite 0–100 percent domain; booleans are not accepted as numeric values.
+- Added regressions for exact equality at 0%, 5%, 10% and 100%, just-below-limit eligibility, out-of-domain and non-finite values.
+- Added `tests/test_strategy_suitability_gate.py` to Core Validation so this shared gate is covered by the focused backend CI selection as well as the full Python regression.
+- **Status:** code, tests, docs and CI selection committed. Await exact-head Actions before marking this tranche CI-verified. No local test execution is claimed by the GitHub connector.
+- **Boundary:** kill-switch and drawdown are still explicit caller-supplied inputs; this does not create a persistent kill-switch service or derive authoritative drawdown from the portfolio ledger. The result is a paper/research suitability decision, never live-order authorization.
