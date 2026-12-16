@@ -40,3 +40,17 @@ pre-cost gross as `net_pnl + total recorded execution costs`. It labels this
 basis in the response rather than misrepresenting the engine's slippage-adjusted
 gross field. This is descriptive research output; it does not change fills,
 metrics, portfolio accounting or the paper ledger.
+
+
+## Paper-journal distribution diagnostics
+
+The persistent paper journal's grouped closed-trade attribution also reports
+median, best and worst realized P/L per closed journal entry. Median is the
+middle observation (or the arithmetic mean of the two middle observations)
+after sorting the group's realized P/L values. Best and worst are observed
+sample extremes, not expected outcomes. These values are derived from immutable
+simulated fill snapshots and user-linked journal groups.
+
+The existing small-sample warning remains important: median and extremes can be
+unstable with few trades. Tag groups are overlapping when one entry has multiple
+tags, so tag totals must not be summed as if they were mutually exclusive.
