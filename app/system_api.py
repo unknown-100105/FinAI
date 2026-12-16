@@ -55,6 +55,7 @@ def readiness() -> dict[str, Any]:
     database_path = Path(os.environ.get("FINAI_RAG_DB_PATH", "data/rag/finai_rag.db"))
     local_model = get_local_model_status()
     market_data_path = Path(os.environ.get("FINAI_MARKET_DATA_DB", "data/market_data.sqlite3"))
+    portfolio_workspace_path = Path(os.environ.get("FINAI_PORTFOLIO_DB", "data/portfolio_workspace.sqlite3"))
     return {
         "status": "CORE_API_READY",
         "app_version": APP_VERSION,
@@ -72,6 +73,12 @@ def readiness() -> dict[str, Any]:
                 "status": "DATABASE_PRESENT" if market_data_path.is_file() else "IMPORT_READY_EMPTY",
                 "mode": "Local SQLite storage for user-provided historical OHLCV",
                 "live_data": False,
+            },
+            "portfolio_workspace": {
+                "status": "DATABASE_PRESENT" if portfolio_workspace_path.is_file() else "IMPORT_READY_EMPTY",
+                "mode": "Persistent local holdings; user-maintained quantities and marks",
+                "live_prices": False,
+                "broker_connected": False,
             },
             "market_data": {"status": "NOT_CONFIGURED", "live_data": False},
             "trading_analysis": {"status": "USER_DATA_REQUIRED", "synthetic_demo_available": True},
