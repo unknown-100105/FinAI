@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { api, type PortfolioWorkspaceHolding } from "../api/client";
+import { api, type PortfolioWorkspaceHolding, type PortfolioWorkspaceSummary } from "../api/client";
 
 type Draft = {name:string;quantity:string;current_price:string;cost_basis:string;sector:string;asset_class:string};
 const emptyDraft:Draft={name:"",quantity:"",current_price:"",cost_basis:"",sector:"",asset_class:""};
@@ -7,12 +7,13 @@ const money=(value:number)=>new Intl.NumberFormat("en-IN",{style:"currency",curr
 
 export default function SavedPortfolioWorkspace(){
   const [holdings,setHoldings]=useState<PortfolioWorkspaceHolding[]>([]);
+  const [summary,setSummary]=useState<PortfolioWorkspaceSummary|null>(null);
   const [draft,setDraft]=useState<Draft>(emptyDraft);
   const [editing,setEditing]=useState<number|null>(null);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
-  const refresh=useCallback(async()=>{const result=await api.portfolioHoldings();setHoldings(result.holdings);},[]);
+  const refresh=useCallback(async()=>{const [result,totals]=await Promise.all([api.portfolioHoldings(),api.portfolioHoldingsSummary()]);setHoldings(result.holdings);setSummary(totals);},[]);
   useEffect(()=>{void refresh().catch(e=>setError(e instanceof Error?e.message:"Could not load saved holdings."));},[refresh]);
   function edit(item:PortfolioWorkspaceHolding){setEditing(item.holding_id);setDraft({name:item.name,quantity:String(item.quantity),current_price:String(item.current_price),cost_basis:item.cost_basis===null?"":String(item.cost_basis),sector:item.sector??"",asset_class:item.asset_class??""});setError("");setNotice("");}
   async function submit(event:FormEvent){event.preventDefault();setBusy(true);setError("");setNotice("");
@@ -26,6 +27,14 @@ export default function SavedPortfolioWorkspace(){
   return <section className="panel saved-portfolio-workspace" aria-labelledby="saved-portfolio-title">
     <div className="panel-title-row"><div><p className="eyebrow">PERSISTENT LOCAL HOLDINGS</p><h2 id="saved-portfolio-title">Saved portfolio</h2></div><button type="button" className="text-button" onClick={()=>void refresh().catch(e=>setError(e instanceof Error?e.message:"Refresh failed."))} disabled={busy}>Refresh</button></div>
     <p className="disclaimer-text">These holdings persist in FinAI's local SQLite database. Prices and quantities are manually supplied; this is not a broker or live market connection.</p>
+    {summary&&<div className="saved-portfolio-summary" aria-label="Manual portfolio valuation summary">
+      <div className="summary-metric"><span>Manual market value</span><strong>{money(summary.market_value)}</strong></div>
+      <div className="summary-metric"><span>Known cost basis</span><strong>{money(summary.known_cost_basis)}</strong></div>
+      <div className="summary-metric"><span>Unrealized P&amp;L (known basis only)</span><strong>{summary.unrealized_pnl_on_known_cost_basis===null?"Not available":money(summary.unrealized_pnl_on_known_cost_basis)}</strong></div>
+      <div className="summary-metric"><span>Cost-basis coverage</span><strong>{summary.cost_basis_coverage_percent===null?"Not available":summary.cost_basis_coverage_percent+"%"}</strong></div>
+      <p className="disclaimer-text">INR assumption · user-supplied prices · no FX conversion · not broker reconciled. Missing cost basis is excluded from P&amp;L.</p>
+      <div className="saved-allocation-groups"><div><strong>By asset class</strong>{summary.asset_class_allocation.map(item=><span key={item.label}>{item.label}: {item.allocation_percent}%</span>)}</div><div><strong>By sector</strong>{summary.sector_allocation.map(item=><span key={item.label}>{item.label}: {item.allocation_percent}%</span>)}</div></div>
+    </div>}
     <form className="saved-holding-form" onSubmit={submit}>
       <label className="field"><span>Asset / ticker</span><input value={draft.name} onChange={e=>setDraft(d=>({...d,name:e.target.value}))} maxLength={80} required /></label>
       <label className="field"><span>Quantity</span><input type="number" min="0.00000001" step="any" value={draft.quantity} onChange={e=>setDraft(d=>({...d,quantity:e.target.value}))} required /></label>
