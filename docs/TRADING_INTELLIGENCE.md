@@ -676,3 +676,10 @@ not validate exchange margin, assignment, liquidity, or broker contract rules.
 - Added tests/test_trading_primary_market_taxonomy.py and included it in the Core Validation pytest selection.
 - Verification status: code, regression and CI wiring committed. Exact-head GitHub Actions must pass before this tranche is called CI-verified.
 - This is a taxonomy/API catalogue correction, not a new trading capability. EPO remains unresolved and is not reinterpreted.
+
+
+## Dec 16 — journal expectancy and payoff diagnostics
+
+Paper-trade attribution groups now expose average winning trade, average losing trade, expectancy per closed journal entry, payoff ratio (only when both winners and losers exist), and an explicit `SMALL_SAMPLE` warning below 30 closed entries. These are deterministic summaries of user-linked paper fills and the existing average-cost realized-P/L method. A missing denominator is returned as `null`, not infinity or a fabricated zero.
+
+The metrics do not include unrealized P/L, account-NAV drawdown, capital-time weighting, financing, borrow, dividends, FX conversion or an independently verified benchmark. The 30-trade marker is a conservative display warning, not a statistical significance threshold. Small samples must not be treated as evidence of strategy edge; no trade recommendation or live order is generated.
