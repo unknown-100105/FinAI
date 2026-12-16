@@ -439,6 +439,8 @@ class PaperTradeJournal:
             turnover = sum((_decimal(row["gross_turnover"], "Turnover") for row in rows), Decimal("0"))
             total_pnl = sum(pnls, Decimal("0"))
             count = len(rows)
+            average_win = gross_profit / Decimal(wins) if wins else None
+            average_loss = gross_loss / Decimal(losses) if losses else None
             output.append({
                 "label": label,
                 "trade_count": count,
@@ -448,9 +450,14 @@ class PaperTradeJournal:
                 "win_rate_percent": str((Decimal(wins) / Decimal(count) * Decimal("100")).quantize(Decimal("0.01"))),
                 "total_realized_pl": str(total_pnl.quantize(Decimal("0.01"))),
                 "average_realized_pl": str((total_pnl / Decimal(count)).quantize(Decimal("0.01"))),
+                "expectancy_per_closed_trade": str((total_pnl / Decimal(count)).quantize(Decimal("0.01"))),
+                "average_winning_trade": str(average_win.quantize(Decimal("0.01"))) if average_win is not None else None,
+                "average_losing_trade": str(average_loss.quantize(Decimal("0.01"))) if average_loss is not None else None,
+                "payoff_ratio": str((average_win / abs(average_loss)).quantize(Decimal("0.01"))) if average_win is not None and average_loss is not None and average_loss < 0 else None,
                 "gross_profit": str(gross_profit.quantize(Decimal("0.01"))),
                 "gross_loss": str(gross_loss.quantize(Decimal("0.01"))),
                 "profit_factor": str((gross_profit / abs(gross_loss)).quantize(Decimal("0.01"))) if gross_loss < 0 else None,
+                "sample_warning": "SMALL_SAMPLE" if count < 30 else None,
                 "total_fees": str(total_fees.quantize(Decimal("0.01"))),
                 "gross_turnover": str(turnover.quantize(Decimal("0.01"))),
             })
