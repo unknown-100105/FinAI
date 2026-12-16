@@ -714,3 +714,13 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Regression coverage: tests/test_trading_primary_market_taxonomy.py. Core Validation explicitly runs this test module.
 - Commits: catalog `25ef06a`, test `773ee48`, CI wiring `20b2405`, documentation `3d1f2d4`, strategy mapping `e06eea7`, test correction `2fd93e0`, docs correction `6c8a38fb787d2214aeb21d787e1574ea8124b7e8`.
 - Status: implemented and CI-wired; exact-head Actions and test outcome pending. No local test execution or Windows runtime verification is claimed. This taxonomy does not imply IPO allocation access, official filing ingestion, or a listing signal.
+
+
+## Dec 16 — exact-head verification reconciliation (2026-12-16T10:04:45+05:30)
+
+- Verified live branch ref `work/finai-completion-research` at `a8813fdcfb87c9a67f4356103b8d6eba22804cff` (parent `4dae0ef9a0f30d08fa11fc76ea2b2b5df75efadd`), PR #27 base `main`, open/draft/unmerged.
+- Exact-head pull-request workflows all succeeded: Core Validation #49710023423 (backend-keyless, RAG-keyless, Windows launcher parse, frontend build); Full Python Regression #49710023520; Knowledge Substrate #49710023366; Research Schema #49710023453; Concept Bottleneck #49710023466; Agent Skills #49710023569.
+- Exact-head push workflows all succeeded: Core Validation #49710016300 (same four jobs); Full Python Regression #49710016392; Knowledge Substrate #49710016335.
+- This verifies the IPO/PRIMARY_MARKET taxonomy and its test as included at this exact head. It does not mean every feature in the overall product scope is complete.
+- Windows launcher parse is not an interactive Windows 11 runtime smoke test. External market feeds, authenticated point-in-time data, exchange contract metadata, live arbitrage, hosted inference capacity/failover, broker integration and user-machine Windows testing remain outstanding or externally gated.
+- Live brokerage remains disabled; no paid resources or credentials were used. The PR remains draft/open/unmerged and `main` remains untouched. User-confirmed completion deadline: 2026-12-20 (IST).
