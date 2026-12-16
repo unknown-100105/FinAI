@@ -157,9 +157,14 @@ export type ConceptResearchResponse = {
   disclaimer: string;
 };
 
-async function request<T>(path: string, body?: unknown): Promise<T> {
+async function request<T>(
+  path: string,
+  body?: unknown,
+  method?: "GET" | "POST" | "PUT" | "DELETE",
+): Promise<T> {
+  const resolvedMethod = method ?? (body === undefined ? "GET" : "POST");
   const response = await fetch(API_BASE + path, {
-    method: body === undefined ? "GET" : "POST",
+    method: resolvedMethod,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
@@ -559,6 +564,29 @@ export type PaperMarkToMarketResponse = {
   alert_evaluations:PaperMarkAlertEvaluation[];disclaimer:string;
 };
 
+export type PortfolioWorkspaceHolding = {
+  holding_id: number;
+  name: string;
+  quantity: number;
+  current_price: number;
+  cost_basis: number | null;
+  sector: string | null;
+  asset_class: string | null;
+  created_at: string;
+  updated_at: string;
+  price_source: "USER_SUPPLIED";
+  live_price: false;
+};
+export type PortfolioWorkspaceResponse = {
+  status: "READY";
+  mode: "LOCAL_USER_MAINTAINED";
+  holdings: PortfolioWorkspaceHolding[];
+  holding_count: number;
+  live_prices: false;
+  broker_connected: false;
+  disclaimer: string;
+};
+
 export type TradingMarketDataDataset = {
   dataset_id: string;
   symbol: string;
@@ -592,6 +620,7 @@ export type SystemReadiness = {
     chat: {status: string; local_model: string};
     knowledge_retrieval: {status: string; mode: string};
     historical_market_data: {status: string; mode: string; live_data: boolean};
+    portfolio_workspace: {status: string; mode: string; live_prices: boolean; broker_connected: boolean};
     market_data: {status: string; live_data: boolean};
     trading_analysis: {status: string; synthetic_demo_available: boolean};
     paper_trading: {status: string; broker_connected: boolean};
@@ -616,6 +645,11 @@ export type LocalModelStatus = {
 };
 
 export const api = {
+  portfolioHoldings: () => request<PortfolioWorkspaceResponse>("/api/v1/portfolio/workspace/holdings"),
+  portfolioHoldingCreate: (payload:{name:string;quantity:number;current_price:number;cost_basis?:number|null;sector?:string|null;asset_class?:string|null}) => request<{status:"CREATED";holding:PortfolioWorkspaceHolding;live_prices:false;disclaimer:string}>("/api/v1/portfolio/workspace/holdings",payload),
+  portfolioHoldingUpdate: (holdingId:number,payload:{name:string;quantity:number;current_price:number;cost_basis?:number|null;sector?:string|null;asset_class?:string|null}) => request<{status:"UPDATED";holding:PortfolioWorkspaceHolding;live_prices:false}>("/api/v1/portfolio/workspace/holdings/"+holdingId,payload,"PUT"),
+  portfolioHoldingDelete: (holdingId:number) => request<{status:"DELETED";holding_id:number}>("/api/v1/portfolio/workspace/holdings/"+holdingId,undefined,"DELETE"),
+  portfolioHoldingsClear: () => request<{status:"CLEARED";deleted_count:number;message:string}>("/api/v1/portfolio/workspace/holdings/clear",{confirm:true}),
   systemCapabilities: () => request<SystemCapabilities>("/api/v1/system/capabilities"),
   tradingStrategies: () => request<{strategies:TradingStrategyInfo[]}>("/api/v1/trading-intelligence/strategies"),
   tradingCatalog: () => request<TradingCatalogResponse>("/api/v1/trading-intelligence/catalog"),
