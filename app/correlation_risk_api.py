@@ -21,6 +21,8 @@ class CorrelationRiskRequest(BaseModel):
     observed_at: str | None = None
     max_data_age_seconds: Any = 300
     max_absolute_correlation: Any | None = None
+    correlation_observed_at: str | None = None
+    max_correlation_age_seconds: Any = 300
 
 
 @router.post("/correlation-preview")
@@ -128,6 +130,40 @@ def correlation_risk_preview(payload: CorrelationRiskRequest) -> dict[str, Any]:
         result["pairwise_correlation_screen"] = pairwise
         if pairwise["status"] == "NO_TRADE":
             no_trade_reasons.append("PAIRWISE_CORRELATION_LIMIT")
+
+        # Correlation estimates are a separate data product from the
+        # candidate quote. A fresh candidate timestamp must never make an
+        # old covariance snapshot appear fresh.
+        correlation_max_age = payload.max_correlation_age_seconds
+        if isinstance(correlation_max_age, bool):
+            raise HTTPException(status_code=422, detail="max_correlation_age_seconds must be numeric, not boolean")
+        try:
+            correlation_max_age = float(correlation_max_age)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="max_correlation_age_seconds must be numeric") from None
+        if not isfinite(correlation_max_age) or not 0 < correlation_max_age <= 86400:
+            raise HTTPException(status_code=422, detail="max_correlation_age_seconds must be in (0, 86400]")
+        result["max_correlation_age_seconds"] = correlation_max_age
+        if payload.correlation_observed_at is None:
+            result["correlation_freshness"] = "UNVERIFIED_TIMESTAMP_NOT_SUPPLIED"
+            no_trade_reasons.append("CORRELATION_FRESHNESS_UNVERIFIED")
+        else:
+            try:
+                correlation_observed = datetime.fromisoformat(payload.correlation_observed_at.replace("Z", "+00:00"))
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=422, detail="correlation_observed_at must be an ISO-8601 timestamp") from None
+            if correlation_observed.tzinfo is None or correlation_observed.utcoffset() is None:
+                raise HTTPException(status_code=422, detail="correlation_observed_at must include a timezone offset")
+            correlation_age = (datetime.now(timezone.utc) - correlation_observed.astimezone(timezone.utc)).total_seconds()
+            if correlation_age < -30:
+                raise HTTPException(status_code=422, detail="correlation_observed_at is too far in the future")
+            result["correlation_observed_at"] = payload.correlation_observed_at
+            result["correlation_data_age_seconds"] = round(max(0.0, correlation_age), 3)
+            if correlation_age > correlation_max_age:
+                result["correlation_freshness"] = "STALE"
+                no_trade_reasons.append("CORRELATION_ESTIMATES_STALE")
+            else:
+                result["correlation_freshness"] = "RECENT_CALLER_ASSERTION"
     if no_trade_reasons:
         # Preserve every independent abstention cause. A later correlation
         # screen must not overwrite an earlier stale-data or risk-limit reason.
