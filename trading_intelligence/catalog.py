@@ -207,7 +207,7 @@ STRATEGY_CATALOG = [
     },
     {
         "id": "ipo_new_listing", "name": "IPO / new-listing analysis", "category": "primary_market",
-        "styles": ["IPO_NEW_LISTING"], "asset_classes": ["EQUITY"],
+        "styles": ["IPO_NEW_LISTING"], "asset_classes": ["PRIMARY_MARKET"],
         "horizons": ["LISTING_WINDOW"], "status": "implemented_limited",
         "description": "A user-supplied prospectus diligence checklist reports disclosure coverage and review flags; official filings, allocation and listing feeds are not integrated.",
         "prerequisites": ["user-supplied prospectus fields", "manual verification against official filings", "issue/allocation calendar before listing-window analysis"],
