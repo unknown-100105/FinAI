@@ -95,11 +95,14 @@ def test_market_strategy_catalog_covers_supported_and_deferred_domains():
     strategies = {item["id"]: item for item in catalog["strategies"]}
     styles = {item["id"]: item for item in catalog["trading_styles"]}
 
-    assert set(markets) == {"EQUITY", "ETF", "INDEX", "COMMODITY", "FX", "CRYPTO", "FUTURES", "OPTIONS"}
+    assert set(markets) == {"EQUITY", "PRIMARY_MARKET", "ETF", "INDEX", "COMMODITY", "FX", "CRYPTO", "FUTURES", "OPTIONS"}
     assert markets["INDEX"]["tradable_directly"] is False
+    assert markets["PRIMARY_MARKET"]["tradable_directly"] is False
+    assert markets["PRIMARY_MARKET"]["instrument_types"] == ["IPO_OFFERING", "NEW_LISTING_ALLOCATION"]
     assert markets["FUTURES"]["contract_metadata_required"] is True
     assert "margin" in " ".join(markets["OPTIONS"]["additional_metadata"]).lower()
-    assert "IPO_NEW_LISTING" in markets["EQUITY"]["instrument_types"]
+    assert "CASH_SHARE" in markets["EQUITY"]["instrument_types"]
+    assert "IPO_OFFERING" not in markets["EQUITY"]["instrument_types"]
 
     for strategy in strategies.values():
         assert strategy["status"] in catalog["status_definitions"]
