@@ -852,3 +852,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Exact-head Actions on `43657851f88a513939d44048091e4725ad44cfe4`: push Knowledge Substrate passed; push Core Validation and Full Python Regression were in progress at lookup. PR Core/Full Regression/Knowledge and Research Schema were queued/in progress. This head is not yet fully CI-verified.
 - The saved Portfolio workspace is implemented in React and backed by the local SQLite holdings API; values are user-entered, not live quotes. No frontend component-test runner or Windows interactive browser test is currently claimed.
 - PR #27 remains draft/open/unmerged; `main` untouched. No live trades, provider credentials, paid services or billing.
+
+
+## Dec 17 — saved Portfolio valuation summary
+
+- Added a deterministic summary API for locally saved manual holdings and connected it to the Portfolio UI.
+- The summary reports user-supplied market value, known-cost-basis P&L, cost-basis coverage, and asset-class/sector allocations.
+- Missing cost basis is excluded from P&L and shown as incomplete coverage; no zero-return assumption is made. Currency is explicitly assumed INR; no FX, live pricing, broker reconciliation, tax, fee, corporate-action or derivative-margin treatment is claimed.
+- Backend analytics/API, typed frontend client, summary panel and responsive styling are committed. Regression tests cover partial basis, empty holdings, boolean/non-finite inputs and API persistence.
+- **Status:** implemented and integrated; test cases committed; exact-head CI pending. Browser and Windows runtime remain unverified.
+- **Current PR head after this tranche:** see PR #27 live head; do not use a prior SHA as verification evidence.
