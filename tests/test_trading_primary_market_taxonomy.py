@@ -19,7 +19,7 @@ def test_ipo_diligence_strategy_remains_separate_and_non_signal():
     catalog = build_catalog()
     strategy = next(item for item in catalog["strategies"] if item["id"] == "ipo_new_listing")
 
-    assert strategy["asset_classes"] == ["EQUITY"]
+    assert strategy["asset_classes"] == ["PRIMARY_MARKET"]
     assert strategy["status"] == "implemented_limited"
     assert "prospectus" in strategy["description"].lower()
     assert "allocation" in strategy["risk_disclosure"].lower()
