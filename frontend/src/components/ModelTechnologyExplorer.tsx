@@ -120,7 +120,7 @@ export default function ModelTechnologyExplorer() {
               <span>Start an OpenAI-compatible local model server first, set these variables in the backend terminal, then restart FinAI. No cloud API key is used.</span>
             </div>
           )}
-          {localModel.configured && <><button type="button" className="secondary-button" onClick={probeLocalModel} disabled={probingModel}>{probingModel ? "Probing local model…" : "Probe local model"}</button><p className="model-explorer-muted">The probe checks the loopback model list only. A listed model is not proof that a chat completion succeeds.</p></>}
+          {localModel.configured && <><button type="button" className="secondary-button" onClick={probeLocalModel} disabled={probingModel}>{probingModel ? "Probing local model…" : "Probe local model"}</button><p className="model-explorer-muted">The probe checks the model list and sends a fixed, non-sensitive prompt to confirm a real chat completion. It does not measure answer quality or financial accuracy.</p></>}
         </article>
       )}
 
