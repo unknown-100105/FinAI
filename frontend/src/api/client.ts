@@ -559,6 +559,31 @@ export type PaperMarkToMarketResponse = {
   alert_evaluations:PaperMarkAlertEvaluation[];disclaimer:string;
 };
 
+export type TradingMarketDataDataset = {
+  dataset_id: string;
+  symbol: string;
+  asset_class: TradingAssetClass;
+  timeframe: string;
+  source_name: string;
+  source_type: "USER_PROVIDED";
+  imported_at: string;
+  first_timestamp: string;
+  last_timestamp: string;
+  bar_count: number;
+  content_sha256: string;
+  gap_count: number;
+  live_data: false;
+  checksum_verified?: boolean;
+};
+export type TradingMarketDataDatasetDetail = {
+  status: "FOUND" | "INTEGRITY_CHECK_FAILED";
+  dataset: TradingMarketDataDataset;
+  bars: TradingCandle[];
+  checksum_verified: boolean;
+  live_data: false;
+  disclaimer: string;
+};
+
 export type SystemReadiness = {
   status: string;
   app_version: string;
@@ -566,6 +591,7 @@ export type SystemReadiness = {
     finance_calculators: {status: string; mode: string};
     chat: {status: string; local_model: string};
     knowledge_retrieval: {status: string; mode: string};
+    historical_market_data: {status: string; mode: string; live_data: boolean};
     market_data: {status: string; live_data: boolean};
     trading_analysis: {status: string; synthetic_demo_available: boolean};
     paper_trading: {status: string; broker_connected: boolean};
@@ -593,6 +619,9 @@ export const api = {
   systemCapabilities: () => request<SystemCapabilities>("/api/v1/system/capabilities"),
   tradingStrategies: () => request<{strategies:TradingStrategyInfo[]}>("/api/v1/trading-intelligence/strategies"),
   tradingCatalog: () => request<TradingCatalogResponse>("/api/v1/trading-intelligence/catalog"),
+  tradingMarketDataImport: (payload:{symbol:string;asset_class:TradingAssetClass;timeframe:string;source_name:string;bars:TradingCandle[]}) => request<{status:"STORED"|"ALREADY_EXISTS";duplicate:boolean;dataset:TradingMarketDataDataset;message:string}>("/api/v1/trading-intelligence/market-data/import",payload),
+  tradingMarketDataDatasets: (symbol?:string,limit=50) => request<{status:string;datasets:TradingMarketDataDataset[];live_data:false}>("/api/v1/trading-intelligence/market-data/datasets?limit="+limit+(symbol?"&symbol="+encodeURIComponent(symbol):"")),
+  tradingMarketDataDataset: (datasetId:string) => request<TradingMarketDataDatasetDetail>("/api/v1/trading-intelligence/market-data/datasets/"+encodeURIComponent(datasetId)),
   tradingAlerts: (limit=100) => request<TradingAlertsResponse>("/api/v1/trading-intelligence/alerts?limit="+limit),
   tradingAlertCreate: (payload:{symbol:string;condition:TradingAlertCondition;threshold:number;label?:string}) => request<{status:string;alert:TradingAlert;disclaimer:string}>("/api/v1/trading-intelligence/alerts",payload),
   tradingAlertEvaluate: (payload:{symbol:string;price:number;observed_at:string;source:"user_provided"|"synthetic_demo"}) => request<TradingAlertEvaluation>("/api/v1/trading-intelligence/alerts/evaluate",payload),
