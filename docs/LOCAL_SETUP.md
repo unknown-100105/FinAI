@@ -69,7 +69,7 @@ Check configuration without sending a request:
 
     Invoke-RestMethod http://127.0.0.1:8000/api/v1/system/local-model-status
 
-Opt in to a bounded loopback /v1/models probe:
+Opt in to a bounded loopback /v1/models plus /v1/chat/completions probe:
 
     Invoke-RestMethod "http://127.0.0.1:8000/api/v1/system/local-model-status?probe=true"
 

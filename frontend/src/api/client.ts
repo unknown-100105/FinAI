@@ -582,6 +582,9 @@ export type LocalModelStatus = {
   endpoint: string | null;
   model_id: string | null;
   probe_performed: boolean;
+  completion_verified: boolean;
+  model_listed?: boolean;
+  completion_chars?: number;
   api_key_required: boolean;
   message: string;
 };

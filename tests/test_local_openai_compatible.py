@@ -20,7 +20,7 @@ class FakeResponse:
 
 class FakeOpener:
     def __init__(self, response=None, error=None, inspect=None):
-        self.responses = list(response) if isinstance(response, list) else None
+        # A shared response list is consumed across separate opener instances.
         self.response = response
         self.error = error
         self.inspect = inspect
@@ -30,8 +30,8 @@ class FakeOpener:
             self.inspect(request, timeout)
         if self.error:
             raise self.error
-        if self.responses is not None:
-            value = self.responses.pop(0)
+        if isinstance(self.response, list):
+            value = self.response.pop(0)
             if isinstance(value, BaseException):
                 raise value
             return value
