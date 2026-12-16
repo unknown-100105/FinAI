@@ -894,6 +894,18 @@ def test_market_data_import_rejects_out_of_order_and_ohlc_invalid_bars(tmp_path,
     assert response.status_code == 422
 
 
+def test_market_data_import_rejects_boolean_prices_and_volume(tmp_path, monkeypatch):
+    monkeypatch.setenv("FINAI_MARKET_DATA_DB", str(tmp_path / "market.sqlite3"))
+    for field in ("open", "high", "low", "close", "volume"):
+        payload = {
+            "symbol": "NIFTY", "asset_class": "INDEX", "timeframe": "1d",
+            "source_name": "boolean.csv", "bars": bars(),
+        }
+        payload["bars"][0][field] = True
+        response = client.post("/api/v1/trading-intelligence/market-data/import", json=payload)
+        assert response.status_code == 422, (field, response.text)
+
+
 def test_market_data_dataset_not_found_and_invalid_identifier(tmp_path, monkeypatch):
     monkeypatch.setenv("FINAI_MARKET_DATA_DB", str(tmp_path / "market.sqlite3"))
     assert client.get("/api/v1/trading-intelligence/market-data/datasets/" + "a" * 64).status_code == 404

@@ -41,6 +41,13 @@ class Candle(BaseModel):
  volume:FiniteFloat=Field(ge=0,le=1e18)
  timestamp:str|None=Field(default=None,max_length=64)
 
+ @field_validator("open","high","low","close","volume",mode="before")
+ @classmethod
+ def reject_boolean_ohlcv_values(cls,value):
+  if isinstance(value,bool):
+   raise ValueError("OHLCV numeric fields must be numbers, not booleans.")
+  return value
+
  @model_validator(mode="after")
  def validate_ohlc_range(self):
   if self.high < max(self.open, self.close, self.low):
