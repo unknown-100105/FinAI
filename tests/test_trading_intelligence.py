@@ -906,6 +906,33 @@ def test_market_data_import_rejects_boolean_prices_and_volume(tmp_path, monkeypa
         assert response.status_code == 422, (field, response.text)
 
 
+def test_market_data_dataset_api_rejects_checksum_tampering(tmp_path, monkeypatch):
+    import sqlite3
+
+    db_path = tmp_path / "market.sqlite3"
+    monkeypatch.setenv("FINAI_MARKET_DATA_DB", str(db_path))
+    payload = {
+        "symbol": "NIFTY",
+        "asset_class": "INDEX",
+        "timeframe": "1d",
+        "source_name": "tamper-check.csv",
+        "bars": bars(),
+    }
+    imported = client.post("/api/v1/trading-intelligence/market-data/import", json=payload)
+    assert imported.status_code == 200, imported.text
+    dataset_id = imported.json()["dataset"]["dataset_id"]
+
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            "UPDATE market_data_bars SET volume = volume + 1 WHERE dataset_id = ? AND bar_index = 0",
+            (dataset_id,),
+        )
+
+    response = client.get(f"/api/v1/trading-intelligence/market-data/datasets/{dataset_id}")
+    assert response.status_code == 409
+    assert "checksum" in response.text.lower()
+
+
 def test_market_data_dataset_not_found_and_invalid_identifier(tmp_path, monkeypatch):
     monkeypatch.setenv("FINAI_MARKET_DATA_DB", str(tmp_path / "market.sqlite3"))
     assert client.get("/api/v1/trading-intelligence/market-data/datasets/" + "a" * 64).status_code == 404

@@ -124,3 +124,22 @@ def test_content_identity_changes_when_market_series_changes(tmp_path):
         source_name="changed.csv", bars=changed,
     )
     assert first["dataset"]["dataset_id"] != second["dataset"]["dataset_id"]
+
+def test_reload_detects_direct_database_tampering(tmp_path):
+    store = create_store(tmp_path)
+    saved = store.import_dataset(
+        symbol="NIFTY", asset_class="INDEX", timeframe="1d",
+        source_name="tamper-check.csv", bars=sample_bars(),
+    )
+    dataset_id = saved["dataset"]["dataset_id"]
+
+    import sqlite3
+    with sqlite3.connect(store.db_path) as connection:
+        connection.execute(
+            "UPDATE market_data_bars SET volume = volume + 1 WHERE dataset_id = ? AND bar_index = 0",
+            (dataset_id,),
+        )
+
+    result = store.get_dataset(dataset_id)
+    assert result["status"] == "INTEGRITY_CHECK_FAILED"
+    assert result["checksum_verified"] is False
