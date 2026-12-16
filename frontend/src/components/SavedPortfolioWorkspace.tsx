@@ -14,7 +14,7 @@ export default function SavedPortfolioWorkspace(){
   const [notice,setNotice]=useState("");
   const refresh=useCallback(async()=>{const result=await api.portfolioHoldings();setHoldings(result.holdings);},[]);
   useEffect(()=>{void refresh().catch(e=>setError(e instanceof Error?e.message:"Could not load saved holdings."));},[refresh]);
-  function edit(item:PortfolioWorkspaceHolding){setEditing(item.holding_id);setDraft({name:item.name,quantity:String(item.quantity),current_price:String(item.current_price),cost_basis:item.cost_basis===null?"":String(item.cost_basis),sector:item.sector??"",asset_class:item.asset_class??"");setError("");setNotice("");}
+  function edit(item:PortfolioWorkspaceHolding){setEditing(item.holding_id);setDraft({name:item.name,quantity:String(item.quantity),current_price:String(item.current_price),cost_basis:item.cost_basis===null?"":String(item.cost_basis),sector:item.sector??"",asset_class:item.asset_class??""});setError("");setNotice("");}
   async function submit(event:FormEvent){event.preventDefault();setBusy(true);setError("");setNotice("");
     const quantity=Number(draft.quantity),current_price=Number(draft.current_price),cost_basis=draft.cost_basis.trim()?Number(draft.cost_basis):null;
     if(!draft.name.trim()||!Number.isFinite(quantity)||quantity<=0||!Number.isFinite(current_price)||current_price<0||(cost_basis!==null&&(!Number.isFinite(cost_basis)||cost_basis<0))){setError("Enter an asset name, positive quantity, non-negative price and valid optional total cost basis.");setBusy(false);return;}
