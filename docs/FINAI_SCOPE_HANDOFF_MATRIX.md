@@ -743,3 +743,13 @@ The documentation reconciliation commit currently at the PR head has completed a
 This verifies the repository's configured CI workflows against this exact head. It does not constitute an actual Windows 11 interactive run, validate real market feeds/provider credentials, or prove trading profitability or broker safety. Paper trading remains simulation-only and live brokerage execution remains disabled.
 
 PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources, live orders, or credentials were used.
+
+
+## Dec 16 — fail-fast OHLC candle validation at API boundary
+
+- The Trading Intelligence API's Pydantic `Candle` model now rejects internally inconsistent OHLC ranges before analysis/scanner engines run: high must be at least open, close and low; low must be at most open, close and high.
+- This moves malformed-candle handling to the HTTP validation boundary (422) rather than relying on downstream engine exceptions. The direct engine's existing OHLC consistency guard remains in place as defense in depth.
+- Added an API regression using the keyless FastAPI TestClient to assert malformed candles receive HTTP 422 with the OHLC validation reason.
+- Implementation commit: `6a4d5f253eb72ebf76936557c2c971ba3229aa88`; regression commit: `be719d53e927679b223158972defb5023d3e1bd6`.
+- Status: code and regression committed. Exact-head Actions for the current branch head `be719d53e927679b223158972defb5023d3e1bd6` were requested; do not mark CI-verified until those runs complete. No local test execution or Windows runtime verification is claimed.
+- Boundary: this validates candle geometry, not market-data authenticity, timestamp provenance, point-in-time universe integrity or execution quality.
