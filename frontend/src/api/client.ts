@@ -587,6 +587,25 @@ export type PortfolioWorkspaceResponse = {
   disclaimer: string;
 };
 
+export type PortfolioWorkspaceSummary = {
+  status: "READY" | "EMPTY";
+  valuation_source: "USER_SUPPLIED";
+  currency_assumption: "INR";
+  holding_count: number;
+  cost_basis_known_count: number;
+  cost_basis_missing_count: number;
+  cost_basis_coverage_percent: number | null;
+  market_value: number;
+  known_cost_basis: number;
+  unrealized_pnl_on_known_cost_basis: number | null;
+  unrealized_return_percent_on_known_cost_basis: number | null;
+  asset_class_allocation: {label:string;market_value:number;allocation_percent:number}[];
+  sector_allocation: {label:string;market_value:number;allocation_percent:number}[];
+  live_prices: false;
+  broker_reconciled: false;
+  limitations: string[];
+};
+
 export type TradingMarketDataDataset = {
   dataset_id: string;
   symbol: string;
@@ -646,6 +665,7 @@ export type LocalModelStatus = {
 
 export const api = {
   portfolioHoldings: () => request<PortfolioWorkspaceResponse>("/api/v1/portfolio/workspace/holdings"),
+  portfolioHoldingsSummary: () => request<PortfolioWorkspaceSummary>("/api/v1/portfolio/workspace/summary"),
   portfolioHoldingCreate: (payload:{name:string;quantity:number;current_price:number;cost_basis?:number|null;sector?:string|null;asset_class?:string|null}) => request<{status:"CREATED";holding:PortfolioWorkspaceHolding;live_prices:false;disclaimer:string}>("/api/v1/portfolio/workspace/holdings",payload),
   portfolioHoldingUpdate: (holdingId:number,payload:{name:string;quantity:number;current_price:number;cost_basis?:number|null;sector?:string|null;asset_class?:string|null}) => request<{status:"UPDATED";holding:PortfolioWorkspaceHolding;live_prices:false}>("/api/v1/portfolio/workspace/holdings/"+holdingId,payload,"PUT"),
   portfolioHoldingDelete: (holdingId:number) => request<{status:"DELETED";holding_id:number}>("/api/v1/portfolio/workspace/holdings/"+holdingId,undefined,"DELETE"),
