@@ -670,6 +670,7 @@ def _suitability_candidate(strategy_id, *, edge=100, fee=5, slippage=5, risk_req
         "available_metadata": available_metadata or [],
         "event_context_required": event_required,
         "event_context_available": event_available,
+        "event_context_observed_at": datetime.now(timezone.utc).isoformat() if event_required and event_available else None,
         "minimum_net_edge_bps": 0,
     }
 
@@ -896,3 +897,32 @@ def test_suitability_event_evidence_accepts_explicit_boolean_values(required, av
     )
     assert response.status_code == 200, response.text
     assert response.json()["recommendation"] == expected
+
+
+
+def test_suitability_rejects_available_event_context_without_timestamp():
+    candidate = _suitability_candidate("event", event_required=True, event_available=True)
+    candidate.pop("event_context_observed_at")
+    response = client.post("/api/v1/trading-intelligence/suitability/evaluate", json=candidate)
+    assert response.status_code == 422, response.text
+
+
+@pytest.mark.parametrize("age_seconds", [901, -31])
+def test_suitability_event_context_stale_or_future_abstains(age_seconds):
+    candidate = _suitability_candidate("event", event_required=True, event_available=True)
+    candidate["event_context_observed_at"] = (
+        datetime.now(timezone.utc) - timedelta(seconds=age_seconds)
+    ).isoformat()
+    response = client.post("/api/v1/trading-intelligence/suitability/evaluate", json=candidate)
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["recommendation"] == "NO_TRADE"
+    assert body["event_context_evidence"]["fresh"] is False
+    assert body["event_context_evidence"]["source_authenticated"] is False
+
+
+def test_suitability_event_context_freshness_limit_is_bounded():
+    candidate = _suitability_candidate("event", event_required=True, event_available=True)
+    candidate["max_event_context_age_seconds"] = 86401
+    response = client.post("/api/v1/trading-intelligence/suitability/evaluate", json=candidate)
+    assert response.status_code == 422, response.text
