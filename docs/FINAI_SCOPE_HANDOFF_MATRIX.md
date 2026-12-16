@@ -862,3 +862,12 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Backend analytics/API, typed frontend client, summary panel and responsive styling are committed. Regression tests cover partial basis, empty holdings, boolean/non-finite inputs and API persistence.
 - **Status:** implemented and integrated; test cases committed; exact-head CI pending. Browser and Windows runtime remain unverified.
 - **Current PR head after this tranche:** see PR #27 live head; do not use a prior SHA as verification evidence.
+
+
+## Dec 17 — saved portfolio summary regression correction
+
+- Added a deterministic saved-holdings summary: user-entered INR-assumed valuation, cost-basis coverage, P&L only for known cost basis, and asset-class/sector allocation. It is integrated into the saved Portfolio workspace; it does not fetch prices or reconcile a broker.
+- Exact-head Full Python Regression initially failed one assertion because the test expected the phrase `quantity or price`, while the domain validator correctly emitted the more specific `quantity and price must be numeric, not boolean`. Core Validation and Knowledge Substrate passed on the prior head; Full Python Regression failed only at `tests/test_portfolio_workspace_analytics.py::test_summary_rejects_boolean_and_non_finite_valuation_inputs`.
+- Corrected the test expectation to match the established validation message without weakening validation or changing runtime behavior. Fix commit: `9e29324f98ac38c1ac547a4deefba264c0a4f8a2`.
+- The fix is committed; exact-head CI is pending and must pass before this tranche is marked verified. No local Windows/browser execution is claimed.
+- Limits remain: prices and labels are user-supplied, all values are assumed INR, no FX conversion, live feed, fees/taxes/corporate actions, derivatives margin or broker reconciliation.
