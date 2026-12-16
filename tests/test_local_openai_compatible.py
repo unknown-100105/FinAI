@@ -142,9 +142,6 @@ def test_generation_uses_loopback_model_and_grounding_context(monkeypatch):
 def test_generation_handles_unreachable_local_server(monkeypatch):
     configure(monkeypatch)
 
-    def fail(*_args, **_kwargs):
-        raise URLError("offline")
-
     install_fake_opener(monkeypatch, error=URLError("offline"))
     result = local.generate_local_grounded_answer(user_text="Explain risk")
     assert result["status"] == "UNAVAILABLE"

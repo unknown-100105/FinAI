@@ -16,7 +16,9 @@ def test_local_model_status_is_truthful_when_unconfigured(monkeypatch):
     assert response.json()["configured"] is False
 
 
-def test_readiness_does_not_equate_api_health_with_product_readiness():
+def test_readiness_does_not_equate_api_health_with_product_readiness(monkeypatch):
+    monkeypatch.delenv("FINAI_LOCAL_LLM_BASE_URL", raising=False)
+    monkeypatch.delenv("FINAI_LOCAL_LLM_MODEL", raising=False)
     response = client.get("/api/v1/system/readiness")
     assert response.status_code == 200
     body = response.json()
