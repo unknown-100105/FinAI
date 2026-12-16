@@ -753,3 +753,12 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Implementation commit: `6a4d5f253eb72ebf76936557c2c971ba3229aa88`; regression commit: `be719d53e927679b223158972defb5023d3e1bd6`.
 - Status: code and regression committed. Exact-head Actions for the current branch head `be719d53e927679b223158972defb5023d3e1bd6` were requested; do not mark CI-verified until those runs complete. No local test execution or Windows runtime verification is claimed.
 - Boundary: this validates candle geometry, not market-data authenticity, timestamp provenance, point-in-time universe integrity or execution quality.
+
+
+## Dec 16 — scanner kill-switch input hardening
+
+- The scanner API now uses Pydantic `StrictBool` for `kill_switch_active`. JSON strings such as `"false"`/ `"true"` and numeric 0/1 are rejected with HTTP 422 rather than being coerced into a safety-control state.
+- Added an API regression covering string/numeric coercion rejection and the explicit JSON boolean `true` path. The positive path asserts a portfolio-level `NO_TRADE`, zero selected candidates and the `PORTFOLIO_KILL_SWITCH_ACTIVE` reason.
+- Code commit: `ba53062bc9cc37a8e777c729f1bc6f24f5c7f22b`; test commit: `881f29e9a35543fea28d9b4770a0c34c92bd1ada`.
+- Exact-head CI is triggered by the branch commits; results must be checked against the final documentation head before this tranche is marked verified. No local execution is claimed.
+- This is input-schema hardening only. Scanner portfolio state remains caller-supplied; it does not replace ledger-derived kill-switch persistence or atomic order admission. No live orders.
