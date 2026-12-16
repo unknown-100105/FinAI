@@ -97,12 +97,34 @@ def test_active_kill_switch_forces_no_trade_even_when_edge_is_positive():
 def test_drawdown_limit_forces_no_trade_at_strictly_exceeded_threshold():
     result = evaluate_suitability(candidate(current_drawdown_percent=12, max_drawdown_percent=10))
     assert result.recommendation == "NO_TRADE"
-    assert "DRAWDOWN_LIMIT_EXCEEDED" in result.reasons
+    assert "DRAWDOWN_LIMIT_REACHED" in result.reasons
 
 
-def test_drawdown_equal_to_limit_is_not_exceeded_by_this_gate():
-    result = evaluate_suitability(candidate(current_drawdown_percent=10, max_drawdown_percent=10))
+@pytest.mark.parametrize("threshold", [0, 5, 10, 100])
+def test_drawdown_at_limit_is_a_circuit_breaker(threshold):
+    result = evaluate_suitability(candidate(
+        current_drawdown_percent=threshold,
+        max_drawdown_percent=threshold,
+    ))
+    assert result.recommendation == "NO_TRADE"
+    assert "DRAWDOWN_LIMIT_REACHED" in result.reasons
+
+
+def test_drawdown_just_below_limit_remains_eligible():
+    result = evaluate_suitability(candidate(current_drawdown_percent=9.999, max_drawdown_percent=10))
     assert result.recommendation == "TRADE_CANDIDATE"
+
+
+@pytest.mark.parametrize(
+    ("current", "maximum"),
+    [(100.01, 100), (0, 100.01), (float("inf"), 100), (10, float("nan"))],
+)
+def test_drawdown_inputs_outside_percentage_domain_are_rejected(current, maximum):
+    with pytest.raises(ValueError):
+        evaluate_suitability(candidate(
+            current_drawdown_percent=current,
+            max_drawdown_percent=maximum,
+        ))
 
 
 def test_kill_switch_requires_a_boolean_not_truthy_integer():
