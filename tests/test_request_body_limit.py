@@ -1,6 +1,6 @@
 import asyncio
 
-from app.request_body_limit import ImportBodyLimitMiddleware, IMPORT_PATH
+from app.request_body_limit import ImportBodyLimitMiddleware, IMPORT_PATH, MARKET_DATA_IMPORT_PATH
 
 
 def _scope(path=IMPORT_PATH, method="POST", headers=None):
@@ -107,3 +107,19 @@ def test_non_import_route_is_not_buffered_by_this_guard():
     assert _status(events) == 200
     assert calls == 1
     assert captured == [b"abcdef"]
+
+
+def test_market_data_import_path_is_also_stream_limited():
+    captured = []
+    middleware = ImportBodyLimitMiddleware(_downstream_capture(captured), limit=5)
+    events, calls = _run(
+        middleware,
+        _scope(path=MARKET_DATA_IMPORT_PATH, headers=[(b"content-length", b"6")]),
+        [{"type": "http.request", "body": b"abcdef", "more_body": False}],
+    )
+    assert _status(events) == 413
+    assert calls == 0
+    assert captured == []
+    body = next(event["body"] for event in events if event["type"] == "http.response.body")
+    assert b"Market-data imports" in body
+    assert b"5 bytes" in body

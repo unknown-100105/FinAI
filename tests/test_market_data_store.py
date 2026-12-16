@@ -72,6 +72,7 @@ def test_identical_import_is_idempotent(tmp_path):
     (lambda bars: bars[1].update(open=float("nan")), "finite"),
     (lambda bars: bars[1].update(high=1), "OHLC range"),
     (lambda bars: bars[1].update(volume=-1), "volume"),
+    (lambda bars: bars[1].update(close=True), "boolean"),
 ])
 def test_invalid_bars_are_rejected(tmp_path, mutate, message):
     bars = sample_bars()
