@@ -425,5 +425,5 @@ The warnings are existing dependency/pytest-collection warnings. These CI result
 
 The optional local model adapter now rejects hostname endpoints and accepts literal loopback IPs only. It disables HTTP redirects for model-list probes and chat-completion requests so a local service cannot redirect prompts or retrieved evidence to another host. Regression tests cover hostname rejection and redirect blocking.
 
-The Overview page is being connected to `/api/v1/system/readiness` so independent capability states can be shown alongside (not conflated with) core API health. These changes do not add a model runtime, live market provider, hosted inference or broker connection. Exact-head CI and Windows interactive verification remain required.
+The Overview page now consumes `/api/v1/system/readiness` so independent capability states can be shown alongside (not conflated with) core API health. These changes do not add a model runtime, live market provider, hosted inference or broker connection. Exact-head CI and Windows interactive verification remain required.
 
