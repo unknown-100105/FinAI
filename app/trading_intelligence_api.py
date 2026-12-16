@@ -3,7 +3,7 @@ from __future__ import annotations
 import os
 from typing import Literal
 from fastapi import APIRouter,HTTPException,Query
-from pydantic import BaseModel,Field,FiniteFloat,field_validator,model_validator
+from pydantic import BaseModel,Field,FiniteFloat,StrictBool,field_validator,model_validator
 from trading_intelligence.engine import STRATEGIES,analyze_market
 from trading_intelligence.attribution import summarize_trade_attribution
 from trading_intelligence.backtest import run_backtest
@@ -91,7 +91,7 @@ class ScannerRequest(BaseModel):
  max_issuer_exposure_percent:FiniteFloat=Field(default=100,gt=0,le=100)
  current_drawdown_percent:FiniteFloat|None=Field(default=None,ge=0,le=100)
  max_drawdown_percent:FiniteFloat=Field(default=0,ge=0,le=100)
- kill_switch_active:bool=False
+ kill_switch_active:StrictBool=False
  existing_exposures:list[ScannerExposure]|None=Field(default=None,max_length=100)
  instruments:list[ScannerInstrument]=Field(min_length=2,max_length=10)
 
