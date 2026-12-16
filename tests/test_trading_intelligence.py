@@ -868,3 +868,31 @@ def test_scanner_accepts_explicit_boolean_false_for_kill_switch():
     assert response.status_code == 200, response.text
     assert response.json()["portfolio_risk_controls"]["status"] != "BLOCKED"
 
+
+
+@pytest.mark.parametrize("field", ["event_context_required", "event_context_available"])
+@pytest.mark.parametrize("invalid_value", ["false", "true", "yes", 0, 1, None])
+def test_suitability_event_evidence_flags_require_json_booleans(field, invalid_value):
+    candidate = _suitability_candidate("event")
+    candidate[field] = invalid_value
+    response = client.post(
+        "/api/v1/trading-intelligence/suitability/evaluate",
+        json=candidate,
+    )
+    assert response.status_code == 422, (field, invalid_value, response.text)
+
+
+@pytest.mark.parametrize(
+    ("required", "available", "expected"),
+    [(False, False, "TRADE_CANDIDATE"), (True, False, "NO_TRADE"), (True, True, "TRADE_CANDIDATE")],
+)
+def test_suitability_event_evidence_accepts_explicit_boolean_values(required, available, expected):
+    candidate = _suitability_candidate(
+        "event", event_required=required, event_available=available
+    )
+    response = client.post(
+        "/api/v1/trading-intelligence/suitability/evaluate",
+        json=candidate,
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["recommendation"] == expected
