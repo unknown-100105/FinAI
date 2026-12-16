@@ -685,3 +685,13 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Test commits: `8b0ae684de3f5929aaf01ef48ed127be96f9ccd9` and `8e7e3c13709d2fabd73601b01a2ec0627dac4826`.
 - Exact-head Actions must be checked on the resulting branch head. The pre-fix failures remain evidence for the old SHA only; this repair is not verified until Core Validation and Full Python Regression (push and PR events) pass.
 - No local execution is claimed. The correlation estimates remain caller-supplied and unauthenticated; the endpoint is preview-only and does not atomically reserve paper-order risk. No live execution, provider keys or paid resources.
+
+
+## Dec 16 — preserve concurrent portfolio abstention causes
+
+- The correlation preview now preserves all independently detected NO_TRADE causes in `no_trade_reasons` instead of allowing a later pairwise-correlation screen to overwrite a stale-market-data reason.
+- The primary `reason` remains the first fail-closed cause encountered; the complete ordered list is additive and backwards-compatible.
+- Added an API regression combining a stale candidate observation with an over-limit absolute correlation (including a strongly negative pair). It asserts both causes remain visible, the primary stale-data reason is retained, and no order/live execution is created.
+- Code/test commits: `42c24a1fcb683edb40b8906f4464d60c9613d24b`, `9949bbbc6feed26618c59f7187ef40db7889956f`.
+- Status: implemented and regression added; exact-head CI is pending. No local test execution or runtime verification is claimed.
+- Boundary: correlation inputs and timestamps remain caller-supplied and unauthenticated; this endpoint is preview-only and is not an atomic paper-order correlation reservation.
