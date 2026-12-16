@@ -18,10 +18,13 @@ evaluating probability forecasts against realized binary outcomes.
 This is a descriptive diagnostic, not a probability model, calibration
 transform, signal generator or proof of trading edge. Inputs must be genuinely
 out-of-sample and chronologically aligned; the API cannot verify that property.
-ECE depends on bin count and sample size; no confidence intervals are currently
-reported. A low Brier score can reflect a low base rate, so compare the returned
-base-rate Brier and skill score. A one-class sample has undefined skill and
-returns null rather than NaN.
+ECE depends on bin count and sample size. Each non-empty reliability bin also
+reports a two-sided 95% Wilson score interval for its observed frequency; these
+intervals quantify binomial sampling uncertainty only and do not correct serial
+dependence, regime shifts, repeated model selection, overlapping labels or
+multiple testing. A low Brier score can reflect a low base rate, so compare the
+returned base-rate Brier and skill score. A one-class sample has undefined skill
+and returns null rather than NaN.
 
 No market feed, model provider, broker, paid service or local model is required.
 The endpoint returns historical diagnostics only and never authorizes an order.
