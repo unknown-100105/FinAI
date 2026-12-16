@@ -67,6 +67,8 @@ def _normalize_bars(bars: Sequence[Mapping[str, Any]], timeframe: str) -> list[d
             raise MarketDataStoreError(f"Candle {index}: expected an object.")
         values: dict[str, float] = {}
         for field in ("open", "high", "low", "close", "volume"):
+            if isinstance(candle.get(field), bool):
+                raise MarketDataStoreError(f"Candle {index}: {field} must be numeric, not boolean.")
             try:
                 value = float(candle[field])
             except (KeyError, TypeError, ValueError, OverflowError):
@@ -244,11 +246,13 @@ class HistoricalOhlcvStore:
                 )
             connection.commit()
 
-        metadata = self.get_dataset_metadata(dataset_id)
+        detail = self.get_dataset(dataset_id)
+        if not detail["checksum_verified"]:
+            raise MarketDataStoreError("Stored dataset checksum verification failed after import.")
         return {
             "status": "ALREADY_EXISTS" if duplicate else "STORED",
             "duplicate": duplicate,
-            "dataset": {**metadata, "checksum_verified": True},
+            "dataset": {**detail["dataset"], "checksum_verified": True},
             "message": "Historical OHLCV saved locally. Source authenticity is not independently verified; this is not live market data.",
         }
 
