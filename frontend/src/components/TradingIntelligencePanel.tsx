@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, Database, Play, ShieldCheck } from "lucide-react";
 import { api, type TradingCandle, type TradingAssetClass, type TradingIntelligenceResponse, type TradingStrategyInfo, type TradingMarketInfo, type TradingStyleInfo, type TradingBacktestResponse, type TradingBacktestStrategy, type TradingWalkForwardResponse, type TradingExecutionSensitivityResponse } from "../api/client";
 import "./TradingIntelligencePanel.css";
+import { parseOhlcvCsv } from "../utils/ohlcvCsv";
 import PortfolioBacktestPanel from "./PortfolioBacktestPanel";
 import TradingScannerPanel from "./TradingScannerPanel";
 import PairsResearchPanel from "./PairsResearchPanel";
@@ -22,13 +23,30 @@ export default function TradingIntelligencePanel(){
  const [symbol,setSymbol]=useState("NIFTY"),[asset,setAsset]=useState<TradingAssetClass>("INDEX"),[timeframe,setTimeframe]=useState("1d");
  const [equity,setEquity]=useState("100000"),[risk,setRisk]=useState("1"),[cap,setCap]=useState("20"),[fees,setFees]=useState("10"),[slippage,setSlippage]=useState("15");
  const [json,setJson]=useState(""),[synthetic,setSynthetic]=useState(false),[result,setResult]=useState<TradingIntelligenceResponse|null>(null);
+ const [csvName,setCsvName]=useState("");
  const [catalog,setCatalog]=useState<TradingStrategyInfo[]>([]),[markets,setMarkets]=useState<TradingMarketInfo[]>([]),[styles,setStyles]=useState<TradingStyleInfo[]>([]),[statusDefinitions,setStatusDefinitions]=useState<Record<string,string>>({}),[catalogDisclaimer,setCatalogDisclaimer]=useState(""),[epoNote,setEpoNote]=useState(""),[marketFilter,setMarketFilter]=useState("ALL"),[styleFilter,setStyleFilter]=useState("ALL"),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const [backtestStrategy,setBacktestStrategy]=useState<TradingBacktestStrategy>("momentum"),[backtest,setBacktest]=useState<TradingBacktestResponse|null>(null),[backtestError,setBacktestError]=useState(""),[backtestBusy,setBacktestBusy]=useState(false);
  const [walkForward,setWalkForward]=useState<TradingWalkForwardResponse|null>(null),[walkForwardError,setWalkForwardError]=useState(""),[walkForwardBusy,setWalkForwardBusy]=useState(false),[walkFolds,setWalkFolds]=useState("3"),[warmupBars,setWarmupBars]=useState("50");
  const [sensitivity,setSensitivity]=useState<TradingExecutionSensitivityResponse|null>(null),[sensitivityError,setSensitivityError]=useState(""),[sensitivityBusy,setSensitivityBusy]=useState(false);
  useEffect(()=>{api.tradingCatalog().then(r=>{setCatalog(r.strategies);setMarkets(r.market_taxonomy);setStyles(r.trading_styles);setStatusDefinitions(r.status_definitions);setCatalogDisclaimer(r.disclaimer);setEpoNote(r.unresolved_terms.EPO||"");}).catch(()=>{api.tradingStrategies().then(r=>setCatalog(r.strategies)).catch(()=>setCatalog([]));});},[]);
  useEffect(()=>{setSensitivity(null);setSensitivityError("");},[symbol,asset,timeframe,equity,risk,cap,fees,slippage,json,backtestStrategy]);
- function loadDemo(){setJson(JSON.stringify(demoCandles(timeframe),null,2));setSynthetic(true);setResult(null);setBacktest(null);setBacktestError("");setWalkForward(null);setWalkForwardError("");setSensitivity(null);setSensitivityError("");setError("");}
+ async function importCandleCsv(file:File){
+  setError("");
+  if(file.size>5*1024*1024){setError("CSV files must be 5 MB or smaller.");return;}
+  try{
+   const candles=parseOhlcvCsv(await file.text());
+   setJson(JSON.stringify(candles,null,2));
+   setSynthetic(false);
+   setCsvName(file.name+" · "+candles.length+" candles · user supplied");
+   setResult(null);setBacktest(null);setBacktestError("");
+   setWalkForward(null);setWalkForwardError("");
+   setSensitivity(null);setSensitivityError("");
+  }catch(err){
+   setCsvName("");
+   setError(err instanceof Error?err.message:"Could not import OHLCV CSV.");
+  }
+ }
+ function loadDemo(){setJson(JSON.stringify(demoCandles(timeframe),null,2));setSynthetic(true);setCsvName("");setResult(null);setBacktest(null);setBacktestError("");setWalkForward(null);setWalkForwardError("");setSensitivity(null);setSensitivityError("");setError("");}
  async function submit(e:FormEvent){e.preventDefault();setError("");setResult(null);let bars:TradingCandle[];
   try{const parsed:unknown=JSON.parse(json);if(!Array.isArray(parsed))throw new Error("Candle data must be a JSON array.");bars=parsed as TradingCandle[];}
   catch(err){setError(err instanceof Error?err.message:"Invalid JSON.");return;}
@@ -82,7 +100,7 @@ export default function TradingIntelligencePanel(){
  const riskTiles=sizing?[["Quantity",fmt(sizing.quantity,6)],["Notional",money(sizing.position_notional)],["Estimated risk",money(sizing.estimated_risk)],["Stop reference",fmt(sizing.stop_reference_price,4)],["Target reference",fmt(sizing.target_reference_price,4)],["Risk / equity",fmt(sizing.risk_percent_of_equity)+"%"]]:[];
  return <section className="trading-intelligence">
   <div className="page-heading ti-heading"><div><p className="eyebrow">KEYLESS · CANDLE-INPUT ANALYSIS</p><h1>Trading Intelligence</h1><p className="muted">Compare technical screens, inspect risk sizing and understand abstention. No live quotes or orders.</p></div><span className="mode-tag"><ShieldCheck size={14}/> Research only</span></div>
-  <div className="ti-safety"><AlertTriangle size={16}/><div><strong>Not live market analysis</strong><span>Paste candles or load a synthetic example. Demo candles are labeled and never shown as live prices.</span></div></div>
+  <div className="ti-safety"><AlertTriangle size={16}/><div><strong>Not live market analysis</strong><span>Import a chronological OHLCV CSV, paste candle JSON, or load the labeled synthetic example. FinAI does not fetch live prices in this build.</span></div></div>
   <TradingScannerPanel />
   <PairsResearchPanel />
   <TradingAlertsPanel />
@@ -100,8 +118,8 @@ export default function TradingIntelligencePanel(){
     <label className="field"><span>Walk-forward folds (2–5)</span><input type="number" min="2" max="5" step="1" value={walkFolds} onChange={e=>{setWalkFolds(e.target.value);setWalkForward(null);}}/></label>
     <label className="field"><span>Initial warmup bars (50–500)</span><input type="number" min="50" max="500" step="1" value={warmupBars} onChange={e=>{setWarmupBars(e.target.value);setWalkForward(null);}}/></label>
    </div>
-   <div className="ti-candle-actions"><button type="button" className="secondary-button" onClick={loadDemo}><Database size={15}/> Load synthetic 80-bar demo</button><span>{json.trim()?json.trim().length.toLocaleString()+" JSON characters":"No candle data loaded"}</span></div>
-   <label className="field ti-bars"><span>OHLCV candle JSON (chronological, oldest first)</span><textarea value={json} onChange={e=>{setJson(e.target.value);setSynthetic(false);setResult(null);setBacktest(null);setBacktestError("");setWalkForward(null);setWalkForwardError("");setSensitivity(null);setSensitivityError("");}} rows={9} placeholder={'Array of candles: open, high, low, close, volume, timestamp (ISO with timezone).'} /></label>
+   <div className="ti-candle-actions"><button type="button" className="secondary-button" onClick={loadDemo}><Database size={15}/> Load synthetic 80-bar demo</button><label className="secondary-button ti-import-button">Import OHLCV CSV<input type="file" accept=".csv,text/csv" onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value="";if(file)void importCandleCsv(file);}}/></label><span>{csvName|| (json.trim()?json.trim().length.toLocaleString()+" JSON characters":"No candle data loaded")}</span></div>
+   <label className="field ti-bars"><span>OHLCV candle JSON (chronological, oldest first)</span><textarea value={json} onChange={e=>{setJson(e.target.value);setSynthetic(false);setCsvName("");setResult(null);setBacktest(null);setBacktestError("");setWalkForward(null);setWalkForwardError("");setSensitivity(null);setSensitivityError("");}} rows={9} placeholder={'Array of candles: open, high, low, close, volume, timestamp (ISO with timezone).'} /></label>
    <div className="ti-candle-actions"><button className="primary-button ti-analyze" type="submit" disabled={busy||!json.trim()}><Play size={15}/>{busy?"Analyzing…":"Analyze supplied candles"}</button><button className="secondary-button" type="button" onClick={runBacktest} disabled={backtestBusy||!json.trim()}>{backtestBusy?"Backtesting…":"Run historical backtest"}</button><button className="secondary-button" type="button" onClick={runWalkForward} disabled={walkForwardBusy||!json.trim()}>{walkForwardBusy?"Evaluating folds…":"Run walk-forward"}</button><button className="secondary-button" type="button" onClick={runExecutionSensitivity} disabled={sensitivityBusy||!json.trim()}>{sensitivityBusy?"Comparing scenarios…":"Run execution sensitivity"}</button></div>
   </form>
   {error&&<div className="error-banner ti-error">{error}</div>}

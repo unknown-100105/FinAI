@@ -9,6 +9,17 @@
 - ATR stop/target references and risk-budget quantity bounded by maximum position notional.
 - React screen accepts candle JSON or explicitly synthetic 80-bar demo; shows source, indicators, candidates, risk sizing and NO_TRADE reasons.
 
+## CSV history import
+
+The Trading Intelligence form accepts a user-supplied OHLCV CSV with one header
+row and columns for timestamp/date, open, high, low, close and volume. A date-only
+YYYY-MM-DD value is interpreted as UTC midnight; intraday timestamps must include
+Z or an explicit UTC offset. Rows must be oldest-first, timestamps unique, prices
+positive, volume non-negative and each OHLC range internally consistent. The
+browser rejects malformed rows and more than 2,000 candles before analysis. An
+uploaded file is marked USER_PROVIDED; it is never labeled as live data. The
+existing backend request validation remains authoritative.
+
 ## Limitations
 No live market/news/exchange feeds, broker integration, order creation or persistence. Scores are uncalibrated heuristics; movement proxy is not expected return. Zero costs are allowed but warned. Missing timestamps, stale/future data, insufficient history, opposing screens or costs overwhelming the proxy may trigger NO_TRADE. The OHLC technical scanner always abstains on OPTIONS because contract, expiry, strike, IV, Greeks, margin and settlement inputs are absent; the separate Options Lab accepts explicit contract assumptions and remains limited to European models. Pairs/statistical arbitrage, cross-exchange, basis/calendar/funding, market-neutral, event-driven and scalping remain research/provider-dependent.
 
