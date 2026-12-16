@@ -1,3 +1,12 @@
+
+## Dec 16 — local-model probe verifies actual completion
+
+- The opt-in `GET /api/v1/system/local-model-status?probe=true` now checks both `GET /v1/models` and a minimal `POST /v1/chat/completions` request to the configured literal loopback IP.
+- The completion probe uses a fixed, non-sensitive prompt; it does not send the user's question, retrieved knowledge or account information. The response text is not returned to the browser.
+- `READY` now requires a matching model ID and a non-empty completion. Separate states distinguish model-not-listed, completion-unavailable, and invalid completion responses.
+- Added mocked tests for successful inference, missing model ID, completion HTTP failure, response non-disclosure, and continued redirect/proxy restrictions.
+- This is an availability smoke test only. It does not benchmark answer quality, financial accuracy, language coverage or latency under sustained load.
+
 ## Dec 16 — truthful capability readiness and local-model redirect hardening
 
 - The `/api/v1/system/readiness` endpoint is integrated into the Overview workspace. It reports finance-calculator, chat/local-model, knowledge-database, market-data, trading-input, paper-simulation, broker-execution and hosted-inference states separately from `/health`.

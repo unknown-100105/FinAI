@@ -73,8 +73,10 @@ Opt in to a bounded loopback /v1/models probe:
 
     Invoke-RestMethod "http://127.0.0.1:8000/api/v1/system/local-model-status?probe=true"
 
-READY means the server listed the configured model ID. It does not prove a chat
-completion succeeds; send a test question in FinAI Chat to verify generation.
+READY means the server listed the exact configured model ID and returned a
+non-empty response to a fixed, non-sensitive test prompt. This verifies inference
+availability only; it does not measure model quality, multilingual accuracy or
+financial correctness. The probe does not send user questions or retrieved documents.
 The chat response reports the local model ID and includes retrieved source links
 when the local corpus returns evidence. If the server is absent or fails, FinAI
 falls back to deterministic finance cards and/or literal local evidence excerpts.

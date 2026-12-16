@@ -20,6 +20,7 @@ class FakeResponse:
 
 class FakeOpener:
     def __init__(self, response=None, error=None, inspect=None):
+        self.responses = list(response) if isinstance(response, list) else None
         self.response = response
         self.error = error
         self.inspect = inspect
@@ -29,6 +30,11 @@ class FakeOpener:
             self.inspect(request, timeout)
         if self.error:
             raise self.error
+        if self.responses is not None:
+            value = self.responses.pop(0)
+            if isinstance(value, BaseException):
+                raise value
+            return value
         return self.response
 
 
@@ -79,31 +85,41 @@ def test_endpoint_must_be_openai_v1_path(monkeypatch):
     assert local.local_model_status()["status"] == "INVALID_CONFIGURATION"
 
 
-def test_model_probe_confirms_exact_model_id(monkeypatch):
+def test_model_probe_verifies_model_list_and_actual_completion(monkeypatch):
     configure(monkeypatch)
-    seen = {}
+    requests = []
 
     def inspect(request, timeout):
-        seen["url"] = request.full_url
-        seen["timeout"] = timeout
+        requests.append({
+            "url": request.full_url,
+            "timeout": timeout,
+            "payload": json.loads(request.data.decode("utf-8")) if request.data else None,
+        })
 
     install_fake_opener(
         monkeypatch,
-        response=FakeResponse({"data": [{"id": "qwen-local"}]}),
+        response=[
+            FakeResponse({"data": [{"id": "qwen-local"}]}),
+            FakeResponse({"choices": [{"message": {"content": "FinAI local model probe succeeded."}}]}),
+        ],
         inspect=inspect,
     )
     status = local.local_model_status(probe=True)
     assert status["status"] == "READY"
     assert status["probe_performed"] is True
-    assert seen["url"].endswith("/v1/models")
-    assert seen["timeout"] <= 5
+    assert status["completion_verified"] is True
+    assert status["model_listed"] is True
+    assert [item["url"].rsplit("/", 1)[-1] for item in requests] == ["models", "completions"]
+    assert requests[1]["payload"]["messages"][0]["content"].startswith("Reply with a short acknowledgement")
+    assert requests[1]["timeout"] <= 20
 
 
 def test_model_probe_does_not_claim_unlisted_model_is_ready(monkeypatch):
     configure(monkeypatch)
-    install_fake_opener(monkeypatch, response=FakeResponse({"data": [{"id": "other"}]}))
+    install_fake_opener(monkeypatch, response=[FakeResponse({"data": [{"id": "other"}]})])
     status = local.local_model_status(probe=True)
     assert status["status"] == "MODEL_NOT_LISTED"
+    assert status["completion_verified"] is False
 
 
 def test_generation_uses_loopback_model_and_grounding_context(monkeypatch):
@@ -179,11 +195,46 @@ def test_all_model_http_requests_install_redirect_blocker(monkeypatch):
     configure(monkeypatch)
     handlers = install_fake_opener(
         monkeypatch,
-        response=FakeResponse({"data": [{"id": "qwen-local"}]}),
+        response=[
+            FakeResponse({"data": [{"id": "qwen-local"}]}),
+            FakeResponse({"choices": [{"message": {"content": "probe ok"}}]}),
+        ],
     )
     status = local.local_model_status(probe=True)
     assert status["status"] == "READY"
-    assert any(isinstance(handler, local._RejectRedirectHandler) for handler in handlers)
+    # Each request has both a no-proxy handler and a redirect blocker.
+    assert sum(isinstance(handler, local._RejectRedirectHandler) for handler in handlers) == 2
     proxy_handlers = [handler for handler in handlers if isinstance(handler, local.ProxyHandler)]
-    assert len(proxy_handlers) == 1
-    assert proxy_handlers[0].proxies == {}
+    assert len(proxy_handlers) == 2
+    assert all(handler.proxies == {} for handler in proxy_handlers)
+
+
+def test_model_probe_reports_listed_model_when_completion_is_unavailable(monkeypatch):
+    from urllib.error import HTTPError
+
+    configure(monkeypatch)
+    install_fake_opener(
+        monkeypatch,
+        response=[
+            FakeResponse({"data": [{"id": "qwen-local"}]}),
+            HTTPError("http://127.0.0.1:11434/v1/chat/completions", 503, "Unavailable", {}, None),
+        ],
+    )
+    status = local.local_model_status(probe=True)
+    assert status["status"] == "COMPLETION_UNAVAILABLE"
+    assert status["model_listed"] is True
+    assert status["completion_verified"] is False
+
+
+def test_model_probe_does_not_expose_test_completion_text(monkeypatch):
+    configure(monkeypatch)
+    install_fake_opener(
+        monkeypatch,
+        response=[
+            FakeResponse({"data": [{"id": "qwen-local"}]}),
+            FakeResponse({"choices": [{"message": {"content": "PRIVATE_TEST_RESPONSE"}}]}),
+        ],
+    )
+    status = local.local_model_status(probe=True)
+    assert status["status"] == "READY"
+    assert "PRIVATE_TEST_RESPONSE" not in str(status)

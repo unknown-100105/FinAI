@@ -104,6 +104,7 @@ def local_model_status(*, probe: bool = False) -> dict[str, Any]:
             "endpoint": None,
             "model_id": None,
             "probe_performed": False,
+            "completion_verified": False,
             "api_key_required": False,
             "message": error or (
                 "No local language model is configured. FinAI continues in deterministic and retrieval-only mode."
@@ -122,7 +123,8 @@ def local_model_status(*, probe: bool = False) -> dict[str, Any]:
             **base,
             "status": "CONFIGURED_UNPROBED",
             "probe_performed": False,
-            "message": "Configuration is present, but the local model server has not been probed. This does not prove that the model is loaded.",
+            "completion_verified": False,
+            "message": "Configuration is present, but the local model has not been tested. This does not prove that inference works.",
         }
 
     try:
@@ -133,34 +135,104 @@ def local_model_status(*, probe: bool = False) -> dict[str, Any]:
             for item in entries
             if isinstance(item, dict) and item.get("id")
         ] if isinstance(entries, list) else []
-        available = config.model_id in model_ids
-        return {
-            **base,
-            "status": "READY" if available else "MODEL_NOT_LISTED",
-            "probe_performed": True,
-            "available_model_count": len(model_ids),
-            "message": (
-                "The local server listed the configured model. A successful chat completion has not yet been verified."
-                if available else
-                "The local server responded, but the configured model identifier was not present in its model list."
-            ),
-        }
+        if config.model_id not in model_ids:
+            return {
+                **base,
+                "status": "MODEL_NOT_LISTED",
+                "probe_performed": True,
+                "completion_verified": False,
+                "available_model_count": len(model_ids),
+                "message": "The local server responded, but the configured model identifier was not present in its model list.",
+            }
     except HTTPError as exc:
         return {
             **base, "status": "UNAVAILABLE", "probe_performed": True,
-            "message": "The local model server returned HTTP " + str(exc.code) + ".",
+            "completion_verified": False,
+            "message": "The local model server returned HTTP " + str(exc.code) + " while listing models.",
         }
     except (URLError, socket.timeout, TimeoutError, OSError):
         return {
             **base, "status": "UNAVAILABLE", "probe_performed": True,
+            "completion_verified": False,
             "message": "The local model server could not be reached on the configured loopback endpoint.",
         }
     except (ValueError, TypeError, KeyError):
         return {
             **base, "status": "INVALID_SERVER_RESPONSE", "probe_performed": True,
+            "completion_verified": False,
             "message": "The local model server returned an invalid model-list response.",
         }
 
+    # Verify real inference with a fixed, non-sensitive prompt. The probe never
+    # sends the user's question, retrieved documents or account information.
+    try:
+        completion = _request_json(
+            config.base_url + "/chat/completions",
+            method="POST",
+            payload={
+                "model": config.model_id,
+                "messages": [{
+                    "role": "user",
+                    "content": "Reply with a short acknowledgement that the FinAI local model probe succeeded.",
+                }],
+                "temperature": 0,
+                "max_tokens": 32,
+            },
+            timeout=min(20, config.timeout_seconds),
+        )
+        choices = completion.get("choices")
+        message = choices[0].get("message") if isinstance(choices, list) and choices and isinstance(choices[0], dict) else None
+        content = message.get("content") if isinstance(message, dict) else None
+        if isinstance(content, list):
+            content = "\n".join(
+                str(part.get("text", ""))
+                for part in content if isinstance(part, dict) and part.get("type") == "text"
+            )
+        if not isinstance(content, str) or not content.strip():
+            return {
+                **base,
+                "status": "COMPLETION_FAILED",
+                "probe_performed": True,
+                "completion_verified": False,
+                "model_listed": True,
+                "message": "The model is listed by the local server but did not return a non-empty chat completion.",
+            }
+        return {
+            **base,
+            "status": "READY",
+            "probe_performed": True,
+            "completion_verified": True,
+            "model_listed": True,
+            "completion_chars": len(content.strip()),
+            "message": "The local server listed the configured model and returned a successful test completion. This verifies availability, not answer quality or financial accuracy.",
+        }
+    except HTTPError as exc:
+        return {
+            **base,
+            "status": "COMPLETION_UNAVAILABLE",
+            "probe_performed": True,
+            "completion_verified": False,
+            "model_listed": True,
+            "message": "The model is listed, but its chat-completion endpoint returned HTTP " + str(exc.code) + ".",
+        }
+    except (URLError, socket.timeout, TimeoutError, OSError):
+        return {
+            **base,
+            "status": "COMPLETION_UNAVAILABLE",
+            "probe_performed": True,
+            "completion_verified": False,
+            "model_listed": True,
+            "message": "The model is listed, but the local chat-completion endpoint could not be reached in time.",
+        }
+    except (ValueError, TypeError, KeyError):
+        return {
+            **base,
+            "status": "INVALID_COMPLETION_RESPONSE",
+            "probe_performed": True,
+            "completion_verified": False,
+            "model_listed": True,
+            "message": "The local model returned an invalid chat-completion response.",
+        }
 
 def generate_local_grounded_answer(
     *,

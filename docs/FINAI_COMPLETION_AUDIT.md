@@ -427,3 +427,8 @@ The optional local model adapter now rejects hostname endpoints and accepts lite
 
 The Overview page now consumes `/api/v1/system/readiness` so independent capability states can be shown alongside (not conflated with) core API health. These changes do not add a model runtime, live market provider, hosted inference or broker connection. Exact-head CI and Windows interactive verification remain required.
 
+
+
+## Dec 16 — true local inference smoke probe
+
+The opt-in local model probe now validates the exact configured model ID through the loopback `/v1/models` endpoint and sends a fixed, non-sensitive prompt to `/v1/chat/completions`. The API reports READY only after a non-empty completion; it never returns the probe text to the UI. The probe does not transmit user questions or retrieved evidence. It verifies availability, not model quality or financial accuracy.
