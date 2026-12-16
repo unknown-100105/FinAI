@@ -2,7 +2,7 @@
 
 - The `/api/v1/system/readiness` endpoint is integrated into the Overview workspace. It reports finance-calculator, chat/local-model, knowledge-database, market-data, trading-input, paper-simulation, broker-execution and hosted-inference states separately from `/health`.
 - The optional local OpenAI-compatible model adapter now accepts literal loopback IPs only (`127.0.0.1` or `::1`); hostnames are rejected to avoid relying on local DNS/hosts-file resolution.
-- Redirect following is disabled for both model-list probes and chat-completion requests. A local server cannot redirect the user's prompt or retrieved evidence to another host.
+- Redirect following is disabled for both model-list probes and chat-completion requests, and system proxy settings are bypassed for these loopback calls. A local server cannot redirect the user's prompt or retrieved evidence to another host.
 - Regression tests cover hostname rejection, redirect-handler behavior and ensuring requests install the redirect blocker. Expanded readiness API assertions for disabled/unconfigured capabilities.
 - Exact-head CI must pass before this tranche is marked verified. Windows browser/runtime acceptance remains separate.
 - This does not create a model server, download weights, connect live market feeds or enable hosted inference/brokerage. No API keys, paid services or live orders are introduced.

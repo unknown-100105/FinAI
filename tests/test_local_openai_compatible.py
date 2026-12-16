@@ -184,3 +184,6 @@ def test_all_model_http_requests_install_redirect_blocker(monkeypatch):
     status = local.local_model_status(probe=True)
     assert status["status"] == "READY"
     assert any(isinstance(handler, local._RejectRedirectHandler) for handler in handlers)
+    proxy_handlers = [handler for handler in handlers if isinstance(handler, local.ProxyHandler)]
+    assert len(proxy_handlers) == 1
+    assert proxy_handlers[0].proxies == {}

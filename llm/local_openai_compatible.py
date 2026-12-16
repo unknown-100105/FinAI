@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 
 @dataclass(frozen=True)
@@ -82,7 +82,7 @@ def _request_json(url: str, *, method: str = "GET", payload: Mapping[str, Any] |
         headers["Content-Type"] = "application/json"
     request = Request(url, data=data, headers=headers, method=method)
     # urllib follows redirects by default; never allow prompts/evidence to reach another host.
-    opener = build_opener(_RejectRedirectHandler())
+    opener = build_opener(ProxyHandler({}), _RejectRedirectHandler())
     with opener.open(request, timeout=timeout) as response:
         raw = response.read(2_000_001)
     if len(raw) > 2_000_000:

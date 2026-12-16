@@ -44,7 +44,7 @@ Open http://localhost:5173. If the backend is hosted elsewhere, create
 `frontend/.env.local` with `VITE_API_BASE_URL=http://your-host:8000`.
 
 The local connector accepts only literal loopback IP endpoints (127.0.0.1
-or ::1), not hostnames, and rejects HTTP redirects. This prevents a configured
+or ::1), not hostnames, ignores system proxies, and rejects HTTP redirects. This prevents a configured
 local model service from redirecting prompts or retrieved evidence to another host.
 
 ## Optional keyless local language model
