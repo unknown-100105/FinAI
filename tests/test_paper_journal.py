@@ -114,6 +114,12 @@ def test_attribution_groups_realized_pl_by_strategy_setup_and_tags(tmp_path):
     by_strategy = {row["label"]: row for row in result["by_strategy"]}
     assert by_strategy["trend_following"]["winning_trades"] == 1
     assert by_strategy["mean_reversion"]["losing_trades"] == 1
+    assert by_strategy["trend_following"]["expectancy_per_closed_trade"] == by_strategy["trend_following"]["average_realized_pl"]
+    assert by_strategy["trend_following"]["average_winning_trade"] is not None
+    assert by_strategy["trend_following"]["average_losing_trade"] is None
+    assert by_strategy["trend_following"]["payoff_ratio"] is None
+    assert by_strategy["trend_following"]["sample_warning"] == "SMALL_SAMPLE"
+    assert by_strategy["mean_reversion"]["average_losing_trade"] is not None
     assert result["by_tag"][0]["trade_count"] == 1
 
 
