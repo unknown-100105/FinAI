@@ -45,7 +45,7 @@ class ImportBodyLimitMiddleware:
             except (TypeError, ValueError):
                 declared_length = -1
             if declared_length > self.limit:
-                await self._reject(send)
+                await self._reject(send, scope.get("path"))
                 return
 
         body = bytearray()
@@ -73,10 +73,10 @@ class ImportBodyLimitMiddleware:
 
         await self.app(scope, replay_receive, send)
 
-    async def _reject(self, send):
+    async def _reject(self, send, path):
         payload = json.dumps(
             {
-                "detail": f"{IMPORT_PATHS.get(scope.get('path'), 'Import payloads')} must not exceed {self.limit} bytes.",
+                "detail": f"{IMPORT_PATHS.get(path, 'Import payloads')} must not exceed {self.limit} bytes.",
                 "code": "IMPORT_BODY_TOO_LARGE",
                 "limit_bytes": self.limit,
             }

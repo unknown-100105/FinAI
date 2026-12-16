@@ -118,7 +118,7 @@ def test_content_identity_changes_when_market_series_changes(tmp_path):
         source_name="first.csv", bars=bars,
     )
     changed = sample_bars()
-    changed[-1]["close"] += 1
+    changed[-1]["volume"] += 1
     second = store.import_dataset(
         symbol="NIFTY", asset_class="INDEX", timeframe="1d",
         source_name="changed.csv", bars=changed,
