@@ -797,8 +797,8 @@ class StrategySuitabilityRequest(BaseModel):
  risk_available:FiniteFloat=Field(default=0,ge=0,le=1e15)
  required_metadata:list[str]=Field(default_factory=list,max_length=30)
  available_metadata:list[str]=Field(default_factory=list,max_length=30)
- event_context_required:bool=False
- event_context_available:bool=False
+ event_context_required:StrictBool=False
+ event_context_available:StrictBool=False
  minimum_net_edge_bps:FiniteFloat=Field(default=0,ge=0,le=100000)
 
  @field_validator("strategy_id")
