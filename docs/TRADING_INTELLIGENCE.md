@@ -9,6 +9,17 @@
 - ATR stop/target references and risk-budget quantity bounded by maximum position notional.
 - React screen accepts candle JSON or explicitly synthetic 80-bar demo; shows source, indicators, candidates, risk sizing and NO_TRADE reasons.
 
+## Local historical OHLCV dataset store
+
+- Added a separate SQLite database at `data/market_data.sqlite3`, configurable with `FINAI_MARKET_DATA_DB`. It does not share the paper-trading ledger.
+- The Trading Intelligence workspace can save and reload user-provided JSON/CSV-derived candle history. Synthetic demo data cannot be saved as a user dataset.
+- Import validates a supported symbol, asset class and timeframe; 2–2,000 timestamped candles; timezone-aware timestamps; strict chronological order and uniqueness; finite bounded prices/volume; and internally consistent OHLC ranges.
+- Dataset identity is deterministic from symbol, asset class, timeframe and the normalized candle checksum. Re-importing identical content is idempotent and does not create duplicate bars.
+- Each dataset records source filename/label, import time, time range, candle count, content SHA-256, gap count and an explicit `USER_PROVIDED` source type. `live_data` is always false.
+- Reload verifies the stored candle checksum before returning bars to the UI. A checksum only detects changes after import; it does not authenticate the original vendor or prove the prices are correct.
+- API: `POST /api/v1/trading-intelligence/market-data/import`, `GET /api/v1/trading-intelligence/market-data/datasets`, and `GET /api/v1/trading-intelligence/market-data/datasets/{dataset_id}`. Import request bodies are capped at 10 MB while streaming.
+- This is a local research history store, not a real-time feed, exchange connector, corporate-action adjustment service, survivorship-safe point-in-time database or financial data vendor.
+
 ## CSV history import
 
 The Trading Intelligence form accepts a user-supplied OHLCV CSV with one header

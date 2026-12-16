@@ -47,6 +47,16 @@ The local connector accepts only literal loopback IP endpoints (127.0.0.1
 or ::1), not hostnames, ignores system proxies, and rejects HTTP redirects. This prevents a configured
 local model service from redirecting prompts or retrieved evidence to another host.
 
+## Local historical market-data store
+
+User-supplied OHLCV datasets saved from the Trading Intelligence workspace are
+stored in `data/market_data.sqlite3` by default. Override the location with
+`FINAI_MARKET_DATA_DB`. This database is separate from paper-trading history.
+The Trading Intelligence screen can list and reload saved datasets across app
+restarts. It records a source label and content checksum, but does not authenticate
+the original source or turn uploaded history into live market data. Synthetic demo
+candles cannot be saved as user-supplied datasets.
+
 ## Optional keyless local language model
 
 FinAI can use a local OpenAI-compatible chat-completions server. The connector

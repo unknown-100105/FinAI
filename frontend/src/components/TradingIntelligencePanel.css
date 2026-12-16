@@ -4,3 +4,9 @@
 
 .ti-import-button{position:relative;overflow:hidden;cursor:pointer}
 .ti-import-button input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+
+.ti-dataset-tools{display:grid;gap:9px;padding:13px;border:1px solid var(--border);border-radius:11px;background:rgba(12,24,39,.6)}
+.ti-dataset-select{max-width:620px}
+.ti-dataset-select select{width:100%;background:#0c1827;border:1px solid var(--border);border-radius:8px;color:var(--text);padding:10px;font-size:11px}
+.ti-dataset-buttons{display:flex;gap:8px;flex-wrap:wrap}
+.ti-dataset-notice{margin:0;color:#9be5c8;font-size:10px;line-height:1.5}
