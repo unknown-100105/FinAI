@@ -828,3 +828,23 @@ def test_analysis_api_rejects_malformed_ohlc_candle_before_engine():
     response = client.post("/api/v1/trading-intelligence/analyze", json=data)
     assert response.status_code == 422
     assert "OHLC range" in response.text
+
+
+def test_scanner_kill_switch_requires_json_boolean():
+    instruments = [
+        _scanner_instrument("AAA", bars(slope=0.35)),
+        _scanner_instrument("BBB", bars(slope=-0.35)),
+    ]
+    for invalid in ("false", "true", "yes", 0, 1):
+        payload = _scanner_request(instruments, kill_switch_active=invalid)
+        response = scanner_client.post("/api/v1/trading-intelligence/scan", json=payload)
+        assert response.status_code == 422, (invalid, response.text)
+
+    payload = _scanner_request(instruments, kill_switch_active=True)
+    response = scanner_client.post("/api/v1/trading-intelligence/scan", json=payload)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["recommendation"] == "NO_TRADE"
+    assert result["portfolio_risk_controls"]["kill_switch_active"] is True
+    assert "PORTFOLIO_KILL_SWITCH_ACTIVE" in result["portfolio_risk_controls"]["global_block_reasons"]
+    assert result["summary"]["selected_count"] == 0
