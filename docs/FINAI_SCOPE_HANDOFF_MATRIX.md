@@ -705,3 +705,12 @@ The first exact-head Core Validation run found one failing assertion in the new 
 - Regression tests cover missing and stale independent timestamps; existing pairwise threshold tests now provide an independent timestamp.
 - Commits: API `d8cea45`, tests `d9b6e2e`, docs `ebd92d6`.
 - Exact-head CI and test execution remain pending; this change is implemented but not yet verified. Timestamps are caller-asserted, not authenticated feed provenance. This remains a preview, not atomic order admission; no orders or live execution.
+
+
+## Dec 16 — IPO primary-market taxonomy implementation
+
+- Added PRIMARY_MARKET as a distinct, non-directly-tradable instrument domain; ordinary EQUITY now lists CASH_SHARE only. IPO offerings and new-listing allocations require offer-band, prospectus, subscription, allotment/listing-date, lock-up and use-of-proceeds metadata.
+- Moved the ipo_new_listing strategy's asset-class mapping to PRIMARY_MARKET. Equity cash-share trading, IPO diligence and listed OPTIONS remain separate categories; EPO is still unresolved.
+- Regression coverage: tests/test_trading_primary_market_taxonomy.py. Core Validation explicitly runs this test module.
+- Commits: catalog `25ef06a`, test `773ee48`, CI wiring `20b2405`, documentation `3d1f2d4`, strategy mapping `e06eea7`, test correction `2fd93e0`, docs correction `6c8a38fb787d2214aeb21d787e1574ea8124b7e8`.
+- Status: implemented and CI-wired; exact-head Actions and test outcome pending. No local test execution or Windows runtime verification is claimed. This taxonomy does not imply IPO allocation access, official filing ingestion, or a listing signal.
