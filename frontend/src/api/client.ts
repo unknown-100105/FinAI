@@ -559,6 +559,22 @@ export type PaperMarkToMarketResponse = {
   alert_evaluations:PaperMarkAlertEvaluation[];disclaimer:string;
 };
 
+export type SystemReadiness = {
+  status: string;
+  app_version: string;
+  capabilities: {
+    finance_calculators: {status: string; mode: string};
+    chat: {status: string; local_model: string};
+    knowledge_retrieval: {status: string; mode: string};
+    market_data: {status: string; live_data: boolean};
+    trading_analysis: {status: string; synthetic_demo_available: boolean};
+    paper_trading: {status: string; broker_connected: boolean};
+    broker_execution: {status: string};
+    hosted_model_inference: {status: string};
+  };
+  note: string;
+};
+
 export type LocalModelStatus = {
   status: string;
   configured: boolean;
@@ -593,7 +609,7 @@ export const api = {
   cyclicStress: (payload: CyclicStressPayload) => request<CyclicStressResponse>("/api/v1/research/portfolio-risk/cyclic/propagate", payload),
   health: () => request<{status: string; mode: string; version: string}>("/health"),
   localModelStatus: (probe = false) => request<LocalModelStatus>("/api/v1/system/local-model-status" + (probe ? "?probe=true" : "")),
-  systemReadiness: () => request<Record<string, unknown>>("/api/v1/system/readiness"),
+  systemReadiness: () => request<SystemReadiness>("/api/v1/system/readiness"),
   knowledgeSearch: (payload: {query: string; top_k?: number}) => request<KnowledgeSearchResponse>("/api/v1/knowledge/search", payload),
   conceptResearch: (payload: {text: string; mode?: "english"|"multilingual"; top_k?: number}) => request<ConceptResearchResponse>("/api/v1/research/concepts", payload),
   provenanceRank: (payload: ProvenanceRankPayload) => request<ProvenanceRankResponse>("/api/v1/research/provenance/rank", payload),

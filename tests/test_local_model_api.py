@@ -21,8 +21,13 @@ def test_readiness_does_not_equate_api_health_with_product_readiness():
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "CORE_API_READY"
-    assert body["capabilities"]["market_data"]["status"] == "NOT_CONFIGURED"
+    assert body["capabilities"]["finance_calculators"]["status"] == "READY"
+    assert body["capabilities"]["chat"]["status"] == "DETERMINISTIC_AND_RETRIEVAL_ONLY"
+    assert body["capabilities"]["market_data"] == {"status": "NOT_CONFIGURED", "live_data": False}
+    assert body["capabilities"]["trading_analysis"]["status"] == "USER_DATA_REQUIRED"
+    assert body["capabilities"]["paper_trading"] == {"status": "SIMULATION_ONLY", "broker_connected": False}
     assert body["capabilities"]["broker_execution"]["status"] == "DISABLED"
+    assert body["capabilities"]["hosted_model_inference"]["status"] == "DISABLED"
     assert "does not certify" in body["note"]
 
 

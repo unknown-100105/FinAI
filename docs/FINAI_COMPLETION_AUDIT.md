@@ -420,3 +420,10 @@ Base/main SHA at verification: `3d7cad63354ccabe82c309c785096b26dbf6028f` (uncha
 - [Research Schema](https://github.com/unknown-100105/FinAI/actions/runs/46954351670), [Concept Bottleneck](https://github.com/unknown-100105/FinAI/actions/runs/46954351600), and [Knowledge Substrate](https://github.com/unknown-100105/FinAI/actions/runs/46954351955): passed.
 
 The warnings are existing dependency/pytest-collection warnings. These CI results validate software contracts and build/parse workflows only. They do not establish cointegration power on real market data, strategy profitability, point-in-time universe correctness, borrow/locate availability, margin/collateral safety, live feeds, broker execution or Windows runtime correctness. Pairs remains research-only; live brokerage remains disabled.
+
+## Dec 16 — capability readiness UX and local-model network boundary
+
+The optional local model adapter now rejects hostname endpoints and accepts literal loopback IPs only. It disables HTTP redirects for model-list probes and chat-completion requests so a local service cannot redirect prompts or retrieved evidence to another host. Regression tests cover hostname rejection and redirect blocking.
+
+The Overview page is being connected to `/api/v1/system/readiness` so independent capability states can be shown alongside (not conflated with) core API health. These changes do not add a model runtime, live market provider, hosted inference or broker connection. Exact-head CI and Windows interactive verification remain required.
+

@@ -43,10 +43,14 @@ npm run dev
 Open http://localhost:5173. If the backend is hosted elsewhere, create
 `frontend/.env.local` with `VITE_API_BASE_URL=http://your-host:8000`.
 
+The local connector accepts only literal loopback IP endpoints (127.0.0.1
+or ::1), not hostnames, and rejects HTTP redirects. This prevents a configured
+local model service from redirecting prompts or retrieved evidence to another host.
+
 ## Optional keyless local language model
 
 FinAI can use a local OpenAI-compatible chat-completions server. The connector
-is loopback-only (localhost, 127.0.0.1 or ::1), does not send requests to
+is loopback-only (127.0.0.1 or ::1), does not send requests to
 cloud providers, does not require an API key, and never downloads model weights.
 It is disabled until both settings below are supplied to the backend process.
 
