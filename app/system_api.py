@@ -54,6 +54,7 @@ def readiness() -> dict[str, Any]:
     """Expose capability boundaries instead of equating API health with product readiness."""
     database_path = Path(os.environ.get("FINAI_RAG_DB_PATH", "data/rag/finai_rag.db"))
     local_model = get_local_model_status()
+    market_data_path = Path(os.environ.get("FINAI_MARKET_DATA_DB", "data/market_data.sqlite3"))
     return {
         "status": "CORE_API_READY",
         "app_version": APP_VERSION,
@@ -66,6 +67,11 @@ def readiness() -> dict[str, Any]:
             "knowledge_retrieval": {
                 "status": "DATABASE_PRESENT" if database_path.is_file() else "DATABASE_MISSING",
                 "mode": "FTS5 lexical fallback; semantic retrieval is optional",
+            },
+            "historical_market_data": {
+                "status": "DATABASE_PRESENT" if market_data_path.is_file() else "IMPORT_READY_EMPTY",
+                "mode": "Local SQLite storage for user-provided historical OHLCV",
+                "live_data": False,
             },
             "market_data": {"status": "NOT_CONFIGURED", "live_data": False},
             "trading_analysis": {"status": "USER_DATA_REQUIRED", "synthetic_demo_available": True},

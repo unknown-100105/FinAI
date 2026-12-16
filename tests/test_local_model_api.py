@@ -26,6 +26,8 @@ def test_readiness_does_not_equate_api_health_with_product_readiness(monkeypatch
     assert body["capabilities"]["finance_calculators"]["status"] == "READY"
     assert body["capabilities"]["chat"]["status"] == "DETERMINISTIC_AND_RETRIEVAL_ONLY"
     assert body["capabilities"]["market_data"] == {"status": "NOT_CONFIGURED", "live_data": False}
+    assert body["capabilities"]["historical_market_data"]["status"] in {"DATABASE_PRESENT", "IMPORT_READY_EMPTY"}
+    assert body["capabilities"]["historical_market_data"]["live_data"] is False
     assert body["capabilities"]["trading_analysis"]["status"] == "USER_DATA_REQUIRED"
     assert body["capabilities"]["paper_trading"] == {"status": "SIMULATION_ONLY", "broker_connected": False}
     assert body["capabilities"]["broker_execution"]["status"] == "DISABLED"
