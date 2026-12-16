@@ -12,6 +12,7 @@ from fastapi import APIRouter, HTTPException, Path as PathParam
 from pydantic import BaseModel, Field, FiniteFloat, StrictBool, field_validator
 
 from portfolio.workspace_store import PortfolioWorkspaceError, PortfolioWorkspaceStore
+from portfolio.workspace_analytics import summarize_manual_holdings
 
 router = APIRouter(prefix="/api/v1/portfolio/workspace", tags=["portfolio-workspace"])
 
@@ -80,6 +81,16 @@ def list_workspace_holdings():
         "broker_connected": False,
         "disclaimer": "Holdings and marks are user supplied. No account, broker or live-price source is connected.",
     }
+
+
+@router.get("/summary")
+def summarize_workspace_holdings():
+    """Aggregate the local manual holdings without implying live or broker data."""
+    holdings = _store().list_holdings()
+    try:
+        return summarize_manual_holdings(holdings)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
 @router.post("/holdings")
