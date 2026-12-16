@@ -831,3 +831,14 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Implementation commit: `a64423651b4f9ecc71074fc3833dd6435ae8a502`; regression commit: `4fc05c9bcd9826907fbf33e69af03ec033a4a8a8`.
 - Core Validation already includes `tests/test_trading_catalog_integrity.py`; no workflow edit was needed.
 - Exact-head Actions for this follow-up must be checked before verification. No local test execution is claimed.
+
+
+## Dec 16 — persistent saved Portfolio workspace UI
+
+- Integrated a React workspace into the Portfolio tab using the existing typed SQLite holdings API: list, create, edit, delete and refresh.
+- Manual values are explicitly identified as user supplied; market value is only quantity × manually entered price. The workspace does not claim live quotes or broker synchronization.
+- Saved holdings remain separate from the paper-trading ledger; deleting a manual holding does not change paper orders/history.
+- Component and responsive styles: `frontend/src/components/SavedPortfolioWorkspace.tsx`, `frontend/src/components/SavedPortfolioWorkspace.css`; app integration in `frontend/src/App.tsx`; typed API client methods were committed at `81dbd97ecf278ff93fc68d77edb6e2dc61afe661`.
+- Existing backend CRUD/validation tests: `tests/test_portfolio_workspace_api.py` and `tests/test_portfolio_workspace_store.py`. No frontend component-test framework is configured; TypeScript/Vite CI build is the available automated UI contract. Windows browser/runtime remains unverified.
+- UI commits: `4a71e550cafc3adabab211cfca826d84f18db1fc` (component), `a623e21645abbb9385c26bc244ba0bf53f0960bc` (styles), `a9f7099ea7c86b82494726ddcaeb4a13be9366d1` (Portfolio tab integration). Documentation commit follows.
+- Exact UI integration head had no PR-event runs returned at first lookup; push Knowledge Substrate run `49860896051` was queued. This tranche is implemented/integrated but not yet exact-head CI-verified. No local browser test is claimed.
