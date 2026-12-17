@@ -979,3 +979,12 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Commits: implementation `e0af2aff038574db0042f4eb0bd78d0e2c06cc32`; regression `5f5059b87497768614ac989c40e7cf07ddaf83b0`; documentation `f8992a46426590a73f889478cb571e52e970273c`.
 - **Verification:** exact-head CI for the subsequent handoff-matrix commit is required; no local repository test execution is claimed.
 - Boundary: multiplier values remain user supplied, not authenticated exchange contract specifications; this does not add broker margin, lot-size or settlement validation.
+
+
+## Dec 18 — paper stop-risk position lifecycle regression
+
+- Added `tests/test_paper_stop_risk_position_lifecycle.py` covering a protected BUY, partial SELL, full close and re-entry at a new cost basis.
+- Confirms partial reductions preserve the position's stop and recompute aggregate risk from the reduced quantity; a full close removes stop/contract lifecycle metadata; re-entry must establish a fresh stop rather than inheriting the old one.
+- Test commit: `263ce6556c0d6b25da81272f74afda5fc99b407a`; expectation correction: `b1aafe29c6f0458056761c7d5173bc2fc118c5f9`.
+- Exact-head GitHub Actions lookups for `b1aafe29c6f0458056761c7d5173bc2fc118c5f9` currently return no push or pull_request runs and no status contexts. **CI pending / not verified.** No local test execution is claimed.
+- Scope remains local paper simulation with long-only INR stop-risk assumptions; no broker orders or authenticated exchange contract metadata.
