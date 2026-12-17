@@ -21,6 +21,13 @@ _PROVIDERS = (
         "key_required": True,
         "real_time_free": False,
         "premium_endpoints_free": False,
+        "licensing": {
+            "free_plan_scope": "Internal use",
+            "commercial_use": "Not included; commercial plan is separately advertised",
+            "redistribution": "Not granted by free plan",
+            "adapter_policy": "Do not redistribute or display to third parties without an applicable license",
+            "terms_url": "https://www.marketdata.app/pricing/",
+        },
         "fit": ["daily research", "historical demonstrations"],
         "limitations": ["No real-time or 15-minute data", "No premium endpoints", "Daily quota"],
     },
@@ -30,15 +37,22 @@ _PROVIDERS = (
         "official_url": "https://marketstack.com/pricing/",
         "free_tier": "Free",
         "price": "USD 0",
-        "permanence": "Published as Free; provider terms can change",
+        "permanence": "Published as Free Forever; provider terms can change",
         "quota": "100 requests/month",
         "freshness": "End-of-day",
         "history": "Up to 1 year",
         "key_required": True,
         "real_time_free": False,
         "premium_endpoints_free": False,
+        "licensing": {
+            "free_plan_scope": "Free plan advertises EOD data; commercial use is listed on paid plans",
+            "commercial_use": "Not shown as included on free plan",
+            "redistribution": "Not granted by free plan",
+            "adapter_policy": "Treat as personal/internal research only unless provider confirms broader rights in writing",
+            "terms_url": "https://marketstack.com/agreement",
+        },
         "fit": ["low-volume equity EOD demonstrations"],
-        "limitations": ["Very small monthly quota", "No intraday data on free tier"],
+        "limitations": ["Very small monthly quota", "No intraday data on free tier", "Commercial use is advertised on paid plans"],
     },
     {
         "id": "alpha_vantage",
@@ -53,8 +67,15 @@ _PROVIDERS = (
         "key_required": True,
         "real_time_free": False,
         "premium_endpoints_free": False,
+        "licensing": {
+            "free_plan_scope": "Free key covers most datasets subject to published limits",
+            "commercial_use": "Contact provider sales; not assumed",
+            "redistribution": "Not granted by free key",
+            "adapter_policy": "Do not use for commercial redistribution without a separate written entitlement",
+            "terms_url": "https://www.alphavantage.co/terms_of_service/",
+        },
         "fit": ["low-volume daily research", "educational prototypes"],
-        "limitations": ["Daily request cap", "Intraday US stock freshness requires paid access"],
+        "limitations": ["Daily request cap", "Intraday US stock freshness requires paid access", "Commercial use requires separate confirmation"],
     },
 )
 
@@ -66,11 +87,21 @@ def list_market_data_provider_options() -> dict:
         "status": "INFORMATIONAL_ONLY",
         "providers_configured": False,
         "live_market_data": False,
-        "providers": [dict(item, fit=list(item["fit"]), limitations=list(item["limitations"])) for item in _PROVIDERS],
+        "providers": [
+            dict(
+                item,
+                fit=list(item["fit"]),
+                limitations=list(item["limitations"]),
+                licensing=dict(item["licensing"]),
+            )
+            for item in _PROVIDERS
+        ],
         "selection_guidance": [
             "Use local imported datasets or explicitly labelled synthetic fixtures for the zero-cost no-key path.",
             "A free tier is not synonymous with real-time data, commercial redistribution rights, or guaranteed availability.",
+            "Treat every free provider key as a user secret; keep it server-side and never expose it in browser bundles or logs.",
+            "Verify current provider terms, symbol coverage, regional access, retention, caching and redistribution rights before enabling an adapter.",
+            "Do not persist or redistribute vendor data until the applicable license explicitly permits that use.",
             "Never treat this catalogue as evidence that a provider key is configured or that a quote is fresh.",
-            "Verify current provider terms, exchange entitlements, symbol coverage, regional access and redistribution rights before enabling an adapter.",
         ],
     }
