@@ -37,12 +37,25 @@ def _qty(value: Decimal) -> Decimal:
 
 
 def _decimal(value: Any, label: str) -> Decimal:
+    # Bound parsing before Decimal construction/quantization. SQLite/API inputs
+    # are untrusted; enormous strings or exponents can consume resources or
+    # trigger InvalidOperation later in _money/_qty.
+    if isinstance(value, bool) or value is None:
+        raise LedgerError(f"{label} must be a valid number.")
+    raw = str(value)
+    if len(raw) > 64:
+        raise LedgerError(f"{label} exceeds the supported numeric representation.")
     try:
-        result = Decimal(str(value))
+        result = Decimal(raw)
     except (InvalidOperation, ValueError, TypeError):
         raise LedgerError(f"{label} must be a valid number.") from None
     if not result.is_finite():
         raise LedgerError(f"{label} must be finite.")
+    parts = result.as_tuple()
+    if len(parts.digits) > 40 or not -40 <= parts.exponent <= 30:
+        raise LedgerError(f"{label} exceeds the supported numeric precision or exponent.")
+    if result and not -40 <= result.adjusted() <= 30:
+        raise LedgerError(f"{label} exceeds the supported numeric magnitude.")
     return result
 
 
