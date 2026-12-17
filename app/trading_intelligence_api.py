@@ -880,6 +880,9 @@ class StrategySuitabilityRequest(BaseModel):
  event_context_observed_at:datetime|None=None
  max_event_context_age_seconds:FiniteFloat=Field(default=900,gt=0,le=86400)
  minimum_net_edge_bps:FiniteFloat=Field(default=0,ge=0,le=100000)
+ kill_switch_active:StrictBool=False
+ current_drawdown_percent:FiniteFloat=Field(default=0,ge=0,le=100)
+ max_drawdown_percent:FiniteFloat=Field(default=100,ge=0,le=100)
 
  @model_validator(mode="after")
  def validate_event_evidence_timestamp(self):
@@ -947,6 +950,9 @@ def evaluate_strategy_suitability(payload:StrategySuitabilityRequest):
     <= payload.max_event_context_age_seconds
    ),
    minimum_net_edge_bps=payload.minimum_net_edge_bps,
+   kill_switch_active=payload.kill_switch_active,
+   current_drawdown_percent=payload.current_drawdown_percent,
+   max_drawdown_percent=payload.max_drawdown_percent,
   ))
   event_age = (
    (datetime.now(timezone.utc)-payload.event_context_observed_at.astimezone(timezone.utc)).total_seconds()
@@ -1113,8 +1119,16 @@ def compare_strategy_suitability(payload:StrategySuitabilityCompareRequest):
     required_metadata=tuple(candidate.required_metadata),
     available_metadata=tuple(candidate.available_metadata),
     event_context_required=candidate.event_context_required,
-    event_context_available=candidate.event_context_available,
+    event_context_available=(
+     candidate.event_context_available
+     and candidate.event_context_observed_at is not None
+     and -30 <= (now-candidate.event_context_observed_at.astimezone(timezone.utc)).total_seconds()
+     <= candidate.max_event_context_age_seconds
+    ),
     minimum_net_edge_bps=candidate.minimum_net_edge_bps,
+    kill_switch_active=candidate.kill_switch_active,
+    current_drawdown_percent=candidate.current_drawdown_percent,
+    max_drawdown_percent=candidate.max_drawdown_percent,
    ))
    evaluated.append(decision)
  except ValueError as exc:
