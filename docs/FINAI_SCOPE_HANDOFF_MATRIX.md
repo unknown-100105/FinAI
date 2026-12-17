@@ -951,3 +951,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Commits: implementation `8e975a5395d7b7b4b17f5997668522c3bd5291d1`; tests `8971deca0d5432f19908e174dec901e80b0ab49d`.
 - Exact current PR head: `8971deca0d5432f19908e174dec901e80b0ab49d`. At first exact-SHA lookup, push and pull_request workflow lists were empty and combined status had no contexts. **CI pending / not verified; no local test execution is claimed.**
 - Scope boundary: this hardens a deterministic screening identifier only. It does not validate caller-authenticated market data, prove strategy edge, or authorize paper/live orders. Live brokerage remains disabled.
+
+
+## Dec 17 — suitability arithmetic overflow abstention
+
+- Hardened the deterministic strategy suitability pipeline against finite numeric inputs whose derived arithmetic overflows IEEE-754. Non-arbitrage candidates now return an explicit `NO_TRADE` reason (`NET_EDGE_ARITHMETIC_OVERFLOW`) with finite response metrics rather than leaking Infinity into API JSON.
+- Two-leg arbitrage now validates derived net/gross edge, fees, funding and VWAP values before publishing them; arithmetic overflow returns `ARBITRAGE_ARITHMETIC_OVERFLOW` and cannot become a reviewable candidate.
+- Added regressions for extreme finite edge/cost inputs and extreme finite two-venue quotes; both assert abstention and finite output metrics.
+- Commits: implementation `e54bd3877e50bc27eeedf24d4be73d4f2e702762`; tests `b64e3cb311187b614945377ecc308865d6e5a792`.
+- **Verification:** awaiting Actions on the final documentation head. No local test execution is claimed. This is arithmetic/input robustness, not evidence of market edge, authenticated feeds, execution realism or broker authorization.
+- Live brokerage remains disabled; PR #27 remains draft/open/unmerged; `main` untouched.
