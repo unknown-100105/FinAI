@@ -34,6 +34,12 @@ export default function SavedPortfolioWorkspace(){
       <div className="summary-metric"><span>Cost-basis coverage</span><strong>{summary.cost_basis_coverage_percent===null?"Not available":summary.cost_basis_coverage_percent+"%"}</strong></div>
       <p className="disclaimer-text">INR assumption · user-supplied prices · no FX conversion · not broker reconciled. Missing cost basis is excluded from P&amp;L.</p>
       <div className="saved-allocation-groups"><div><strong>By asset class</strong>{summary.asset_class_allocation.map(item=><span key={item.label}>{item.label}: {item.allocation_percent}%</span>)}</div><div><strong>By sector</strong>{summary.sector_allocation.map(item=><span key={item.label}>{item.label}: {item.allocation_percent}%</span>)}</div></div>
+      <div className="saved-concentration" aria-label="Label concentration diagnostics">
+        <strong>Concentration diagnostics</strong>
+        <div><span>Asset-class HHI</span><b>{summary.concentration.asset_class.herfindahl_index===null?"Not available":summary.concentration.asset_class.herfindahl_index.toFixed(4)}</b><span>Effective groups</span><b>{summary.concentration.asset_class.effective_group_count??"Not available"}</b></div>
+        <div><span>Sector HHI</span><b>{summary.concentration.sector.herfindahl_index===null?"Not available":summary.concentration.sector.herfindahl_index.toFixed(4)}</b><span>Effective groups</span><b>{summary.concentration.sector.effective_group_count??"Not available"}</b></div>
+        <p className="disclaimer-text">{summary.concentration.interpretation}</p>
+      </div>
     </div>}
     <form className="saved-holding-form" onSubmit={submit}>
       <label className="field"><span>Asset / ticker</span><input value={draft.name} onChange={e=>setDraft(d=>({...d,name:e.target.value}))} maxLength={80} required /></label>

@@ -67,3 +67,24 @@ def test_summary_rejects_finite_rows_whose_aggregate_market_value_overflows():
             {"quantity": 1e308, "current_price": 1, "cost_basis": None},
             {"quantity": 1e308, "current_price": 1, "cost_basis": None},
         ])
+
+ 
+def test_summary_reports_label_concentration_without_claiming_correlation_risk():
+    result = summarize_manual_holdings([
+        {"quantity": 8, "current_price": 100, "cost_basis": 700, "asset_class": "EQUITY", "sector": "Tech"},
+        {"quantity": 2, "current_price": 100, "cost_basis": 180, "asset_class": "ETF", "sector": "Finance"},
+    ])
+    c = result["concentration"]["asset_class"]
+    assert c["group_count"] == 2
+    assert c["largest_group"] == "EQUITY"
+    assert c["largest_allocation_percent"] == 80
+    assert c["herfindahl_index"] == 0.68
+    assert c["effective_group_count"] == pytest.approx(1 / 0.68, rel=1e-4)
+    assert "Not correlation-adjusted risk" in result["concentration"]["interpretation"]
+
+
+def test_empty_summary_has_null_concentration_not_fake_diversification():
+    c = summarize_manual_holdings([])["concentration"]["asset_class"]
+    assert c["group_count"] == 0
+    assert c["herfindahl_index"] is None
+    assert c["effective_group_count"] is None

@@ -56,3 +56,10 @@ The workspace now exposes `GET /api/v1/portfolio/workspace/summary` and renders 
 ## Dec 17 — aggregate numeric overflow guard
 
 The summary rejects an aggregate that exceeds the finite floating-point range even when each individual holding is finite. This applies to total market value, known cost basis, known-basis market value, P&L, return percentage and per-class/sector allocation totals. The API must not emit Infinity/NaN or misleading allocation percentages after valid-looking rows overflow during aggregation. Regression cases are in `tests/test_portfolio_workspace_analytics.py`.
+
+ 
+## Dec 17 — transparent label-concentration diagnostics
+
+The saved Portfolio summary now includes Herfindahl-Hirschman concentration diagnostics separately for user-entered asset-class and sector labels. HHI is the sum of squared allocation shares (0–1); effective group count is its reciprocal and is null for empty/zero-allocation groupings. The largest label/allocation is also exposed. Unclassified holdings remain an explicit group.
+
+These diagnostics are descriptive only: they are not correlation-adjusted risk, issuer look-through, factor exposure or an order gate. Labels and valuations remain user supplied and INR-assumed. Regression coverage checks an 80/20 split (HHI 0.68), effective group count and empty-state null semantics.

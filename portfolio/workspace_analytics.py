@@ -39,6 +39,16 @@ def _group_totals(holdings: Sequence[Mapping[str, Any]], field: str) -> list[dic
     ]
 
 
+def _concentration_summary(groups: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
+    """Summarize supplied-label concentration, not portfolio risk."""
+    if not groups:
+        return {"group_count": 0, "largest_group": None, "largest_allocation_percent": None, "herfindahl_index": None, "effective_group_count": None}
+    shares = [float(item["allocation_percent"]) / 100.0 for item in groups]
+    hhi = _safe_fsum([share * share for share in shares], "Concentration index")
+    largest = max(groups, key=lambda item: float(item["allocation_percent"]))
+    return {"group_count": len(groups), "largest_group": largest["label"], "largest_allocation_percent": largest["allocation_percent"], "herfindahl_index": round(hhi, 6), "effective_group_count": round(1.0 / hhi, 4) if hhi > 0 else None}
+
+
 def summarize_manual_holdings(holdings: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
     """Return an explicitly user-supplied, INR-assumed valuation snapshot."""
     if isinstance(holdings, (str, bytes)) or not isinstance(holdings, Sequence):

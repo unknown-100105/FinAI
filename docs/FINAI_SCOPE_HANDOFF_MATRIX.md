@@ -881,3 +881,11 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Added `tests/test_strategy_suitability_gate.py` to Core Validation so this shared gate is covered by the focused backend CI selection as well as the full Python regression.
 - **Status:** code, tests, docs and CI selection committed. Await exact-head Actions before marking this tranche CI-verified. No local test execution is claimed by the GitHub connector.
 - **Boundary:** kill-switch and drawdown are still explicit caller-supplied inputs; this does not create a persistent kill-switch service or derive authoritative drawdown from the portfolio ledger. The result is a paper/research suitability decision, never live-order authorization.
+
+ 
+## Dec 17 — saved Portfolio label concentration
+
+- Added asset-class and sector HHI diagnostics, effective group count and largest label to the manual-holdings summary; integrated the typed API response into the React Portfolio workspace.
+- Regression cases cover an 80/20 allocation (HHI 0.68), effective group count and empty portfolio null semantics.
+- Descriptive only: not correlation-adjusted risk, issuer look-through or an order gate. Values and labels remain manual and INR-assumed.
+- Exact-head CI pending; no local test or Windows interactive run is claimed.

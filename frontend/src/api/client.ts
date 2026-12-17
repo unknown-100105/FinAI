@@ -601,6 +601,11 @@ export type PortfolioWorkspaceSummary = {
   unrealized_return_percent_on_known_cost_basis: number | null;
   asset_class_allocation: {label:string;market_value:number;allocation_percent:number}[];
   sector_allocation: {label:string;market_value:number;allocation_percent:number}[];
+  concentration: {
+    asset_class: {group_count:number;largest_group:string|null;largest_allocation_percent:number|null;herfindahl_index:number|null;effective_group_count:number|null};
+    sector: {group_count:number;largest_group:string|null;largest_allocation_percent:number|null;herfindahl_index:number|null;effective_group_count:number|null};
+    interpretation: string;
+  };
   live_prices: false;
   broker_reconciled: false;
   limitations: string[];
