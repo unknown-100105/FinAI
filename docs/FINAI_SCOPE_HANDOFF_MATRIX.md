@@ -899,3 +899,12 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Commits: implementation `ac04d3481d4c9e70ebd353648e597046f7397e73`; regression `6f16f46f7bb42de43d13fcfabffe309209fc299a`.
 - Status: implemented and regression committed; exact-head CI for the final documentation head is pending. No local execution is claimed.
 - Boundary: concentration remains based on manually supplied labels and INR-assumed values. It is not issuer look-through, correlation-adjusted risk, a portfolio risk limit or an order gate.
+
+
+## Dec 17 — strict paper-ledger instrument identifier validation
+
+- Centralized paper-ledger symbol normalization in `PaperTradingLedger._normalize_symbol`.
+- Public order, stop, multiplier, mark and instrument-classification paths now reject non-text values instead of coercing booleans, numbers or containers into plausible symbols.
+- NFC normalization is applied consistently; invisible/control/format characters and invalid identifier characters are rejected.
+- Added `tests/test_paper_trading_symbol_validation.py` for non-text coercion, unsafe identifiers, canonicalization and public entry-point behavior.
+- Status: implementation and tests committed; exact-head CI pending. This does not authenticate symbols against an exchange instrument master or validate venue-specific lot/tick/contract metadata.
