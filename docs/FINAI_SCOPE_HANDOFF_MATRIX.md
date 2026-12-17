@@ -969,3 +969,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Implementation commit: `98cc6fb488e016567f7ec335793c61763a350095`; regression commit: `e93e42e6462741d59db2ca115bd8983f7de918f1`.
 - **Status:** committed; exact-head CI pending. No local test execution or Windows runtime verification is claimed.
 - Boundary: this remains a long-only paper estimate in INR. It does not add FX conversion, short exposure, gap/slippage, borrow, margin or authenticated instrument metadata.
+
+## Dec 17 — active paper stop-budget multiplier integrity
+
+- Prevented lowering a user-supplied contract multiplier while the aggregate paper stop-risk budget is active. A lower multiplier directly reduces modeled risk without reducing exposure, so it could otherwise make an over-budget position appear compliant.
+- Downward correction now requires explicitly disabling the paper stop-risk budget first; multiplier increases remain subject to complete-snapshot and projected-budget checks.
+- Updated regression `tests/test_paper_stop_risk_budget.py` to assert rejection and unchanged risk while enabled, then verify an explicit disable permits correction.
+- Updated `docs/PAPER_STOP_RISK.md` with the policy and limitations.
+- Commits: implementation `e0af2aff038574db0042f4eb0bd78d0e2c06cc32`; regression `5f5059b87497768614ac989c40e7cf07ddaf83b0`; documentation `f8992a46426590a73f889478cb571e52e970273c`.
+- **Verification:** exact-head CI for the subsequent handoff-matrix commit is required; no local repository test execution is claimed.
+- Boundary: multiplier values remain user supplied, not authenticated exchange contract specifications; this does not add broker margin, lot-size or settlement validation.
