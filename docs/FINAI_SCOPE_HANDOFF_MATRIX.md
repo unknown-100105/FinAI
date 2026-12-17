@@ -961,3 +961,11 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Commits: implementation `e54bd3877e50bc27eeedf24d4be73d4f2e702762`; tests `b64e3cb311187b614945377ecc308865d6e5a792`.
 - **Verification:** awaiting Actions on the final documentation head. No local test execution is claimed. This is arithmetic/input robustness, not evidence of market edge, authenticated feeds, execution realism or broker authorization.
 - Live brokerage remains disabled; PR #27 remains draft/open/unmerged; `main` untouched.
+
+## Dec 17 — large paper stop-risk total serialization
+
+- Fixed final Decimal serialization in `paper_trading/stop_risk.py`: bounded portfolio totals are now quantized under the helper's explicit precision context instead of the process-wide default precision.
+- Regression coverage: `tests/test_paper_stop_risk_large_total.py` checks a valid 30-digit risk total and verifies the ambient Decimal context is unchanged.
+- Implementation commit: `98cc6fb488e016567f7ec335793c61763a350095`; regression commit: `e93e42e6462741d59db2ca115bd8983f7de918f1`.
+- **Status:** committed; exact-head CI pending. No local test execution or Windows runtime verification is claimed.
+- Boundary: this remains a long-only paper estimate in INR. It does not add FX conversion, short exposure, gap/slippage, borrow, margin or authenticated instrument metadata.
