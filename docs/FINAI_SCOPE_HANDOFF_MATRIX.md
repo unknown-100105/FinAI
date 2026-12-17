@@ -933,3 +933,11 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Fix commit: `41fc2994e39e8523409212b046b50838633a8538`.
 - Exact-head Actions lookup for this fix currently returns no push or pull_request runs. Treat as committed, **not yet CI-verified**; no local test execution is claimed.
 - Prior parent-head failures: Core Validation backend-keyless and Full Python Regression test collection. Frontend build, Windows launcher parse, RAG keyless, Knowledge Substrate, Research Schema, Concept Bottleneck and Agent Skills jobs passed on the same parent SHA.
+
+
+## Dec 17 — bounded paper-ledger numeric inputs
+
+- The shared paper-ledger Decimal parser now rejects bool/null, representations over 64 characters, more than 40 significant digits, exponents outside -40..30 and adjusted magnitudes outside -40..30 before money/quantity arithmetic.
+- Added `tests/test_paper_ledger_decimal_bounds.py` for extreme strings/exponents, excess precision and normal fractional orders.
+- Implementation commit: `f6fdd242034f6c3f7e633de24e37da0fc8a4dcb6`; regression commit: `2f2a1bda094145e63bf16bbec77f7ac2bcdc8ff8`; rationale: `docs/PAPER_LEDGER_NUMERIC_INPUT_BOUNDS.md`.
+- **Exact-head CI pending.** No local test execution is claimed. This is input hardening, not broker or production verification.
