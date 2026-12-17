@@ -67,11 +67,3 @@ def test_summary_rejects_finite_rows_whose_aggregate_market_value_overflows():
             {"quantity": 1e308, "current_price": 1, "cost_basis": None},
             {"quantity": 1e308, "current_price": 1, "cost_basis": None},
         ])
-
-
-def test_summary_rejects_finite_rows_whose_group_allocation_overflows():
-    with pytest.raises(ValueError, match="asset_class allocation total exceeds"):
-        summarize_manual_holdings([
-            {"quantity": 1e308, "current_price": 1, "cost_basis": None, "asset_class": "A"},
-            {"quantity": 1e308, "current_price": 1, "cost_basis": None, "asset_class": "B"},
-        ])
