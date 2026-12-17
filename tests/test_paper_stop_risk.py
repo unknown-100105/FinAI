@@ -80,3 +80,29 @@ def test_rounding_up_is_applied_after_contract_multiplier():
         {"symbol": "MICRO", "quantity": "0.5", "average_cost": "10", "stop_price": "9.999", "multiplier": "2"}
     ])
     assert result["total_stop_risk"] == "0.01"
+
+
+@pytest.mark.parametrize("symbol", [123, True, None, [], {}])
+def test_position_symbol_must_be_text_without_coercion(symbol):
+    with pytest.raises(StopRiskError, match="symbol must be text"):
+        summarize_open_stop_risk([
+            {"symbol": symbol, "quantity": "1", "average_cost": "100", "stop_price": "90", "multiplier": "1"}
+        ])
+
+
+@pytest.mark.parametrize("symbol", ["", "A/B", "A:B", "A\\u202eB", "A\\nB", "A" * 25])
+def test_position_symbol_rejects_unsupported_or_invisible_characters(symbol):
+    with pytest.raises(StopRiskError, match="symbol"):
+        summarize_open_stop_risk([
+            {"symbol": symbol, "quantity": "1", "average_cost": "100", "stop_price": "90", "multiplier": "1"}
+        ])
+
+
+def test_canonically_equivalent_symbols_are_duplicate_identity():
+    composed = "CAFÉ"
+    decomposed = "CAFE\\u0301"
+    with pytest.raises(StopRiskError, match="duplicate"):
+        summarize_open_stop_risk([
+            {"symbol": composed, "quantity": "1", "average_cost": "100", "stop_price": "90", "multiplier": "1"},
+            {"symbol": decomposed, "quantity": "1", "average_cost": "100", "stop_price": "90", "multiplier": "1"},
+        ])
