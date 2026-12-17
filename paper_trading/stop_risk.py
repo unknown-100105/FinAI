@@ -11,7 +11,6 @@ from decimal import Decimal, InvalidOperation, ROUND_CEILING
 from typing import Any, Iterable, Mapping
 
 CENT = Decimal("0.01")
-_SYMBOL_PATTERN = re.compile(r"[A-Z0-9][A-Z0-9._-]{0,23}\Z")
 _UNSAFE_UNICODE_CATEGORIES = {"Cc", "Cf", "Cs", "Zl", "Zp"}
 
 
@@ -115,4 +114,3 @@ def summarize_open_stop_risk(positions: Iterable[Mapping[str, Any]]) -> dict[str
             "Persisted prices and multipliers must be validated against trusted instrument metadata before production use.",
         ],
     }
-}
