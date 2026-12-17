@@ -266,6 +266,17 @@ def _arbitrage_quote_evidence(candidate: Mapping[str, Any], context: Mapping[str
             for net, gross, direction, result in viable
         ]
         best = max(viable, key=lambda item: item[0])
+        # Finite inputs can still overflow during subtraction, division or
+        # funding-horizon multiplication. Never serialize Infinity/NaN as a
+        # seemingly reviewable arbitrage edge.
+        derived = [best[0], best[1], cost_bps, best[4]]
+        if best[3] is not None:
+            derived.extend([
+                best[3]["buy"]["average_price"],
+                best[3]["sell"]["average_price"],
+            ])
+        if not all(isinstance(value, (int, float)) and isfinite(value) for value in derived):
+            return "ARBITRAGE_ARITHMETIC_OVERFLOW"
         if best[0] <= 0:
             return "ARBITRAGE_NET_EDGE_ERASED_BY_COSTS"
         candidate["_validated_arbitrage_net_edge_bps"] = best[0]
@@ -348,9 +359,16 @@ def rank_strategy_candidates(context: Mapping[str, Any], candidates: Sequence[Ma
         if costs < 0 or not 0 <= confidence <= 1 or not 0 <= liquidity <= 1:
             raise ValueError("costs must be non-negative; confidence and liquidity in [0, 1]")
         net_edge = edge - costs
+        arithmetic_overflow = not isfinite(net_edge)
+        if arithmetic_overflow:
+            # Preserve a finite, explicitly non-actionable response rather
+            # than leaking IEEE-754 Infinity into JSON serialization.
+            net_edge = 0.0
         supported_style = style in SUPPORTED_STYLES
         fit = STYLE_REGIME_FIT.get(style, {}).get(regime, 0.0) if supported_style else 0.0
         local_reasons = []
+        if arithmetic_overflow:
+            local_reasons.append("NET_EDGE_ARITHMETIC_OVERFLOW")
         if not supported_style:
             local_reasons.append("STRATEGY_STYLE_UNSUPPORTED")
         if style == "scalping_research":
