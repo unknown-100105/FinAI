@@ -10,7 +10,7 @@ stores no secrets, and always reports `providers_configured=false` and
 |---|---|---|---|---|
 | Market Data | Free Forever | 100 credits/day; at least 24-hour delayed stocks/options; one year of history | Personal non-professional use only; redistribution is expressly prohibited on self-service plans, including APIs, exports and shared workspaces | https://www.marketdata.app/docs/account/data-policies/data-redistribution/ |
 | Marketstack | Free Forever | 100 requests/month; EOD; up to 12 months of history | Commercial use appears on paid plans, not the free plan | https://marketstack.com/pricing/ |
-| Alpha Vantage | Free API key | 25 requests/day for most datasets; real-time and 15-minute delayed US stock data are premium-only | Commercial use requires contacting sales; a free key is not a redistribution grant | https://www.alphavantage.co/support/api-key/ |
+| Alpha Vantage | Free API key | 25 requests/day for most datasets; real-time and 15-minute delayed US stock data are premium-only | Personal non-commercial use by default; any broader use needs written agreement, and no redistribution grant is assumed | https://www.alphavantage.co/support/api-key/ |
 
 The Market Data free plan explicitly describes internal-use licensing and excludes
 commercial redistribution; its commercial plan is separately listed:
@@ -83,3 +83,13 @@ https://www.marketdata.app/docs/account/plan-limits/.
 **Decision for FinAI:** the zero-cost multi-user/demo experience must use
 user-owned imported data with an appropriate license or synthetic fixtures.
 A personal Market Data subscription is not a shared-service data entitlement.
+
+
+Alpha Vantage's Terms of Service grant personal, non-commercial use unless a
+different arrangement is agreed in writing. The provider's free-key page
+advertises 25 requests/day for standard usage and unlimited requests for
+verified open-source or educational projects, but that quota statement does
+not itself grant commercial or redistribution rights. The terms define
+commercial use broadly; verify eligibility and obtain written permission
+before using data in a shared or commercial FinAI deployment:
+https://www.alphavantage.co/terms_of_service/.
