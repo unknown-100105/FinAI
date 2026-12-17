@@ -134,3 +134,45 @@ def test_stop_api_cannot_bypass_active_budget_by_widening_or_clearing(tmp_path, 
     status = client.get("/api/v1/paper-trading/risk/stop-budget")
     assert status.json()["current_open_stop_risk"] == "51.00"
     assert status.json()["complete"] is True
+
+
+def test_lowering_budget_below_open_risk_blocks_buys_but_allows_risk_reduction(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "stop-budget-reduction-api.sqlite3")
+    client = client_for(monkeypatch, ledger)
+
+    assert client.put(
+        "/api/v1/paper-trading/risk/stop-budget",
+        json={"max_open_stop_risk": "51"},
+    ).status_code == 200
+    opened = client.post("/api/v1/paper-trading/orders", json={
+        "symbol": "ABC", "side": "BUY", "quantity": 10, "price": 100,
+        "stop_price": 95,
+    })
+    assert opened.status_code == 200
+
+    lowered = client.put(
+        "/api/v1/paper-trading/risk/stop-budget",
+        json={"max_open_stop_risk": "25"},
+    )
+    assert lowered.status_code == 200
+    assert lowered.json()["current_open_stop_risk"] == "51.00"
+    assert lowered.json()["within_budget"] is False
+
+    blocked = client.post("/api/v1/paper-trading/orders", json={
+        "symbol": "NEW", "side": "BUY", "quantity": 1, "price": 10,
+        "stop_price": 9,
+    })
+    assert blocked.status_code == 400
+    assert "exceeds configured budget" in blocked.json()["detail"]
+
+    # The budget is an entry gate, not a lock that prevents risk reduction.
+    reduced = client.post("/api/v1/paper-trading/orders", json={
+        "symbol": "ABC", "side": "SELL", "quantity": 6, "price": 100,
+    })
+    assert reduced.status_code == 200
+    status = client.get("/api/v1/paper-trading/risk/stop-budget")
+    assert status.status_code == 200
+    assert status.json()["current_open_stop_risk"] == "20.40"
+    assert status.json()["within_budget"] is True
+    portfolio = client.get("/api/v1/paper-trading/portfolio").json()
+    assert portfolio["positions"][0]["quantity"] == "4.00000000"
