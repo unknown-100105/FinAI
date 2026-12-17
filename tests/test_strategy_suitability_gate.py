@@ -130,3 +130,19 @@ def test_drawdown_inputs_outside_percentage_domain_are_rejected(current, maximum
 def test_kill_switch_requires_a_boolean_not_truthy_integer():
     with pytest.raises(ValueError, match="kill_switch_active must be a boolean"):
         evaluate_suitability(candidate(kill_switch_active=1))
+
+
+@pytest.mark.parametrize("strategy_id", [
+    "swing\nadmin",
+    "trend\u202efollowing",
+    "x" * 129,
+])
+def test_strategy_identifier_rejects_controls_formatting_and_excessive_length(strategy_id):
+    with pytest.raises(ValueError, match="bounded text identifier"):
+        evaluate_suitability(candidate(strategy_id=strategy_id))
+
+
+def test_strategy_identifier_accepts_bounded_unicode_identifier():
+    result = evaluate_suitability(candidate(strategy_id="trend_தமிழ்"))
+    assert result.strategy_id == "trend_தமிழ்"
+    assert result.recommendation == "TRADE_CANDIDATE"
