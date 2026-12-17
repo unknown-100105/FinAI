@@ -12,7 +12,7 @@ from decimal import Decimal, InvalidOperation, ROUND_CEILING
 from typing import Any, Iterable, Mapping
 
 CENT = Decimal("0.01")
-_SYMBOL_PATTERN = re.compile(r"[A-Z0-9][A-Z0-9._-]{0,23}\\Z")
+_SYMBOL_PATTERN = re.compile(r"[A-Z0-9][A-Z0-9._-]{0,23}\Z")
 _UNSAFE_UNICODE_CATEGORIES = {"Cc", "Cf", "Cs", "Zl", "Zp"}
 
 
