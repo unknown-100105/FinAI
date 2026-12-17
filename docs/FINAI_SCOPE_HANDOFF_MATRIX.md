@@ -998,3 +998,11 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Commit: `745322df3a967172b451b656da25e6225ec57a9b`.
 - **Exact-head Actions:** immediately after commit, push and pull_request workflow lookups returned no runs. CI is pending / not yet verified; no local test execution is claimed.
 - Scope boundary: paper simulation only, long-only INR stop-risk estimate; user-supplied stops/multipliers are not authenticated market metadata and are not broker orders. Live brokerage remains disabled.
+
+## Dec 18 — recovery after lowering an active paper stop-risk budget
+
+- Added an API regression for lowering the configured aggregate stop-risk budget below an already-open protected position.
+- The test verifies that status exposes the unchanged open risk and within_budget=false, a new BUY is rejected, a risk-reducing partial SELL remains available, and the budget returns within limits only after the persisted quantity/risk actually falls.
+- Commits: API regression `e99f77964554adf589255cfeb3f26f092c8b17ca`; behavior documentation `acac6dbce56e794a2b1dc4958e4dc5a9df5fa3d3`.
+- Current matrix update is committed separately. Exact-head push and pull_request Actions must complete successfully before this tranche is marked CI-verified; no local execution is claimed.
+- Boundary: this remains the local paper ledger's long-only INR stop-risk model. It does not establish exchange-authenticated contract data, short/options/margin/FX risk or live execution.
