@@ -32,6 +32,14 @@ def _safe_add(left: float, right: float, field: str) -> float:
     return result
 
 
+def _safe_ratio(numerator: float, denominator: float, field: str) -> float:
+    """Reject finite operands whose quotient overflows IEEE-754 range."""
+    result = numerator / denominator
+    if not isfinite(result):
+        raise ValueError(f"{field} ratio exceeds the supported numeric range")
+    return result
+
+
 def _realized_path_diagnostics(net_values: Sequence[float]) -> dict[str, Any]:
     """Describe the supplied closed-trade order; not an equity-curve risk metric."""
     cumulative = peak = max_drawdown = 0.0
@@ -118,14 +126,14 @@ def summarize_trade_attribution(
             "breakeven_trades": sum(1 for item in value["net_values"] if float(item) == 0.0),
             "win_rate_percent": round(int(value["wins"]) / count * 100, 4),
             "breakeven_rate_percent": round(sum(1 for item in value["net_values"] if float(item) == 0.0) / count * 100, 8),
-            "contribution_percent": round(net / total_net * 100, 4) if abs(total_net) > 1e-12 else None,
+            "contribution_percent": round(_safe_ratio(net, total_net, "Group contribution") * 100, 4) if abs(total_net) > 1e-12 else None,
             "expectancy_per_trade": round(net / count, 4),
             "median_net_pnl": round(median([float(item) for item in (value.get("net_values") or [])]), 4) if value.get("net_values") else None,
             "average_cost_per_trade": round(float(value["costs"]) / count, 4),
             "average_win": round(float(value["net_wins"]) / int(value["wins"]), 4) if value["wins"] else None,
             "average_loss": round(-float(value["net_losses"]) / int(value["losses"]), 4) if value["losses"] else None,
-            "gross_profit_factor": round(float(value["gross_wins"]) / float(value["gross_losses"]), 8) if value["gross_losses"] else (None if value["gross_wins"] == 0 else "UNDEFINED_NO_GROSS_LOSSES"),
-            "net_profit_factor": round(float(value["net_wins"]) / float(value["net_losses"]), 8) if value["net_losses"] else (None if value["net_wins"] == 0 else "UNDEFINED_NO_NET_LOSSES"),
+            "gross_profit_factor": round(_safe_ratio(float(value["gross_wins"]), float(value["gross_losses"]), "Group gross profit factor"), 8) if value["gross_losses"] else (None if value["gross_wins"] == 0 else "UNDEFINED_NO_GROSS_LOSSES"),
+            "net_profit_factor": round(_safe_ratio(float(value["net_wins"]), float(value["net_losses"]), "Group net profit factor"), 8) if value["net_losses"] else (None if value["net_wins"] == 0 else "UNDEFINED_NO_NET_LOSSES"),
             **_realized_path_diagnostics(value["net_values"]),
         })
     return {
@@ -138,8 +146,8 @@ def summarize_trade_attribution(
         "expectancy_per_trade": round(total_net / len(trades), 4) if trades else None,
         "median_net_pnl": round(median(all_net_pnl), 4) if all_net_pnl else None,
         "average_cost_per_trade": round(total_costs / len(trades), 4) if trades else None,
-        "gross_profit_factor": round(total_gross_wins / total_gross_losses, 8) if total_gross_losses else (None if total_gross_wins == 0 else "UNDEFINED_NO_GROSS_LOSSES"),
-        "net_profit_factor": round(total_net_wins / total_net_losses, 8) if total_net_losses else (None if total_net_wins == 0 else "UNDEFINED_NO_NET_LOSSES"),
+        "gross_profit_factor": round(_safe_ratio(total_gross_wins, total_gross_losses, "Portfolio gross profit factor"), 8) if total_gross_losses else (None if total_gross_wins == 0 else "UNDEFINED_NO_GROSS_LOSSES"),
+        "net_profit_factor": round(_safe_ratio(total_net_wins, total_net_losses, "Portfolio net profit factor"), 8) if total_net_losses else (None if total_net_wins == 0 else "UNDEFINED_NO_NET_LOSSES"),
         "wins": sum(1 for value in all_net_pnl if value > 0),
         "losses": sum(1 for value in all_net_pnl if value < 0),
         "breakeven_trades": sum(1 for value in all_net_pnl if value == 0.0),
