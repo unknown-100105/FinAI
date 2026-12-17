@@ -4,7 +4,7 @@ from __future__ import annotations
 import sqlite3
 import unicodedata
 from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 from pathlib import Path
 from typing import Any
 
@@ -29,11 +29,20 @@ class IdempotencyConflictError(LedgerError):
 
 
 def _money(value: Decimal) -> Decimal:
-    return value.quantize(CENT, rounding=ROUND_HALF_UP)
+    # Quantization needs room for the integer digits plus the requested scale.
+    # The default Decimal precision (28) is too small for otherwise-valid,
+    # bounded API inputs and can leak InvalidOperation before a risk limit
+    # rejects an oversized order. Keep this context local to avoid changing
+    # arithmetic behavior in callers or other threads.
+    with localcontext() as context:
+        context.prec = 64
+        return value.quantize(CENT, rounding=ROUND_HALF_UP)
 
 
 def _qty(value: Decimal) -> Decimal:
-    return value.quantize(QUANTITY_STEP, rounding=ROUND_HALF_UP)
+    with localcontext() as context:
+        context.prec = 64
+        return value.quantize(QUANTITY_STEP, rounding=ROUND_HALF_UP)
 
 
 def _decimal(value: Any, label: str) -> Decimal:
