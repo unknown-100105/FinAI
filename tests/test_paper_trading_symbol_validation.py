@@ -16,7 +16,7 @@ def test_symbol_normalizer_rejects_invisible_or_invalid_identifiers(value):
 
 
 def test_symbol_normalizer_canonicalizes_valid_text():
-    assert PaperTradingLedger._normalize_symbol("  nse:reliance  ") == "NSE:RELIANCE"
+    assert PaperTradingLedger._normalize_symbol("  nse_reliance  ") == "NSE_RELIANCE"
 
 
 @pytest.mark.parametrize(
