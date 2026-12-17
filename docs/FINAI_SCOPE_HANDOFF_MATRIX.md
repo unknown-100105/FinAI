@@ -921,3 +921,6 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 
 
 - Follow-up correction: tightened the regex end anchor and changed the regression fixtures to contain actual Python Unicode/newline escape sequences (rather than literal backslash text). Corrective commits: `7b102c6b03c77c108ab0265fff18d9f43922449b` and `8f30ddb503ffd0e55261e9149d7d571c9bd75178`. Current head after this correction is recorded in the PR update; CI lookup is pending.
+
+
+- Compatibility correction: symbol validation now mirrors the paper ledger's Unicode alphanumeric plus `._-` policy after NFC normalization, so the canonical-equivalence regression is meaningful while controls and separators remain rejected. Commit: `7576af221ca231571e8296541a76b7a2d4ae90ff`.
