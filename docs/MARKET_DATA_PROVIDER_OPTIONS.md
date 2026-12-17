@@ -8,7 +8,7 @@ stores no secrets, and always reports `providers_configured=false` and
 
 | Provider | Public free offer | Freshness / quota | Free-plan licensing boundary | Official terms |
 |---|---|---|---|---|
-| Market Data | Free Forever | 100 credits/day; at least 24-hour delayed; one year of history | Pricing describes self-service plans as internal use; commercial display/redistribution is separately priced | https://www.marketdata.app/docs/account/plans/free-forever/ |
+| Market Data | Free Forever | 100 credits/day; at least 24-hour delayed stocks/options; one year of history | Personal non-professional use only; redistribution is expressly prohibited on self-service plans, including APIs, exports and shared workspaces | https://www.marketdata.app/docs/account/data-policies/data-redistribution/ |
 | Marketstack | Free Forever | 100 requests/month; EOD; up to 12 months of history | Commercial use appears on paid plans, not the free plan | https://marketstack.com/pricing/ |
 | Alpha Vantage | Free API key | 25 requests/day for most datasets; real-time and 15-minute delayed US stock data are premium-only | Commercial use requires contacting sales; a free key is not a redistribution grant | https://www.alphavantage.co/support/api-key/ |
 
@@ -51,3 +51,35 @@ backend is introduced.
 
 This registry is not an adapter, quote source, market-data license, commercial
 redistribution grant, or verification that any user's account exists.
+
+
+## Additional terms review — 2026-12-18
+
+The current Market Data Terms of Service were last updated **2026-11-26**:
+https://www.marketdata.app/terms/. The agreement limits self-service use to
+personal, non-professional use, prohibits resale/retransmission/redistribution,
+and says stored free-plan values must be deleted when the account closes.
+The provider's redistribution policy was last updated **2026-10-23** and
+explicitly includes exposing data through an app API, bulk exports, shared
+workspaces and embedding recent data for others:
+https://www.marketdata.app/docs/account/data-policies/data-redistribution/.
+
+Additional operational restrictions include a single-IP limit, no account
+sharing, and individual non-professional eligibility. These restrictions make
+a user's personal free key unsuitable as a backend-wide FinAI feed or a
+multi-user hosted dashboard data source. Do not proxy it through FinAI, share
+credentials, cache values for other users, or use it to seed public fixtures.
+Use the key only in a private, personal workflow if the account holder is
+eligible and accepts the provider's terms. On account closure, delete stored
+provider values and backups as required.
+
+The provider's pricing page currently lists the Free Forever plan as 100 daily
+API credits, 24-hour delayed stocks and options, one year of history and
+standard endpoints; it does not include real-time or 15-minute-delayed data:
+https://www.marketdata.app/pricing/. The separate plan-limits page also says
+single-IP and redistribution restrictions apply:
+https://www.marketdata.app/docs/account/plan-limits/.
+
+**Decision for FinAI:** the zero-cost multi-user/demo experience must use
+user-owned imported data with an appropriate license or synthetic fixtures.
+A personal Market Data subscription is not a shared-service data entitlement.
