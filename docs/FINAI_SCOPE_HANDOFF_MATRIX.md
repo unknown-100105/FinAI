@@ -941,3 +941,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Added `tests/test_paper_ledger_decimal_bounds.py` for extreme strings/exponents, excess precision and normal fractional orders.
 - Implementation commit: `f6fdd242034f6c3f7e633de24e37da0fc8a4dcb6`; regression commit: `2f2a1bda094145e63bf16bbec77f7ac2bcdc8ff8`; rationale: `docs/PAPER_LEDGER_NUMERIC_INPUT_BOUNDS.md`.
 - **Exact-head CI pending.** No local test execution is claimed. This is input hardening, not broker or production verification.
+
+
+## Dec 17 — suitability strategy identifier hardening
+
+- The deterministic suitability gate now rejects strategy identifiers longer than 128 characters and identifiers containing Unicode control, formatting or surrogate code points. This prevents newline/bidi/control-bearing identifiers from being reflected into decision payloads and downstream audit surfaces.
+- Ordinary bounded Unicode identifiers remain supported; this is validation only and does not change strategy ranking or trade eligibility.
+- Regression coverage: newline, bidi-format control, excessive length, and valid Tamil identifier.
+- Commits: implementation `8e975a5395d7b7b4b17f5997668522c3bd5291d1`; tests `8971deca0d5432f19908e174dec901e80b0ab49d`.
+- Exact current PR head: `8971deca0d5432f19908e174dec901e80b0ab49d`. At first exact-SHA lookup, push and pull_request workflow lists were empty and combined status had no contexts. **CI pending / not verified; no local test execution is claimed.**
+- Scope boundary: this hardens a deterministic screening identifier only. It does not validate caller-authenticated market data, prove strategy edge, or authorize paper/live orders. Live brokerage remains disabled.
