@@ -714,3 +714,11 @@ The metrics do not include unrealized P/L, account-NAV drawdown, capital-time we
 - Added API regressions for kill switch, drawdown exactly at threshold, stale event evidence during comparison and rejection of integer-as-boolean kill-switch input.
 - These are caller-supplied controls and timestamps; they are not authenticated account-state or trusted event feeds. The endpoint remains research-only and never creates orders. The kill switch must be sourced from trusted server-side state before production use.
 - Status: implementation and regression tests committed; exact-head GitHub Actions verification pending.
+
+
+
+## Attribution numeric-overflow guard — Dec 17
+
+Trade-level attribution now rejects a finite-input profit-factor or group-contribution division when the derived IEEE-754 result is non-finite. Finite trade records can still produce an infinite ratio when a positive numerator is divided by a subnormal loss denominator; returning that value would make JSON output non-portable and could be mistaken for an unbounded performance statistic. The engine raises a validation error instead of emitting Infinity/NaN. Regression coverage uses finite extreme values and asserts fail-closed behavior.
+
+This is numeric serialization safety, not evidence of strategy performance. Inputs remain realized closed-trade records with the provenance and sequencing limitations described above.
