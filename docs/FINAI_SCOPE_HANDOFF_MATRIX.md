@@ -924,3 +924,12 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 
 
 - Compatibility correction: symbol validation now mirrors the paper ledger's Unicode alphanumeric plus `._-` policy after NFC normalization, so the canonical-equivalence regression is meaningful while controls and separators remain rejected. Commit: `7576af221ca231571e8296541a76b7a2d4ae90ff`.
+
+
+## Dec 17 — stop-risk module syntax repair
+
+- Exact-head CI on parent `51eeecf50b6cc0b8a7882d33160a17cc69973d64` exposed a Python collection blocker in `paper_trading/stop_risk.py`: a stale regex declaration referenced an unimported name and a trailing unmatched brace caused `SyntaxError` at line 118.
+- Removed the unused regex declaration and unmatched trailing brace. No risk formula or acceptance rule was changed.
+- Fix commit: `41fc2994e39e8523409212b046b50838633a8538`.
+- Exact-head Actions lookup for this fix currently returns no push or pull_request runs. Treat as committed, **not yet CI-verified**; no local test execution is claimed.
+- Prior parent-head failures: Core Validation backend-keyless and Full Python Regression test collection. Frontend build, Windows launcher parse, RAG keyless, Knowledge Substrate, Research Schema, Concept Bottleneck and Agent Skills jobs passed on the same parent SHA.
