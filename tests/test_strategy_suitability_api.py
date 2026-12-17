@@ -128,3 +128,48 @@ def test_probability_calibration_api_rejects_misaligned_boolean_and_nonbinary_ro
     assert misaligned.status_code == 422
     assert boolean_probability.status_code == 422
     assert nonbinary_outcome.status_code == 422
+
+
+def test_suitability_api_enforces_kill_switch_and_inclusive_drawdown():
+    stopped = client.post(
+        "/api/v1/trading-intelligence/suitability/evaluate",
+        json=payload(kill_switch_active=True),
+    )
+    at_limit = client.post(
+        "/api/v1/trading-intelligence/suitability/evaluate",
+        json=payload(current_drawdown_percent=10, max_drawdown_percent=10),
+    )
+    assert stopped.status_code == at_limit.status_code == 200
+    assert stopped.json()["recommendation"] == "NO_TRADE"
+    assert "KILL_SWITCH_ACTIVE" in stopped.json()["reasons"]
+    assert at_limit.json()["recommendation"] == "NO_TRADE"
+    assert "DRAWDOWN_LIMIT_REACHED" in at_limit.json()["reasons"]
+
+
+def test_suitability_compare_applies_circuit_breakers_and_event_freshness():
+    stopped = client.post(
+        "/api/v1/trading-intelligence/suitability/compare",
+        json={"candidates": [payload(kill_switch_active=True)]},
+    )
+    stale_event = client.post(
+        "/api/v1/trading-intelligence/suitability/compare",
+        json={"candidates": [payload(
+            event_context_required=True,
+            event_context_available=True,
+            event_context_observed_at=(NOW - timedelta(hours=2)).isoformat(),
+            max_event_context_age_seconds=60,
+        )]},
+    )
+    assert stopped.status_code == stale_event.status_code == 200
+    assert stopped.json()["recommendation"] == "NO_TRADE"
+    assert "KILL_SWITCH_ACTIVE" in stopped.json()["abstentions"][0]["reasons"]
+    assert stale_event.json()["recommendation"] == "NO_TRADE"
+    assert "REQUIRED_EVENT_CONTEXT_UNAVAILABLE" in stale_event.json()["abstentions"][0]["reasons"]
+
+
+def test_suitability_api_rejects_non_boolean_kill_switch():
+    response = client.post(
+        "/api/v1/trading-intelligence/suitability/evaluate",
+        json=payload(kill_switch_active=1),
+    )
+    assert response.status_code == 422
