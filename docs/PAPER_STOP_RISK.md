@@ -33,3 +33,7 @@ A contract multiplier is user-supplied metadata and directly scales the displaye
 This is a deterministic **paper-simulation** guard, not live execution authorization or a broker stop order. It assumes long-only positions and INR-denominated values. It does not model gaps, slippage, FX conversion, fees/taxes beyond the paper ledger's entry fee basis, short positions, options payoff/margin, borrow, settlement, liquidity, exchange lot/tick rules, or authenticated contract-master data. Stops and multipliers remain user-supplied and can be economically wrong even when structurally valid. Paper marks are not live market prices.
 
 No live broker interface is involved. Live brokerage execution remains disabled.
+
+## Reducing an already-breached budget
+
+The configured limit may be lowered below current open stop-risk. The status endpoint then reports the measured exposure and within_budget=false; it does not rewrite positions or pretend the existing risk disappeared. New BUY orders remain rejected while projected aggregate risk exceeds the limit. Risk-reducing SELL orders remain available, and the status becomes within-budget again only after the persisted open exposure is actually reduced. This is still a paper-only INR long-position estimate.
