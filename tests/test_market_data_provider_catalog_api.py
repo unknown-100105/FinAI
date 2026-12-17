@@ -41,3 +41,17 @@ def test_market_data_provider_catalog_is_copy_safe_between_requests():
     assert second["providers"][0]["limitations"]
     assert second["providers"][0]["licensing"]["commercial_use"] != "MUTATED"
     assert second["selection_guidance"]
+
+
+def test_market_data_free_plan_is_personal_only_and_not_redistributable():
+    response = client.get("/api/v1/trading-intelligence/market-data/providers")
+    provider = next(item for item in response.json()["providers"] if item["id"] == "marketdata_app")
+    licensing = provider["licensing"]
+
+    assert licensing["free_plan_scope"] == "Personal non-professional use only"
+    assert "prohibited" in licensing["redistribution"].lower()
+    assert "shared FinAI service" in licensing["adapter_policy"]
+    assert licensing["terms_url"].endswith("data-redistribution/")
+    assert licensing["account_terms_url"].endswith("/terms/")
+    assert "delete on account closure" in licensing["data_retention"]
+    assert "Single-IP" in licensing["single_ip_and_account_sharing"]
