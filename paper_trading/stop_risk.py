@@ -115,9 +115,14 @@ def summarize_open_stop_risk(positions: Iterable[Mapping[str, Any]]) -> dict[str
         protected.append({"symbol": symbol, "risk_amount": str(risk)})
 
     complete = not unprotected
+    # Serialize under the same explicit precision policy as accumulation.
+    # A valid bounded total can exceed the process-wide Decimal precision.
+    with localcontext() as context:
+        context.prec = 80
+        total_text = str(total.quantize(CENT)) if complete else None
     return {
         "complete": complete,
-        "total_stop_risk": str(total.quantize(CENT)) if complete else None,
+        "total_stop_risk": total_text,
         "protected_positions": protected,
         "unprotected_symbols": sorted(unprotected),
         "open_position_count": len(protected) + len(unprotected),
