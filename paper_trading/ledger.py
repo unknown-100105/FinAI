@@ -82,6 +82,20 @@ class PaperTradingLedger:
         return rounded
 
     @staticmethod
+    def _normalize_symbol(value: Any, label: str = "Symbol") -> str:
+        """Validate a symbol as text; never coerce booleans, numbers or containers."""
+        if not isinstance(value, str):
+            raise LedgerError(f"{label} must be text.")
+        normalized = unicodedata.normalize("NFC", value).strip().upper()
+        if not normalized or len(normalized) > 16 or any(
+            not (ch.isalnum() or ch in ".-_") for ch in normalized
+        ):
+            raise LedgerError(f"{label} must be 1–16 letters, digits, dots, hyphens or underscores.")
+        if any(unicodedata.category(ch) in {"Cc", "Cf", "Cs", "Zl", "Zp"} for ch in normalized):
+            raise LedgerError(f"{label} contains an unsafe control or formatting character.")
+        return normalized
+
+    @staticmethod
     def _normalize_classification_label(value: Any, label: str) -> str | None:
         if value is None:
             return None
@@ -395,11 +409,7 @@ class PaperTradingLedger:
 
     def set_instrument_metadata(self, symbol: str, *, sector: Any = None, issuer: Any = None) -> dict[str, Any]:
         """Attach user-supplied sector/issuer labels to a previously traded symbol."""
-        normalized_symbol = str(symbol).strip().upper()
-        if not normalized_symbol or len(normalized_symbol) > 16 or any(
-            not (ch.isalnum() or ch in ".-_") for ch in normalized_symbol
-        ):
-            raise LedgerError("Symbol must be 1–16 letters, digits, dots, hyphens or underscores.")
+        normalized_symbol = self._normalize_symbol(symbol)
         clean_sector = self._normalize_classification_label(sector, "Sector")
         clean_issuer = self._normalize_classification_label(issuer, "Issuer")
         if clean_sector is None and clean_issuer is None:
@@ -669,9 +679,7 @@ class PaperTradingLedger:
             raise LedgerError("Prices must be an object containing at most 100 open-position marks.")
         normalized: dict[str, Decimal] = {}
         for raw_symbol, raw_price in prices.items():
-            symbol = str(raw_symbol).strip().upper()
-            if not symbol or len(symbol) > 16 or any(not (ch.isalnum() or ch in ".-_") for ch in symbol):
-                raise LedgerError("Every mark must use a valid 1–16 character symbol.")
+            symbol = self._normalize_symbol(raw_symbol, "Mark symbol")
             if symbol in normalized:
                 raise LedgerError("Mark symbols must be unique after normalization.")
             price = _money(_decimal(raw_price, f"Mark price for {symbol}"))
@@ -824,9 +832,7 @@ class PaperTradingLedger:
         fee_rate: Any = Decimal("0.001"), *, client_order_id: str | None = None,
         sector: Any = None, issuer: Any = None, stop_price: Any = None,
     ) -> dict[str, Any]:
-        symbol = str(symbol).strip().upper()
-        if not symbol or len(symbol) > 16 or any(not (ch.isalnum() or ch in ".-_") for ch in symbol):
-            raise LedgerError("Symbol must be 1–16 letters, digits, dots, hyphens or underscores.")
+        symbol = self._normalize_symbol(symbol)
         side = str(side).strip().upper()
         if side not in {"BUY", "SELL"}:
             raise LedgerError("Side must be BUY or SELL.")
@@ -1051,9 +1057,7 @@ class PaperTradingLedger:
 
         Stop changes are simulation metadata only; this method never submits broker orders.
         """
-        symbol = str(symbol).strip().upper()
-        if not symbol or len(symbol) > 16:
-            raise LedgerError("A valid position symbol is required.")
+        symbol = self._normalize_symbol(symbol, "Position symbol")
         now = datetime.now(timezone.utc).isoformat()
         con = self._connect()
         try:
@@ -1137,9 +1141,7 @@ class PaperTradingLedger:
         The multiplier is metadata for modeled stop-risk only; it is not an
         exchange-verified contract specification or a broker quantity rule.
         """
-        normalized = str(symbol).strip().upper()
-        if not normalized or len(normalized) > 16:
-            raise LedgerError("A valid position symbol is required.")
+        normalized = self._normalize_symbol(symbol, "Position symbol")
         value = _decimal(multiplier, "Contract multiplier")
         if value <= 0 or value > Decimal("1000000"):
             raise LedgerError("Contract multiplier must be greater than zero and at most 1000000.")
