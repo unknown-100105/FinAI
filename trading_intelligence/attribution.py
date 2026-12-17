@@ -24,14 +24,24 @@ def _finite(value: Any, field: str) -> float:
     return number
 
 
+def _safe_add(left: float, right: float, field: str) -> float:
+    """Reject finite inputs whose aggregate overflows IEEE-754 float range."""
+    result = left + right
+    if not isfinite(result):
+        raise ValueError(f"{field} aggregate exceeds the supported numeric range")
+    return result
+
+
 def _realized_path_diagnostics(net_values: Sequence[float]) -> dict[str, Any]:
     """Describe the supplied closed-trade order; not an equity-curve risk metric."""
     cumulative = peak = max_drawdown = 0.0
     current_loss_streak = max_loss_streak = 0
     for value in net_values:
-        cumulative += float(value)
+        cumulative = _safe_add(cumulative, float(value), "Realized P&L path")
         peak = max(peak, cumulative)
         max_drawdown = max(max_drawdown, peak - cumulative)
+        if not isfinite(max_drawdown):
+            raise ValueError("Realized P&L drawdown exceeds the supported numeric range")
         if value < 0:
             current_loss_streak += 1
             max_loss_streak = max(max_loss_streak, current_loss_streak)
@@ -74,23 +84,23 @@ def summarize_trade_attribution(
             raise ValueError(f"Trade {index} violates gross_pnl - trade_costs = net_pnl")
         bucket = buckets.setdefault(key, {"trades": 0, "gross_pnl": 0.0, "costs": 0.0, "net_pnl": 0.0, "wins": 0, "losses": 0, "gross_wins": 0.0, "gross_losses": 0.0, "net_wins": 0.0, "net_losses": 0.0, "net_values": []})
         bucket["trades"] += 1
-        bucket["gross_pnl"] += gross
-        bucket["costs"] += costs
-        bucket["net_pnl"] += net
+        bucket["gross_pnl"] = _safe_add(bucket["gross_pnl"], gross, "Group gross P&L")
+        bucket["costs"] = _safe_add(bucket["costs"], costs, "Group costs")
+        bucket["net_pnl"] = _safe_add(bucket["net_pnl"], net, "Group net P&L")
         bucket["net_values"].append(net)
         bucket["wins"] += int(net > 0)
         bucket["losses"] += int(net < 0)
-        bucket["gross_wins"] += max(gross, 0.0)
-        bucket["gross_losses"] += abs(min(gross, 0.0))
-        bucket["net_wins"] += max(net, 0.0)
-        bucket["net_losses"] += abs(min(net, 0.0))
-        total_gross += gross
-        total_costs += costs
-        total_net += net
-        total_gross_wins += max(gross, 0.0)
-        total_gross_losses += abs(min(gross, 0.0))
-        total_net_wins += max(net, 0.0)
-        total_net_losses += abs(min(net, 0.0))
+        bucket["gross_wins"] = _safe_add(bucket["gross_wins"], max(gross, 0.0), "Group gross wins")
+        bucket["gross_losses"] = _safe_add(bucket["gross_losses"], abs(min(gross, 0.0)), "Group gross losses")
+        bucket["net_wins"] = _safe_add(bucket["net_wins"], max(net, 0.0), "Group net wins")
+        bucket["net_losses"] = _safe_add(bucket["net_losses"], abs(min(net, 0.0)), "Group net losses")
+        total_gross = _safe_add(total_gross, gross, "Portfolio gross P&L")
+        total_costs = _safe_add(total_costs, costs, "Portfolio costs")
+        total_net = _safe_add(total_net, net, "Portfolio net P&L")
+        total_gross_wins = _safe_add(total_gross_wins, max(gross, 0.0), "Portfolio gross wins")
+        total_gross_losses = _safe_add(total_gross_losses, abs(min(gross, 0.0)), "Portfolio gross losses")
+        total_net_wins = _safe_add(total_net_wins, max(net, 0.0), "Portfolio net wins")
+        total_net_losses = _safe_add(total_net_losses, abs(min(net, 0.0)), "Portfolio net losses")
         all_net_pnl.append(net)
 
     groups = []
