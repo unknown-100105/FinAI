@@ -1017,3 +1017,14 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - **Exact current code/doc head:** `e7bbc273665e8a985e6a3b04534e54a9fa48b341`. Exact-head push and pull_request workflow lookups returned no runs at the time of this update; this tranche is committed but **not yet CI-verified**. No local tests are claimed.
 - Boundaries: informational catalogue only; no adapter, keys, provider calls, market quotes or license validation. Provider terms can change. Real-time multi-asset feeds and commercial redistribution remain external/licensing dependencies.
 - PR #27 remains draft/open/unmerged; `main` untouched; no paid services or live orders.
+
+
+## Dec 18 — prevent personal market-data keys becoming shared FinAI feeds
+
+- Refined the Market Data provider catalogue to identify the Free Forever plan as personal, non-professional use only. The response now includes explicit no-redistribution wording, single-IP/account-sharing restrictions, account-closure deletion obligations, and direct links to the current redistribution policy and terms.
+- Added API regression coverage for these licensing boundaries and their nested response fields.
+- Updated provider decision documentation: a personal free key must not be proxied through a multi-user FinAI service, used to seed shared fixtures, or exposed through public APIs/dashboards. The zero-cost shared/demo path remains synthetic data or appropriately licensed user-imported datasets.
+- Official terms snapshot: Terms last updated 2026-11-26; redistribution policy and plan limits last updated 2026-10-23; pricing checked 2026-12-18.
+- Commits: catalogue `1de8d699c4d9e05bf22c6fd12c4529918c3c43fe`; tests `cfa1c115c9a77ff0c78cebb1bad5f10396e3327e`; provider documentation `0677e0836571ef8fad92c9976981429dbb2fb8bc`.
+- Exact code/doc head is recorded by the subsequent handoff-matrix commit. No local tests were executed in this run; exact-head CI must complete before marking this tranche verified.
+- This is a licensing/adapter-policy correction, not a provider adapter or live market-data integration. Real-time multi-asset data, redistribution entitlements and exchange-specific rights remain external.
