@@ -40,13 +40,37 @@ def _group_totals(holdings: Sequence[Mapping[str, Any]], field: str) -> list[dic
 
 
 def _concentration_summary(groups: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """Summarize supplied-label concentration, not portfolio risk."""
+    """Summarize supplied-label concentration, not portfolio risk.
+
+    A non-empty collection of zero-value groups is not a measurable allocation:
+    returning HHI=0 would incorrectly imply a perfectly dispersed portfolio.
+    """
     if not groups:
-        return {"group_count": 0, "largest_group": None, "largest_allocation_percent": None, "herfindahl_index": None, "effective_group_count": None}
+        return {
+            "group_count": 0,
+            "largest_group": None,
+            "largest_allocation_percent": None,
+            "herfindahl_index": None,
+            "effective_group_count": None,
+        }
     shares = [float(item["allocation_percent"]) / 100.0 for item in groups]
     hhi = _safe_fsum([share * share for share in shares], "Concentration index")
+    if hhi <= 0:
+        return {
+            "group_count": len(groups),
+            "largest_group": None,
+            "largest_allocation_percent": None,
+            "herfindahl_index": None,
+            "effective_group_count": None,
+        }
     largest = max(groups, key=lambda item: float(item["allocation_percent"]))
-    return {"group_count": len(groups), "largest_group": largest["label"], "largest_allocation_percent": largest["allocation_percent"], "herfindahl_index": round(hhi, 6), "effective_group_count": round(1.0 / hhi, 4) if hhi > 0 else None}
+    return {
+        "group_count": len(groups),
+        "largest_group": largest["label"],
+        "largest_allocation_percent": largest["allocation_percent"],
+        "herfindahl_index": round(hhi, 6),
+        "effective_group_count": round(1.0 / hhi, 4),
+    }
 
 
 def summarize_manual_holdings(holdings: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
@@ -95,6 +119,8 @@ def summarize_manual_holdings(holdings: Sequence[Mapping[str, Any]]) -> dict[str
     return_percent = pnl / cost_total * 100 if known_count and cost_total > 0 else None
     if return_percent is not None and not isfinite(return_percent):
         raise ValueError("Portfolio return exceeds the finite numeric range")
+    asset_class_allocation = _group_totals(holdings, "asset_class")
+    sector_allocation = _group_totals(holdings, "sector")
     return {
         "status": "READY" if holdings else "EMPTY",
         "valuation_source": "USER_SUPPLIED",
@@ -107,11 +133,11 @@ def summarize_manual_holdings(holdings: Sequence[Mapping[str, Any]]) -> dict[str
         "known_cost_basis": round(cost_total, 2),
         "unrealized_pnl_on_known_cost_basis": round(pnl, 2) if known_count else None,
         "unrealized_return_percent_on_known_cost_basis": round(return_percent, 4) if return_percent is not None else None,
-        "asset_class_allocation": _group_totals(holdings, "asset_class"),
-        "sector_allocation": _group_totals(holdings, "sector"),
+        "asset_class_allocation": asset_class_allocation,
+        "sector_allocation": sector_allocation,
         "concentration": {
-            "asset_class": _concentration_summary(_group_totals(holdings, "asset_class")),
-            "sector": _concentration_summary(_group_totals(holdings, "sector")),
+            "asset_class": _concentration_summary(asset_class_allocation),
+            "sector": _concentration_summary(sector_allocation),
             "interpretation": (
                 "Descriptive concentration of user-supplied labels only. "
                 "Not correlation-adjusted risk, issuer look-through, or an order gate."
