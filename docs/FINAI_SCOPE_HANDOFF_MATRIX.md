@@ -1006,3 +1006,14 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Commits: API regression `e99f77964554adf589255cfeb3f26f092c8b17ca`; behavior documentation `acac6dbce56e794a2b1dc4958e4dc5a9df5fa3d3`.
 - Current matrix update is committed separately. Exact-head push and pull_request Actions must complete successfully before this tranche is marked CI-verified; no local execution is claimed.
 - Boundary: this remains the local paper ledger's long-only INR stop-risk model. It does not establish exchange-authenticated contract data, short/options/margin/FX risk or live execution.
+
+
+## Dec 18 — free-tier market-data licensing guardrails
+
+- Extended the informational provider catalogue with explicit licensing fields for Market Data, Marketstack and Alpha Vantage: free-plan scope, commercial-use status, redistribution status, provider terms URL and adapter policy.
+- The API deep-copies nested licensing metadata as well as lists; regression coverage verifies clients cannot mutate the module-level catalogue through a response object.
+- Updated `docs/MARKET_DATA_PROVIDER_OPTIONS.md` with the provider-published 2026-12-18 terms snapshot and the rule that free API access is not a redistribution grant. Sources include official provider pricing/terms pages.
+- Commits: catalogue `d51c07a98a8d92ecc094e45194dfcbb153d35368`; API regression `2e9f238a25b5467374252ca1e86f43e0629da93e`; licensing/selection documentation `e7bbc273665e8a985e6a3b04534e54a9fa48b341`.
+- **Exact current code/doc head:** `e7bbc273665e8a985e6a3b04534e54a9fa48b341`. Exact-head push and pull_request workflow lookups returned no runs at the time of this update; this tranche is committed but **not yet CI-verified**. No local tests are claimed.
+- Boundaries: informational catalogue only; no adapter, keys, provider calls, market quotes or license validation. Provider terms can change. Real-time multi-asset feeds and commercial redistribution remain external/licensing dependencies.
+- PR #27 remains draft/open/unmerged; `main` untouched; no paid services or live orders.
