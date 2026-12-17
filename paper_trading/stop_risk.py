@@ -7,7 +7,7 @@ it does not model gaps, slippage, FX conversion, short positions or broker margi
 from __future__ import annotations
 
 import unicodedata
-from decimal import Decimal, InvalidOperation, ROUND_CEILING
+from decimal import Decimal, DecimalException, InvalidOperation, ROUND_CEILING, localcontext
 from typing import Any, Iterable, Mapping
 
 CENT = Decimal("0.01")
@@ -36,12 +36,23 @@ def _normalize_symbol(value: Any) -> str:
 
 
 def _decimal(value: Any, field: str) -> Decimal:
+    # Persisted JSON/SQLite values must not trigger unbounded decimal parsing.
+    # bool is an int subclass, but is never a meaningful financial quantity.
+    if isinstance(value, bool) or value is None:
+        raise StopRiskError(f"{field} must be a valid decimal")
+    raw = str(value)
+    if len(raw) > 64:
+        raise StopRiskError(f"{field} exceeds the supported decimal representation")
     try:
-        result = Decimal(str(value))
+        result = Decimal(raw)
     except (InvalidOperation, TypeError, ValueError):
         raise StopRiskError(f"{field} must be a valid decimal") from None
     if not result.is_finite():
         raise StopRiskError(f"{field} must be finite")
+    if result and result.copy_abs().adjusted() > 30:
+        raise StopRiskError(f"{field} exceeds the supported magnitude")
+    if len(result.as_tuple().digits) > 40:
+        raise StopRiskError(f"{field} exceeds the supported precision")
     return result
 
 
@@ -90,11 +101,17 @@ def summarize_open_stop_risk(positions: Iterable[Mapping[str, Any]]) -> dict[str
         if multiplier <= 0 or multiplier > Decimal("1000000"):
             raise StopRiskError(f"{symbol}.multiplier must be in (0, 1000000]")
 
-        raw_risk = (average_cost - stop) * quantity * multiplier
-        # All validated inputs are positive here. ROUND_CEILING ensures even a
-        # sub-paisa positive exposure is never displayed as zero risk.
-        risk = raw_risk.quantize(CENT, rounding=ROUND_CEILING)
-        total += risk
+        try:
+            # Extra precision makes bounded results independent of the ambient
+            # process Decimal context.
+            with localcontext() as context:
+                context.prec = 80
+                raw_risk = (average_cost - stop) * quantity * multiplier
+                # A sub-paisa positive exposure is never displayed as zero.
+                risk = raw_risk.quantize(CENT, rounding=ROUND_CEILING)
+                total += risk
+        except DecimalException:
+            raise StopRiskError(f"{symbol}.stop risk is outside the supported numeric range") from None
         protected.append({"symbol": symbol, "risk_amount": str(risk)})
 
     complete = not unprotected
