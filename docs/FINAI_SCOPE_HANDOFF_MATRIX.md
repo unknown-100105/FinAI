@@ -1028,3 +1028,5 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Commits: catalogue `1de8d699c4d9e05bf22c6fd12c4529918c3c43fe`; tests `cfa1c115c9a77ff0c78cebb1bad5f10396e3327e`; provider documentation `0677e0836571ef8fad92c9976981429dbb2fb8bc`.
 - Exact code/doc head is recorded by the subsequent handoff-matrix commit. No local tests were executed in this run; exact-head CI must complete before marking this tranche verified.
 - This is a licensing/adapter-policy correction, not a provider adapter or live market-data integration. Real-time multi-asset data, redistribution entitlements and exchange-specific rights remain external.
+
+- Alpha Vantage terms refinement: the default grant is personal/non-commercial unless otherwise agreed in writing; its verified OSS/education quota wording does not independently grant redistribution. Catalogue, API regression and provider comparison updated in commits `b41df8197c8e25c96abc2730bd60c9517d545250`, `87816e69f7bf7b77794ec91a8ff8136ea3492322`, `bb3f3d980e0a140c0726e0f7df34044fbb5f8ff5`; handoff matrix update follows.
