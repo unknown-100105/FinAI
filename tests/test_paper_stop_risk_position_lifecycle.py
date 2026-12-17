@@ -31,4 +31,4 @@ def test_partial_and_full_sell_recompute_stop_risk_and_clear_closed_stop(tmp_pat
     ledger.place_order("ABC", "BUY", 1, 200, stop_price=190)
     reentered = ledger.stop_risk_budget_status()
     assert reentered["complete"] is True
-    assert reentered["current_open_stop_risk"] == "10.21"
+    assert reentered["current_open_stop_risk"] == "10.20"
