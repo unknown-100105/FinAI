@@ -1,3 +1,5 @@
+import sqlite3
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -43,17 +45,40 @@ def test_stop_budget_api_configures_and_enforces_protected_buy(tmp_path, monkeyp
 
 
 def test_stop_budget_api_rejects_over_budget_order_and_rolls_back(tmp_path, monkeypatch):
-    ledger = PaperTradingLedger(tmp_path / "stop-budget-over-api.sqlite3")
+    db_path = tmp_path / "stop-budget-over-api.sqlite3"
+    ledger = PaperTradingLedger(db_path)
     client = client_for(monkeypatch, ledger)
     client.put("/api/v1/paper-trading/risk/stop-budget", json={"max_open_stop_risk": "40"})
 
     response = client.post("/api/v1/paper-trading/orders", json={
         "symbol": "ABC", "side": "BUY", "quantity": 10, "price": 100,
-        "stop_price": 95,
+        "stop_price": 95, "client_order_id": "api-over-budget",
     })
     assert response.status_code == 400
     assert "exceeds configured budget" in response.json()["detail"]
     assert client.get("/api/v1/paper-trading/portfolio").json()["positions"] == []
+
+    # Verify the HTTP route did not translate the ledger rejection after
+    # leaving tentative writes behind. Inspect persisted state independently
+    # of the ledger's read helpers so the test covers the API-to-SQLite path.
+    with sqlite3.connect(db_path) as con:
+        cash = con.execute(
+            "SELECT cash_balance FROM paper_account WHERE account_id=1"
+        ).fetchone()[0]
+        positions = con.execute("SELECT COUNT(*) FROM paper_positions").fetchone()[0]
+        stops = con.execute("SELECT COUNT(*) FROM paper_position_stops").fetchone()[0]
+        orders = con.execute("SELECT COUNT(*) FROM paper_orders").fetchone()[0]
+        idempotency = con.execute(
+            "SELECT COUNT(*) FROM paper_orders WHERE client_order_id=?",
+            ("api-over-budget",),
+        ).fetchone()[0]
+
+    assert cash == "1000000.00"
+    assert positions == stops == orders == idempotency == 0
+    status = client.get("/api/v1/paper-trading/risk/stop-budget")
+    assert status.status_code == 200
+    assert status.json()["current_open_stop_risk"] == "0.00"
+    assert status.json()["within_budget"] is True
 
 
 def test_stop_budget_api_requires_complete_existing_risk(tmp_path, monkeypatch):
