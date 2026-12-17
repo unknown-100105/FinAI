@@ -106,3 +106,26 @@ def test_canonically_equivalent_symbols_are_duplicate_identity():
             {"symbol": composed, "quantity": "1", "average_cost": "100", "stop_price": "90", "multiplier": "1"},
             {"symbol": decomposed, "quantity": "1", "average_cost": "100", "stop_price": "90", "multiplier": "1"},
         ])
+
+@pytest.mark.parametrize("value", [True, False, None])
+def test_boolean_and_null_financial_values_are_not_coerced(value):
+    with pytest.raises(StopRiskError, match="valid decimal"):
+        summarize_open_stop_risk([
+            {"symbol": "ABC", "quantity": value, "average_cost": "100", "stop_price": "90", "multiplier": "1"}
+        ])
+
+
+@pytest.mark.parametrize("value", ["1e9999", "9" * 65, "1." + ("2" * 41)])
+def test_extreme_decimal_representation_is_rejected_before_arithmetic(value):
+    with pytest.raises(StopRiskError):
+        summarize_open_stop_risk([
+            {"symbol": "ABC", "quantity": value, "average_cost": "100", "stop_price": "90", "multiplier": "1"}
+        ])
+
+
+def test_large_but_bounded_values_use_private_decimal_precision():
+    result = summarize_open_stop_risk([
+        {"symbol": "BIG", "quantity": "1000000000000", "average_cost": "1000000000000",
+         "stop_price": "999999999999", "multiplier": "1000000"}
+    ])
+    assert result["total_stop_risk"] == "1000000000000000000.00"
