@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from math import isfinite
+import unicodedata
 
 
 @dataclass(frozen=True)
@@ -64,8 +65,11 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
     limits are inclusive: reaching the configured circuit-breaker threshold
     is sufficient to stop new candidates.
     """
-    if not isinstance(candidate.strategy_id, str) or not candidate.strategy_id.strip():
-        raise ValueError("strategy_id must be a non-empty string")
+    if (not isinstance(candidate.strategy_id, str)
+            or not candidate.strategy_id.strip()
+            or len(candidate.strategy_id) > 128
+            or any(unicodedata.category(char) in {"Cc", "Cf", "Cs"} for char in candidate.strategy_id)):
+        raise ValueError("strategy_id must be a non-empty, bounded text identifier without control characters")
     _aware_datetime("evaluated_at", candidate.evaluated_at)
     for name in ("max_age_seconds", "gross_edge_bps", "fee_bps",
                  "slippage_bps", "other_cost_bps", "risk_required",
