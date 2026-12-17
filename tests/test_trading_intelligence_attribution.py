@@ -165,3 +165,21 @@ def test_group_path_diagnostics_are_computed_within_each_group():
     assert groups["B"]["maximum_consecutive_net_losses"] == 2
     assert groups["B"]["ending_cumulative_realized_pnl"] == -30
     assert all(row["path_order_basis"] == "INPUT_SEQUENCE" for row in groups.values())
+
+
+def test_finite_trade_values_that_overflow_group_aggregates_are_rejected():
+    sample = [
+        {"symbol": "A", "gross_pnl": 1e308, "trade_costs": 0, "net_pnl": 1e308},
+        {"symbol": "A", "gross_pnl": 1e308, "trade_costs": 0, "net_pnl": 1e308},
+    ]
+    with pytest.raises(ValueError, match="aggregate exceeds"):
+        summarize_trade_attribution(sample)
+
+
+def test_finite_trade_values_that_overflow_realized_path_are_rejected():
+    sample = [
+        {"symbol": "A", "gross_pnl": 1e308, "trade_costs": 0, "net_pnl": 1e308},
+        {"symbol": "B", "gross_pnl": 1e308, "trade_costs": 0, "net_pnl": 1e308},
+    ]
+    with pytest.raises(ValueError, match="Realized P&L path"):
+        summarize_trade_attribution(sample)
