@@ -1192,6 +1192,16 @@ class PaperTradingLedger:
             ).fetchone()
             budget = Decimal(budget_row["max_open_stop_risk"]) if budget_row is not None else Decimal("0")
             if budget > 0:
+                # A user-editable multiplier directly scales modeled risk. Allowing
+                # it to be lowered while a budget is active would let an operator
+                # make an over-budget position appear compliant without reducing
+                # exposure. Require an explicit budget disable before corrections
+                # that reduce the multiplier; increases remain subject to the
+                # complete-snapshot and projected-budget checks below.
+                if value < previous_value:
+                    raise LedgerError(
+                        "Cannot reduce a contract multiplier while the stop-risk budget is enabled; disable the budget explicitly first."
+                    )
                 from paper_trading.stop_risk import summarize_open_stop_risk
                 risk_rows = con.execute(
                     """SELECT p.symbol,p.quantity,p.average_cost,s.stop_price,
@@ -1210,7 +1220,7 @@ class PaperTradingLedger:
                         raise LedgerError("Cannot increase a contract multiplier while another open position has unknown stop risk.")
                 else:
                     projected = Decimal(summary["total_stop_risk"])
-                    if projected > budget and value >= previous_value:
+                    if projected > budget:
                         raise LedgerError(
                             f"Updated open stop-risk {projected:.2f} INR exceeds configured budget {budget:.2f} INR."
                         )
