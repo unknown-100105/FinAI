@@ -90,7 +90,7 @@ def test_position_symbol_must_be_text_without_coercion(symbol):
         ])
 
 
-@pytest.mark.parametrize("symbol", ["", "A/B", "A:B", "A\\u202eB", "A\\nB", "A" * 25])
+@pytest.mark.parametrize("symbol", ["", "A/B", "A:B", "A\u202eB", "A\nB", "A" * 25])
 def test_position_symbol_rejects_unsupported_or_invisible_characters(symbol):
     with pytest.raises(StopRiskError, match="symbol"):
         summarize_open_stop_risk([
@@ -100,7 +100,7 @@ def test_position_symbol_rejects_unsupported_or_invisible_characters(symbol):
 
 def test_canonically_equivalent_symbols_are_duplicate_identity():
     composed = "CAFÉ"
-    decomposed = "CAFE\\u0301"
+    decomposed = "CAFE\u0301"
     with pytest.raises(StopRiskError, match="duplicate"):
         summarize_open_stop_risk([
             {"symbol": composed, "quantity": "1", "average_cost": "100", "stop_price": "90", "multiplier": "1"},
