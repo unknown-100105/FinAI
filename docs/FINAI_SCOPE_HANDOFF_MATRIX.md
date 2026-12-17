@@ -988,3 +988,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Test commit: `263ce6556c0d6b25da81272f74afda5fc99b407a`; expectation correction: `b1aafe29c6f0458056761c7d5173bc2fc118c5f9`.
 - Exact-head GitHub Actions lookups for `b1aafe29c6f0458056761c7d5173bc2fc118c5f9` currently return no push or pull_request runs and no status contexts. **CI pending / not verified.** No local test execution is claimed.
 - Scope remains local paper simulation with long-only INR stop-risk assumptions; no broker orders or authenticated exchange contract metadata.
+
+
+## Dec 18 — API-to-SQLite paper stop-risk rollback regression
+
+- Extended `tests/test_paper_stop_risk_budget_api.py` so the over-budget HTTP order rejection carries a client idempotency key and independently inspects the SQLite file after the API returns HTTP 400.
+- The regression asserts the initial cash balance is unchanged and that no position, protective stop, order, or idempotency row survives. It also checks the stop-risk status endpoint still reports zero current risk and a within-budget state.
+- This complements the direct ledger rollback test by exercising the HTTP route/error mapping and persisted storage boundary together.
+- Commit: `745322df3a967172b451b656da25e6225ec57a9b`.
+- **Exact-head Actions:** immediately after commit, push and pull_request workflow lookups returned no runs. CI is pending / not yet verified; no local test execution is claimed.
+- Scope boundary: paper simulation only, long-only INR stop-risk estimate; user-supplied stops/multipliers are not authenticated market metadata and are not broker orders. Live brokerage remains disabled.
