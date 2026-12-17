@@ -889,3 +889,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Regression cases cover an 80/20 allocation (HHI 0.68), effective group count and empty portfolio null semantics.
 - Descriptive only: not correlation-adjusted risk, issuer look-through or an order gate. Values and labels remain manual and INR-assumed.
 - Exact-head CI pending; no local test or Windows interactive run is claimed.
+
+
+## Dec 17 — zero-value portfolio concentration abstention
+
+- Concentration summaries now abstain when classified holdings exist but aggregate market value is zero. They preserve the observed group count while returning null largest-group, allocation, HHI and effective-group metrics; HHI=0 would otherwise misleadingly imply perfect dispersion.
+- The summary now calculates each allocation group once and reuses the same snapshot for both the allocation and concentration response.
+- Added a regression for multiple zero-priced holdings across asset classes and sectors.
+- Commits: implementation `ac04d3481d4c9e70ebd353648e597046f7397e73`; regression `6f16f46f7bb42de43d13fcfabffe309209fc299a`.
+- Status: implemented and regression committed; exact-head CI for the final documentation head is pending. No local execution is claimed.
+- Boundary: concentration remains based on manually supplied labels and INR-assumed values. It is not issuer look-through, correlation-adjusted risk, a portfolio risk limit or an order gate.
