@@ -874,3 +874,40 @@ def test_arbitrage_rejects_any_future_quote_timestamp_without_clock_grace():
     )
     assert result["decision"] == "NO_TRADE"
     assert "ARBITRAGE_QUOTE_FUTURE_TIMESTAMP" in result["ranked_candidates"][0]["reasons"]
+
+
+
+def test_finite_inputs_that_overflow_net_edge_fail_closed_without_non_finite_output():
+    result = rank_strategy_candidates(
+        context(),
+        [candidate(expected_edge_bps=-1.7e308, estimated_cost_bps=1.7e308)],
+    )
+    item = result["ranked_candidates"][0]
+    assert result["decision"] == "NO_TRADE"
+    assert item["status"] == "NO_TRADE"
+    assert item["net_edge_bps"] == 0.0
+    assert "NET_EDGE_ARITHMETIC_OVERFLOW" in item["reasons"]
+    assert all(
+        isinstance(value, (int, float)) and __import__("math").isfinite(value)
+        for value in (item["gross_edge_bps"], item["estimated_cost_bps"], item["net_edge_bps"], item["suitability_score"])
+    )
+
+
+def test_arbitrage_quote_arithmetic_overflow_abstains():
+    quotes = _two_fresh_quotes()
+    quotes[0]["ask"] = 1e-308
+    quotes[0]["bid"] = 1e-308
+    quotes[1]["bid"] = 1e308
+    quotes[1]["ask"] = 1e308
+    result = rank_strategy_candidates(
+        context(asset_class="crypto"),
+        [candidate(style="cross_venue_arbitrage", quote_evidence=quotes)],
+    )
+    item = result["ranked_candidates"][0]
+    assert result["decision"] == "NO_TRADE"
+    assert item["status"] == "NO_TRADE"
+    assert "ARBITRAGE_ARITHMETIC_OVERFLOW" in item["reasons"]
+    assert all(
+        isinstance(value, (int, float)) and __import__("math").isfinite(value)
+        for value in (item["gross_edge_bps"], item["estimated_cost_bps"], item["net_edge_bps"], item["suitability_score"])
+    )
