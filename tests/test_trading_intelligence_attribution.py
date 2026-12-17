@@ -183,3 +183,13 @@ def test_finite_trade_values_that_overflow_realized_path_are_rejected():
     ]
     with pytest.raises(ValueError, match="Portfolio gross P&L"):
         summarize_trade_attribution(sample)
+
+
+
+def test_finite_trade_values_that_overflow_profit_factor_ratio_are_rejected():
+    sample = [
+        {"symbol": "A", "gross_pnl": 1e308, "trade_costs": 0, "net_pnl": 1e308},
+        {"symbol": "B", "gross_pnl": -5e-324, "trade_costs": 0, "net_pnl": -5e-324},
+    ]
+    with pytest.raises(ValueError, match="profit factor ratio exceeds"):
+        summarize_trade_attribution(sample)
