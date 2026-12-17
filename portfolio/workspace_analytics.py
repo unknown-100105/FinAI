@@ -109,6 +109,14 @@ def summarize_manual_holdings(holdings: Sequence[Mapping[str, Any]]) -> dict[str
         "unrealized_return_percent_on_known_cost_basis": round(return_percent, 4) if return_percent is not None else None,
         "asset_class_allocation": _group_totals(holdings, "asset_class"),
         "sector_allocation": _group_totals(holdings, "sector"),
+        "concentration": {
+            "asset_class": _concentration_summary(_group_totals(holdings, "asset_class")),
+            "sector": _concentration_summary(_group_totals(holdings, "sector")),
+            "interpretation": (
+                "Descriptive concentration of user-supplied labels only. "
+                "Not correlation-adjusted risk, issuer look-through, or an order gate."
+            ),
+        },
         "live_prices": False,
         "broker_reconciled": False,
         "limitations": [
