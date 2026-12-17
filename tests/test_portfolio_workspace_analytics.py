@@ -88,3 +88,16 @@ def test_empty_summary_has_null_concentration_not_fake_diversification():
     assert c["group_count"] == 0
     assert c["herfindahl_index"] is None
     assert c["effective_group_count"] is None
+
+
+def test_zero_market_value_does_not_claim_a_largest_or_diversified_group():
+    result = summarize_manual_holdings([
+        {"quantity": 3, "current_price": 0, "cost_basis": 10, "asset_class": "EQUITY", "sector": "Tech"},
+        {"quantity": 2, "current_price": 0, "cost_basis": 5, "asset_class": "ETF", "sector": "Finance"},
+    ])
+    concentration = result["concentration"]["asset_class"]
+    assert concentration["group_count"] == 2
+    assert concentration["largest_group"] is None
+    assert concentration["largest_allocation_percent"] is None
+    assert concentration["herfindahl_index"] is None
+    assert concentration["effective_group_count"] is None
