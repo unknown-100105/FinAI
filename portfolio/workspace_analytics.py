@@ -9,6 +9,17 @@ from math import fsum, isfinite
 from typing import Any, Mapping, Sequence
 
 
+def _safe_fsum(values: Sequence[float], label: str) -> float:
+    """Sum finite inputs without allowing aggregate overflow into API output."""
+    try:
+        total = fsum(values)
+    except OverflowError:
+        raise ValueError(f"{label} exceeds the finite numeric range") from None
+    if not isfinite(total):
+        raise ValueError(f"{label} exceeds the finite numeric range")
+    return total
+
+
 def _group_totals(holdings: Sequence[Mapping[str, Any]], field: str) -> list[dict[str, Any]]:
     buckets: dict[str, list[float]] = {}
     for holding in holdings:
@@ -16,14 +27,15 @@ def _group_totals(holdings: Sequence[Mapping[str, Any]], field: str) -> list[dic
         key = label.strip() if isinstance(label, str) and label.strip() else "Unclassified"
         value = float(holding["quantity"]) * float(holding["current_price"])
         buckets.setdefault(key, []).append(value)
-    total = fsum(value for values in buckets.values() for value in values)
+    bucket_totals = {label: _safe_fsum(values, f"{field} allocation") for label, values in buckets.items()}
+    total = _safe_fsum(list(bucket_totals.values()), f"{field} allocation total")
     return [
         {
             "label": label,
-            "market_value": round(fsum(values), 2),
-            "allocation_percent": round(fsum(values) / total * 100, 4) if total > 0 else 0.0,
+            "market_value": round(value, 2),
+            "allocation_percent": round(value / total * 100, 4) if total > 0 else 0.0,
         }
-        for label, values in sorted(buckets.items(), key=lambda item: (-fsum(item[1]), item[0].casefold()))
+        for label, value in sorted(bucket_totals.items(), key=lambda item: (-item[1], item[0].casefold()))
     ]
 
 
@@ -63,11 +75,16 @@ def summarize_manual_holdings(holdings: Sequence[Mapping[str, Any]]) -> dict[str
             known_costs.append(parsed_cost)
             known_market_values.append(value)
 
-    market_total = fsum(market_values)
-    cost_total = fsum(known_costs)
-    known_market_total = fsum(known_market_values)
+    market_total = _safe_fsum(market_values, "Portfolio market value")
+    cost_total = _safe_fsum(known_costs, "Known cost basis")
+    known_market_total = _safe_fsum(known_market_values, "Market value with known cost basis")
     known_count = len(known_costs)
     pnl = known_market_total - cost_total
+    if not isfinite(pnl):
+        raise ValueError("Portfolio unrealized P&L exceeds the finite numeric range")
+    return_percent = pnl / cost_total * 100 if known_count and cost_total > 0 else None
+    if return_percent is not None and not isfinite(return_percent):
+        raise ValueError("Portfolio return exceeds the finite numeric range")
     return {
         "status": "READY" if holdings else "EMPTY",
         "valuation_source": "USER_SUPPLIED",
@@ -79,7 +96,7 @@ def summarize_manual_holdings(holdings: Sequence[Mapping[str, Any]]) -> dict[str
         "market_value": round(market_total, 2),
         "known_cost_basis": round(cost_total, 2),
         "unrealized_pnl_on_known_cost_basis": round(pnl, 2) if known_count else None,
-        "unrealized_return_percent_on_known_cost_basis": round(pnl / cost_total * 100, 4) if known_count and cost_total > 0 else None,
+        "unrealized_return_percent_on_known_cost_basis": round(return_percent, 4) if return_percent is not None else None,
         "asset_class_allocation": _group_totals(holdings, "asset_class"),
         "sector_allocation": _group_totals(holdings, "sector"),
         "live_prices": False,

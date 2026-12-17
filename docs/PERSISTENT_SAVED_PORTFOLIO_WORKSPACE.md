@@ -51,3 +51,8 @@ The workspace now exposes `GET /api/v1/portfolio/workspace/summary` and renders 
 - Backend implementation: `portfolio/workspace_analytics.py`; API integration: `app/portfolio_workspace_api.py`; React client/UI: `frontend/src/api/client.ts`, `SavedPortfolioWorkspace.tsx` and its CSS.
 - Regression coverage: `tests/test_portfolio_workspace_analytics.py` includes partial cost-basis coverage, empty portfolio, boolean/non-finite rejection and API integration.
 - Status: implementation and test cases committed. Exact-head CI is pending; the GitHub Actions result must be checked before marking this tranche verified. No local Windows/browser execution is claimed.
+
+
+## Dec 17 — aggregate numeric overflow guard
+
+The summary rejects an aggregate that exceeds the finite floating-point range even when each individual holding is finite. This applies to total market value, known cost basis, known-basis market value, P&L, return percentage and per-class/sector allocation totals. The API must not emit Infinity/NaN or misleading allocation percentages after valid-looking rows overflow during aggregation. Regression cases are in `tests/test_portfolio_workspace_analytics.py`.

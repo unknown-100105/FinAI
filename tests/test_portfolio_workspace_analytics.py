@@ -57,3 +57,21 @@ def test_summary_api_reads_saved_holdings_and_marks_manual_source(tmp_path, monk
         {"label": "ETF", "market_value": 1000, "allocation_percent": 100}
     ]
     assert body["broker_reconciled"] is False
+
+
+def test_summary_rejects_finite_rows_whose_aggregate_market_value_overflows():
+    # Each row is finite; the aggregate is not. Never serialize Infinity/NaN
+    # into an otherwise apparently valid portfolio summary.
+    with pytest.raises(ValueError, match="Portfolio market value exceeds"):
+        summarize_manual_holdings([
+            {"quantity": 1e308, "current_price": 1, "cost_basis": None},
+            {"quantity": 1e308, "current_price": 1, "cost_basis": None},
+        ])
+
+
+def test_summary_rejects_finite_rows_whose_group_allocation_overflows():
+    with pytest.raises(ValueError, match="asset_class allocation total exceeds"):
+        summarize_manual_holdings([
+            {"quantity": 1e308, "current_price": 1, "cost_basis": None, "asset_class": "A"},
+            {"quantity": 1e308, "current_price": 1, "cost_basis": None, "asset_class": "B"},
+        ])
