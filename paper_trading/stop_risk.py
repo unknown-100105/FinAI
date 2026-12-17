@@ -6,7 +6,6 @@ it does not model gaps, slippage, FX conversion, short positions or broker margi
 """
 from __future__ import annotations
 
-import re
 import unicodedata
 from decimal import Decimal, InvalidOperation, ROUND_CEILING
 from typing import Any, Iterable, Mapping
@@ -27,7 +26,12 @@ def _normalize_symbol(value: Any) -> str:
     normalized = unicodedata.normalize("NFC", value).strip().upper()
     if any(unicodedata.category(char) in _UNSAFE_UNICODE_CATEGORIES for char in normalized):
         raise StopRiskError("position symbol contains an unsafe control or formatting character")
-    if not _SYMBOL_PATTERN.fullmatch(normalized):
+    if (
+        not normalized
+        or len(normalized) > 24
+        or not normalized[0].isalnum()
+        or any(not (char.isalnum() or char in "._-") for char in normalized)
+    ):
         raise StopRiskError("position symbol must be 1–24 letters, digits, dots, hyphens or underscores")
     return normalized
 
