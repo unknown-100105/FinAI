@@ -908,3 +908,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - NFC normalization is applied consistently; invisible/control/format characters and invalid identifier characters are rejected.
 - Added `tests/test_paper_trading_symbol_validation.py` for non-text coercion, unsafe identifiers, canonicalization and public entry-point behavior.
 - Status: implementation and tests committed; exact-head CI pending. This does not authenticate symbols against an exchange instrument master or validate venue-specific lot/tick/contract metadata.
+
+
+### Dec 17 follow-up — strict paper stop-risk symbol identity
+
+- The pure stop-risk aggregator previously coerced arbitrary values with `str(...)` and accepted any non-empty ticker text. It now requires text, normalizes Unicode to NFC, rejects control/format/surrogate/line-separator characters, and enforces the same bounded ASCII ticker alphabet used by the paper ledger.
+- This prevents booleans/numbers/containers and visually deceptive or unsupported identifiers from creating inconsistent duplicate-position buckets in a risk calculation.
+- Regression coverage: non-text inputs, separators, invisible/control characters, length boundary and canonically equivalent Unicode spellings.
+- Commits: implementation `2994dc73b49488c363a588c9bb135beb1f26b828`; tests `987eeb8123b9afa4e330f006ed19bfb7ab932e52`.
+- Status: implemented and committed; exact-head CI must still complete. No local execution or Windows runtime test is claimed.
+- This is input-integrity hardening only. Stop-risk remains a long-only paper estimate and does not model gaps, slippage, fees, taxes, FX, liquidity or authenticated contract specifications.
