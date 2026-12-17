@@ -1,0 +1,28 @@
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
+
+
+def test_market_data_provider_catalog_is_informational_and_does_not_claim_live_data():
+    response = client.get("/api/v1/trading-intelligence/market-data/providers")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["status"] == "INFORMATIONAL_ONLY"
+    assert payload["providers_configured"] is False
+    assert payload["live_market_data"] is False
+    providers = {item["id"]: item for item in payload["providers"]}
+    assert providers["marketdata_app"]["quota"] == "100 API credits/day"
+    assert providers["marketdata_app"]["real_time_free"] is False
+    assert providers["marketstack"]["quota"] == "100 requests/month"
+    assert providers["alpha_vantage"]["quota"] == "25 requests/day for standard free usage"
+    assert all(item["key_required"] for item in providers.values())
+    assert all(item["official_url"].startswith("https://") for item in providers.values())
+
+
+def test_market_data_provider_catalog_is_copy_safe_between_requests():
+    first = client.get("/api/v1/trading-intelligence/market-data/providers").json()
+    first["providers"][0]["limitations"].clear()
+    second = client.get("/api/v1/trading-intelligence/market-data/providers").json()
+    assert second["providers"][0]["limitations"]
