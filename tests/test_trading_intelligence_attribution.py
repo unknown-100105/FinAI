@@ -181,5 +181,5 @@ def test_finite_trade_values_that_overflow_realized_path_are_rejected():
         {"symbol": "A", "gross_pnl": 1e308, "trade_costs": 0, "net_pnl": 1e308},
         {"symbol": "B", "gross_pnl": 1e308, "trade_costs": 0, "net_pnl": 1e308},
     ]
-    with pytest.raises(ValueError, match="Realized P&L path"):
+    with pytest.raises(ValueError, match="Portfolio net P&L"):
         summarize_trade_attribution(sample)
