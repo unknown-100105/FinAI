@@ -21,8 +21,23 @@ def test_market_data_provider_catalog_is_informational_and_does_not_claim_live_d
     assert all(item["official_url"].startswith("https://") for item in providers.values())
 
 
+def test_market_data_provider_catalog_discloses_free_plan_licensing_boundaries():
+    response = client.get("/api/v1/trading-intelligence/market-data/providers")
+    providers = {item["id"]: item for item in response.json()["providers"]}
+
+    assert providers["marketdata_app"]["licensing"]["free_plan_scope"] == "Internal use"
+    assert providers["marketdata_app"]["licensing"]["redistribution"] == "Not granted by free plan"
+    assert providers["marketstack"]["licensing"]["commercial_use"] == "Not shown as included on free plan"
+    assert providers["alpha_vantage"]["licensing"]["commercial_use"] == "Contact provider sales; not assumed"
+    assert all(item["licensing"]["terms_url"].startswith("https://") for item in providers.values())
+
+
 def test_market_data_provider_catalog_is_copy_safe_between_requests():
     first = client.get("/api/v1/trading-intelligence/market-data/providers").json()
     first["providers"][0]["limitations"].clear()
+    first["providers"][0]["licensing"]["commercial_use"] = "MUTATED"
+    first["selection_guidance"].clear()
     second = client.get("/api/v1/trading-intelligence/market-data/providers").json()
     assert second["providers"][0]["limitations"]
+    assert second["providers"][0]["licensing"]["commercial_use"] != "MUTATED"
+    assert second["selection_guidance"]
