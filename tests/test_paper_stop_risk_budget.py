@@ -181,20 +181,22 @@ def test_multiplier_increase_cannot_bypass_active_stop_risk_budget(tmp_path):
     assert ledger.open_position_stop_risk()["total_stop_risk"] == "505.00"
 
 
-def test_multiplier_reduction_is_allowed_to_repair_over_budget_exposure(tmp_path):
+def test_multiplier_reduction_requires_explicit_budget_disable(tmp_path):
     ledger = make_ledger(tmp_path)
     ledger.configure_stop_risk_budget("505")
     ledger.place_order("FUT", "BUY", 2, 100, stop_price=90)
     ledger.set_position_multiplier("FUT", 25)
 
+    # A lower user-entered multiplier must not make the same open exposure
+    # appear safer while the aggregate risk budget is active.
+    with pytest.raises(LedgerError, match="disable the budget explicitly"):
+        ledger.set_position_multiplier("FUT", 20)
+    assert ledger.open_position_stop_risk()["total_stop_risk"] == "505.00"
+
+    ledger.configure_stop_risk_budget("0")
     reduced = ledger.set_position_multiplier("FUT", 20)
     assert reduced["multiplier"] == "20"
     assert ledger.open_position_stop_risk()["total_stop_risk"] == "404.00"
-    # Per-position conservative paisa rounding leaves this exposure above 400;
-    # further reduction remains available rather than locking the account.
-    repaired = ledger.set_position_multiplier("FUT", 19)
-    assert repaired["multiplier"] == "19"
-    assert ledger.open_position_stop_risk()["total_stop_risk"] == "383.80"
 
 
 def test_multiplier_cannot_increase_when_any_open_stop_risk_is_unknown(tmp_path):
