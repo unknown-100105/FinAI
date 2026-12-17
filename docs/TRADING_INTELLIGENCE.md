@@ -705,3 +705,12 @@ not validate exchange margin, assignment, liquidity, or broker contract rules.
 Paper-trade attribution groups now expose average winning trade, average losing trade, expectancy per closed journal entry, payoff ratio (only when both winners and losers exist), and an explicit `SMALL_SAMPLE` warning below 30 closed entries. These are deterministic summaries of user-linked paper fills and the existing average-cost realized-P/L method. A missing denominator is returned as `null`, not infinity or a fabricated zero.
 
 The metrics do not include unrealized P/L, account-NAV drawdown, capital-time weighting, financing, borrow, dividends, FX conversion or an independently verified benchmark. The 30-trade marker is a conservative display warning, not a statistical significance threshold. Small samples must not be treated as evidence of strategy edge; no trade recommendation or live order is generated.
+
+
+## Dec 17 — API-level suitability circuit-breaker enforcement
+
+- The single-strategy suitability endpoint now accepts strict kill_switch_active, current_drawdown_percent and max_drawdown_percent inputs and passes them into the shared deterministic gate.
+- The compare endpoint applies the same kill-switch and inclusive drawdown checks to every candidate. It also now treats event context as available only when its timestamp is present and within the configured freshness window (including the existing 30-second future-clock tolerance), rather than trusting the caller's availability boolean.
+- Added API regressions for kill switch, drawdown exactly at threshold, stale event evidence during comparison and rejection of integer-as-boolean kill-switch input.
+- These are caller-supplied controls and timestamps; they are not authenticated account-state or trusted event feeds. The endpoint remains research-only and never creates orders. The kill switch must be sourced from trusted server-side state before production use.
+- Status: implementation and regression tests committed; exact-head GitHub Actions verification pending.
