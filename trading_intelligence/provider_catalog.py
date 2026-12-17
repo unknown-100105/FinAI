@@ -72,9 +72,9 @@ _PROVIDERS = (
         "premium_endpoints_free": False,
         "licensing": {
             "free_plan_scope": "Free key covers most datasets subject to published limits",
-            "commercial_use": "Contact provider sales; not assumed",
-            "redistribution": "Not granted by free key",
-            "adapter_policy": "Do not use for commercial redistribution without a separate written entitlement",
+            "commercial_use": "Personal non-commercial use by default; other use requires a written agreement",
+            "redistribution": "No general redistribution right is granted by the free key; obtain written entitlement before sharing data",
+            "adapter_policy": "Keep use personal and non-commercial unless Alpha Vantage confirms another entitlement in writing; never infer redistribution rights from API access",
             "terms_url": "https://www.alphavantage.co/terms_of_service/",
         },
         "fit": ["low-volume daily research", "educational prototypes"],
