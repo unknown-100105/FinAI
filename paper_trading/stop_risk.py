@@ -6,14 +6,30 @@ it does not model gaps, slippage, FX conversion, short positions or broker margi
 """
 from __future__ import annotations
 
+import re
+import unicodedata
 from decimal import Decimal, InvalidOperation, ROUND_CEILING
 from typing import Any, Iterable, Mapping
 
 CENT = Decimal("0.01")
+_SYMBOL_PATTERN = re.compile(r"[A-Z0-9][A-Z0-9._-]{0,23}\\Z")
+_UNSAFE_UNICODE_CATEGORIES = {"Cc", "Cf", "Cs", "Zl", "Zp"}
 
 
 class StopRiskError(ValueError):
     """Invalid persisted position data; callers must fail closed."""
+
+
+def _normalize_symbol(value: Any) -> str:
+    """Normalize ticker identity without coercing arbitrary values to text."""
+    if not isinstance(value, str):
+        raise StopRiskError("position symbol must be text")
+    normalized = unicodedata.normalize("NFC", value).strip().upper()
+    if any(unicodedata.category(char) in _UNSAFE_UNICODE_CATEGORIES for char in normalized):
+        raise StopRiskError("position symbol contains an unsafe control or formatting character")
+    if not _SYMBOL_PATTERN.fullmatch(normalized):
+        raise StopRiskError("position symbol must be 1–24 letters, digits, dots, hyphens or underscores")
+    return normalized
 
 
 def _decimal(value: Any, field: str) -> Decimal:
@@ -44,9 +60,7 @@ def summarize_open_stop_risk(positions: Iterable[Mapping[str, Any]]) -> dict[str
     for row in positions:
         if not isinstance(row, Mapping):
             raise StopRiskError("each position must be an object")
-        symbol = str(row.get("symbol", "")).strip().upper()
-        if not symbol or len(symbol) > 24:
-            raise StopRiskError("position symbol is required and must be at most 24 characters")
+        symbol = _normalize_symbol(row.get("symbol", ""))
         if symbol in seen:
             raise StopRiskError(f"duplicate position symbol: {symbol}")
         seen.add(symbol)
@@ -97,3 +111,4 @@ def summarize_open_stop_risk(positions: Iterable[Mapping[str, Any]]) -> dict[str
             "Persisted prices and multipliers must be validated against trusted instrument metadata before production use.",
         ],
     }
+}
