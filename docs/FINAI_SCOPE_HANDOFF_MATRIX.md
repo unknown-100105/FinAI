@@ -1039,3 +1039,12 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Fix commit: `de581652ed54c9491d64b75597fa4a4d7cf5f734`.
 - Exact-head CI for the fix must be checked separately. Until it passes, the full regression remains unverified. No local test execution or Windows runtime verification is claimed.
 - Provider terms snapshot is informational only; no adapter, provider key, live quote, redistribution right, or commercial entitlement is implied.
+
+
+## Dec 18 — second provider licensing assertion correction
+
+- Exact-head Full Python Regression on `9514459267f1d0c056582616253f68464216e619` still failed one stale expectation in `tests/test_market_data_provider_catalog_api.py`: the Market Data redistribution value was intentionally strengthened to an explicit prohibition, but the older test still expected the weaker phrase `Not granted by free plan`.
+- GitHub Actions run: [Full Python Regression #2994](https://github.com/unknown-100105/FinAI/actions/runs/50192419173), 1 failed / 1,859 passed. Other PR workflows on that SHA passed: Core Validation #3157, Knowledge Substrate #2827, Research Schema #1629, Concept Bottleneck #1320, Agent Skills #466.
+- Updated the stale assertion to test for the explicit prohibition wording, without weakening provider policy. Test commit: `052db6af9731d90a3a0e90346d5c42e93be14016`.
+- This correction's exact-head CI is pending; do not mark the full suite green until its next run passes. No local test execution is claimed.
+- Provider catalogue remains informational only. Personal free API plans are not shared FinAI feeds; synthetic or appropriately licensed user-imported data remain the zero-cost shared/demo path.
