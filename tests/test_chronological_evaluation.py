@@ -101,6 +101,39 @@ class ChronologicalEvaluationTests(unittest.TestCase):
         self.assertEqual(result["purged_range"], [75, 80])
         self.assertEqual(result["research_count"], 75)
 
+    def test_evaluator_mutation_cannot_change_source_or_later_fold_inputs(self):
+        observations = [{"value": index} for index in range(100)]
+        first_values = []
+
+        def mutating_evaluator(train, validation):
+            first_values.append(train[0]["value"])
+            train[0]["value"] = -1
+            validation[0]["value"] = -2
+            return {"score": 1.0}
+
+        evaluate_walk_forward(
+            observations, mutating_evaluator, folds=2,
+            min_train_size=30, validation_size=10,
+        )
+        self.assertEqual(observations[0]["value"], 0)
+        self.assertEqual(observations[30]["value"], 30)
+        self.assertEqual(first_values, [0, 0])
+
+    def test_final_holdout_evaluator_mutation_cannot_change_source(self):
+        observations = [{"value": index} for index in range(100)]
+
+        def mutating_evaluator(research, holdout):
+            research[0]["value"] = -1
+            holdout[0]["value"] = -2
+            return {"score": 1.0}
+
+        evaluate_final_holdout(
+            observations, mutating_evaluator, holdout_size=20,
+            minimum_research_size=50,
+        )
+        self.assertEqual(observations[0]["value"], 0)
+        self.assertEqual(observations[80]["value"], 80)
+
     def test_negative_or_boolean_purge_is_rejected(self):
         for value in (-1, True):
             with self.assertRaises(ValueError):
