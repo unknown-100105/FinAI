@@ -22,7 +22,7 @@ class WalkForwardSplitTests(unittest.TestCase):
             103, folds=3, min_train_size=40, embargo=1
         )
         self.assertEqual([len(f.validation_indices) for f in folds], [20, 20, 20])
-        self.assertEqual(folds[-1].validation_end, 102)
+        self.assertEqual(folds[-1].validation_end, 103)
 
     def test_final_holdout_is_a_disjoint_contiguous_suffix(self):
         research, holdout = reserve_final_holdout(
