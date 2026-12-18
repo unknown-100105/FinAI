@@ -1,40 +1,34 @@
 # Portfolio open-position stop-risk gate
 
-The keyless Trading Intelligence risk-budget endpoint accepts an optional
-`open_positions` snapshot. When supplied, FinAI calculates existing portfolio
-stop-risk itself instead of trusting a caller-entered aggregate.
+FinAI now has two deliberately separate controls:
 
-## Contract
+1. **Ledger-derived risk preview** — `POST /api/v1/paper-trading/risk-budget/preview` reads open positions, protective stops, multipliers, drawdown state and concentration controls from the local paper ledger before sizing candidate ideas. It returns `preview_only: true` and `orders_created: 0`. It is an advisory sizing preview, not an order reservation.
+2. **Atomic paper-order stop-risk ceiling** — `PUT /api/v1/paper-trading/risk/stop-budget` configures a persisted INR ceiling that is enforced inside the same SQLite `BEGIN IMMEDIATE` transaction as a simulated BUY. The gate evaluates the post-fill position set, including the proposed position and its stop metadata, before inserting the order. If any open position is unprotected or projected aggregate stop risk exceeds the ceiling, the complete transaction rolls back.
 
-`POST /api/v1/trading-intelligence/portfolio/risk-budget`
+## Ledger-derived preview contract
 
-Each position includes `symbol`, `quantity`, `average_cost`, and optional
-`stop_price` and `multiplier`. This aggregation currently models long
-positions only. Multipliers and prices remain caller-supplied and must be
-checked against trusted instrument metadata before production use.
+`POST /api/v1/paper-trading/risk-budget/preview`
 
-## Safety behavior
+Each candidate includes symbol, entry/stop, expected edge, estimated costs and confidence; optional spread, sector/issuer and stop-execution-cost fields tighten the screening. Existing open risk is never trusted from the caller: the route derives it from persisted positions, stops and multipliers. The legacy `open_risk_amount` field is accepted only as a compatibility assertion and a mismatch is rejected.
 
-- Every positive-quantity position must have a valid protective stop and multiplier.
-- If every open position is protected, the computed aggregate replaces the legacy `open_risk_amount` input.
-- If any open position lacks a stop or multiplier, the aggregate is unknown.
-  FinAI returns `HALTED`, marks every candidate `NO_TRADE`, and allocates zero new risk.
-- Duplicate symbols and malformed numeric inputs are rejected with HTTP 422.
-- This is a research/paper sizing aid only; it never places broker orders.
-  It excludes gaps, slippage, FX conversion, fees, taxes, short positions,
-  liquidity and margin.
+The preview blocks when any existing long position lacks a valid persisted stop or multiplier, when configured concentration controls cannot be evaluated, or when drawdown/kill-switch state is active. Sector and issuer classifications are user-supplied labels, not authenticated instrument-master data. This allocator is not a reservation: multiple previews can become stale before an order is placed.
 
-The endpoint consumes a supplied snapshot; it is not yet wired to read
-protective stops from the persisted paper ledger. That requires stop metadata
-to be stored and maintained as positions change.
+## Atomic order gate
 
+When the persisted stop-risk budget is greater than zero:
 
-## API response and validation contract
+- A BUY first updates the in-transaction simulated position and proposed stop metadata.
+- The ledger then recomputes aggregate stop risk from the resulting open-position rows while holding the SQLite write reservation.
+- Every positive-quantity position must have a valid stop and multiplier. Unknown risk rejects the BUY.
+- Projected aggregate stop risk above the configured INR budget rejects the BUY before the order row commits.
+- Any rejection rolls back cash, position, stop and order mutations.
+- Closing SELLs remain available to reduce risk; a risk-reducing close is not blocked merely because the account has an unprotected legacy position.
+- The order idempotency check occurs before new risk evaluation so an identical committed request can be safely replayed without duplicating exposure.
 
-The request must provide exactly one usable source of existing exposure:
-- `open_risk_amount` for a caller-calculated aggregate; or
-- `open_positions` for server-side aggregation of the supplied snapshot.
+Regression coverage includes an existing INR 5 stop-risk position plus a proposed INR 3 position against a INR 7 budget (rejected with no mutation), plus a stop-widening attempt that would exceed the active budget (rejected with the previous stop preserved).
 
-When a position snapshot is supplied, the legacy aggregate is optional and ignored. The response includes the complete `open_stop_risk` audit object, including protected and unprotected symbols. If any open position is unprotected, the response is `HALTED`, `existing_open_risk` and `remaining_risk_budget` are null, and every candidate is `NO_TRADE`. If no snapshot is supplied, omission of `open_risk_amount` is a schema validation error.
+## Boundaries
 
-The snapshot is still supplied by the API caller; it is not read from or reconciled with the persistent paper ledger. This avoids implying a ledger integration that does not yet exist.
+The hard order gate is specifically a **long-only paper stop-risk** control. It does not turn the preview's full portfolio allocation into a reserved allocation token, and it does not enforce forecast edge/confidence as an order policy. It excludes gap risk, slippage beyond explicitly modeled stop execution cost, FX conversion, fees/taxes on stop exits, borrow, short positions, options Greeks, margin and liquidity. User-entered stop and multiplier metadata are not authenticated venue terms. Simulated marks are not live prices. No broker order is sent.
+
+Live brokerage remains disabled. Treat the ledger as a local educational simulator, not a production risk engine.
