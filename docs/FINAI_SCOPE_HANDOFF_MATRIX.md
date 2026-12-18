@@ -1126,3 +1126,10 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - This is an auditability improvement only. The caller still supplies the correct forward-label horizon; no automatic label inspection, OHLC lifecycle integration, or point-in-time universe/corporate-action control is implied.
 - Exact-head CI must pass before this tranche is marked verified. No local test execution is claimed.
 - PR remains draft/open/unmerged; `main` untouched.
+
+
+## Dec 18 — evaluator mutation isolation
+
+- Walk-forward fold evaluators and the separately invoked final-holdout evaluator now receive deep-copied observation slices. Mutating a callback's records cannot modify the caller's dataset or contaminate later fold inputs.
+- Added regressions for source preservation and cross-fold isolation; contract and deep-copy cost/compatibility are documented in `docs/CHRONOLOGICAL_EVALUATION_CONTRACT.md`.
+- This prevents callback mutation as one contamination path; it does not prevent a callback from reading external/global full-dataset state or fix feature/label leakage. Exact-head CI is required before marking verified.
