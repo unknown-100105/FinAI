@@ -1079,3 +1079,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - **Current exact head:** `1b8990eae9b9c9b06094c57f546cb9204bfa733d`. New push/PR CI must complete before this correction is marked verified. No local test execution is claimed.
 - Scope remains long-only paper stop-risk using fee-inclusive average cost. Exit fees/taxes, gaps, slippage, FX, borrow, margin, shorts and options remain excluded. Live brokerage remains disabled.
 - PR #27 remains draft/open/unmerged; `main` untouched; no provider keys, paid services or live orders.
+
+
+## Dec 18 follow-up — Market Data licensing assertion consistency
+
+- Investigated exact-head Full Python Regression failure on workflow run [#50184577779](https://github.com/unknown-100105/FinAI/actions/runs/50184577779): 1,859 passed and one failed because the test still expected the stale label `Internal use`, while the provider catalogue correctly states `Personal non-professional use only`.
+- The branch's current API regression now explicitly asserts the personal/non-professional scope and rejects the stale label; added an explicit negative assertion to prevent recurrence.
+- Corrected provider documentation that still described the plan generically as internal-use licensing.
+- Commits: documentation `cb7cecf091ae1af77de7a3bd9c4517f787f7e531`; regression `d6eda71e0afbfe9b541eb98c7da26b933865dcc4`.
+- Exact-head Actions are triggered by the new commits. This tranche is committed but **not yet CI-verified**; the earlier failure is evidence for the parent SHA only. No local tests or Windows runtime tests are claimed.
+- This is a licensing-description/test consistency repair only. Provider keys remain unconfigured; no market data is fetched or redistributed.
