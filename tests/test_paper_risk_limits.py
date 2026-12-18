@@ -237,3 +237,35 @@ def test_concentration_api_handlers_configure_limits_and_classification(tmp_path
     assert classified["issuer"] == "ABC LTD"
     assert "/api/v1/paper-trading/risk/concentration-limits" in {route.path for route in main.app.routes}
     assert "/api/v1/paper-trading/instruments/metadata" in {route.path for route in main.app.routes}
+
+
+@pytest.mark.parametrize("raw", [True, False, 1, 1.0, Decimal("10"), [], {}, object()])
+def test_limit_parser_rejects_non_text_direct_inputs(raw):
+    for resolver in (resolve_max_order_notional, resolve_max_position_notional):
+        with pytest.raises(ValueError, match="text"):
+            resolver(raw)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "1e999999999",
+        "1e-999999999",
+        "9" * 65,
+        "1" + "0" * 39 + ".123",
+        "1000000000000.01",
+    ],
+)
+def test_limit_parser_rejects_extreme_or_unrepresentable_configuration(raw):
+    for resolver in (resolve_max_order_notional, resolve_max_position_notional):
+        with pytest.raises(ValueError):
+            resolver(raw)
+
+
+def test_limit_parser_accepts_upper_bound_and_smallest_supported_cent():
+    assert resolve_max_order_notional("1000000000000") == Decimal("1000000000000.00")
+    assert resolve_max_position_notional("0.01") == Decimal("0.01")
+
+
+def test_limit_formatter_uses_bounded_decimal_context():
+    assert format_limit(Decimal("1000000000000")) == "1000000000000.00"
