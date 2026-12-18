@@ -98,10 +98,25 @@ Default selection must honor the user's Windows 11 / RTX 4060 8GB / 16GB RAM / i
 
 A ₹0 path can run deterministic APIs, local SQLite, imported historical data, synthetic fixtures, paper trading and local retrieval without hosted inference. A permanently free hosted model endpoint or reliable real-time multi-venue market feed cannot be promised. Providers must remain optional, with their terms, quotas, region restrictions, licensing and likely costs disclosed. No trial credits, paid account, provisioning or billing without explicit authorization.
 
+## Dec 19 — signed expected-edge abstention correction
+
+The shared suitability gate previously validated `gross_edge_bps` as non-negative. A negative expected edge is a valid model/risk estimate and should produce an explicit `NO_TRADE`, not a request-validation exception. The gate now accepts any finite signed edge while continuing to reject booleans and non-finite values. Fees, slippage, risk amounts and thresholds remain finite and non-negative.
+
+- Implementation: [34f6c6e](https://github.com/unknown-100105/FinAI/commit/34f6c6ea874c41e652be64189b0116194a48d617)
+- Regression: [a81dc3b](https://github.com/unknown-100105/FinAI/commit/a81dc3bd4fb300492e8de351ce7c6acb447debbd)
+- Added assertion: negative gross edge with positive costs returns `NO_TRADE`, retains the signed gross/net edge in the decision, and reports both cost-over-edge and below-minimum reasons.
+- This is a deterministic suitability-domain correction; it does not generate alpha or authorize orders.
+
+## Dec 19 — exact-head CI recovery
+
+The previous PR head `abae0169014f458145ad2a7799194ffd184d8d3f` has six completed successful PR workflows: Core Validation, Full Python Regression, Knowledge Substrate Research, Concept Bottleneck Research, Agent Skills Validation and Research Schema Checks. Three push workflows also completed successfully. These results verify that prior head only.
+
+The new signed-edge implementation and regression commits above must be re-run by GitHub Actions. No local test execution or Windows runtime verification is claimed.
+
 ## Next verification gate
 
-1. Wait for push and pull_request workflows on `947fb6a01c580d89ef443facfe68432778e0a679`.
-2. If any fail, inspect the exact job logs, fix the cause on this branch, and repeat exact-head verification.
+1. Wait for push and pull_request workflows on the latest branch head after the signed-edge regression.
+2. If any fail, inspect exact job logs, fix the cause on this branch, and repeat exact-head verification.
 3. Keep PR #27 draft/open/unmerged and keep `main` unchanged.
-4. Update this matrix with actual run URLs and outcomes only after Actions finish.
+4. Record only exact-head Actions results; prior green runs do not verify later commits.
 5. Windows interactive runtime, real feeds, broker APIs and hosted inference remain external verification items.
