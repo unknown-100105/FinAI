@@ -120,3 +120,41 @@ def test_stop_budget_overrun_rolls_back_entire_buy_and_allows_within_budget_retr
     assert summary["complete"] is True
     assert float(summary["total_stop_risk"]) <= 4
 
+
+def test_existing_and_proposed_positions_share_one_atomic_stop_budget(tmp_path):
+    ledger = PaperTradingLedger(tmp_path / "aggregate.sqlite3", starting_cash="10000")
+    ledger.configure_stop_risk_budget("7")
+    first = ledger.place_order(
+        symbol="FIRST", side="BUY", quantity="1", price="100", stop_price="95"
+    )
+    assert first["status"] == "FILLED_SIMULATED"
+    before = ledger.portfolio()
+    before_orders = ledger.orders(20)
+
+    # Existing risk is INR 5; the proposed position adds INR 3. The BUY must
+    # be rejected using the post-fill position set inside the same transaction.
+    with pytest.raises(LedgerError, match="Projected open stop-risk 8.00 INR"):
+        ledger.place_order(
+            symbol="SECOND", side="BUY", quantity="1", price="100", stop_price="97"
+        )
+
+    assert ledger.portfolio() == before
+    assert ledger.orders(20) == before_orders
+    assert ledger.open_position_stop_risk()["total_stop_risk"] == "5.00"
+
+
+def test_widening_a_persisted_stop_cannot_commit_over_active_budget(tmp_path):
+    ledger = PaperTradingLedger(tmp_path / "stop-update.sqlite3", starting_cash="10000")
+    ledger.place_order(
+        symbol="ABC", side="BUY", quantity="1", price="100", stop_price="98"
+    )
+    ledger.configure_stop_risk_budget("3")
+    before = ledger.open_position_stop_risk()
+
+    # Widening the loss distance from INR 2 to INR 4 would breach the budget.
+    with pytest.raises(LedgerError, match="exceeds configured budget"):
+        ledger.set_position_stop("ABC", "96")
+
+    after = ledger.open_position_stop_risk()
+    assert after == before
+    assert after["total_stop_risk"] == "2.00"
