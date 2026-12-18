@@ -1227,3 +1227,11 @@ Parent `40fba1f401fb30f3fe3dfdc69ee5a4446eab4ff7` Full Python Regression failed 
 - Commits: API `aaf177bea3e50ea785056a455bda941ab0335bec`; tests `2e624deef60468ec70742e3645280fcbbb40155d`, `6e5fd74b04ec9db9a0459eb668acdd9d998f74cf`.
 - Exact-head CI is pending until GitHub Actions reports results for the final documentation commit. No local test execution or Windows runtime verification is claimed.
 - This is request-schema integrity hardening only. It does not alter calculation formulas, verify user-supplied portfolio values, authenticate prices, or enable brokerage execution.
+
+
+## Dec 19 follow-up — nested numeric collection validation
+
+- Extended the shared finance request validator to recursively reject booleans inside lists, tuples, sets and dictionaries whenever the target field is typed as float/FiniteFloat or Decimal. This closes coercion paths in portfolio return arrays, stress-shock maps and nested budget-expense objects, not only top-level scalar fields.
+- Added API regressions for boolean values nested in `periodic_returns`, `sector_shocks` and `monthly_expenses`.
+- Commits: recursive validator [5827e8c](https://github.com/unknown-100105/FinAI/commit/5827e8c76221706a8dd85b582455bd74f55c89cf); tests [8dbf31f](https://github.com/unknown-100105/FinAI/commit/8dbf31f8260facae8e48f586029cd76b9a6f2934).
+- Exact-head CI remains pending for the documentation head. No local test execution is claimed.
