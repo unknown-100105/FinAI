@@ -1217,3 +1217,13 @@ Parent `40fba1f401fb30f3fe3dfdc69ee5a4446eab4ff7` Full Python Regression failed 
 - Files: `paper_trading/risk_limits.py`, `tests/test_paper_risk_limits.py`, `docs/PAPER_LEDGER_NUMERIC_INPUT_BOUNDS.md`.
 - Commits: implementation `43facb2ee162a24ad49b874f407f6131b72a3a17`; tests `08583887d8815fbfa9a4f77403b60722954aabb3`; documentation `93309bec1e9b7af6ca920455c0dd131c7d438f18`.
 - This is configuration/input hardening, not a new portfolio risk model. Zero still explicitly disables that particular paper limit. No local tests or Windows runtime tests are claimed; exact-head CI must pass before verification.
+
+
+## Dec 19 — reject boolean coercion across finance, portfolio and paper APIs
+
+- Added a shared Pydantic request base for the primary finance, budgeting, portfolio, stress-test and paper-trading request models in `app/main.py`. JSON booleans are rejected when the field is a float/FiniteFloat or Decimal financial value; explicit boolean control fields remain accepted.
+- This closes the same `true`/ `false` → 1/0 coercion class already guarded in the Trading Intelligence request models, and applies to nested request models such as portfolio assets and budget expenses.
+- Regression coverage in `tests/test_finance_api_validation.py` checks EMI, SIP, compound-interest, nested portfolio numeric inputs and paper-order quantity, plus a positive test for explicit boolean controls.
+- Commits: API `aaf177bea3e50ea785056a455bda941ab0335bec`; tests `2e624deef60468ec70742e3645280fcbbb40155d`, `6e5fd74b04ec9db9a0459eb668acdd9d998f74cf`.
+- Exact-head CI is pending until GitHub Actions reports results for the final documentation commit. No local test execution or Windows runtime verification is claimed.
+- This is request-schema integrity hardening only. It does not alter calculation formulas, verify user-supplied portfolio values, authenticate prices, or enable brokerage execution.
