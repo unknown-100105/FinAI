@@ -1048,3 +1048,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Updated the stale assertion to test for the explicit prohibition wording, without weakening provider policy. Test commit: `052db6af9731d90a3a0e90346d5c42e93be14016`.
 - This correction's exact-head CI is pending; do not mark the full suite green until its next run passes. No local test execution is claimed.
 - Provider catalogue remains informational only. Personal free API plans are not shared FinAI feeds; synthetic or appropriately licensed user-imported data remain the zero-cost shared/demo path.
+
+## Dec 18 — paper ledger aggregate-risk rollback regressions
+
+- Added regression coverage for the already-integrated SQLite atomic paper BUY gate: an existing INR 5 stop-risk position plus a proposed INR 3 position is rejected against an INR 7 aggregate budget, with cash, positions and order history unchanged.
+- Added a regression proving that widening a persisted protective stop beyond the active budget is rejected and the previous stop remains intact.
+- Updated `docs/PORTFOLIO_OPEN_STOP_RISK_GATE.md` to distinguish the ledger-derived allocation preview (advisory, not a reservation) from the atomic stop-risk ceiling enforced during paper BUY transactions.
+- Commits: tests `d3194bfeea94d9972e4ad1b392022c0fa3c54b5d`; risk-contract documentation `47bffa411f3d316f96bd871f8c33193a235555c1`.
+- Exact branch head at this note: `47bffa411f3d316f96bd871f8c33193a235555c1`. Exact-head CI must complete before this tranche is marked verified; no local test execution is claimed.
+- Scope boundary: long-only paper stop-risk only. The candidate allocation preview is not atomically reserved or enforced as a full edge/confidence/margin/correlation order policy. Live brokerage remains disabled; no provider keys, live feeds, paid resources or live orders used.
+- PR #27 remains draft/open/unmerged; `main` untouched.
