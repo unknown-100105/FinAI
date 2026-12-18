@@ -735,3 +735,17 @@ This is numeric serialization safety, not evidence of strategy performance. Inpu
 - Regression coverage: `tests/test_walk_forward_validation.py`.
 
 **Evidence boundary:** this is a reusable partitioning primitive, not a complete walk-forward strategy evaluation. It does not fit models, tune parameters, purge overlapping labels automatically, compute fold metrics, or prove strategy robustness. Callers must define labels/holding-period embargo, keep the final holdout untouched, and report costs and data provenance. It must not be presented as a validated trading result until an evaluator is wired to it and exact-head CI passes.
+
+
+## Chronological evaluation harness (Dec 18, 2026)
+
+The new `trading_intelligence.evaluation` module connects the existing chronological split primitives to a caller-supplied fit/evaluate function:
+
+- `evaluate_walk_forward` calls the evaluator once per expanding fold with only that fold's training prefix and validation block. The final holdout is not accessed.
+- It validates consistent metric names and finite numeric values, preserves undefined metrics as null, and reports the unweighted fold mean and population standard deviation.
+- `evaluate_final_holdout` is a separate explicit call that passes the research prefix and final contiguous suffix to the evaluator once.
+- Results are labelled `RESEARCH_ONLY` and `HOLDOUT_EVALUATED_NOT_CERTIFIED`; neither status means a strategy is validated.
+
+Tests: `tests/test_chronological_evaluation.py` covers callback boundaries, embargo separation, fold summaries, null metrics, explicit holdout invocation, and invalid/non-finite metric output.
+
+**Important limitations:** the harness is generic and does not yet adapt the OHLC backtest engine's warm-up, pending-order and position lifecycle semantics to fold boundaries. Callers must freeze strategy choices before the final holdout, purge overlapping labels, select a horizon-appropriate embargo, include realistic fees/slippage/latency, and establish point-in-time universe/corporate-action integrity. A final holdout inspected repeatedly is no longer an untouched holdout. No performance or trading-edge claim is made.
