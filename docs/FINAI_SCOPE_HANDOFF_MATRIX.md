@@ -1108,3 +1108,12 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - On parent SHA, frontend build, Windows launcher parse, RAG keyless, Knowledge Substrate, Research Schema, Concept Bottleneck and Agent Skills passed; backend-keyless and Full Python Regression failed on the two test assertions (1,869 passed / 2 failed in full suite). The parent failure is not a current-head result.
 - Exact-head push workflow lookup for `41d9b5111ccd3602c23c63545ea26c8eb326d21e` currently shows Full Python Regression queued; PR-event lookup is empty. **Fix is committed; exact-head CI remains pending and must not be marked green.** No local test execution claimed.
 - PR #27 remains draft/open/unmerged; `main` untouched. Live brokerage disabled; no paid resources, provider keys or live orders.
+
+## Dec 18 — forward-label purge implementation (CI pending)
+
+- Added caller-controlled `purge_bars` to expanding-window research evaluation. The effective gap is `embargo + purge_bars`; the response records both and the combined excluded interval.
+- Final-holdout evaluation removes the trailing research observations that could carry labels overlapping the holdout. The holdout suffix itself is unchanged and the removed range is returned explicitly.
+- Added regressions for fold boundaries, final holdout isolation, negative values and boolean coercion.
+- Commits: implementation `4fb67478c5b16d3d2764e3520cf3897fc7866958`; tests `069b1245ac20a3d3be7f8efb9c5e49b86619e5e6`; trading docs `e4629d3a25fa43d1b510790a7c0a2e858bf1a20d`.
+- This remains a caller-supplied horizon safeguard, not automatic label introspection or a cure for upstream leakage. OHLC order/position lifecycle integration and point-in-time universe/corporate-action controls remain outstanding.
+- Exact-head CI for the final documentation head must complete before this tranche is marked verified. No local tests are claimed.
