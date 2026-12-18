@@ -147,3 +147,23 @@ def test_research_only_family_is_not_misrepresented_as_validated():
     assert result["engine_family"] == "Causal AI / graph & network"
     assert result["evidence_level"] == "RESEARCH_ONLY"
     assert result["resource_measurement"]["status"] == "NOT_MEASURED"
+
+
+def test_recommended_profile_alias_matches_balanced_without_changing_safety():
+    recommended = select_engine("risk_sizing", "RECOMMENDED")
+    balanced = select_engine("risk_sizing", "BALANCED")
+    assert recommended == balanced
+    assert recommended["profile_label"] == "Recommended / Best for Me"
+    assert recommended["selected_engine"] == "DETERMINISTIC_RULE_ENGINE"
+    assert recommended["live_trading_enabled"] is False
+
+
+def test_recommended_alias_uses_hosted_specialist_only_when_server_confirms_availability():
+    unavailable = select_engine("multilingual_explanation", "RECOMMENDED")
+    available = select_engine(
+        "multilingual_explanation", "RECOMMENDED", hosted_provider_available=True
+    )
+    assert unavailable["availability"] == "DEGRADED_TEMPLATE_ONLY"
+    assert unavailable["selected_engine"] == "EVIDENCE_GROUNDED_TEMPLATE"
+    assert available["selected_engine"] == "HOSTED_MULTILINGUAL_LLM"
+    assert available["live_trading_enabled"] is False
