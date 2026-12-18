@@ -796,3 +796,10 @@ Each `evaluate_walk_forward` fold now reports `excluded_range` as a half-open po
 ### Direct-engine numeric type safety (Dec 18, 2026)
 
 The OHLC backtest library now rejects JSON/Python booleans for every numeric sizing/cost setting (`initial_capital`, `risk_percent`, `max_position_percent`, transaction costs, slippage and maximum volume participation) before float conversion. This protects direct Python callers as well as the HTTP schema from `True`/`False` silently becoming `1.0`/`0.0`. It does not validate economic correctness or market-data provenance.
+
+
+## Direct backtest payload boundary hardening — 2026-12-18
+
+The OHLC backtest library is callable directly by Python research code, independently of the FastAPI/Pydantic request schema. Its boundary now rejects non-mapping payloads, non-text symbol/strategy/asset/timeframe/source identifiers, non-sequence bar containers and non-object candle rows before attribute access or string coercion. Numeric setting and OHLCV conversions also translate integer-to-float overflow and other unrepresentable values into explicit validation errors rather than leaking OverflowError.
+
+Regression coverage in tests/test_trading_intelligence_backtest.py includes malformed payloads/candles, non-text identifiers, huge integer sizing settings and huge integer volume. This is defensive library-boundary validation only; it does not authenticate symbols, validate venue metadata or establish market-data provenance.
