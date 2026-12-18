@@ -808,3 +808,11 @@ Regression coverage in tests/test_trading_intelligence_backtest.py includes malf
 ## Dec 18 — reject future-dated backtest bars
 
 The direct OHLC backtest entry point now rejects a dataset whose latest timezone-aware candle timestamp is later than the server UTC clock. This prevents future-dated rows from being silently treated as historical observations. The rule is enforced in the deterministic engine (not only at the HTTP boundary) and has a direct-library regression test. It does not authenticate timestamps, prove exchange publication time, correct clock skew, or establish point-in-time universe/corporate-action integrity.
+
+
+## Dec 19 — walk-forward direct-call validation
+
+- Hardened the walk-forward research engine for direct Python callers: payload must be a mapping, bars must be a non-string candle sequence, and initial capital rejects booleans, non-representable values, non-finite values and values above the engine's INR 1e12 safety bound.
+- Added direct-call regressions for malformed payload/container types and invalid capital values. API schema validation remains in place; this closes the separate domain-call boundary rather than relying on FastAPI coercion.
+- The existing walk-forward implementation still evaluates fixed technical rules on caller-provided OHLCV and labels output as research. It does not authenticate data provenance, correct survivorship/corporate-action bias, validate all venue costs, tune parameters or certify future performance.
+- Commit sequence: implementation `3f48b471eb30a3b3d98bf75b24fe7e376cb7f7d6`; regression tests `de0f6e3af91f728aec3c7e35f7cbc0b13a245fa8`. Exact-head CI is required before marking this tranche verified; no local test execution is claimed.
