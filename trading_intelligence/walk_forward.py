@@ -6,6 +6,7 @@ rules; it does not fit or tune parameters and is not a guarantee of future resul
 """
 from __future__ import annotations
 
+from collections.abc import Sequence
 from math import isfinite
 from statistics import mean, median
 from typing import Any, Mapping
@@ -27,7 +28,11 @@ def _parse_timestamp(value: str):
 
 
 def run_walk_forward(payload: Mapping[str, Any]) -> dict[str, Any]:
-    raw = payload.get("bars") or []
+    if not isinstance(payload, Mapping):
+        raise ValueError("Walk-forward payload must be an object.")
+    raw = payload.get("bars")
+    if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes, bytearray)):
+        raise ValueError("Walk-forward bars must be a sequence of candle objects.")
     folds = payload.get("folds", 3)
     warmup = payload.get("warmup_bars", MIN_HISTORY)
     if isinstance(folds, bool) or not isinstance(folds, int) or not 2 <= folds <= MAX_FOLDS:
@@ -43,9 +48,15 @@ def run_walk_forward(payload: Mapping[str, Any]) -> dict[str, Any]:
             f"after warmup; currently have {out_of_sample_count}."
         )
     fold_size = out_of_sample_count // folds
-    capital = float(payload.get("initial_capital", 100000))
-    if not isfinite(capital) or capital <= 0:
-        raise ValueError("Initial capital must be finite and positive.")
+    raw_capital = payload.get("initial_capital", 100000)
+    if isinstance(raw_capital, bool):
+        raise ValueError("Initial capital must be numeric, not boolean.")
+    try:
+        capital = float(raw_capital)
+    except (OverflowError, TypeError, ValueError):
+        raise ValueError("Initial capital must be a representable finite number.") from None
+    if not isfinite(capital) or capital <= 0 or capital > 1e12:
+        raise ValueError("Initial capital must be finite, positive and at most 1e12.")
 
     summaries = []
     returns = []
