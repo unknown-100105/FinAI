@@ -782,3 +782,12 @@ Each `evaluate_walk_forward` fold now reports `excluded_range` as a half-open po
 
 - The HTTP request schema already rejects JSON booleans for OHLCV fields. The backtest engine is also callable directly by research code, so it now independently rejects boolean open/high/low/close/volume values before Python's `float(True/False)` coercion can turn them into prices or volume.
 - Added direct-engine parameterized regressions for all five OHLCV fields. This is a defensive input-integrity check; it does not authenticate market data, establish source provenance, or validate point-in-time universe membership.
+
+
+## Entry-bar volume participation cap — 2026-12-18
+
+- The OHLC backtest now caps simulated entry quantity by a configurable `max_volume_participation_percent` (default 10%, range strictly above 0 through 100%) of the entry candle's reported volume, in addition to stop-risk and equity-notional limits.
+- A zero-volume entry candle cannot create a fill. Each closed trade reports entry-bar volume and realized participation percentage.
+- This is a conservative candle-volume ceiling, not a full liquidity simulator: it does not infer order-book depth, intrabar volume curves, queue priority, partial fills, spread, market impact, or exit-bar liquidity. Volume units must match the instrument's quantity units.
+- The setting is exposed on the `/backtest` and inherited `/walk-forward` request schemas. Existing callers that omit it receive the 10% default.
+- Live execution remains disabled; results remain research calculations on caller-supplied bars.

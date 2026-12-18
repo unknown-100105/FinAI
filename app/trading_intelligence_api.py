@@ -183,6 +183,7 @@ class BacktestRequest(FinAIRequestModel):
  max_position_percent:FiniteFloat=Field(gt=0,le=100)
  transaction_cost_bps:FiniteFloat=Field(ge=0,le=5000)
  slippage_bps:FiniteFloat=Field(ge=0,le=5000)
+ max_volume_participation_percent:FiniteFloat=Field(default=10,gt=0,le=100)
  bars:list[Candle]=Field(min_length=50,max_length=2000)
 
 class WalkForwardRequest(BacktestRequest):

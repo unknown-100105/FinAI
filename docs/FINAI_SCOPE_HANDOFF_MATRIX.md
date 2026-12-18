@@ -1151,3 +1151,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Commits: implementation b478a63991e8dfd63f9dc4a7993e4e8cd2cf658e; tests 6549f61256b3c56704116a7235bde2551315511d; contract note 9f41f88da9baedf10cea4ee30e0ee5d681b1e133.
 - Exact-head CI is required before this tranche is marked verified. No local repository test execution is claimed.
 - Scope boundary: no authenticated source, exchange sequence, timestamp provenance, point-in-time universe or survivorship guarantee is added. PR #27 remains draft/open/unmerged; `main` untouched.
+
+
+## Dec 18 — OHLC backtest entry-volume participation cap
+
+- Added a configurable entry-bar volume participation ceiling to the deterministic OHLC backtest. Default: 10%; accepted range: greater than 0% through 100%.
+- Quantity is now constrained by stop-risk budget, equity-notional cap, and the entry candle's reported volume participation. Zero-volume entry candles cannot fill.
+- Trade records expose entry-bar volume and realized participation percentage; assumptions explicitly state that order-book depth, partial fills, queue position, intrabar volume curves and market impact are not modeled.
+- Regression coverage: low-volume quantity ceiling, zero-volume no-entry and invalid participation bounds.
+- API field is inherited by walk-forward requests; no provider or live execution integration is implied.
+- **Verification:** implementation and tests committed; exact-head GitHub Actions must complete before marking this tranche verified. No local test execution or Windows runtime testing is claimed.

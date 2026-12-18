@@ -12,7 +12,7 @@ def bars(n=80,slope=.4):
   prev=close
  return out
 def payload(strategy="momentum",bars0=None,**changes):
- data={"symbol":"TEST","asset_class":"EQUITY","timeframe":"1d","source":"user_provided","strategy":strategy,"initial_capital":100000,"risk_percent":1,"max_position_percent":20,"transaction_cost_bps":10,"slippage_bps":15,"bars":bars()}
+ data={"symbol":"TEST","asset_class":"EQUITY","timeframe":"1d","source":"user_provided","strategy":strategy,"initial_capital":100000,"risk_percent":1,"max_position_percent":20,"transaction_cost_bps":10,"slippage_bps":15,"max_volume_participation_percent":10,"bars":bars()}
  data.update(changes)
  if bars0 is not None:data["bars"]=bars0
  return data
@@ -133,3 +133,28 @@ def test_backtest_api_rejects_boolean_financial_numeric_inputs(field):
     response = client.post("/api/v1/trading-intelligence/backtest", json=request)
     assert response.status_code == 422
     assert "Boolean values are not valid financial numeric inputs." in response.text
+
+
+
+def test_backtest_caps_entry_quantity_by_candle_volume_participation():
+    raw = bars()
+    raw[50]["volume"] = 0.001
+    result = run_backtest(payload(bars0=raw, max_volume_participation_percent=10))
+    assert result["trades"]
+    first = result["trades"][0]
+    assert first["quantity"] <= raw[50]["volume"] * 0.10
+    assert first["entry_volume_participation_percent"] <= 10
+    assert first["entry_bar_volume"] == raw[50]["volume"]
+
+
+def test_backtest_does_not_enter_when_entry_bar_has_no_volume():
+    raw = bars()
+    raw[50]["volume"] = 0
+    result = run_backtest(payload(bars0=raw, max_volume_participation_percent=10))
+    assert result["metrics"]["total_trades"] == 0
+
+
+def test_backtest_rejects_invalid_volume_participation():
+    for value in (0, -1, 100.01, float("inf"), True):
+        with pytest.raises((ValueError, TypeError)):
+            run_backtest(payload(max_volume_participation_percent=value))
