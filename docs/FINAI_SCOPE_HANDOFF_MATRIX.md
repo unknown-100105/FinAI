@@ -1068,3 +1068,14 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Commits: paper-risk regression tests `d3194bfeea94d9972e4ad1b392022c0fa3c54b5d`; risk-contract doc `47bffa411f3d316f96bd871f8c33193a235555c1`; provider terms doc `ffeee7f1c37b43f12dfe349cc0df6e9ca599a31e`.
 - Current branch head before this matrix update: `ffeee7f1c37b43f12dfe349cc0df6e9ca599a31e`. Exact-head CI must be checked on the final matrix commit; no local test execution is claimed.
 - PR #27 remains draft/open/unmerged; `main` untouched. No paid services, credentials or live orders.
+
+
+## Dec 18 — exact-head paper stop-risk regression correction
+
+- Exact-head Full Python Regression on parent `0fec59448405d51a2dafc22b07c67af55bed9158` failed two newly added assertions (1,860 passed): expected INR 8.00 rather than the ledger's fee-inclusive INR 8.20 aggregate, and expected INR 2.00 rather than fee-inclusive INR 2.10 after a stop update.
+- Root cause was fixture expectation, not a weakened risk gate: paper BUY fees are capitalized into average cost. The stop-risk helper correctly calculates from persisted average cost, so default 0.1% entry fee changes the cost basis from 100.00 to 100.10.
+- Corrected the regression expectations/comments and documented the fee-inclusive basis.
+- Commits: tests `a5bc4a2af62ee24ae0ff9f3139203e0f6ea07152`; risk contract `1b8990eae9b9c9b06094c57f546cb9204bfa733d`.
+- **Current exact head:** `1b8990eae9b9c9b06094c57f546cb9204bfa733d`. New push/PR CI must complete before this correction is marked verified. No local test execution is claimed.
+- Scope remains long-only paper stop-risk using fee-inclusive average cost. Exit fees/taxes, gaps, slippage, FX, borrow, margin, shorts and options remain excluded. Live brokerage remains disabled.
+- PR #27 remains draft/open/unmerged; `main` untouched; no provider keys, paid services or live orders.
