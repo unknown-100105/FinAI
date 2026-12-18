@@ -1089,3 +1089,12 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Commits: documentation `cb7cecf091ae1af77de7a3bd9c4517f787f7e531`; regression `d6eda71e0afbfe9b541eb98c7da26b933865dcc4`.
 - Exact-head Actions are triggered by the new commits. This tranche is committed but **not yet CI-verified**; the earlier failure is evidence for the parent SHA only. No local tests or Windows runtime tests are claimed.
 - This is a licensing-description/test consistency repair only. Provider keys remain unconfigured; no market data is fetched or redistributed.
+
+
+## Dec 18 — chronological evaluation harness
+
+- Added `trading_intelligence/evaluation.py`: evaluator-driven expanding-window validation, fold-level metric validation/summary, and a separate explicit final-holdout evaluation call.
+- Added `tests/test_chronological_evaluation.py` for train/validation boundaries, embargo, aggregate metrics, null metrics, holdout isolation and invalid metric output.
+- Commits: evaluator `e1a0f47efe5c3045f9984124d6d4e5630db6005f`; tests `138f38acb40f623768ed573f5e7152a6c12724e2`; trading documentation `bb5aab95f882e4591c46df667d524ef95cc9fac6`.
+- Status: implemented and regression tests committed; exact-head GitHub Actions verification is pending. No local test execution or Windows runtime verification is claimed.
+- Boundary: generic evaluator callback only. It is not yet wired to the OHLC backtest engine's warm-up/order/position lifecycle, does not automatically purge overlapping labels, and does not establish point-in-time survivorship/corporate-action correctness or trading edge. Final holdout must be inspected only after strategy choices are frozen.
