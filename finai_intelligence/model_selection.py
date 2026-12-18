@@ -161,6 +161,10 @@ def select_engine(task: str, profile: str = "BALANCED", *, hosted_provider_avail
     """Return an explainable selection; unknown tasks fail closed."""
     task_key = str(task).strip().upper()
     profile_key = str(profile).strip().upper()
+    # Expose the user-facing name while retaining BALANCED as the stable
+    # internal profile key for existing clients and saved configurations.
+    if profile_key == "RECOMMENDED":
+        profile_key = "BALANCED"
     if profile_key not in PROFILES:
         raise ValueError(f"Unknown model profile: {profile}")
     if task_key not in TASKS:
