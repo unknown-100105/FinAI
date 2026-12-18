@@ -879,7 +879,7 @@ class StrategySuitabilityRequest(FinAIRequestModel):
  strategy_id:str=Field(min_length=1,max_length=80)
  observed_at:datetime|None=None
  max_age_seconds:FiniteFloat=Field(default=300,gt=0,le=86400)
- gross_edge_bps:FiniteFloat=Field(ge=0,le=100000)
+ gross_edge_bps:FiniteFloat=Field(ge=-100000,le=100000)
  fee_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
  slippage_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
  other_cost_bps:FiniteFloat=Field(default=0,ge=0,le=10000)
