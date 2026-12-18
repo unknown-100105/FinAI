@@ -25,7 +25,7 @@ def test_market_data_provider_catalog_discloses_free_plan_licensing_boundaries()
     response = client.get("/api/v1/trading-intelligence/market-data/providers")
     providers = {item["id"]: item for item in response.json()["providers"]}
 
-    assert providers["marketdata_app"]["licensing"]["free_plan_scope"] == "Internal use"
+    assert providers["marketdata_app"]["licensing"]["free_plan_scope"] == "Personal non-professional use only"
     assert providers["marketdata_app"]["licensing"]["redistribution"] == "Not granted by free plan"
     assert providers["marketstack"]["licensing"]["commercial_use"] == "Not shown as included on free plan"
     assert providers["alpha_vantage"]["licensing"]["commercial_use"] == "Personal non-commercial use by default; other use requires a written agreement"
