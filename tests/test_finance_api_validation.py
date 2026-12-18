@@ -57,3 +57,16 @@ def test_explicit_boolean_control_fields_remain_valid():
     request = PaperControlRequest(enabled=False, confirm=True)
     assert request.enabled is False
     assert request.confirm is True
+
+
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [
+        ("/api/v1/portfolio/analyze", {"assets": [{"name": "A", "quantity": 1, "current_price": 100}], "periodic_returns": [0.01, True]}),
+        ("/api/v1/portfolio/stress-test", {"scenario_name": "bad shock", "assets": [{"name": "A", "quantity": 1, "current_price": 100}], "sector_shocks": {"TECH": True}}),
+        ("/api/v1/finance/budget", {"monthly_income": 50000, "monthly_expenses": {"groceries": True}}),
+    ],
+)
+def test_financial_numeric_collections_reject_nested_json_booleans(path, payload):
+    response = client.post(path, json=payload)
+    assert response.status_code == 422, (path, payload, response.text)
