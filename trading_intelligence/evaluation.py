@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
+from copy import deepcopy
 from math import isfinite
 from statistics import fmean, pstdev
 from typing import Any, TypeVar
@@ -62,8 +63,8 @@ def evaluate_walk_forward(
     metric_names: set[str] | None = None
     metric_values: dict[str, list[float]] = {}
     for fold in partitions:
-        train = tuple(observations[fold.train_start:fold.train_end])
-        validation = tuple(observations[fold.validation_start:fold.validation_end])
+        train = tuple(deepcopy(observations[fold.train_start:fold.train_end]))
+        validation = tuple(deepcopy(observations[fold.validation_start:fold.validation_end]))
         metrics = _validated_metrics(evaluator(train, validation))
         names = set(metrics)
         if metric_names is None:
@@ -131,8 +132,8 @@ def evaluate_final_holdout(
         minimum_research_size=minimum_research_size + purge_bars,
     )
     effective_research_end = research_range.stop - purge_bars
-    research = tuple(observations[research_range.start:effective_research_end])
-    holdout = tuple(observations[holdout_range.start:holdout_range.stop])
+    research = tuple(deepcopy(observations[research_range.start:effective_research_end]))
+    holdout = tuple(deepcopy(observations[holdout_range.start:holdout_range.stop]))
     metrics = _validated_metrics(evaluator(research, holdout))
     return {
         "status": "HOLDOUT_EVALUATED_NOT_CERTIFIED",
