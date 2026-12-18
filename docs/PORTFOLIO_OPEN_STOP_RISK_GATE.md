@@ -32,3 +32,8 @@ Regression coverage includes an existing INR 5 stop-risk position plus a propose
 The hard order gate is specifically a **long-only paper stop-risk** control. It does not turn the preview's full portfolio allocation into a reserved allocation token, and it does not enforce forecast edge/confidence as an order policy. It excludes gap risk, slippage beyond explicitly modeled stop execution cost, FX conversion, fees/taxes on stop exits, borrow, short positions, options Greeks, margin and liquidity. User-entered stop and multiplier metadata are not authenticated venue terms. Simulated marks are not live prices. No broker order is sent.
 
 Live brokerage remains disabled. Treat the ledger as a local educational simulator, not a production risk engine.
+
+
+## Entry-cost treatment in paper stop-risk regression fixtures
+
+Simulated BUY fees are capitalized into the position average cost by the ledger. The stop-risk gate therefore uses fee-inclusive average cost: a 1-unit fill at INR 100 with the default 0.1% fee has average cost INR 100.10. A stop at INR 95 consequently produces INR 5.10 estimated stop risk; a stop at INR 98 produces INR 2.10. Tests must assert these persisted ledger semantics rather than a fee-exclusive hypothetical basis. This is still a simplified long-only paper estimate; exit fees, taxes, gap/slippage, FX, margin and liquidity remain excluded.
