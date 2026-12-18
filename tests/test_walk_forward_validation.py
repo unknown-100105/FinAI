@@ -37,7 +37,7 @@ class WalkForwardSplitTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             expanding_window_folds(20, folds=3, min_train_size=10, validation_size=4, embargo=1)
         with self.assertRaises(ValueError):
-            reserve_final_holdout(20, holdout_size=10, minimum_research_size=10)
+            reserve_final_holdout(19, holdout_size=10, minimum_research_size=10)
 
 
 if __name__ == "__main__":
