@@ -131,16 +131,17 @@ def test_existing_and_proposed_positions_share_one_atomic_stop_budget(tmp_path):
     before = ledger.portfolio()
     before_orders = ledger.orders(20)
 
-    # Existing risk is INR 5; the proposed position adds INR 3. The BUY must
-    # be rejected using the post-fill position set inside the same transaction.
-    with pytest.raises(LedgerError, match="Projected open stop-risk 8.00 INR"):
+    # The ledger capitalizes simulated entry fees into average cost: the first
+    # position therefore carries INR 5.10 stop risk and the proposed one INR 3.10.
+    # The post-fill total (INR 8.20) must be rejected in the same transaction.
+    with pytest.raises(LedgerError, match="Projected open stop-risk 8.20 INR"):
         ledger.place_order(
             symbol="SECOND", side="BUY", quantity="1", price="100", stop_price="97"
         )
 
     assert ledger.portfolio() == before
     assert ledger.orders(20) == before_orders
-    assert ledger.open_position_stop_risk()["total_stop_risk"] == "5.00"
+    assert ledger.open_position_stop_risk()["total_stop_risk"] == "5.10"
 
 
 def test_widening_a_persisted_stop_cannot_commit_over_active_budget(tmp_path):
@@ -157,4 +158,6 @@ def test_widening_a_persisted_stop_cannot_commit_over_active_budget(tmp_path):
 
     after = ledger.open_position_stop_risk()
     assert after == before
-    assert after["total_stop_risk"] == "2.00"
+    # Simulated BUY fees are capitalized into average cost (100.10), so
+    # the persisted stop-risk estimate is INR 2.10, not INR 2.00.
+    assert after["total_stop_risk"] == "2.10"
