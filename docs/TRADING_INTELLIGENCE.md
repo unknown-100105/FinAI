@@ -776,3 +776,9 @@ Each `evaluate_walk_forward` fold now reports `excluded_range` as a half-open po
 - All Trading Intelligence Pydantic request models inherit a shared pre-validation guard that rejects JSON booleans in finite-float financial fields. Python's bool-is-an-int relationship must not allow `true`/`false` to silently become numeric risk, capital, fee, price, volatility, quantity, or exposure values.
 - Explicit boolean controls (for example kill switches and feature flags) remain boolean fields; strict integer controls retain their own validation.
 - Backtest API regressions exercise capital, risk percentage, position cap, transaction fees and slippage. This is input-type integrity, not a replacement for domain-specific bounds, venue metadata or risk validation.
+
+
+## Direct backtest OHLCV type integrity — 2026-12-18
+
+- The HTTP request schema already rejects JSON booleans for OHLCV fields. The backtest engine is also callable directly by research code, so it now independently rejects boolean open/high/low/close/volume values before Python's `float(True/False)` coercion can turn them into prices or volume.
+- Added direct-engine parameterized regressions for all five OHLCV fields. This is a defensive input-integrity check; it does not authenticate market data, establish source provenance, or validate point-in-time universe membership.
