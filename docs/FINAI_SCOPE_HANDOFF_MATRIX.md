@@ -1198,3 +1198,12 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 | Walk-forward request/domain input validation | Yes — mapping, candle sequence, boolean/overflow/non-finite/out-of-range capital rejected | Yes — malformed direct-call payloads, containers and capital | Existing walk-forward API and research engine reused; no route change | Pending at documentation time for head `facd36599300b7da2140d531d6374771aae9a9f7` | No local execution claimed; data provenance, survivorship, venue costs and performance validation remain outstanding |
 
 Commit sequence: `3f48b471eb30a3b3d98bf75b24fe7e376cb7f7d6` (domain validation), `de0f6e3af91f728aec3c7e35f7cbc0b13a245fa8` (regressions), `facd36599300b7da2140d531d6374771aae9a9f7` (documentation). This is input-boundary hardening, not a claim that walk-forward results are validated trading performance.
+
+
+## Dec 19 — walk-forward test collection fix
+
+| Area | Implemented | Regression | Exact-head CI | Boundary |
+|---|---|---|---|---|
+| Huge-integer invalid-capital fixture collection | Explicit pytest parameter ID prevents pytest from stringifying a 10,001-digit integer | Original `10**10000` input and rejection assertion are preserved | Pending for `94c0b4479838e68755e06cc346a2222fd5e68f2c` | Test harness collection fix only; does not change production validation |
+
+Parent `40fba1f401fb30f3fe3dfdc69ee5a4446eab4ff7` Full Python Regression failed during collection in `pytest_generate_tests` because pytest attempted `str(10**10000)` while generating a parameter ID. Exact failure: Python's 4,300-digit integer conversion guard. The production `run_walk_forward` code was not implicated. No local test execution is claimed. PR remains draft/open/unmerged; `main` untouched.
