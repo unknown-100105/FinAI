@@ -12,8 +12,8 @@ stores no secrets, and always reports `providers_configured=false` and
 | Marketstack | Free Forever | 100 requests/month; EOD; up to 12 months of history | Commercial use appears on paid plans, not the free plan | https://marketstack.com/pricing/ |
 | Alpha Vantage | Free API key | 25 requests/day for most datasets; real-time and 15-minute delayed US stock data are premium-only | Personal non-commercial use by default; any broader use needs written agreement, and no redistribution grant is assumed | https://www.alphavantage.co/support/api-key/ |
 
-The Market Data free plan explicitly describes internal-use licensing and excludes
-commercial redistribution; its commercial plan is separately listed:
+The Market Data self-service free plan is limited to personal, non-professional
+use and excludes commercial redistribution; its commercial plan is separately listed:
 https://www.marketdata.app/pricing/. Marketstack lists commercial use on Basic
 and higher plans, not its Free plan:
 https://marketstack.com/pricing/. Alpha Vantage says commercial use requires
