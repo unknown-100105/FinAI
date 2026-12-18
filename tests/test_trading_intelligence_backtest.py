@@ -111,3 +111,18 @@ def test_backtest_entry_decisions_are_invariant_to_unseen_future_bars(strategy):
         ]
 
     assert pre_cutoff_entries(baseline) == pre_cutoff_entries(perturbed)
+
+
+@pytest.mark.parametrize("field", [
+    "initial_capital",
+    "risk_percent",
+    "max_position_percent",
+    "transaction_cost_bps",
+    "slippage_bps",
+])
+def test_backtest_api_rejects_boolean_financial_numeric_inputs(field):
+    request = payload()
+    request[field] = True
+    response = client.post("/api/v1/trading-intelligence/backtest", json=request)
+    assert response.status_code == 422
+    assert "Boolean values are not valid financial numeric inputs." in response.text

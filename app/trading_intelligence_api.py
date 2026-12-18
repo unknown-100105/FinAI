@@ -32,7 +32,18 @@ from trading_intelligence.market_data_store import HistoricalOhlcvStore, MarketD
 from datetime import datetime, timezone
 import unicodedata
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
-class Candle(BaseModel):
+
+class FinAIRequestModel(BaseModel):
+ @field_validator("*", mode="before")
+ @classmethod
+ def reject_boolean_financial_numbers(cls, value, info):
+  field = cls.model_fields.get(info.field_name)
+  annotation = str(field.annotation).lower() if field is not None else ""
+  if isinstance(value, bool) and "float" in annotation:
+   raise ValueError("Boolean values are not valid financial numeric inputs.")
+  return value
+
+class Candle(FinAIRequestModel):
  model_config={"extra":"forbid"}
  open:FiniteFloat=Field(gt=0,le=1e12)
  high:FiniteFloat=Field(gt=0,le=1e12)
@@ -56,7 +67,7 @@ class Candle(BaseModel):
    raise ValueError("OHLC range: low must be at most open, close, and high")
   return self
 
-class MarketDataImportRequest(BaseModel):
+class MarketDataImportRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
  asset_class:Literal["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"]
@@ -81,7 +92,7 @@ class MarketDataImportRequest(BaseModel):
   return normalized
 
 
-class AnalysisRequest(BaseModel):
+class AnalysisRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
  asset_class:Literal["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"]="EQUITY"
@@ -94,7 +105,7 @@ class AnalysisRequest(BaseModel):
  slippage_bps:FiniteFloat=Field(ge=0,le=5000)
  bars:list[Candle]=Field(min_length=1,max_length=500)
 
-class ScannerInstrument(BaseModel):
+class ScannerInstrument(FinAIRequestModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
  asset_class:Literal["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO","FUTURES","OPTIONS"]="EQUITY"
@@ -105,14 +116,14 @@ class ScannerInstrument(BaseModel):
  sector:str|None=Field(default=None,max_length=64,strict=True)
  issuer:str|None=Field(default=None,max_length=64,strict=True)
 
-class ScannerExposure(BaseModel):
+class ScannerExposure(FinAIRequestModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
  market_value:FiniteFloat=Field(ge=0,le=1e12)
  sector:str|None=Field(default=None,max_length=64,strict=True)
  issuer:str|None=Field(default=None,max_length=64,strict=True)
 
-class ScannerRequest(BaseModel):
+class ScannerRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  source:Literal["user_provided","synthetic_demo"]="user_provided"
  account_equity:FiniteFloat=Field(gt=0,le=1e12)
@@ -130,12 +141,12 @@ class ScannerRequest(BaseModel):
  existing_exposures:list[ScannerExposure]|None=Field(default=None,max_length=100)
  instruments:list[ScannerInstrument]=Field(min_length=2,max_length=10)
 
-class PairsLegRequest(BaseModel):
+class PairsLegRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
  bars:list[Candle]=Field(min_length=60,max_length=500)
 
-class PairsAnalysisRequest(BaseModel):
+class PairsAnalysisRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  leg_a:PairsLegRequest
  leg_b:PairsLegRequest
@@ -148,7 +159,7 @@ class PairsAnalysisRequest(BaseModel):
  transaction_cost_bps:FiniteFloat=Field(default=5.0,ge=0,le=5000)
  slippage_bps:FiniteFloat=Field(default=5.0,ge=0,le=5000)
 
-class PairsDiscoveryRequest(BaseModel):
+class PairsDiscoveryRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  pairs:list[PairsAnalysisRequest]=Field(min_length=2,max_length=25)
  false_discovery_rate:FiniteFloat=Field(default=0.05,gt=0,le=0.20)
@@ -160,7 +171,7 @@ class PairsBacktestRequest(PairsAnalysisRequest):
  max_holding_bars:int=Field(default=60,ge=1,le=252,strict=True)
  initial_equity:FiniteFloat=Field(default=100000,gt=0,le=1e12)
 
-class BacktestRequest(BaseModel):
+class BacktestRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
  asset_class:Literal["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO"]="EQUITY"
@@ -178,7 +189,7 @@ class WalkForwardRequest(BacktestRequest):
  folds:int=Field(default=3,ge=2,le=5)
  warmup_bars:int=Field(default=50,ge=50,le=500)
 
-class OptionsLegRequest(BaseModel):
+class OptionsLegRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  instrument_type:Literal["OPTION","UNDERLYING"]="OPTION"
  side:Literal["LONG","SHORT"]
@@ -190,7 +201,7 @@ class OptionsLegRequest(BaseModel):
  market_premium:FiniteFloat|None=Field(default=None,ge=0,le=1e12)
  days_to_expiry:FiniteFloat|None=Field(default=None,ge=0,le=3650)
 
-class OptionsAnalysisRequest(BaseModel):
+class OptionsAnalysisRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
  spot:FiniteFloat=Field(gt=0,le=1e12)
@@ -202,7 +213,7 @@ class OptionsAnalysisRequest(BaseModel):
  fee_per_unit:FiniteFloat=Field(default=0,ge=0,le=1_000_000)
  legs:list[OptionsLegRequest]=Field(min_length=1,max_length=8)
 
-class SensitivityScenario(BaseModel):
+class SensitivityScenario(FinAIRequestModel):
  model_config={"extra":"forbid"}
  name:str=Field(min_length=1,max_length=40)
  risk_percent:FiniteFloat|None=Field(default=None,gt=0,le=2)
@@ -213,7 +224,7 @@ class SensitivityScenario(BaseModel):
 class ExecutionSensitivityRequest(BacktestRequest):
  scenarios:list[SensitivityScenario]=Field(min_length=1,max_length=6)
 
-class PortfolioBacktestInstrument(BaseModel):
+class PortfolioBacktestInstrument(FinAIRequestModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
  asset_class:Literal["EQUITY","ETF","INDEX","COMMODITY","FX","CRYPTO"]="EQUITY"
@@ -221,7 +232,7 @@ class PortfolioBacktestInstrument(BaseModel):
  issuer:str|None=Field(default=None,max_length=64,strict=True)
  bars:list[Candle]=Field(min_length=50,max_length=2000)
 
-class PortfolioBacktestRequest(BaseModel):
+class PortfolioBacktestRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  timeframe:Literal["1m","5m","15m","1h","4h","1d","1w","1mo"]="1d"
  source:Literal["user_provided","synthetic_demo"]="user_provided"
@@ -242,7 +253,7 @@ class SharedCashPortfolioBacktestRequest(PortfolioBacktestRequest):
  correlation_lookback_bars:int=Field(default=60,ge=20,le=252,strict=True)
 
 
-class RiskBudgetCandidate(BaseModel):
+class RiskBudgetCandidate(FinAIRequestModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
  side:Literal["LONG","SHORT"]="LONG"
@@ -284,13 +295,13 @@ class RiskBudgetCandidate(BaseModel):
      raise ValueError(f"{field} must be numeric, not boolean")
   return values
 
-class PortfolioVolatilityPosition(BaseModel):
+class PortfolioVolatilityPosition(FinAIRequestModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
  weight:FiniteFloat=Field(ge=-10,le=10)
  annualized_volatility:FiniteFloat=Field(ge=0,le=10)
 
-class PortfolioCorrelationRiskRequest(BaseModel):
+class PortfolioCorrelationRiskRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  positions:list[PortfolioVolatilityPosition]=Field(min_length=1,max_length=200)
  correlations:dict[str,dict[str,FiniteFloat]]
@@ -319,7 +330,7 @@ class PortfolioCorrelationRiskRequest(BaseModel):
     raise ValueError("max_data_age_seconds must be numeric, not boolean")
   return values
 
-class CorrelationGuardRequest(BaseModel):
+class CorrelationGuardRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  symbols:list[str]=Field(min_length=2,max_length=100)
  correlations:list[list[FiniteFloat]]=Field(min_length=2,max_length=100)
@@ -353,7 +364,7 @@ class CorrelationGuardRequest(BaseModel):
    raise ValueError("correlation matrix dimensions must match symbols")
   return self
 
-class PaperOpenPosition(BaseModel):
+class PaperOpenPosition(FinAIRequestModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
  quantity:FiniteFloat=Field(ge=0,le=1e12)
@@ -362,7 +373,7 @@ class PaperOpenPosition(BaseModel):
  multiplier:FiniteFloat|None=Field(default=None,gt=0,le=1_000_000)
  exposure_group:str|None=Field(default=None,min_length=1,max_length=64,strict=True)
 
-class PortfolioRiskBudgetRequest(BaseModel):
+class PortfolioRiskBudgetRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  account_equity:FiniteFloat=Field(gt=0,le=1e12)
  portfolio_risk_percent:FiniteFloat=Field(gt=0,le=10)
@@ -753,12 +764,12 @@ def shared_cash_portfolio_backtest(payload:SharedCashPortfolioBacktestRequest):
  except ValueError as exc:raise HTTPException(status_code=422,detail=str(exc)) from None
 
 
-class OrderBookLevelRequest(BaseModel):
+class OrderBookLevelRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  price:FiniteFloat=Field(gt=0,le=1e12)
  size:FiniteFloat=Field(gt=0,le=1e18)
 
-class TwoVenueDepthRequest(BaseModel):
+class TwoVenueDepthRequest(FinAIRequestModel):
  """Caller-supplied depth snapshot; never an exchange-authenticated feed."""
  model_config={"extra":"forbid"}
  buy_asks:list[OrderBookLevelRequest]=Field(min_length=1,max_length=100)
@@ -861,7 +872,7 @@ def two_venue_depth(payload:TwoVenueDepthRequest):
  except ValueError as exc:
   raise HTTPException(status_code=422,detail=str(exc)) from None
 
-class StrategySuitabilityRequest(BaseModel):
+class StrategySuitabilityRequest(FinAIRequestModel):
  """Evidence-and-cost gate; timestamps are evaluated against server UTC time."""
  model_config={"extra":"forbid"}
  strategy_id:str=Field(min_length=1,max_length=80)
@@ -912,7 +923,7 @@ class StrategySuitabilityRequest(BaseModel):
   return normalized
 
 
-class StrategySuitabilityCompareRequest(BaseModel):
+class StrategySuitabilityCompareRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  candidates:list[StrategySuitabilityRequest]=Field(min_length=1,max_length=20)
 
@@ -982,14 +993,14 @@ def evaluate_strategy_suitability(payload:StrategySuitabilityRequest):
   raise HTTPException(status_code=422,detail=str(exc)) from None
 
 
-class TradingAlertCreateRequest(BaseModel):
+class TradingAlertCreateRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
  condition:Literal["AT_OR_ABOVE","AT_OR_BELOW"]
  threshold:FiniteFloat=Field(gt=0,le=1e12)
  label:str=Field(default="",max_length=120)
 
-class TradingAlertMarkRequest(BaseModel):
+class TradingAlertMarkRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
  price:FiniteFloat=Field(gt=0,le=1e12)
@@ -1051,7 +1062,7 @@ def cancel_trading_alert(alert_id:int):
   _alert_error(exc)
 
 
-class IpoDiligenceRequest(BaseModel):
+class IpoDiligenceRequest(FinAIRequestModel):
  model_config={"extra":"forbid"}
  symbol:str=Field(min_length=1,max_length=24)
  exchange:str|None=Field(default=None,min_length=2,max_length=24)
@@ -1164,7 +1175,7 @@ def ipo_diligence(payload:IpoDiligenceRequest):
   raise HTTPException(status_code=422,detail=str(exc)) from None
 
 
-class ProbabilityCalibrationRequest(BaseModel):
+class ProbabilityCalibrationRequest(FinAIRequestModel):
  """Historical forecast outcomes for calibration diagnostics; not a predictor."""
  model_config={"extra":"forbid"}
  predicted_probabilities:list[FiniteFloat]=Field(min_length=20,max_length=10000)

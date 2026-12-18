@@ -769,3 +769,10 @@ The initial CI run for the callback-based chronological evaluation harness found
 ### Walk-forward exclusion audit fields
 
 Each `evaluate_walk_forward` fold now reports `excluded_range` as a half-open positional interval `[train_end, validation_start)`, alongside the caller-configured `embargo_bars` and `purge_bars`. This makes the combined gap independently inspectable rather than requiring a consumer to reconstruct it from global settings. Regression coverage asserts the exact range. The fields describe positional observations only; they do not infer the semantic label horizon or establish upstream feature availability.
+
+
+## API numeric-type boundary hardening — 2026-12-18
+
+- All Trading Intelligence Pydantic request models inherit a shared pre-validation guard that rejects JSON booleans in finite-float financial fields. Python's bool-is-an-int relationship must not allow `true`/`false` to silently become numeric risk, capital, fee, price, volatility, quantity, or exposure values.
+- Explicit boolean controls (for example kill switches and feature flags) remain boolean fields; strict integer controls retain their own validation.
+- Backtest API regressions exercise capital, risk percentage, position cap, transaction fees and slippage. This is input-type integrity, not a replacement for domain-specific bounds, venue metadata or risk validation.

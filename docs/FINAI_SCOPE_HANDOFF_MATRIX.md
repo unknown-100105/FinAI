@@ -1133,3 +1133,12 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Walk-forward fold evaluators and the separately invoked final-holdout evaluator now receive deep-copied observation slices. Mutating a callback's records cannot modify the caller's dataset or contaminate later fold inputs.
 - Added regressions for source preservation and cross-fold isolation; contract and deep-copy cost/compatibility are documented in `docs/CHRONOLOGICAL_EVALUATION_CONTRACT.md`.
 - This prevents callback mutation as one contamination path; it does not prevent a callback from reading external/global full-dataset state or fix feature/label leakage. Exact-head CI is required before marking verified.
+
+
+## Dec 18 follow-up — Trading Intelligence numeric input integrity
+
+- Added a shared request-model pre-validator for Trading Intelligence APIs: JSON booleans are rejected wherever the declared financial field is a float/finite-float, rather than being coerced to 0/1. Explicit boolean controls remain supported.
+- Added API regression cases for boolean initial capital, risk percent, maximum position percent, transaction fees and slippage on the backtest route.
+- Files: `app/trading_intelligence_api.py`, `tests/test_trading_intelligence_backtest.py`, `docs/TRADING_INTELLIGENCE.md`.
+- Implemented and test code committed; exact-head CI and Windows runtime remain to be verified. No local test execution is claimed.
+- This closes a JSON type-coercion path only. It does not expand the backtest's asset coverage or establish realistic market data, profitability, broker execution or production readiness.
