@@ -1189,3 +1189,12 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Exact latest matrix commit is recorded by this update. CI must complete on the final matrix SHA before this tranche is marked verified; no local test run is claimed.
 - Limitation: timestamps remain user-supplied and unauthenticated; server-clock comparison cannot prove vendor/exchange origin, publication time, clock synchronization, corporate-action adjustment or point-in-time universe membership.
 - PR #27 remains draft/open/unmerged; `main` untouched. No live feeds, broker orders, provider credentials or paid services.
+
+
+## Dec 19 — walk-forward direct-call validation tranche
+
+| Area | Implemented | Regression added | Integrated | Exact-head CI | Remaining boundary |
+|---|---|---|---|---|---|
+| Walk-forward request/domain input validation | Yes — mapping, candle sequence, boolean/overflow/non-finite/out-of-range capital rejected | Yes — malformed direct-call payloads, containers and capital | Existing walk-forward API and research engine reused; no route change | Pending at documentation time for head `facd36599300b7da2140d531d6374771aae9a9f7` | No local execution claimed; data provenance, survivorship, venue costs and performance validation remain outstanding |
+
+Commit sequence: `3f48b471eb30a3b3d98bf75b24fe7e376cb7f7d6` (domain validation), `de0f6e3af91f728aec3c7e35f7cbc0b13a245fa8` (regressions), `facd36599300b7da2140d531d6374771aae9a9f7` (documentation). This is input-boundary hardening, not a claim that walk-forward results are validated trading performance.
