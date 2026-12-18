@@ -754,3 +754,13 @@ Tests: `tests/test_chronological_evaluation.py` covers callback boundaries, emba
 ### Dec 18 — evaluation harness CI fixture correction
 
 The initial CI run for the callback-based chronological evaluation harness found two test-fixture errors, not a split-engine defect. The final-holdout rejection case was exactly sufficient under the contract and is now one observation short. The second expanding fold correctly trains on indices 0–51 and validates 54–63 when the first validation block is 42–51 and embargo is two observations. The implementation retains half-open ranges and expanding windows. The correction is recorded in the scope matrix; exact-head Actions must pass before this tranche is CI-verified.
+
+
+## Dec 18 — explicit forward-label purging in chronological evaluation
+
+- `evaluate_walk_forward` now accepts a non-negative `purge_bars` argument. It adds the requested label-overlap purge to the existing embargo, reports both values and the combined excluded gap, and keeps all ranges half-open.
+- `evaluate_final_holdout` now removes a trailing research suffix of `purge_bars` observations before invoking the evaluator, while leaving the final holdout suffix unchanged. The returned `purged_range` makes the omitted observations auditable.
+- Boolean and negative purge sizes are rejected. Existing behavior is unchanged when the default purge is zero.
+- Tests cover combined purge/embargo boundaries, final-holdout separation and invalid purge inputs.
+- This is a caller-configured safeguard: the caller must know the forward-label horizon and set a sufficient purge. It does not infer label overlap, prevent upstream feature leakage, integrate the OHLC order/position lifecycle, or establish point-in-time universe integrity. Holdout status remains `HOLDOUT_EVALUATED_NOT_CERTIFIED`.
+- Exact-head CI is required before verification is claimed; no local test execution is claimed.
