@@ -26,6 +26,7 @@ def test_market_data_provider_catalog_discloses_free_plan_licensing_boundaries()
     providers = {item["id"]: item for item in response.json()["providers"]}
 
     assert providers["marketdata_app"]["licensing"]["free_plan_scope"] == "Personal non-professional use only"
+    assert providers["marketdata_app"]["licensing"]["free_plan_scope"] != "Internal use"
     assert "prohibited" in providers["marketdata_app"]["licensing"]["redistribution"].lower()
     assert providers["marketstack"]["licensing"]["commercial_use"] == "Not shown as included on free plan"
     assert providers["alpha_vantage"]["licensing"]["commercial_use"] == "Personal non-commercial use by default; other use requires a written agreement"
