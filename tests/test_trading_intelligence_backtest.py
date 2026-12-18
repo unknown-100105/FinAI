@@ -159,3 +159,14 @@ def test_backtest_rejects_invalid_volume_participation():
     for value in (0, -1, 100.01, float("inf"), True):
         with pytest.raises((ValueError, TypeError)):
             run_backtest(payload(max_volume_participation_percent=value))
+
+
+@pytest.mark.parametrize("field", [
+ "initial_capital", "risk_percent", "max_position_percent",
+ "transaction_cost_bps", "slippage_bps", "max_volume_participation_percent",
+])
+def test_direct_backtest_rejects_boolean_sizing_settings(field):
+ p = payload()
+ p[field] = True
+ with pytest.raises(ValueError, match=rf"setting {field} must be numeric, not boolean"):
+  run_backtest(p)
