@@ -38,6 +38,13 @@ def test_ohlc_and_nonfinite_rejected():
  with pytest.raises(ValueError,match="OHLC range"):run_backtest(payload(bars0=raw))
  raw=bars();raw[-1]["close"]=float("nan")
  with pytest.raises(ValueError,match="finite"):run_backtest(payload(bars0=raw))
+
+@pytest.mark.parametrize("field", ["open", "high", "low", "close", "volume"])
+def test_direct_backtest_rejects_boolean_ohlcv_values(field):
+ raw=bars()
+ raw[-1][field]=True
+ with pytest.raises(ValueError, match="must be numeric, not boolean"):
+  run_backtest(payload(bars0=raw))
 def test_costs_reduce_pnl_and_are_reported():
  no_cost=run_backtest(payload(transaction_cost_bps=0,slippage_bps=0))
  costly=run_backtest(payload(transaction_cost_bps=100,slippage_bps=100))
