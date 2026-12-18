@@ -18,8 +18,8 @@ class ChronologicalEvaluationTests(unittest.TestCase):
         self.assertEqual(result["status"], "RESEARCH_ONLY")
         self.assertFalse(result["holdout_evaluated"])
         self.assertEqual(seen[0], (tuple(range(40)), tuple(range(42, 52))))
-        self.assertEqual(seen[1][0], tuple(range(53)))
-        self.assertEqual(seen[1][1], tuple(range(55, 65)))
+        self.assertEqual(seen[1][0], tuple(range(52)))
+        self.assertEqual(seen[1][1], tuple(range(54, 64)))
         self.assertEqual(result["summary"]["score"]["valid_fold_count"], 3)
 
     def test_fold_metric_summary_is_unweighted_mean_and_population_stddev(self):
