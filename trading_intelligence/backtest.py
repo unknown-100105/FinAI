@@ -94,8 +94,23 @@ def run_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
     raw=payload.get("bars") or []
     if len(raw)<MIN_HISTORY: raise ValueError(f"Backtesting requires at least {MIN_HISTORY} candles.")
     if len(raw)>2000: raise ValueError("Backtest accepts at most 2000 candles.")
-    capital=float(payload.get("initial_capital",100000)); risk=float(payload.get("risk_percent",1)); cap=float(payload.get("max_position_percent",20)); fees=float(payload.get("transaction_cost_bps",10)); slip=float(payload.get("slippage_bps",15)); raw_participation=payload.get("max_volume_participation_percent",10)
-    if isinstance(raw_participation,bool): raise ValueError("Maximum volume participation must be numeric, not boolean.")
+    numeric_settings = {
+        "initial_capital": payload.get("initial_capital", 100000),
+        "risk_percent": payload.get("risk_percent", 1),
+        "max_position_percent": payload.get("max_position_percent", 20),
+        "transaction_cost_bps": payload.get("transaction_cost_bps", 10),
+        "slippage_bps": payload.get("slippage_bps", 15),
+        "max_volume_participation_percent": payload.get("max_volume_participation_percent", 10),
+    }
+    for name, value in numeric_settings.items():
+        if isinstance(value, bool):
+            raise ValueError(f"Backtest setting {name} must be numeric, not boolean.")
+    capital = float(numeric_settings["initial_capital"])
+    risk = float(numeric_settings["risk_percent"])
+    cap = float(numeric_settings["max_position_percent"])
+    fees = float(numeric_settings["transaction_cost_bps"])
+    slip = float(numeric_settings["slippage_bps"])
+    raw_participation = numeric_settings["max_volume_participation_percent"]
     participation=float(raw_participation)
     if not all(isfinite(x) for x in (capital,risk,cap,fees,slip,participation)): raise ValueError("Backtest settings must be finite numeric values.")
     if not 0<capital<=1e12: raise ValueError("Initial capital must be between 0 and 1e12.")
