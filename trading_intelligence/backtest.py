@@ -155,6 +155,8 @@ def run_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
         if row["high"]<max(row["open"],row["close"]) or row["low"]>min(row["open"],row["close"]) or row["high"]<row["low"]: raise ValueError(f"Candle {i+1}: OHLC range is inconsistent.")
         bars.append(row);stamps.append(_timestamp(c.get("timestamp"),i))
     if any(stamps[i]<=stamps[i-1] for i in range(1,len(stamps))): raise ValueError("Candle timestamps must be unique and strictly chronological.")
+    if stamps[-1] > datetime.now(timezone.utc):
+        raise ValueError("Backtest candles cannot contain future-dated timestamps.")
     closes=[b["close"] for b in bars];cash=capital;side=0;pos=None;pending=None;exit_pending=False
     trades=[];curve=[];cost_total=0.;exposure=0;fee_side=fees/20000.;slip_side=slip/20000.
     def close_position(i,raw_price,reason):
