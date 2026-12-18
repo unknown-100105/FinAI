@@ -218,3 +218,10 @@ def test_direct_backtest_rejects_ohlcv_integer_overflow():
     data["bars"][-1]["volume"] = 10 ** 10000
     with pytest.raises(ValueError, match="representable number"):
         run_backtest(data)
+
+
+def test_backtest_rejects_future_dated_candles():
+    raw = bars()
+    raw[-1]["timestamp"] = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+    with pytest.raises(ValueError, match="future-dated"):
+        run_backtest(payload(bars0=raw))
