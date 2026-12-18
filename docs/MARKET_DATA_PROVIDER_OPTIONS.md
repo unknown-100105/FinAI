@@ -93,3 +93,18 @@ not itself grant commercial or redistribution rights. The terms define
 commercial use broadly; verify eligibility and obtain written permission
 before using data in a shared or commercial FinAI deployment:
 https://www.alphavantage.co/terms_of_service/.
+
+## Browser-app BYOK and delayed-data constraint — 2026-12-18
+
+A fresh review of the provider's current BYOK guidance adds an important architecture boundary:
+https://www.marketdata.app/education/licensing/bring-your-own-key/
+https://www.marketdata.app/docs/account/data-policies/free-accounts/
+https://www.marketdata.app/docs/api/cors/
+
+- The provider describes BYOK as a downloadable desktop/mobile/plugin pattern where data travels directly from the provider to the individual user's device and is processed there. A browser-based web app is expressly excluded, even if each user enters their own key.
+- A user's key must not be sent through FinAI's server, proxy, background worker or shared service. The provider says that taking possession of data on developer-controlled infrastructure changes the licensing analysis.
+- Free Forever and trial accounts are restricted to data at least 24 hours old. Current data or 15-minute delayed data requires paid entitlement and verification; the free tier must never be presented as real-time.
+- CORS availability is described as a convenience for personal localhost/private dashboards, not permission to redistribute data to other users.
+- The provider's BYOK article currently lists a 100-credit/day free allowance and personal-device restrictions. Treat this as a user-specific optional integration only if the product architecture is a supported downloadable client and the account holder satisfies the provider's eligibility/terms. Do not implement a browser BYOK adapter on the strength of the article.
+
+**FinAI decision:** keep the hosted/browser application provider-neutral and keyless by default. The shared demo remains synthetic fixtures or appropriately licensed user-imported history. A future native downloadable client may evaluate direct-to-device BYOK separately; it is not part of the current web deployment. This is an architectural/licensing note, not legal advice or an adapter implementation.
