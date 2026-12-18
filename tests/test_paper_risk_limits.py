@@ -6,9 +6,16 @@ from fastapi.testclient import TestClient
 
 from app import main
 from paper_trading.ledger import LedgerError, PaperTradingLedger
-from paper_trading.risk_limits import DEFAULT_MAX_ORDER_NOTIONAL, DEFAULT_MAX_POSITION_NOTIONAL, resolve_max_order_notional, resolve_max_position_notional
+from paper_trading.risk_limits import (
+    DEFAULT_MAX_ORDER_NOTIONAL,
+    DEFAULT_MAX_POSITION_NOTIONAL,
+    format_limit,
+    resolve_max_order_notional,
+    resolve_max_position_notional,
+)
 
 client = TestClient(main.app)
+
 
 
 def test_limit_parser_default_zero_disable_and_rounding():
