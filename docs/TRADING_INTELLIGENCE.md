@@ -816,3 +816,8 @@ The direct OHLC backtest entry point now rejects a dataset whose latest timezone
 - Added direct-call regressions for malformed payload/container types and invalid capital values. API schema validation remains in place; this closes the separate domain-call boundary rather than relying on FastAPI coercion.
 - The existing walk-forward implementation still evaluates fixed technical rules on caller-provided OHLCV and labels output as research. It does not authenticate data provenance, correct survivorship/corporate-action bias, validate all venue costs, tune parameters or certify future performance.
 - Commit sequence: implementation `3f48b471eb30a3b3d98bf75b24fe7e376cb7f7d6`; regression tests `de0f6e3af91f728aec3c7e35f7cbc0b13a245fa8`. Exact-head CI is required before marking this tranche verified; no local test execution is claimed.
+
+
+## Dec 19 — walk-forward test collection overflow fix
+
+The full Python regression run on parent `40fba1f401fb30f3fe3dfdc69ee5a4446eab4ff7` failed during pytest collection, before test execution: pytest attempted to stringify the `10**10000` invalid-capital fixture to generate a parameter ID and hit Python's 4,300-digit integer-string conversion limit. The production validation path was not reached. The regression now assigns explicit short IDs with `pytest.param(..., id=...)`, preserving the same huge-integer input and assertion. This changes only test collection metadata, not the walk-forward validation behavior. Exact-head CI for the correction is required before verification is claimed.
