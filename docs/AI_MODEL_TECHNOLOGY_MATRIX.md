@@ -32,7 +32,7 @@
 
 | Profile | Intended behavior | Availability status |
 |---|---|---|
-| **Recommended / Best for Me** (default target) | Deterministic engines for arithmetic, risk and policy; Python CPU research and local retrieval; optional remote specialist inference only when a healthy, authorized provider is configured. No large local model downloads. | Policy rationale documented; complete task router, live resource telemetry and user override surface remain outstanding |
+| **Recommended / Best for Me** (default target; API accepts `RECOMMENDED` and legacy `BALANCED`) | Deterministic engines for arithmetic, risk and policy; Python CPU research and local retrieval; optional remote specialist inference only when a healthy, authorized provider is configured. No large local model downloads. | The selector normalizes `RECOMMENDED` to the stable `BALANCED` profile so existing clients remain compatible; regression tests cover identical safety behavior. Live resource telemetry and user override surface remain outstanding |
 | Fast / Low-resource | Deterministic rules, bounded FTS5 retrieval, small payloads, no model escalation | Can be approximated by existing keyless paths; named profile UI not complete |
 | High-accuracy / Research | Compare validated statistical/ML candidates and optionally use remote specialist reasoning; preserve holdout and uncertainty reports | Research-only; candidate model comparisons and remote provider availability remain outstanding |
 | Offline-only | Deterministic calculations, SQLite, fixtures, local lexical retrieval; all hosted inference and live feeds marked unavailable | Core keyless paths exist; end-to-end offline acceptance on a clean Windows machine remains outstanding |
@@ -210,3 +210,8 @@ FinAI now has six focused Agent Skills under .github/skills/: quantitative resea
 A standard-library validator at scripts/validate_agent_skills.py checks frontmatter, directory/name consistency, uniqueness, non-empty content and the 500-line limit. .github/workflows/validate-agent-skills.yml runs this validator when the skill library or validator changes. See docs/AI_AGENT_SKILLS.md for discovery/compatibility notes and use guidance.
 
 The initial skill content codifies existing project boundaries: deterministic-first financial calculations and risk controls; evidence-led model evaluation; time-aware, cost-aware research; trusted server-side market-data validation; keyless/offline fallback; existing Python + FastAPI, React + TypeScript, SQLite/SQL and Windows PowerShell stack; no unapproved live brokerage, paid services, secrets or PR merges. Skills are guidance only; actual implementation, tests, CI and external runtime verification remain separate evidence gates.
+
+
+### Profile-name compatibility note (Dec 19, 2026)
+
+The model selector accepts both `RECOMMENDED` (user-facing name) and `BALANCED` (existing API/configuration key). Both normalize to the same deterministic-first profile; this is an alias, not a separate policy. The server remains authoritative for hosted-provider availability, and risk/policy controls cannot be bypassed by profile choice. Added unit regressions compare both outputs and verify the hosted language specialist remains unavailable unless server-side availability is explicitly supplied. No hardware benchmark is implied.
