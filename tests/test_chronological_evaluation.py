@@ -83,6 +83,9 @@ class ChronologicalEvaluationTests(unittest.TestCase):
         self.assertEqual(first["train_end"], 30)
         self.assertEqual(first["validation_start"], 35)
         self.assertEqual(first["validation_end"], 45)
+        self.assertEqual(first["excluded_range"], [30, 35])
+        self.assertEqual(first["embargo_bars"], 2)
+        self.assertEqual(first["purge_bars"], 3)
         self.assertEqual(result["effective_gap_bars"], 5)
         self.assertEqual(result["purge_bars"], 3)
 
