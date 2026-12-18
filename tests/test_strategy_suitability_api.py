@@ -48,6 +48,20 @@ def test_suitability_api_abstains_when_costs_erase_edge():
     assert "COSTS_OVERWHELM_GROSS_EDGE" in response.json()["reasons"]
 
 
+def test_suitability_api_accepts_negative_edge_and_returns_no_trade():
+    response = client.post(
+        "/api/v1/trading-intelligence/suitability/evaluate",
+        json=payload(gross_edge_bps=-10),
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["recommendation"] == "NO_TRADE"
+    assert result["gross_edge_bps"] == -10
+    assert result["net_edge_bps"] == -30
+    assert "COSTS_OVERWHELM_GROSS_EDGE" in result["reasons"]
+    assert "NET_EDGE_BELOW_MINIMUM" in result["reasons"]
+
+
 def test_suitability_api_abstains_when_timestamp_is_missing_or_stale():
     missing = client.post(
         "/api/v1/trading-intelligence/suitability/evaluate",
