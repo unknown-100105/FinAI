@@ -1,0 +1,77 @@
+import unittest
+
+from trading_intelligence.evaluation import evaluate_final_holdout, evaluate_walk_forward
+
+
+class ChronologicalEvaluationTests(unittest.TestCase):
+    def test_walk_forward_callback_receives_only_prior_train_and_next_block(self):
+        seen = []
+
+        def evaluator(train, validation):
+            seen.append((train, validation))
+            return {"score": sum(validation) / len(validation)}
+
+        result = evaluate_walk_forward(
+            tuple(range(100)), evaluator, folds=3,
+            min_train_size=40, validation_size=10, embargo=2,
+        )
+        self.assertEqual(result["status"], "RESEARCH_ONLY")
+        self.assertFalse(result["holdout_evaluated"])
+        self.assertEqual(seen[0], (tuple(range(40)), tuple(range(42, 52))))
+        self.assertEqual(seen[1][0], tuple(range(53)))
+        self.assertEqual(seen[1][1], tuple(range(55, 65)))
+        self.assertEqual(result["summary"]["score"]["valid_fold_count"], 3)
+
+    def test_fold_metric_summary_is_unweighted_mean_and_population_stddev(self):
+        scores = iter((1.0, 3.0))
+        result = evaluate_walk_forward(
+            tuple(range(30)), lambda train, valid: {"score": next(scores)},
+            folds=2, min_train_size=10, validation_size=5,
+        )
+        self.assertEqual(result["summary"]["score"]["mean"], 2.0)
+        self.assertEqual(result["summary"]["score"]["population_stddev"], 1.0)
+
+    def test_null_metric_is_not_replaced_with_zero(self):
+        result = evaluate_walk_forward(
+            tuple(range(30)), lambda train, valid: {"profit_factor": None},
+            folds=2, min_train_size=10, validation_size=5,
+        )
+        self.assertIsNone(result["summary"]["profit_factor"]["mean"])
+        self.assertEqual(result["summary"]["profit_factor"]["valid_fold_count"], 0)
+
+    def test_final_holdout_is_a_separate_explicit_call(self):
+        seen = []
+        result = evaluate_final_holdout(
+            tuple(range(100)),
+            lambda research, holdout: seen.append((research, holdout)) or {
+                "mean": sum(holdout) / len(holdout)
+            },
+            holdout_size=20, minimum_research_size=50,
+        )
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(seen[0][0], tuple(range(80)))
+        self.assertEqual(seen[0][1], tuple(range(80, 100)))
+        self.assertEqual(result["status"], "HOLDOUT_EVALUATED_NOT_CERTIFIED")
+        self.assertEqual(result["holdout_count"], 20)
+
+    def test_rejects_nonfinite_boolean_and_inconsistent_metrics(self):
+        with self.assertRaises(ValueError):
+            evaluate_walk_forward(
+                tuple(range(30)), lambda train, valid: {"score": float("inf")},
+                folds=2, min_train_size=10, validation_size=5,
+            )
+        with self.assertRaises(ValueError):
+            evaluate_walk_forward(
+                tuple(range(30)), lambda train, valid: {"score": True},
+                folds=2, min_train_size=10, validation_size=5,
+            )
+        calls = iter(({"score": 1.0}, {"other": 2.0}))
+        with self.assertRaises(ValueError):
+            evaluate_walk_forward(
+                tuple(range(30)), lambda train, valid: next(calls),
+                folds=2, min_train_size=10, validation_size=5,
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
