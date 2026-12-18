@@ -749,3 +749,8 @@ The new `trading_intelligence.evaluation` module connects the existing chronolog
 Tests: `tests/test_chronological_evaluation.py` covers callback boundaries, embargo separation, fold summaries, null metrics, explicit holdout invocation, and invalid/non-finite metric output.
 
 **Important limitations:** the harness is generic and does not yet adapt the OHLC backtest engine's warm-up, pending-order and position lifecycle semantics to fold boundaries. Callers must freeze strategy choices before the final holdout, purge overlapping labels, select a horizon-appropriate embargo, include realistic fees/slippage/latency, and establish point-in-time universe/corporate-action integrity. A final holdout inspected repeatedly is no longer an untouched holdout. No performance or trading-edge claim is made.
+
+
+### Dec 18 — evaluation harness CI fixture correction
+
+The initial CI run for the callback-based chronological evaluation harness found two test-fixture errors, not a split-engine defect. The final-holdout rejection case was exactly sufficient under the contract and is now one observation short. The second expanding fold correctly trains on indices 0–51 and validates 54–63 when the first validation block is 42–51 and embargo is two observations. The implementation retains half-open ranges and expanding windows. The correction is recorded in the scope matrix; exact-head Actions must pass before this tranche is CI-verified.
