@@ -1058,3 +1058,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Exact branch head at this note: `47bffa411f3d316f96bd871f8c33193a235555c1`. Exact-head CI must complete before this tranche is marked verified; no local test execution is claimed.
 - Scope boundary: long-only paper stop-risk only. The candidate allocation preview is not atomically reserved or enforced as a full edge/confidence/margin/correlation order policy. Live brokerage remains disabled; no provider keys, live feeds, paid resources or live orders used.
 - PR #27 remains draft/open/unmerged; `main` untouched.
+
+## Dec 18 — browser BYOK licensing boundary
+
+- Rechecked Market Data's official BYOK article, free-account data policy and CORS documentation. BYOK is described for downloadable desktop/mobile clients where data travels directly to the user's device; the provider expressly excludes browser-based web apps and forbids routing user-key responses through developer-controlled servers.
+- Free/trial access is at least 24 hours delayed; CORS for localhost/personal dashboards is not redistribution permission.
+- Updated `docs/MARKET_DATA_PROVIDER_OPTIONS.md` with the deployment consequence: no browser BYOK implementation and no shared-server use of personal keys. A native downloadable client may evaluate direct-to-device BYOK independently in future.
+- Source review: 2026-12-18. This is a licensing/architecture decision only; no provider adapter, key, live quote or legal entitlement is claimed.
+- Commits: paper-risk regression tests `d3194bfeea94d9972e4ad1b392022c0fa3c54b5d`; risk-contract doc `47bffa411f3d316f96bd871f8c33193a235555c1`; provider terms doc `ffeee7f1c37b43f12dfe349cc0df6e9ca599a31e`.
+- Current branch head before this matrix update: `ffeee7f1c37b43f12dfe349cc0df6e9ca599a31e`. Exact-head CI must be checked on the final matrix commit; no local test execution is claimed.
+- PR #27 remains draft/open/unmerged; `main` untouched. No paid services, credentials or live orders.
