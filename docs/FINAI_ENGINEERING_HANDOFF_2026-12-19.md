@@ -104,7 +104,8 @@ The shared suitability gate previously validated `gross_edge_bps` as non-negativ
 
 - Implementation: [34f6c6e](https://github.com/unknown-100105/FinAI/commit/34f6c6ea874c41e652be64189b0116194a48d617)
 - Regression: [a81dc3b](https://github.com/unknown-100105/FinAI/commit/a81dc3bd4fb300492e8de351ce7c6acb447debbd)
-- Added assertion: negative gross edge with positive costs returns `NO_TRADE`, retains the signed gross/net edge in the decision, and reports both cost-over-edge and below-minimum reasons.
+- Follow-up API correction: [dc5f51c](https://github.com/unknown-100105/FinAI/commit/dc5f51c60be592b13b0d5596ffda89f1b0fd281e) permits the bounded signed edge domain (`-100000..100000`) at the HTTP schema boundary; [0ed10d2](https://github.com/unknown-100105/FinAI/commit/0ed10d2937d6956765cd5f5c041667835bb7c52f) tests the actual endpoint response.
+- Added assertion: negative gross edge with positive costs returns `NO_TRADE`, retains the signed gross/net edge in the decision, and reports both cost-over-edge and below-minimum reasons. The API and domain gate now agree on signed-edge semantics.
 - This is a deterministic suitability-domain correction; it does not generate alpha or authorize orders.
 
 ## Dec 19 — exact-head CI recovery
