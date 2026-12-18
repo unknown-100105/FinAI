@@ -104,6 +104,9 @@ def run_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
     for i,c in enumerate(raw):
         row={}
         for key in ("open","high","low","close","volume"):
+            raw_value = c.get(key) if isinstance(c, Mapping) else None
+            if isinstance(raw_value, bool):
+                raise ValueError(f"Candle {i+1}: {key} must be numeric, not boolean.")
             try: v=float(c[key])
             except (KeyError,TypeError,ValueError): raise ValueError(f"Candle {i+1}: {key} must be numeric.") from None
             if not isfinite(v): raise ValueError(f"Candle {i+1}: {key} must be finite.")
