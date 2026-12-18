@@ -82,6 +82,9 @@ def evaluate_walk_forward(
             "validation_end": fold.validation_end,
             "train_count": len(train),
             "validation_count": len(validation),
+            "excluded_range": [fold.train_end, fold.validation_start],
+            "embargo_bars": embargo,
+            "purge_bars": purge_bars,
             "metrics": metrics,
         })
     summary = {
