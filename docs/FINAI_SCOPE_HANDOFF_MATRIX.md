@@ -1142,3 +1142,12 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Files: `app/trading_intelligence_api.py`, `tests/test_trading_intelligence_backtest.py`, `docs/TRADING_INTELLIGENCE.md`.
 - Implemented and test code committed; exact-head CI and Windows runtime remain to be verified. No local test execution is claimed.
 - This closes a JSON type-coercion path only. It does not expand the backtest's asset coverage or establish realistic market data, profitability, broker execution or production readiness.
+
+
+## Dec 18 — direct backtest OHLCV boolean rejection
+
+- Hardened `trading_intelligence.backtest.run_backtest` itself to reject boolean open/high/low/close/volume values before numeric conversion. The HTTP `Candle` schema already rejects booleans; this closes the separate direct-library/research-caller path.
+- Added parameterized direct-engine regressions for all five OHLCV fields in `tests/test_trading_intelligence_backtest.py`.
+- Commits: implementation b478a63991e8dfd63f9dc4a7993e4e8cd2cf658e; tests 6549f61256b3c56704116a7235bde2551315511d; contract note 9f41f88da9baedf10cea4ee30e0ee5d681b1e133.
+- Exact-head CI is required before this tranche is marked verified. No local repository test execution is claimed.
+- Scope boundary: no authenticated source, exchange sequence, timestamp provenance, point-in-time universe or survivorship guarantee is added. PR #27 remains draft/open/unmerged; `main` untouched.
