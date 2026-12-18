@@ -149,7 +149,8 @@ def test_backtest_caps_entry_quantity_by_candle_volume_participation():
 
 def test_backtest_does_not_enter_when_entry_bar_has_no_volume():
     raw = bars()
-    raw[50]["volume"] = 0
+    for candle in raw:
+        candle["volume"] = 0
     result = run_backtest(payload(bars0=raw, max_volume_participation_percent=10))
     assert result["metrics"]["total_trades"] == 0
 
