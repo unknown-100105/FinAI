@@ -1098,3 +1098,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Commits: evaluator `e1a0f47efe5c3045f9984124d6d4e5630db6005f`; tests `138f38acb40f623768ed573f5e7152a6c12724e2`; trading documentation `bb5aab95f882e4591c46df667d524ef95cc9fac6`.
 - Status: implemented and regression tests committed; exact-head GitHub Actions verification is pending. No local test execution or Windows runtime verification is claimed.
 - Boundary: generic evaluator callback only. It is not yet wired to the OHLC backtest engine's warm-up/order/position lifecycle, does not automatically purge overlapping labels, and does not establish point-in-time survivorship/corporate-action correctness or trading edge. Final holdout must be inspected only after strategy choices are frozen.
+
+
+## Dec 18 — chronological evaluation CI regression repair
+
+- Exact-head CI on parent `5d177d030b8e04d5cf862f27b271bfc8dd0bdcac` exposed two stale regression expectations in the new walk-forward tranche (Core Validation and Full Python Regression): the holdout boundary test used an exactly-sufficient 20-observation split while expecting rejection; the second expanding fold expected one extra training observation beyond the configured validation+embargo progression.
+- Corrected only the fixtures: insufficient holdout now uses 19 observations; second fold training ends at index 52 and validation begins at 54 for min_train=40, validation=10, embargo=2. Split implementation was unchanged.
+- Commits: `6a34f30fc63f5e59e5224ab39e9fed23d0d0cda4` and `41d9b5111ccd3602c23c63545ea26c8eb326d21e`.
+- On parent SHA, frontend build, Windows launcher parse, RAG keyless, Knowledge Substrate, Research Schema, Concept Bottleneck and Agent Skills passed; backend-keyless and Full Python Regression failed on the two test assertions (1,869 passed / 2 failed in full suite). The parent failure is not a current-head result.
+- Exact-head push workflow lookup for `41d9b5111ccd3602c23c63545ea26c8eb326d21e` currently shows Full Python Regression queued; PR-event lookup is empty. **Fix is committed; exact-head CI remains pending and must not be marked green.** No local test execution claimed.
+- PR #27 remains draft/open/unmerged; `main` untouched. Live brokerage disabled; no paid resources, provider keys or live orders.
