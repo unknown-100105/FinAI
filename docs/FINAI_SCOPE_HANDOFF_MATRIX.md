@@ -1207,3 +1207,13 @@ Commit sequence: `3f48b471eb30a3b3d98bf75b24fe7e376cb7f7d6` (domain validation),
 | Huge-integer invalid-capital fixture collection | Explicit pytest parameter ID prevents pytest from stringifying a 10,001-digit integer | Original `10**10000` input and rejection assertion are preserved | Pending for `94c0b4479838e68755e06cc346a2222fd5e68f2c` | Test harness collection fix only; does not change production validation |
 
 Parent `40fba1f401fb30f3fe3dfdc69ee5a4446eab4ff7` Full Python Regression failed during collection in `pytest_generate_tests` because pytest attempted `str(10**10000)` while generating a parameter ID. Exact failure: Python's 4,300-digit integer conversion guard. The production `run_walk_forward` code was not implicated. No local test execution is claimed. PR remains draft/open/unmerged; `main` untouched.
+
+
+## Dec 19 — paper risk-limit configuration boundary
+
+- Hardened `paper_trading.risk_limits._resolve_limit` for both environment configuration and direct helper callers: only text is accepted; raw length, significant digits, exponent and adjusted magnitude are bounded before quantization; non-finite, negative, over-limit and sub-paisa values fail with `ValueError`.
+- Decimal quantization and limit formatting use a private precision context. Unset/blank values retain defaults and literal zero remains the documented explicit disable switch.
+- Added direct-call regression coverage for booleans, numeric/container values, extreme exponents, overlong strings, upper bound, minimum cent and formatting.
+- Files: `paper_trading/risk_limits.py`, `tests/test_paper_risk_limits.py`, `docs/PAPER_LEDGER_NUMERIC_INPUT_BOUNDS.md`.
+- Commits: implementation `43facb2ee162a24ad49b874f407f6131b72a3a17`; tests `08583887d8815fbfa9a4f77403b60722954aabb3`; documentation `93309bec1e9b7af6ca920455c0dd131c7d438f18`.
+- This is configuration/input hardening, not a new portfolio risk model. Zero still explicitly disables that particular paper limit. No local tests or Windows runtime tests are claimed; exact-head CI must pass before verification.
