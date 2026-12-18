@@ -1161,3 +1161,12 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Regression coverage: low-volume quantity ceiling, zero-volume no-entry and invalid participation bounds.
 - API field is inherited by walk-forward requests; no provider or live execution integration is implied.
 - **Verification:** implementation and tests committed; exact-head GitHub Actions must complete before marking this tranche verified. No local test execution or Windows runtime testing is claimed.
+
+
+## Dec 18 — direct backtest sizing boolean guard
+
+- `run_backtest()` rejects boolean values for all six numeric sizing/cost settings before Python float coercion; HTTP schema validation remains a separate boundary.
+- Added direct-engine parameterized regression coverage for capital, risk, notional cap, fees, slippage and volume participation.
+- Code commit: `1cf44df6814728d85664d440d6c0a0c0b0fc2d91`; test commit: `5fdefdcbda820145a31041fd9b9ecd993b14ecb8`.
+- Latest documentation/matrix commit records this tranche. Exact-head CI must complete before this is marked verified; no local test run is claimed.
+- This closes a Python type-coercion path only; no new feed, broker, execution or strategy validation is implied.
