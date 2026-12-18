@@ -791,3 +791,8 @@ Each `evaluate_walk_forward` fold now reports `excluded_range` as a half-open po
 - This is a conservative candle-volume ceiling, not a full liquidity simulator: it does not infer order-book depth, intrabar volume curves, queue priority, partial fills, spread, market impact, or exit-bar liquidity. Volume units must match the instrument's quantity units.
 - The setting is exposed on the `/backtest` and inherited `/walk-forward` request schemas. Existing callers that omit it receive the 10% default.
 - Live execution remains disabled; results remain research calculations on caller-supplied bars.
+
+
+### Direct-engine numeric type safety (Dec 18, 2026)
+
+The OHLC backtest library now rejects JSON/Python booleans for every numeric sizing/cost setting (`initial_capital`, `risk_percent`, `max_position_percent`, transaction costs, slippage and maximum volume participation) before float conversion. This protects direct Python callers as well as the HTTP schema from `True`/`False` silently becoming `1.0`/`0.0`. It does not validate economic correctness or market-data provenance.
