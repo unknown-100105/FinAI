@@ -52,6 +52,12 @@ def _finite_nonnegative(name: str, value: float) -> None:
         raise ValueError(f"{name} must be a finite non-negative number")
 
 
+def _finite_number(name: str, value: float) -> None:
+    """Validate a signed estimate without confusing negative edge with bad input."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value):
+        raise ValueError(f"{name} must be a finite number")
+
+
 def _aware_datetime(name: str, value: datetime) -> None:
     if not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None:
         raise ValueError(f"{name} must be a timezone-aware datetime")
@@ -71,10 +77,14 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
             or any(unicodedata.category(char) in {"Cc", "Cf", "Cs"} for char in candidate.strategy_id)):
         raise ValueError("strategy_id must be a non-empty, bounded text identifier without control characters")
     _aware_datetime("evaluated_at", candidate.evaluated_at)
-    for name in ("max_age_seconds", "gross_edge_bps", "fee_bps",
-                 "slippage_bps", "other_cost_bps", "risk_required",
-                 "risk_available", "minimum_net_edge_bps",
-                 "current_drawdown_percent", "max_drawdown_percent"):
+    # An expected gross edge is a signed estimate: a negative value is a
+    # legitimate reason to abstain, not a malformed request. Costs, risk and
+    # thresholds remain non-negative domain quantities.
+    _finite_number("gross_edge_bps", candidate.gross_edge_bps)
+    for name in ("max_age_seconds", "fee_bps", "slippage_bps",
+                 "other_cost_bps", "risk_required", "risk_available",
+                 "minimum_net_edge_bps", "current_drawdown_percent",
+                 "max_drawdown_percent"):
         _finite_nonnegative(name, getattr(candidate, name))
 
     if candidate.current_drawdown_percent > 100 or candidate.max_drawdown_percent > 100:
