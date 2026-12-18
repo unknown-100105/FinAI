@@ -1,0 +1,52 @@
+.model-explorer{display:grid;gap:16px;color:var(--text)}
+.model-explorer-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:23px;border:1px solid rgba(98,212,178,.18);border-radius:16px;background:linear-gradient(115deg,#14263b,#102d31)}
+.model-explorer-eyebrow{display:flex;align-items:center;gap:7px;color:#73d5b6;font-size:10px;letter-spacing:1.2px;font-weight:800;margin:0 0 10px}
+.model-explorer-hero h1{font-family:Manrope;font-size:25px;line-height:1.2;margin:0}
+.model-explorer-hero p:not(.model-explorer-eyebrow){max-width:800px;color:#aab9cb;font-size:12px;line-height:1.65;margin:10px 0 0}
+.model-explorer-hero-icon{width:58px;height:58px;flex-shrink:0;border-radius:17px;display:grid;place-items:center;background:rgba(98,212,178,.12);color:#78dfbc}
+.model-explorer-controls{display:grid;grid-template-columns:1fr 1fr minmax(170px,.8fr);gap:12px;align-items:end;padding:15px;border:1px solid var(--border);background:var(--panel);border-radius:13px}
+.model-explorer-controls label{display:grid;gap:7px;color:#92a5bc;font-size:11px}
+.model-explorer-controls select,.model-explorer-taxonomy-head input{width:100%;min-width:0;border:1px solid var(--border);background:#0b1726;color:var(--text);border-radius:8px;padding:10px;font-size:12px}
+.model-explorer-profile-note{padding:10px 12px;border:1px solid rgba(98,212,178,.15);border-radius:8px;color:#9edcc8;font-size:11px;background:rgba(98,212,178,.05)}
+.model-explorer-error,.model-explorer-loading{display:flex;align-items:center;gap:9px;padding:12px 14px;border-radius:9px;font-size:12px;background:rgba(255,133,133,.08);border:1px solid rgba(255,133,133,.18);color:#ffb0b0}
+.model-explorer-loading{background:rgba(143,182,255,.06);border-color:rgba(143,182,255,.15);color:#a9c6fb}
+.model-explorer-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.model-explorer-card{min-width:0;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--panel)}
+.model-explorer-primary{border-color:rgba(98,212,178,.22);background:linear-gradient(145deg,rgba(98,212,178,.06),var(--panel) 65%)}
+.model-explorer-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#8ea2ba;font-size:11px;margin-bottom:12px}
+.model-explorer-card h2{font-family:Manrope;font-size:19px;margin:0 0 8px;overflow-wrap:anywhere}
+.model-explorer-card p{color:#a5b4c8;font-size:11px;line-height:1.6}
+.model-explorer-family,.model-explorer-device{color:#75d6b7!important;font-size:11px!important}
+.model-explorer-status{padding:5px 8px;border-radius:20px;background:rgba(98,212,178,.1);color:#8de2c2;font-size:9px;text-transform:uppercase;white-space:nowrap}
+.model-explorer-status.source_unavailable,.model-explorer-status.degraded_template_only{background:rgba(255,190,100,.1);color:#f0c78b}
+.model-explorer-list{padding-left:18px;color:#b9c8da;font-size:11px;line-height:1.9}
+.model-explorer-callout{display:grid;gap:5px;margin-top:13px;padding:10px 11px;border-radius:8px;background:rgba(143,182,255,.06);border:1px solid rgba(143,182,255,.12);color:#a9bed8;font-size:10px;line-height:1.5}
+.model-explorer-callout strong{color:#d3e4f7;font-size:10px}
+.model-explorer-facts{display:grid;gap:8px;margin:11px 0;color:#a9c3b9;font-size:10px}
+.model-explorer-facts span{display:flex;align-items:center;gap:7px}
+.model-explorer-facts svg{color:#6fd5b4;flex-shrink:0}
+.model-explorer-muted{color:#75889f!important;font-size:10px!important}
+.model-explorer-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.model-explorer-metrics div{padding:10px;border-radius:8px;background:#0b1726;border:1px solid var(--border)}
+.model-explorer-metrics strong{display:block;font-size:13px;color:#dbe8f7}
+.model-explorer-metrics span{display:block;font-size:9px;color:#7f93ac;margin-top:4px}
+.model-explorer-criteria{display:grid;gap:6px}
+.model-explorer-chips{display:flex;flex-wrap:wrap;gap:7px}
+.model-explorer-chips span{padding:6px 9px;background:#0b1726;border:1px solid var(--border);border-radius:20px;color:#9fb2c8;font-size:9px;text-transform:capitalize}
+.model-explorer-taxonomy{padding:18px;border:1px solid var(--border);border-radius:14px;background:rgba(16,29,46,.75)}
+.model-explorer-taxonomy-head{display:flex;align-items:end;justify-content:space-between;gap:16px;margin-bottom:10px}
+.model-explorer-taxonomy-head h2{font-family:Manrope;font-size:18px;margin:0 0 5px}
+.model-explorer-taxonomy-head p:not(.model-explorer-eyebrow){font-size:10px;line-height:1.5;color:#8194aa;max-width:620px;margin:0}
+.model-explorer-taxonomy-head input{max-width:230px}
+.model-explorer-catalogue-note{color:#e1c28c;font-size:10px;background:rgba(225,194,140,.06);border:1px solid rgba(225,194,140,.13);padding:9px 10px;border-radius:8px}
+.model-explorer-category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.model-explorer-category{border:1px solid var(--border);border-radius:9px;background:#0c1928;padding:10px 12px}
+.model-explorer-category summary{cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;color:#c8d7e8;font-size:10px}
+.model-explorer-category summary em{color:#86cdb4;font-style:normal;font-size:9px;text-align:right}
+.model-explorer-category p{color:#889cb3;font-size:10px;line-height:1.55;margin:9px 0 0}
+.model-explorer-unresolved{border-top:1px solid var(--border);margin-top:15px;padding-top:13px;color:#c5d4e6;font-size:10px}
+.model-explorer-unresolved p{color:#91a5bb;margin:7px 0}
+.model-explorer-unresolved b{color:#8de0c0}
+.model-explorer-disclaimer{color:#73859a;font-size:10px;line-height:1.5;margin:0 2px}
+@media(max-width:900px){.model-explorer-controls{grid-template-columns:1fr 1fr}.model-explorer-profile-note{grid-column:1/-1}}
+@media(max-width:720px){.model-explorer-hero{align-items:flex-start;padding:17px}.model-explorer-hero h1{font-size:21px}.model-explorer-hero-icon{width:42px;height:42px}.model-explorer-grid,.model-explorer-category-grid{grid-template-columns:1fr}.model-explorer-taxonomy-head{align-items:stretch;flex-direction:column}.model-explorer-taxonomy-head input{max-width:none}.model-explorer-controls{grid-template-columns:1fr}}

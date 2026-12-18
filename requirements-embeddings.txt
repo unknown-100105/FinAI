@@ -1,0 +1,2 @@
+# Optional semantic embedding runtime (local Qwen RAG)
+sentence-transformers>=3.0,<5.0

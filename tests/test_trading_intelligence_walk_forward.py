@@ -1,0 +1,110 @@
+from datetime import datetime, timedelta, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from trading_intelligence.walk_forward import run_walk_forward
+
+client = TestClient(app)
+
+
+def candles(n=170, slope=0.4):
+    now = datetime.now(timezone.utc)
+    result = []
+    previous = 100.0
+    for i in range(n):
+        close = 100 + slope * i + 0.2 * ((i % 5) - 2)
+        opening = previous
+        result.append({
+            "open": opening,
+            "high": max(opening, close) + 0.5,
+            "low": min(opening, close) - 0.5,
+            "close": close,
+            "volume": 1000 + i,
+            "timestamp": (now - timedelta(days=n - i)).isoformat(),
+        })
+        previous = close
+    return result
+
+
+def payload(**changes):
+    data = {
+        "symbol": "TEST",
+        "asset_class": "EQUITY",
+        "timeframe": "1d",
+        "source": "user_provided",
+        "strategy": "momentum",
+        "initial_capital": 100000,
+        "risk_percent": 1,
+        "max_position_percent": 20,
+        "transaction_cost_bps": 10,
+        "slippage_bps": 15,
+        "bars": candles(),
+        "folds": 3,
+        "warmup_bars": 50,
+    }
+    data.update(changes)
+    return data
+
+
+def test_walk_forward_is_deterministic_and_chronological():
+    p = payload()
+    result = run_walk_forward(p)
+    assert result == run_walk_forward(p)
+    assert result["status"] == "WALK_FORWARD_RESEARCH"
+    assert len(result["folds"]) == 3
+    starts = [fold["test_start"] for fold in result["folds"]]
+    assert starts == sorted(starts)
+    assert len(set(starts)) == 3
+    assert result["summary"]["fold_count"] == 3
+    assert result["summary"]["net_pnl_sum_independent_folds"] == round(
+        sum(fold["net_pnl"] for fold in result["folds"]), 2
+    )
+    assert result["summary"]["mean_fold_return_percent"] == round(
+        sum(fold["return_percent"] for fold in result["folds"]) / 3, 4
+    )
+
+
+def test_fold_trade_timestamps_never_escape_oos_window():
+    result = run_walk_forward(payload())
+    for fold in result["folds"]:
+        assert fold["out_of_sample_bars"] >= 10
+        assert 0 <= fold["exposure_percent"] <= 100
+        if fold["first_trade_entry"]:
+            assert datetime.fromisoformat(fold["first_trade_entry"]) >= datetime.fromisoformat(fold["test_start"])
+            assert datetime.fromisoformat(fold["last_trade_exit"]) <= datetime.fromisoformat(fold["test_end"])
+
+
+def test_walk_forward_rejects_insufficient_oos_bars():
+    with pytest.raises(ValueError, match="out-of-sample candles"):
+        run_walk_forward(payload(bars=candles(140), warmup_bars=100, folds=5))
+
+
+@pytest.mark.parametrize("folds", [1, 6, 0, True, 3.0])
+def test_walk_forward_rejects_invalid_fold_count(folds):
+    with pytest.raises(ValueError, match="Folds must be an integer"):
+        run_walk_forward(payload(folds=folds))
+
+
+@pytest.mark.parametrize("warmup", [0, 49, 501, True, 50.0])
+def test_walk_forward_rejects_invalid_warmup(warmup):
+    with pytest.raises(ValueError, match="Warmup bars must be an integer"):
+        run_walk_forward(payload(warmup_bars=warmup))
+
+
+def test_walk_forward_api_returns_fold_summary():
+    response = client.post("/api/v1/trading-intelligence/walk-forward", json=payload())
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["status"] == "WALK_FORWARD_RESEARCH"
+    assert len(result["folds"]) == 3
+    assert "not validated performance" in result["disclaimer"]
+
+
+def test_walk_forward_api_rejects_extra_fields_and_short_history():
+    extra = payload()
+    extra["provider_key"] = "must not be accepted"
+    assert client.post("/api/v1/trading-intelligence/walk-forward", json=extra).status_code == 422
+    short = payload(bars=candles(59))
+    assert client.post("/api/v1/trading-intelligence/walk-forward", json=short).status_code == 422

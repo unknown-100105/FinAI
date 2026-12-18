@@ -1,0 +1,23 @@
+name: FinAI Knowledge Substrate Research
+on:
+  push:
+    branches:
+      - work/finai-completion-research
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  provenance-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Run dependency-free provenance tests
+        run: python -m unittest discover -s research/knowledge_substrate/tests -v
+      - name: Run deterministic synthetic benchmark
+        run: python -m research.knowledge_substrate.benchmark --cases 200 --seed 20261201

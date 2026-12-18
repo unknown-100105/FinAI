@@ -1,0 +1,17 @@
+{
+  "scenario_name": "Bank-payment feedback sensitivity",
+  "nodes": [
+    {"id": "Bank", "value": 100000},
+    {"id": "Payments", "value": 50000},
+    {"id": "Retail", "value": 75000}
+  ],
+  "edges": [
+    {"source": "Bank", "target": "Payments", "transmission_percent": 40, "relation": "credit"},
+    {"source": "Payments", "target": "Bank", "transmission_percent": 30, "relation": "settlement"},
+    {"source": "Payments", "target": "Retail", "transmission_percent": 25, "relation": "operations"},
+    {"source": "Retail", "target": "Bank", "transmission_percent": 10, "relation": "receivables"}
+  ],
+  "direct_shocks": {"Bank": -35},
+  "max_iterations": 500,
+  "tolerance_percent": 0.000001
+}
