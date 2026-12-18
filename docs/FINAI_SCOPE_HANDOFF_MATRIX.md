@@ -1030,3 +1030,12 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - This is a licensing/adapter-policy correction, not a provider adapter or live market-data integration. Real-time multi-asset data, redistribution entitlements and exchange-specific rights remain external.
 
 - Alpha Vantage terms refinement: the default grant is personal/non-commercial unless otherwise agreed in writing; its verified OSS/education quota wording does not independently grant redistribution. Catalogue, API regression and provider comparison updated in commits `b41df8197c8e25c96abc2730bd60c9517d545250`, `87816e69f7bf7b77794ec91a8ff8136ea3492322`, `bb3f3d980e0a140c0726e0f7df34044fbb5f8ff5`; handoff matrix update follows.
+
+
+## Dec 18 — exact-head provider licensing regression correction
+
+- GitHub Actions on parent head `4657a168c9db5be5f109dee80dcda47a6c280321` completed Core Validation, Knowledge Substrate, Research Schema, Concept Bottleneck and Agent Skills successfully. Full Python Regression failed one assertion in `tests/test_market_data_provider_catalog_api.py`: the older test expected `Internal use`, while the provider catalogue correctly returned the stricter current wording `Personal non-professional use only`.
+- The run reported **1 failed, 1,859 passed**; this was a stale test expectation, not a production-code failure. Updated that assertion to match the current provider catalogue without weakening the licensing restriction.
+- Fix commit: `de581652ed54c9491d64b75597fa4a4d7cf5f734`.
+- Exact-head CI for the fix must be checked separately. Until it passes, the full regression remains unverified. No local test execution or Windows runtime verification is claimed.
+- Provider terms snapshot is informational only; no adapter, provider key, live quote, redistribution right, or commercial entitlement is implied.
