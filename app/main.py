@@ -21,7 +21,7 @@ from app.rate_limit import LocalRateLimitMiddleware, configured_requests_per_min
 from app.request_body_limit import ImportBodyLimitMiddleware
 from app.cyclic_research_body_limit import CyclicResearchBodyLimitMiddleware
 from app.research_provenance_body_limit import ProvenanceResearchBodyLimitMiddleware
-from pydantic import BaseModel, Field, FiniteFloat, StrictInt
+from pydantic import BaseModel, Field, FiniteFloat, StrictInt, field_validator
 from paper_trading.ledger import PaperTradingLedger, LedgerError, PaperTradingPausedError, IdempotencyConflictError
 from paper_trading.journal import PaperTradeJournal, PaperJournalError, PaperJournalNotFoundError
 from paper_trading.risk_limits import DEFAULT_MAX_ORDER_NOTIONAL, DEFAULT_MAX_POSITION_NOTIONAL, resolve_max_order_notional, resolve_max_position_notional, format_limit
@@ -92,26 +92,44 @@ app.include_router(portfolio_workspace_router)
 app.include_router(market_data_provider_router)
 
 
-class EMIRequest(BaseModel):
+
+
+class FinanceRequestModel(BaseModel):
+    """Reject JSON booleans where a financial numeric field is expected.
+
+    Python treats bool as an int subclass and Pydantic may coerce true/false to
+    1/0 for ordinary numeric fields. Explicit boolean controls remain valid.
+    """
+    @field_validator("*", mode="before")
+    @classmethod
+    def reject_boolean_financial_numbers(cls, value, info):
+        field = cls.model_fields.get(info.field_name)
+        annotation = str(field.annotation).lower() if field is not None else ""
+        if isinstance(value, bool) and ("float" in annotation or "decimal" in annotation):
+            raise ValueError("Boolean values are not valid financial numeric inputs.")
+        return value
+
+
+class EMIRequest(FinanceRequestModel):
     principal: FiniteFloat = Field(gt=0, le=1_000_000_000_000)
     annual_rate: FiniteFloat = Field(ge=0, le=100)
     tenure_months: int = Field(gt=0, le=600)
 
 
-class SIPRequest(BaseModel):
+class SIPRequest(FinanceRequestModel):
     monthly_investment: FiniteFloat = Field(gt=0, le=1_000_000_000)
     annual_return: FiniteFloat = Field(ge=0, le=100)
     years: int = Field(gt=0, le=100)
 
 
-class CompoundRequest(BaseModel):
+class CompoundRequest(FinanceRequestModel):
     principal: FiniteFloat = Field(gt=0, le=1_000_000_000_000)
     annual_rate: FiniteFloat = Field(ge=0, le=100)
     years: int = Field(gt=0, le=100)
     compounding_frequency: Literal[1, 2, 4, 12, 365] = 12
 
 
-class BudgetExpenses(BaseModel):
+class BudgetExpenses(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     housing: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
     utilities: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
@@ -126,14 +144,14 @@ class BudgetExpenses(BaseModel):
     other: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
 
 
-class BudgetRequest(BaseModel):
+class BudgetRequest(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     monthly_income: float = Field(gt=0, le=1_000_000_000, allow_inf_nan=False)
     monthly_savings_goal: float = Field(default=0, ge=0, le=1_000_000_000, allow_inf_nan=False)
     monthly_expenses: BudgetExpenses = Field(default_factory=BudgetExpenses)
 
 
-class PortfolioPosition(BaseModel):
+class PortfolioPosition(FinanceRequestModel):
     name: str = Field(min_length=1, max_length=80)
     quantity: FiniteFloat = Field(ge=0, le=1_000_000_000)
     current_price: FiniteFloat = Field(ge=0, le=1_000_000_000)
@@ -143,14 +161,14 @@ class PortfolioPosition(BaseModel):
     asset_class: Optional[str] = Field(default=None, max_length=80)
 
 
-class PortfolioRequest(BaseModel):
+class PortfolioRequest(FinanceRequestModel):
     assets: list[PortfolioPosition] = Field(min_length=1, max_length=100)
     periodic_returns: Optional[list[FiniteFloat]] = Field(default=None, min_length=2, max_length=5000)
     risk_free_rate_annual: FiniteFloat = Field(default=0.0, ge=0, le=1)
     periods_per_year: int = Field(default=252, gt=0, le=366)
 
 
-class StressTestAsset(BaseModel):
+class StressTestAsset(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     name: str = Field(min_length=1, max_length=80)
     quantity: FiniteFloat = Field(ge=0, le=1_000_000_000)
@@ -159,7 +177,7 @@ class StressTestAsset(BaseModel):
     asset_class: Optional[str] = Field(default=None, max_length=80)
 
 
-class PortfolioStressRequest(BaseModel):
+class PortfolioStressRequest(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     scenario_name: str = Field(min_length=1, max_length=80)
     assets: list[StressTestAsset] = Field(min_length=1, max_length=100)
@@ -169,7 +187,7 @@ class PortfolioStressRequest(BaseModel):
     holding_shocks: dict[str, FiniteFloat] = Field(default_factory=dict)
 
 
-class ReversePortfolioStressRequest(BaseModel):
+class ReversePortfolioStressRequest(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     scenario_name: str = Field(default="Reverse stress", min_length=1, max_length=80)
     target_loss_percent: FiniteFloat = Field(ge=0, le=100)
@@ -180,7 +198,7 @@ class ReversePortfolioStressRequest(BaseModel):
     holding_shocks: dict[str, FiniteFloat] = Field(default_factory=dict)
 
 
-class PaperOrderRequest(BaseModel):
+class PaperOrderRequest(FinanceRequestModel):
     symbol: str = Field(min_length=1, max_length=16)
     side: Literal["BUY", "SELL"]
     quantity: Decimal = Field(gt=0, le=Decimal("1000000000"))
@@ -192,12 +210,12 @@ class PaperOrderRequest(BaseModel):
     stop_price: Optional[Decimal] = Field(default=None, gt=0, le=Decimal("1000000000000"))
 
 
-class PaperStopRiskBudgetRequest(BaseModel):
+class PaperStopRiskBudgetRequest(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     max_open_stop_risk: Decimal = Field(ge=0, le=Decimal("1000000000000"))
 
 
-class PaperRiskBudgetCandidate(BaseModel):
+class PaperRiskBudgetCandidate(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     symbol: str = Field(min_length=1, max_length=24)
     entry_price: FiniteFloat = Field(gt=0, le=1e12)
@@ -217,7 +235,7 @@ class PaperRiskBudgetCandidate(BaseModel):
     issuer: Optional[str] = Field(default=None, min_length=1, max_length=80)
 
 
-class PaperRiskBudgetPreviewRequest(BaseModel):
+class PaperRiskBudgetPreviewRequest(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     portfolio_risk_percent: FiniteFloat = Field(gt=0, le=10)
     # Deprecated compatibility assertion. The endpoint derives open risk from
@@ -227,28 +245,28 @@ class PaperRiskBudgetPreviewRequest(BaseModel):
     candidates: list[PaperRiskBudgetCandidate] = Field(min_length=1, max_length=100)
 
 
-class PaperResetRequest(BaseModel):
+class PaperResetRequest(FinanceRequestModel):
     confirm: bool = False
 
 
-class PaperControlRequest(BaseModel):
+class PaperControlRequest(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     enabled: bool
     confirm: bool = False
     reason: str = Field(default="", max_length=160)
 
 
-class PaperDrawdownGuardRequest(BaseModel):
+class PaperDrawdownGuardRequest(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     max_drawdown_percent: FiniteFloat = Field(ge=0, le=100)
 
-class PaperConcentrationLimitsRequest(BaseModel):
+class PaperConcentrationLimitsRequest(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     max_sector_exposure_percent: FiniteFloat = Field(ge=0, le=100)
     max_issuer_exposure_percent: FiniteFloat = Field(ge=0, le=100)
 
 
-class PaperInstrumentMetadataRequest(BaseModel):
+class PaperInstrumentMetadataRequest(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     symbol: str = Field(min_length=1, max_length=16)
     sector: Optional[str] = Field(default=None, min_length=1, max_length=80)
@@ -256,23 +274,23 @@ class PaperInstrumentMetadataRequest(BaseModel):
 
 
 
-class PaperMarkToMarketRequest(BaseModel):
+class PaperMarkToMarketRequest(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     prices: dict[str, Decimal] = Field(default_factory=dict, max_length=100)
 
 
-class PaperDrawdownAcknowledgeRequest(BaseModel):
+class PaperDrawdownAcknowledgeRequest(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     confirm: bool = False
 
 
-class PaperImportRequest(BaseModel):
+class PaperImportRequest(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     snapshot: dict[str, Any]
     confirm: bool = False
 
 
-class PaperJournalCreateRequest(BaseModel):
+class PaperJournalCreateRequest(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     order_ids: list[StrictInt] = Field(min_length=1, max_length=20)
     strategy_id: str = Field(default="manual", min_length=1, max_length=48, pattern=r"^[a-z0-9][a-z0-9_-]{0,47}$")
@@ -286,7 +304,7 @@ class PaperJournalCreateRequest(BaseModel):
     tags: list[str] = Field(default_factory=list, max_length=8)
 
 
-class PaperJournalUpdateRequest(BaseModel):
+class PaperJournalUpdateRequest(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     order_ids: list[StrictInt] | None = Field(default=None, min_length=1, max_length=20)
     strategy_id: str | None = Field(default=None, min_length=1, max_length=48, pattern=r"^[a-z0-9][a-z0-9_-]{0,47}$")
@@ -780,11 +798,11 @@ def reverse_stress_portfolio(payload: ReversePortfolioStressRequest) -> dict[str
     return {"status": "SOLVED", **result, "disclaimer": DISCLAIMER}
 
 
-class PaperPositionStopRequest(BaseModel):
+class PaperPositionStopRequest(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     stop_price: FiniteFloat = Field(gt=0, le=1e12)
 
-class PaperPositionMultiplierRequest(BaseModel):
+class PaperPositionMultiplierRequest(FinanceRequestModel):
     model_config = {"extra": "forbid"}
     multiplier: FiniteFloat = Field(gt=0, le=1_000_000)
 
