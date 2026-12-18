@@ -764,3 +764,8 @@ The initial CI run for the callback-based chronological evaluation harness found
 - Tests cover combined purge/embargo boundaries, final-holdout separation and invalid purge inputs.
 - This is a caller-configured safeguard: the caller must know the forward-label horizon and set a sufficient purge. It does not infer label overlap, prevent upstream feature leakage, integrate the OHLC order/position lifecycle, or establish point-in-time universe integrity. Holdout status remains `HOLDOUT_EVALUATED_NOT_CERTIFIED`.
 - Exact-head CI is required before verification is claimed; no local test execution is claimed.
+
+
+### Walk-forward exclusion audit fields
+
+Each `evaluate_walk_forward` fold now reports `excluded_range` as a half-open positional interval `[train_end, validation_start)`, alongside the caller-configured `embargo_bars` and `purge_bars`. This makes the combined gap independently inspectable rather than requiring a consumer to reconstruct it from global settings. Regression coverage asserts the exact range. The fields describe positional observations only; they do not infer the semantic label horizon or establish upstream feature availability.
