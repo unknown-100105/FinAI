@@ -1117,3 +1117,12 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Commits: implementation `4fb67478c5b16d3d2764e3520cf3897fc7866958`; tests `069b1245ac20a3d3be7f8efb9c5e49b86619e5e6`; trading docs `e4629d3a25fa43d1b510790a7c0a2e858bf1a20d`.
 - This remains a caller-supplied horizon safeguard, not automatic label introspection or a cure for upstream leakage. OHLC order/position lifecycle integration and point-in-time universe/corporate-action controls remain outstanding.
 - Exact-head CI for the final documentation head must complete before this tranche is marked verified. No local tests are claimed.
+
+## Dec 18 — auditable walk-forward exclusion ranges (CI pending)
+
+- Each expanding-window fold now returns the exact half-open excluded interval `[train_end, validation_start)` and repeats the configured embargo and label-purge counts on the fold record.
+- Added a regression asserting `[30, 35)` for a two-bar embargo plus three-bar purge.
+- Commits: evaluator `d1357a2a73627e53db4da98201a1e04367b22c0a`; regression `8f9d4e45e4252fdbf96f476e11c3c1220af8f21b`; trading docs `229797c2671c188b9e533f8fa64d599f08d3460b`.
+- This is an auditability improvement only. The caller still supplies the correct forward-label horizon; no automatic label inspection, OHLC lifecycle integration, or point-in-time universe/corporate-action control is implied.
+- Exact-head CI must pass before this tranche is marked verified. No local test execution is claimed.
+- PR remains draft/open/unmerged; `main` untouched.
