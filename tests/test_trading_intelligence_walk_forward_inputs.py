@@ -15,7 +15,16 @@ def test_walk_forward_direct_call_requires_candle_sequence(bars):
         run_walk_forward({"bars": bars})
 
 
-@pytest.mark.parametrize("capital", [True, 10**10000, "not-a-number", float("inf"), 1e13])
+@pytest.mark.parametrize(
+    "capital",
+    [
+        pytest.param(True, id="boolean"),
+        pytest.param(10**10000, id="integer-overflow"),
+        pytest.param("not-a-number", id="not-numeric-text"),
+        pytest.param(float("inf"), id="infinity"),
+        pytest.param(1e13, id="above-engine-bound"),
+    ],
+)
 def test_walk_forward_direct_call_rejects_invalid_capital(capital):
     # Satisfy the fold-size check before capital validation.
     from datetime import datetime, timedelta, timezone
