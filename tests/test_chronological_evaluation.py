@@ -73,5 +73,44 @@ class ChronologicalEvaluationTests(unittest.TestCase):
             )
 
 
+    def test_purge_bars_are_excluded_in_addition_to_embargo(self):
+        result = evaluate_walk_forward(
+            tuple(range(100)), lambda train, valid: {"score": float(len(train))},
+            folds=2, min_train_size=30, validation_size=10,
+            embargo=2, purge_bars=3,
+        )
+        first = result["folds"][0]
+        self.assertEqual(first["train_end"], 30)
+        self.assertEqual(first["validation_start"], 35)
+        self.assertEqual(first["validation_end"], 45)
+        self.assertEqual(result["effective_gap_bars"], 5)
+        self.assertEqual(result["purge_bars"], 3)
+
+    def test_final_holdout_purges_trailing_research_label_window(self):
+        seen = []
+        result = evaluate_final_holdout(
+            tuple(range(100)),
+            lambda research, holdout: seen.append((research, holdout)) or {"score": 1.0},
+            holdout_size=20, minimum_research_size=50, purge_bars=5,
+        )
+        self.assertEqual(seen[0][0], tuple(range(75)))
+        self.assertEqual(seen[0][1], tuple(range(80, 100)))
+        self.assertEqual(result["purged_range"], [75, 80])
+        self.assertEqual(result["research_count"], 75)
+
+    def test_negative_or_boolean_purge_is_rejected(self):
+        for value in (-1, True):
+            with self.assertRaises(ValueError):
+                evaluate_walk_forward(
+                    tuple(range(50)), lambda train, valid: {"score": 1.0},
+                    folds=2, min_train_size=10, validation_size=5,
+                    purge_bars=value,
+                )
+            with self.assertRaises(ValueError):
+                evaluate_final_holdout(
+                    tuple(range(50)), lambda research, holdout: {"score": 1.0},
+                    holdout_size=10, minimum_research_size=20, purge_bars=value,
+                )
+
 if __name__ == "__main__":
     unittest.main()
