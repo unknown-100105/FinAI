@@ -1179,3 +1179,13 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Regression additions: malformed payload/candle variants, identifier type coercion and huge integer inputs.
 - Commits: implementation 6f3c70beb0be15d6ef75a91109588d128d36d7b6; tests e3f3022cd5d440e3b02233e1241620a7d780b9cd; trading docs 885fa6a5dbdaf3d1178fc59640edcd0c3614b57d.
 - Status: committed; exact-head CI pending. No local test execution or Windows runtime test is claimed. This is input integrity only, not market-data authenticity, strategy validation or live trading.
+
+
+## Dec 18 — future-dated backtest input gate
+
+- The direct Python backtest engine rejects candle datasets whose latest timestamp is in the future relative to server UTC; the guard is not limited to HTTP/Pydantic callers.
+- Added direct-engine regression coverage with a future-dated final candle.
+- Commits: implementation 110c01b1a2c5aad3a3684cca4b2352c9d5b7a134; regression 6b0de30a1d4f5bbf031b1d3e61f719be8ac0f642; Trading Intelligence documentation d119c92c2ed55d164d961b8753cf2ad1c649c907.
+- Exact latest matrix commit is recorded by this update. CI must complete on the final matrix SHA before this tranche is marked verified; no local test run is claimed.
+- Limitation: timestamps remain user-supplied and unauthenticated; server-clock comparison cannot prove vendor/exchange origin, publication time, clock synchronization, corporate-action adjustment or point-in-time universe membership.
+- PR #27 remains draft/open/unmerged; `main` untouched. No live feeds, broker orders, provider credentials or paid services.
