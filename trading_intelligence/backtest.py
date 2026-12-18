@@ -87,11 +87,26 @@ def _exit_signal(strategy: str, side: int, bars: Sequence[Mapping[str,float]], c
 def _r(value: float, digits: int=6) -> float: return round(float(value),digits)
 
 def run_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
-    symbol=str(payload.get("symbol","")).strip().upper(); strategy=str(payload.get("strategy", ""))
-    asset=str(payload.get("asset_class","EQUITY")).upper(); timeframe=str(payload.get("timeframe","1d")); source=str(payload.get("source","user_provided"))
+    if not isinstance(payload, Mapping):
+        raise ValueError("Backtest payload must be a mapping.")
+    raw_symbol = payload.get("symbol", "")
+    raw_strategy = payload.get("strategy", "")
+    raw_asset = payload.get("asset_class", "EQUITY")
+    raw_timeframe = payload.get("timeframe", "1d")
+    raw_source = payload.get("source", "user_provided")
+    if not isinstance(raw_symbol, str):
+        raise ValueError("Symbol must be text.")
+    if not isinstance(raw_strategy, str):
+        raise ValueError("Strategy must be text.")
+    if not isinstance(raw_asset, str) or not isinstance(raw_timeframe, str) or not isinstance(raw_source, str):
+        raise ValueError("Asset class, timeframe and source must be text.")
+    symbol=raw_symbol.strip().upper(); strategy=raw_strategy
+    asset=raw_asset.upper(); timeframe=raw_timeframe; source=raw_source
     if not symbol or len(symbol)>24: raise ValueError("Symbol must contain 1–24 characters.")
     if strategy not in STRATEGIES: raise ValueError("Unsupported strategy.")
-    raw=payload.get("bars") or []
+    raw=payload.get("bars")
+    if not isinstance(raw, Sequence) or isinstance(raw, (str, bytes, bytearray)):
+        raise ValueError("Backtest bars must be a sequence of candle objects.")
     if len(raw)<MIN_HISTORY: raise ValueError(f"Backtesting requires at least {MIN_HISTORY} candles.")
     if len(raw)>2000: raise ValueError("Backtest accepts at most 2000 candles.")
     numeric_settings = {
@@ -105,13 +120,16 @@ def run_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
     for name, value in numeric_settings.items():
         if isinstance(value, bool):
             raise ValueError(f"Backtest setting {name} must be numeric, not boolean.")
-    capital = float(numeric_settings["initial_capital"])
-    risk = float(numeric_settings["risk_percent"])
-    cap = float(numeric_settings["max_position_percent"])
-    fees = float(numeric_settings["transaction_cost_bps"])
-    slip = float(numeric_settings["slippage_bps"])
-    raw_participation = numeric_settings["max_volume_participation_percent"]
-    participation=float(raw_participation)
+    try:
+        capital = float(numeric_settings["initial_capital"])
+        risk = float(numeric_settings["risk_percent"])
+        cap = float(numeric_settings["max_position_percent"])
+        fees = float(numeric_settings["transaction_cost_bps"])
+        slip = float(numeric_settings["slippage_bps"])
+        raw_participation = numeric_settings["max_volume_participation_percent"]
+        participation=float(raw_participation)
+    except (OverflowError, TypeError, ValueError):
+        raise ValueError("Backtest settings must be representable finite numbers.") from None
     if not all(isfinite(x) for x in (capital,risk,cap,fees,slip,participation)): raise ValueError("Backtest settings must be finite numeric values.")
     if not 0<capital<=1e12: raise ValueError("Initial capital must be between 0 and 1e12.")
     if not 0<risk<=2: raise ValueError("Risk percent must be greater than 0 and at most 2.")
@@ -120,13 +138,15 @@ def run_backtest(payload: Mapping[str, Any]) -> dict[str, Any]:
     if not 0<participation<=100: raise ValueError("Maximum volume participation must be greater than 0 and at most 100 percent.")
     bars=[]; stamps=[]
     for i,c in enumerate(raw):
+        if not isinstance(c, Mapping):
+            raise ValueError(f"Candle {i+1}: candle must be an object.")
         row={}
         for key in ("open","high","low","close","volume"):
             raw_value = c.get(key) if isinstance(c, Mapping) else None
             if isinstance(raw_value, bool):
                 raise ValueError(f"Candle {i+1}: {key} must be numeric, not boolean.")
             try: v=float(c[key])
-            except (KeyError,TypeError,ValueError): raise ValueError(f"Candle {i+1}: {key} must be numeric.") from None
+            except (KeyError,OverflowError,TypeError,ValueError): raise ValueError(f"Candle {i+1}: {key} must be a representable number.") from None
             if not isfinite(v): raise ValueError(f"Candle {i+1}: {key} must be finite.")
             if key=="volume":
                 if v<0: raise ValueError(f"Candle {i+1}: volume cannot be negative.")
