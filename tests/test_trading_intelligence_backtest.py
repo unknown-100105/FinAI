@@ -170,3 +170,51 @@ def test_direct_backtest_rejects_boolean_sizing_settings(field):
  p[field] = True
  with pytest.raises(ValueError, match=rf"setting {field} must be numeric, not boolean"):
   run_backtest(p)
+
+
+
+@pytest.mark.parametrize("bad_symbol", [True, 123, ["ABC"], {"ticker": "ABC"}])
+def test_direct_backtest_requires_text_symbol(bad_symbol):
+    data = payload()
+    data["symbol"] = bad_symbol
+    with pytest.raises(ValueError, match="Symbol must be text"):
+        run_backtest(data)
+
+
+@pytest.mark.parametrize("bad_payload", [None, [], "not-a-payload"])
+def test_direct_backtest_requires_mapping_payload(bad_payload):
+    with pytest.raises(ValueError, match="payload must be a mapping"):
+        run_backtest(bad_payload)
+
+
+@pytest.mark.parametrize("bad_candle", [None, [], "not-a-candle", 42])
+def test_direct_backtest_rejects_non_object_candles(bad_candle):
+    data = payload()
+    data["bars"][-1] = bad_candle
+    with pytest.raises(ValueError, match="candle must be an object"):
+        run_backtest(data)
+
+
+def test_direct_backtest_rejects_non_sequence_bars():
+    data = payload()
+    data["bars"] = {"not": "a candle sequence"}
+    with pytest.raises(ValueError, match="bars must be a sequence"):
+        run_backtest(data)
+
+
+@pytest.mark.parametrize("field", [
+    "initial_capital", "risk_percent", "max_position_percent",
+    "transaction_cost_bps", "slippage_bps", "max_volume_participation_percent",
+])
+def test_direct_backtest_rejects_integer_overflow_before_float_coercion(field):
+    data = payload()
+    data[field] = 10 ** 10000
+    with pytest.raises(ValueError, match="representable finite numbers"):
+        run_backtest(data)
+
+
+def test_direct_backtest_rejects_ohlcv_integer_overflow():
+    data = payload()
+    data["bars"][-1]["volume"] = 10 ** 10000
+    with pytest.raises(ValueError, match="representable number"):
+        run_backtest(data)
