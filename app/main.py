@@ -105,8 +105,17 @@ class FinanceRequestModel(BaseModel):
     def reject_boolean_financial_numbers(cls, value, info):
         field = cls.model_fields.get(info.field_name)
         annotation = str(field.annotation).lower() if field is not None else ""
-        if isinstance(value, bool) and ("float" in annotation or "decimal" in annotation):
-            raise ValueError("Boolean values are not valid financial numeric inputs.")
+        if "float" in annotation or "decimal" in annotation:
+            def contains_boolean(item):
+                if isinstance(item, bool):
+                    return True
+                if isinstance(item, dict):
+                    return any(contains_boolean(key) or contains_boolean(child) for key, child in item.items())
+                if isinstance(item, (list, tuple, set)):
+                    return any(contains_boolean(child) for child in item)
+                return False
+            if contains_boolean(value):
+                raise ValueError("Boolean values are not valid financial numeric inputs.")
         return value
 
 
