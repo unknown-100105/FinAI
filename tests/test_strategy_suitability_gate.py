@@ -65,10 +65,24 @@ def test_invalid_numeric_inputs_are_rejected(field):
         evaluate_suitability(candidate(**{field: -1}))
 
 
-@pytest.mark.parametrize("field", ["gross_edge_bps", "risk_available", "max_age_seconds"])
-def test_boolean_is_not_accepted_as_numeric_input(field):
+@pytest.mark.parametrize("field", ["risk_available", "max_age_seconds"])
+def test_boolean_is_not_accepted_as_nonnegative_numeric_input(field):
     with pytest.raises(ValueError, match="finite non-negative number"):
         evaluate_suitability(candidate(**{field: True}))
+
+
+def test_boolean_is_not_accepted_as_signed_edge_estimate():
+    with pytest.raises(ValueError, match="gross_edge_bps must be a finite number"):
+        evaluate_suitability(candidate(gross_edge_bps=True))
+
+
+def test_negative_expected_edge_is_valid_input_and_explicitly_abstains():
+    result = evaluate_suitability(candidate(gross_edge_bps=-10))
+    assert result.recommendation == "NO_TRADE"
+    assert result.gross_edge_bps == -10
+    assert result.net_edge_bps == -30
+    assert "COSTS_OVERWHELM_GROSS_EDGE" in result.reasons
+    assert "NET_EDGE_BELOW_MINIMUM" in result.reasons
 
 
 def test_evaluated_at_must_be_timezone_aware_even_when_observation_is_missing():
