@@ -803,3 +803,8 @@ The OHLC backtest library now rejects JSON/Python booleans for every numeric siz
 The OHLC backtest library is callable directly by Python research code, independently of the FastAPI/Pydantic request schema. Its boundary now rejects non-mapping payloads, non-text symbol/strategy/asset/timeframe/source identifiers, non-sequence bar containers and non-object candle rows before attribute access or string coercion. Numeric setting and OHLCV conversions also translate integer-to-float overflow and other unrepresentable values into explicit validation errors rather than leaking OverflowError.
 
 Regression coverage in tests/test_trading_intelligence_backtest.py includes malformed payloads/candles, non-text identifiers, huge integer sizing settings and huge integer volume. This is defensive library-boundary validation only; it does not authenticate symbols, validate venue metadata or establish market-data provenance.
+
+
+## Dec 18 — reject future-dated backtest bars
+
+The direct OHLC backtest entry point now rejects a dataset whose latest timezone-aware candle timestamp is later than the server UTC clock. This prevents future-dated rows from being silently treated as historical observations. The rule is enforced in the deterministic engine (not only at the HTTP boundary) and has a direct-library regression test. It does not authenticate timestamps, prove exchange publication time, correct clock skew, or establish point-in-time universe/corporate-action integrity.
