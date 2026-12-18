@@ -1170,3 +1170,12 @@ PR #27 remains draft/open/unmerged; `main` remains untouched. No paid resources,
 - Code commit: `1cf44df6814728d85664d440d6c0a0c0b0fc2d91`; test commit: `5fdefdcbda820145a31041fd9b9ecd993b14ecb8`.
 - Latest documentation/matrix commit records this tranche. Exact-head CI must complete before this is marked verified; no local test run is claimed.
 - This closes a Python type-coercion path only; no new feed, broker, execution or strategy validation is implied.
+
+
+### Dec 18 — direct backtest payload boundary validation
+
+- Hardened the direct Python backtest entry point against malformed/non-mapping payloads, non-text instrument/strategy metadata, malformed bar containers and non-object candles.
+- Converts numeric-setting and OHLCV integer overflow into stable ValueError validation failures.
+- Regression additions: malformed payload/candle variants, identifier type coercion and huge integer inputs.
+- Commits: implementation 6f3c70beb0be15d6ef75a91109588d128d36d7b6; tests e3f3022cd5d440e3b02233e1241620a7d780b9cd; trading docs 885fa6a5dbdaf3d1178fc59640edcd0c3614b57d.
+- Status: committed; exact-head CI pending. No local test execution or Windows runtime test is claimed. This is input integrity only, not market-data authenticity, strategy validation or live trading.
