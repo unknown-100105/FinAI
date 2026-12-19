@@ -23,6 +23,7 @@ def payload(**changes):
         "required_metadata": ["currency", "contract_multiplier"],
         "available_metadata": ["currency", "contract_multiplier"],
         "minimum_net_edge_bps": 10,
+        "max_event_context_age_seconds": 60,
     }
     value.update(changes)
     return value
