@@ -47,14 +47,24 @@ class SuitabilityDecision:
     risk_available: float
 
 
+def _is_finite_number(value: int | float) -> bool:
+    """Check finiteness without leaking OverflowError for unbounded Python ints."""
+    try:
+        return isfinite(value)
+    except OverflowError:
+        return False
+
+
 def _finite_nonnegative(name: str, value: float) -> None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value) or value < 0:
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not _is_finite_number(value) or value < 0):
         raise ValueError(f"{name} must be a finite non-negative number")
 
 
 def _finite_number(name: str, value: float) -> None:
     """Validate a signed estimate without confusing negative edge with bad input."""
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not isfinite(value):
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not _is_finite_number(value)):
         raise ValueError(f"{name} must be a finite number")
 
 
@@ -125,7 +135,7 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
 
     costs = candidate.fee_bps + candidate.slippage_bps + candidate.other_cost_bps
     net = candidate.gross_edge_bps - costs
-    if not isfinite(costs) or not isfinite(net):
+    if not _is_finite_number(costs) or not _is_finite_number(net):
         raise ValueError("derived edge arithmetic must remain finite")
     if costs >= candidate.gross_edge_bps:
         reasons.append("COSTS_OVERWHELM_GROSS_EDGE")
