@@ -875,3 +875,8 @@ The walk-forward summary computes the fold-return median once and uses that same
 ## Walk-forward downside fold-return RMS (Dec 20)
 
 The walk-forward summary also reports `fold_downside_rms_percent`: the root mean square of negative per-fold net-return percentages, with positive folds contributing zero. This is a descriptive downside-only dispersion measure over the configured 2–5 folds, not annualized downside deviation, expected shortfall, probability of loss, a confidence interval or a forecast. Interpret it alongside the worst-fold return, fold count, dates, trades and modeled costs. It is calculated from the already-reported fold returns and adds no dependency or model fit.
+
+
+## Negative-fold frequency (Dec 20)
+
+The walk-forward summary reports `negative_fold_count` and `negative_fold_rate_percent`, derived directly from the net return of each out-of-sample fold. This makes the frequency of losing periods visible alongside positive-fold rate, median return, dispersion and worst-fold return. A fold is counted as negative only when its reported net return is strictly below zero; a zero-return fold is neither positive nor negative. This small-sample descriptive frequency is not a probability estimate, calibrated confidence or forecast. It depends on the chosen fold partition and supplied history.
