@@ -256,6 +256,54 @@ def test_suitability_gated_buy_abstains_without_mutating_paper_ledger(tmp_path, 
     assert ledger.orders(20) == []
 
 
+def test_suitability_gated_buy_rechecks_required_event_freshness_inside_ledger(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    ledger = PaperTradingLedger(tmp_path / "suitability-event-freshness.sqlite3", 50000)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+    now = datetime.now(timezone.utc)
+    base = {
+        "symbol": "NIFTYETF", "side": "BUY", "quantity": 1, "price": 100,
+        "suitability": {
+            "strategy_id": "event-driven", "observed_at": now.isoformat(),
+            "max_age_seconds": 60, "gross_edge_bps": 100, "fee_bps": 1,
+            "slippage_bps": 1, "risk_required": 10, "risk_available": 20,
+            "required_metadata": [], "available_metadata": [],
+            "event_context_required": True, "event_context_available": True,
+            "event_context_observed_at": (now - timedelta(seconds=120)).isoformat(),
+            "max_event_context_age_seconds": 30,
+        },
+    }
+
+    stale = client.post(
+        "/api/v1/paper-trading/orders/suitability-gated",
+        json={**base, "client_order_id": "event-stale-001"},
+    )
+    assert stale.status_code == 400
+    assert "REQUIRED_EVENT_CONTEXT_UNAVAILABLE" in stale.json()["detail"]
+    assert ledger.orders(20) == []
+    assert ledger.portfolio()["positions"] == []
+
+    fresh_evidence = {
+        **base["suitability"],
+        "event_context_observed_at": (datetime.now(timezone.utc) - timedelta(seconds=2)).isoformat(),
+        "max_event_context_age_seconds": 30,
+    }
+    accepted = client.post(
+        "/api/v1/paper-trading/orders/suitability-gated",
+        json={
+            **base,
+            "client_order_id": "event-fresh-001",
+            "suitability": fresh_evidence,
+        },
+    )
+    assert accepted.status_code == 200, accepted.text
+    event = accepted.json()["order"]["suitability_decision"]["event_context_evidence"]
+    assert event["fresh"] is True
+    assert event["source_authenticated"] is False
+    assert len(ledger.orders(20)) == 1
+
+
 def test_suitability_gated_buy_rejects_kill_switch_and_non_buy(tmp_path, monkeypatch):
     from datetime import datetime, timezone
 
