@@ -187,3 +187,32 @@ def test_suitability_api_rejects_non_boolean_kill_switch():
         json=payload(kill_switch_active=1),
     )
     assert response.status_code == 422
+
+
+
+def test_suitability_api_accepts_signed_edge_at_documented_bounds():
+    negative = client.post(
+        "/api/v1/trading-intelligence/suitability/evaluate",
+        json=payload(gross_edge_bps=-100000),
+    )
+    positive = client.post(
+        "/api/v1/trading-intelligence/suitability/evaluate",
+        json=payload(gross_edge_bps=100000),
+    )
+    assert negative.status_code == positive.status_code == 200
+    assert negative.json()["recommendation"] == "NO_TRADE"
+    assert negative.json()["gross_edge_bps"] == -100000
+    assert positive.json()["recommendation"] == "TRADE_CANDIDATE"
+    assert positive.json()["gross_edge_bps"] == 100000
+
+
+def test_suitability_api_rejects_signed_edge_outside_documented_bounds():
+    below = client.post(
+        "/api/v1/trading-intelligence/suitability/evaluate",
+        json=payload(gross_edge_bps=-100000.01),
+    )
+    above = client.post(
+        "/api/v1/trading-intelligence/suitability/evaluate",
+        json=payload(gross_edge_bps=100000.01),
+    )
+    assert below.status_code == above.status_code == 422
