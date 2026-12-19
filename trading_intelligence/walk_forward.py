@@ -137,6 +137,7 @@ def run_walk_forward(payload: Mapping[str, Any]) -> dict[str, Any]:
         "median_fold_return_percent": round(fold_median, 4),
         "fold_return_stddev_percent": round(pstdev(returns), 4),
         "fold_return_median_abs_deviation_percent": round(median(abs(value - fold_median) for value in returns), 4),
+        "fold_downside_rms_percent": round((mean(min(0.0, value) ** 2 for value in returns) ** 0.5), 4),
         "fold_return_range_percent": round(max(returns) - min(returns), 4),
         "positive_fold_rate_percent": round(sum(1 for value in returns if value > 0) / folds * 100.0, 4),
         "worst_fold_return_percent": round(min(returns), 4),
