@@ -340,6 +340,9 @@ def test_concurrent_suitability_gated_buys_share_one_atomic_stop_budget(tmp_path
     first = PaperTradingLedger(db_path, 10000)
     second = PaperTradingLedger(db_path, 10000)
     first.configure_stop_risk_budget("4")
+    # The paper ledger is paused by default; explicitly opt this test into
+    # simulated order entry before exercising the aggregate risk race.
+    first.set_trading_enabled(True)
 
     def submit(ledger, symbol, client_order_id):
         evidence = {
