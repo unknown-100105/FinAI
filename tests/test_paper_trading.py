@@ -2,7 +2,7 @@ import pytest
 
 from fastapi.testclient import TestClient
 from app import main
-from paper_trading.ledger import PaperTradingLedger
+from paper_trading.ledger import LedgerError, PaperTradingLedger
 
 client = TestClient(main.app)
 
@@ -367,7 +367,7 @@ def test_concurrent_suitability_gated_buys_share_one_atomic_stop_budget(tmp_path
                 suitability=evidence,
             )
             return ("accepted", result)
-        except Exception as exc:
+        except LedgerError as exc:
             return ("rejected", str(exc))
 
     with ThreadPoolExecutor(max_workers=2) as pool:
