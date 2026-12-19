@@ -302,11 +302,17 @@ def test_suitability_event_and_market_freshness_share_one_server_clock(monkeypat
     assert result["event_context_evidence"]["fresh"] is True
     assert result["recommendation"] == "TRADE_CANDIDATE"
 
-def test_required_event_context_reports_missing_stale_and_future_reasons():
+def test_required_event_context_reports_unavailable_stale_and_future_reasons():
+    # An unavailable feed is represented explicitly. The request schema rejects
+    # "available" context without an observation timestamp before domain scoring.
     base = payload(event_context_required=True, event_context_available=True)
-    missing = client.post(
+    unavailable = client.post(
         "/api/v1/trading-intelligence/suitability/evaluate",
-        json={**base, "event_context_observed_at": None},
+        json={
+            **base,
+            "event_context_available": False,
+            "event_context_observed_at": None,
+        },
     )
     stale = client.post(
         "/api/v1/trading-intelligence/suitability/evaluate",
@@ -327,7 +333,7 @@ def test_required_event_context_reports_missing_stale_and_future_reasons():
         },
     )
     for response, reason in (
-        (missing, "EVENT_CONTEXT_TIMESTAMP_MISSING"),
+        (unavailable, "EVENT_CONTEXT_UNAVAILABLE"),
         (stale, "EVENT_CONTEXT_STALE"),
         (future, "EVENT_CONTEXT_TIMESTAMP_IN_FUTURE"),
     ):
