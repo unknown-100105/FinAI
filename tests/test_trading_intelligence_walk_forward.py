@@ -80,6 +80,14 @@ def test_walk_forward_mad_uses_even_sample_median():
     assert result["summary"]["fold_return_median_abs_deviation_percent"] == round(expected_mad, 4)
 
 
+def test_walk_forward_downside_rms_matches_negative_fold_returns_only():
+    result = run_walk_forward(payload(slope=-0.4))
+    returns = [fold["return_percent"] for fold in result["folds"]]
+    expected = (sum(min(0.0, value) ** 2 for value in returns) / len(returns)) ** 0.5
+    assert result["summary"]["fold_downside_rms_percent"] == round(expected, 4)
+    assert result["summary"]["fold_downside_rms_percent"] >= 0
+
+
 def test_fold_trade_timestamps_never_escape_oos_window():
     result = run_walk_forward(payload())
     for fold in result["folds"]:
