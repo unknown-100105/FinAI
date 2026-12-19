@@ -979,10 +979,26 @@ def evaluate_strategy_suitability(payload:StrategySuitabilityRequest):
    if payload.event_context_observed_at is not None else None
   )
   event_fresh = (
-   event_age is not None and -30 <= event_age <= payload.max_event_context_age_seconds
+   payload.event_context_available
+   and event_age is not None
+   and -30 <= event_age <= payload.max_event_context_age_seconds
   )
+  event_reasons = []
+  if payload.event_context_required:
+   if not payload.event_context_available:
+    event_reasons.append("EVENT_CONTEXT_UNAVAILABLE")
+   elif event_age is None:
+    event_reasons.append("EVENT_CONTEXT_TIMESTAMP_MISSING")
+   elif event_age < -30:
+    event_reasons.append("EVENT_CONTEXT_TIMESTAMP_IN_FUTURE")
+   elif event_age > payload.max_event_context_age_seconds:
+    event_reasons.append("EVENT_CONTEXT_STALE")
+  reasons = list(dict.fromkeys([*decision.reasons, *event_reasons]))
+  recommendation = "NO_TRADE" if reasons else decision.recommendation
   return {
    **decision.__dict__,
+   "reasons": reasons,
+   "recommendation": recommendation,
    "event_context_evidence": {
     "required":payload.event_context_required,
     "caller_available":payload.event_context_available,
