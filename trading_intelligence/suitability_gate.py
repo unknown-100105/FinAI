@@ -7,7 +7,7 @@ All amounts/rates must use consistent units supplied by the caller.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime
 from math import isfinite
 import unicodedata
 
@@ -69,7 +69,9 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
     TRADE_CANDIDATE is a research/paper candidate, never authorization to send
     a live order. Missing timestamps or metadata cause abstention. Drawdown
     limits are inclusive: reaching the configured circuit-breaker threshold
-    is sufficient to stop new candidates.
+    is sufficient to stop new candidates. Derived arithmetic is checked too:
+    finite operands can still overflow when costs are summed or net edge is
+    calculated, and such a result must never be serialized as a decision.
     """
     if (not isinstance(candidate.strategy_id, str)
             or not candidate.strategy_id.strip()
@@ -77,9 +79,7 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
             or any(unicodedata.category(char) in {"Cc", "Cf", "Cs"} for char in candidate.strategy_id)):
         raise ValueError("strategy_id must be a non-empty, bounded text identifier without control characters")
     _aware_datetime("evaluated_at", candidate.evaluated_at)
-    # An expected gross edge is a signed estimate: a negative value is a
-    # legitimate reason to abstain, not a malformed request. Costs, risk and
-    # thresholds remain non-negative domain quantities.
+    # Expected gross edge is signed; costs, risk and thresholds are not.
     _finite_number("gross_edge_bps", candidate.gross_edge_bps)
     for name in ("max_age_seconds", "fee_bps", "slippage_bps",
                  "other_cost_bps", "risk_required", "risk_available",
@@ -96,7 +96,6 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
             raise ValueError(f"{name} must be a tuple of non-empty strings")
     if not isinstance(candidate.event_context_required, bool) or not isinstance(candidate.event_context_available, bool):
         raise ValueError("event context flags must be booleans")
-
     if not isinstance(candidate.kill_switch_active, bool):
         raise ValueError("kill_switch_active must be a boolean")
 
@@ -126,6 +125,8 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
 
     costs = candidate.fee_bps + candidate.slippage_bps + candidate.other_cost_bps
     net = candidate.gross_edge_bps - costs
+    if not isfinite(costs) or not isfinite(net):
+        raise ValueError("derived edge arithmetic must remain finite")
     if costs >= candidate.gross_edge_bps:
         reasons.append("COSTS_OVERWHELM_GROSS_EDGE")
     if net <= candidate.minimum_net_edge_bps:
