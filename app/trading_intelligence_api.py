@@ -975,7 +975,7 @@ def evaluate_strategy_suitability(payload:StrategySuitabilityRequest):
    max_drawdown_percent=payload.max_drawdown_percent,
   ))
   event_age = (
-   (datetime.now(timezone.utc)-payload.event_context_observed_at.astimezone(timezone.utc)).total_seconds()
+   (evaluated_at-payload.event_context_observed_at.astimezone(timezone.utc)).total_seconds()
    if payload.event_context_observed_at is not None else None
   )
   event_fresh = (
