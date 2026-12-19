@@ -1242,3 +1242,12 @@ Parent `40fba1f401fb30f3fe3dfdc69ee5a4446eab4ff7` Full Python Regression failed 
 - **Regression coverage added:** mixed candidate set (one eligible, two abstentions) and all-candidates-abstain case.
 - **Safety semantics:** score remains caller-supplied and uncalibrated; default floor zero preserves prior behavior. A research candidate is not order authorization.
 - **Verification:** code, tests and docs are committed; exact-head Actions status must be checked for the final head before calling this tranche CI-verified. No local execution or Windows runtime testing is claimed.
+
+
+## Dec 19 — single-clock suitability evidence consistency
+
+- **Implementation:** `/suitability/evaluate` now captures one server UTC instant and uses it for both the market-observation gate and the event-context freshness diagnostic.
+- **Why:** previously the gate and the response diagnostic each called the clock separately. At a freshness boundary, the decision and the displayed age/freshness could disagree by the time elapsed between those calls.
+- **Regression:** a deterministic advancing-clock test asserts exactly one clock read and identical market/event evidence ages at the inclusive boundary.
+- **Safety:** timestamps remain caller-supplied and unauthenticated; the change makes the response internally consistent but does not verify a feed, authorize an order, or change paper/live execution policy.
+- **Verification:** committed; exact-head GitHub Actions must pass before this tranche is marked verified. No local test run or Windows runtime check is claimed.
