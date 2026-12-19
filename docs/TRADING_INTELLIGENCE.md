@@ -865,3 +865,8 @@ These are diagnostics over caller-supplied metadata only. They do not establish 
 ## Walk-forward fold dispersion (Dec 20)
 
 The walk-forward summary reports population standard deviation, range and median absolute deviation (MAD) of the per-fold net-return percentages. MAD is the median absolute distance from the median fold return and is less sensitive than standard deviation to a single unusually large fold. These are descriptive dispersion summaries over the configured small number of consecutive folds; they are not annualized volatility, a Sharpe ratio, confidence intervals, a probability of loss, or evidence of future performance. Interpret them alongside fold count, dates, trades, costs and the worst-fold return. The implementation uses no external statistics dependency.
+
+
+### Even-fold robust dispersion regression (Dec 20)
+
+The walk-forward summary computes the fold-return median once and uses that same center for median absolute deviation (MAD). Regression coverage now includes both three-fold (odd sample) and four-fold (even sample) evaluation, recomputing the expected median and MAD from returned fold values. This specifically exercises the conventional midpoint median for an even number of folds. These remain descriptive diagnostics over a small fold sample, not calibrated uncertainty or a forecast. Code commit: `6aaf780fc129a25010c8ff3485fd730a49970e6b`; regression commit: `87af2d5d6a9b8d8ff93588a73ea4c6e13b83318b`. Exact-head CI for the latest branch head is pending.
