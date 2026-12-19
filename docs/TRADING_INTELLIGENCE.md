@@ -851,3 +851,12 @@ The score remains caller-supplied and explicitly uncalibrated; it is not a proba
 The strategy-suitability API now distinguishes why required event context failed: EVENT_CONTEXT_UNAVAILABLE, EVENT_CONTEXT_TIMESTAMP_MISSING, EVENT_CONTEXT_TIMESTAMP_IN_FUTURE, and EVENT_CONTEXT_STALE. The event_context_evidence.fresh flag is false whenever the caller says the context is unavailable, even if a timestamp happens to be recent. This keeps the explanation aligned with the fail-closed recommendation.
 
 These are diagnostics over caller-supplied metadata only. They do not establish news coverage, source identity, point-in-time authenticity, or event sentiment. A missing/unconfigured news provider remains an explicit abstention, not a neutral or fabricated event signal. Suitability remains research/paper-only.
+
+
+## Dec 19 — atomic paper BUY event-context freshness recheck
+
+- Suitability-gated paper BUYs now carry an event-context observation timestamp and a bounded maximum age into the ledger transaction.
+- The SQLite BEGIN IMMEDIATE path recomputes event-context freshness using its own UTC evaluation instant; a caller-provided event_context_available=true flag cannot by itself satisfy a required event gate.
+- Missing, stale, naive, future-beyond-tolerance or invalid-age event evidence fails closed before ledger mutation. The persisted order decision records the caller timestamp, calculated age and source_authenticated=false.
+- Regression covers a stale event context rejected with no order/position mutation and a fresh caller-supplied event context accepted as a paper candidate.
+- This improves atomic consistency, not source authenticity: caller timestamps and event facts remain unauthenticated. No live order path is involved.
