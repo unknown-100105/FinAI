@@ -1270,3 +1270,12 @@ Parent `40fba1f401fb30f3fe3dfdc69ee5a4446eab4ff7` Full Python Regression failed 
 - Test fix commit: `c94d9ee4ccf9be8b6901d4edf2a862a517c974ec`.
 - **Status:** fixture repair committed; exact-head Core Validation and Full Python Regression are pending. Do not treat the parent failure as a production-code failure, but do not claim the repair verified until exact-head workflows pass. No local execution or Windows runtime verification is claimed.
 - Event timestamps remain caller-supplied/unauthenticated; freshness does not establish news coverage, feed provenance or order authorization. PR #27 remains draft/open/unmerged; `main` untouched.
+
+
+## Dec 19 — event-context request-contract regression correction
+
+- Exact-head CI on `b8c6edc57d34e534f0e1688d98e8aa62b68895c7` found the event-context regression test represented an unavailable timestamp as `event_context_available=true` with a null timestamp. The request model correctly rejected that contradictory payload with HTTP 422 before the suitability domain gate ran.
+- Updated the API regression fixture to represent missing feed data as `event_context_available=false`, with no timestamp, and assert the fail-closed `EVENT_CONTEXT_UNAVAILABLE` reason. Stale and future-dated available observations continue to exercise the domain gate.
+- Test commit: `3e388a8ea82cfdff9b0575667eb062ed12b5fcbf`.
+- Exact-head CI is pending for this correction. The parent SHA's backend-keyless and full Python jobs each had one failing assertion in this test (1,429 and 1,981 passing tests respectively); frontend build, Windows launcher parse, RAG/keyless, knowledge substrate, research schema, concept bottleneck and agent skills checks passed.
+- This corrects test semantics only; the request validation contract remains strict. Caller-provided event timestamps are not authenticated, and no news provider, live feed or order authorization is implied. PR #27 remains draft/open/unmerged; `main` untouched.
