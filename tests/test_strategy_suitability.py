@@ -95,6 +95,7 @@ def test_unknown_strategy_is_retained_as_explicit_no_trade():
 
 @pytest.mark.parametrize("payload", [
     {"confidence": True}, {"liquidity_score": float("nan")}, {"estimated_cost_bps": -1},
+    {"expected_edge_bps": 10**10000},
 ])
 def test_malformed_candidate_values_rejected(payload):
     with pytest.raises(ValueError):
