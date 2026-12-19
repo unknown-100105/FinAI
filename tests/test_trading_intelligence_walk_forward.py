@@ -159,6 +159,10 @@ def test_walk_forward_worst_fold_and_positive_fold_rate_match_fold_rows():
     assert summary["positive_fold_rate_percent"] == round(
         sum(value > 0 for value in returns) / len(returns) * 100.0, 4
     )
+    assert summary["negative_fold_count"] == sum(value < 0 for value in returns)
+    assert summary["negative_fold_rate_percent"] == round(
+        sum(value < 0 for value in returns) / len(returns) * 100.0, 4
+    )
     assert summary["worst_fold_max_drawdown_percent"] == max(
         fold["max_drawdown_percent"] for fold in result["folds"]
     )
