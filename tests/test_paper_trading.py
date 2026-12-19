@@ -330,3 +330,62 @@ def test_suitability_gated_buy_rejects_kill_switch_and_non_buy(tmp_path, monkeyp
     )
     assert wrong_side.status_code == 422
     assert ledger.orders(20) == []
+
+def test_concurrent_suitability_gated_buys_share_one_atomic_stop_budget(tmp_path):
+    """Two individually suitable BUYs cannot reserve the same stop-risk budget."""
+    from concurrent.futures import ThreadPoolExecutor
+    from datetime import datetime, timezone
+
+    db_path = tmp_path / "suitability-concurrent-stop-budget.sqlite3"
+    first = PaperTradingLedger(db_path, 10000)
+    second = PaperTradingLedger(db_path, 10000)
+    first.configure_stop_risk_budget("4")
+
+    def submit(ledger, symbol, client_order_id):
+        evidence = {
+            "strategy_id": "swing_breakout",
+            "observed_at": datetime.now(timezone.utc).isoformat(),
+            "max_age_seconds": 60,
+            "gross_edge_bps": 100,
+            "fee_bps": 1,
+            "slippage_bps": 1,
+            "risk_required": 1,
+            "risk_available": 4,
+            "required_metadata": [],
+            "available_metadata": [],
+            "event_context_required": False,
+            "event_context_available": False,
+        }
+        try:
+            result = ledger.place_order(
+                symbol=symbol,
+                side="BUY",
+                quantity="1",
+                price="100",
+                stop_price="97",
+                client_order_id=client_order_id,
+                suitability=evidence,
+            )
+            return ("accepted", result)
+        except Exception as exc:
+            return ("rejected", str(exc))
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [
+            pool.submit(submit, first, "ALPHA", "suitability-race-alpha"),
+            pool.submit(submit, second, "BETA", "suitability-race-beta"),
+        ]
+        outcomes = [future.result(timeout=15) for future in futures]
+
+    accepted = [value for status, value in outcomes if status == "accepted"]
+    rejected = [value for status, value in outcomes if status == "rejected"]
+    assert len(accepted) == 1
+    assert len(rejected) == 1
+    assert "stop-risk" in rejected[0].lower() or "stop risk" in rejected[0].lower()
+
+    final = first.portfolio()
+    assert len(final["positions"]) == 1
+    assert len(first.orders(20)) == 1
+    stop_risk = first.open_position_stop_risk()
+    assert stop_risk["complete"] is True
+    assert float(stop_risk["total_stop_risk"]) <= 4
