@@ -1342,3 +1342,12 @@ Code: `6aaf780fc129a25010c8ff3485fd730a49970e6b`. Test: `87af2d5d6a9b8d8ff93588a
 | Walk-forward downside dispersion | Added root mean square of negative per-fold net-return percentages; positive folds contribute zero | Added negative-trend regression that independently recomputes the summary value from returned fold returns | Existing walk-forward API summary; no new endpoint or dependency | Pending on this new head | Descriptive 2–5-fold statistic only; not annualized downside deviation, expected shortfall, calibrated uncertainty or future-performance evidence |
 
 Code and regression are in `trading_intelligence/walk_forward.py` and `tests/test_trading_intelligence_walk_forward.py`. No local test execution is claimed. PR #27 remains draft/open/unmerged; `main` untouched.
+
+
+## Dec 20 — walk-forward negative-fold frequency
+
+| Area | Implemented | Regression | Integrated | Exact-head CI | Boundary |
+|---|---|---|---|---|---|
+| Walk-forward negative-fold frequency | Added negative fold count and percentage from per-fold net returns | Summary regression independently recomputes both values from returned fold rows | Existing walk-forward response summary | Pending on latest head | Descriptive frequency over 2–5 configured folds; not a calibrated loss probability or forecast |
+
+Code: `trading_intelligence/walk_forward.py`; regression: `tests/test_trading_intelligence_walk_forward.py`; contract: `docs/TRADING_INTELLIGENCE.md`. No local execution is claimed.
