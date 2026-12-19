@@ -409,7 +409,7 @@ def test_paper_risk_preview_can_require_candidate_observation_timestamps(tmp_pat
     })
     assert stale.status_code == 200, stale.text
     assert stale.json()["allocations"][0]["decision"] == "NO_TRADE"
-    assert stale.json()["allocations"][0]["reason"] == "DATA_STALE"
+    assert stale.json()["allocations"][0]["reason"] == "MARKET_DATA_STALE_OR_MISSING"
     assert stale.json()["orders_created"] == 0
 
     fresh = client.post("/api/v1/paper-trading/risk-budget/preview", json={
