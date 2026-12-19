@@ -91,17 +91,33 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
             or any(unicodedata.category(char) in {"Cc", "Cf", "Cs"} for char in candidate.strategy_id)):
         raise ValueError("strategy_id must be a non-empty, bounded text identifier without control characters")
     _aware_datetime("evaluated_at", candidate.evaluated_at)
+    # JSON adapters may explicitly pass None for omitted optional fields. Keep
+    # the dataclass contract intact by applying its documented defaults here;
+    # required evidence (edge, costs, risk and timestamps) remains fail-closed.
+    other_cost_bps = 0.0 if candidate.other_cost_bps is None else candidate.other_cost_bps
+    minimum_net_edge_bps = 0.0 if candidate.minimum_net_edge_bps is None else candidate.minimum_net_edge_bps
+    current_drawdown_percent = 0.0 if candidate.current_drawdown_percent is None else candidate.current_drawdown_percent
+    max_drawdown_percent = 100.0 if candidate.max_drawdown_percent is None else candidate.max_drawdown_percent
+    minimum_confidence = 0.0 if candidate.minimum_confidence is None else candidate.minimum_confidence
+    kill_switch_active = False if candidate.kill_switch_active is None else candidate.kill_switch_active
+
     # Expected gross edge is signed; costs, risk and thresholds are not.
     _finite_number("gross_edge_bps", candidate.gross_edge_bps)
-    for name in ("max_age_seconds", "fee_bps", "slippage_bps",
-                 "other_cost_bps", "risk_required", "risk_available",
-                 "minimum_net_edge_bps", "current_drawdown_percent",
-                 "max_drawdown_percent", "minimum_confidence"):
-        _finite_nonnegative(name, getattr(candidate, name))
+    for name, value in (("max_age_seconds", candidate.max_age_seconds),
+                        ("fee_bps", candidate.fee_bps),
+                        ("slippage_bps", candidate.slippage_bps),
+                        ("other_cost_bps", other_cost_bps),
+                        ("risk_required", candidate.risk_required),
+                        ("risk_available", candidate.risk_available),
+                        ("minimum_net_edge_bps", minimum_net_edge_bps),
+                        ("current_drawdown_percent", current_drawdown_percent),
+                        ("max_drawdown_percent", max_drawdown_percent),
+                        ("minimum_confidence", minimum_confidence)):
+        _finite_nonnegative(name, value)
 
-    if candidate.current_drawdown_percent > 100 or candidate.max_drawdown_percent > 100:
+    if current_drawdown_percent > 100 or max_drawdown_percent > 100:
         raise ValueError("drawdown percentages must be between 0 and 100")
-    if candidate.minimum_confidence > 1:
+    if minimum_confidence > 1:
         raise ValueError("minimum_confidence must be between 0 and 1")
     if candidate.confidence_score is not None:
         _finite_nonnegative("confidence_score", candidate.confidence_score)
@@ -114,13 +130,13 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
             raise ValueError(f"{name} must be a tuple of non-empty strings")
     if not isinstance(candidate.event_context_required, bool) or not isinstance(candidate.event_context_available, bool):
         raise ValueError("event context flags must be booleans")
-    if not isinstance(candidate.kill_switch_active, bool):
+    if not isinstance(kill_switch_active, bool):
         raise ValueError("kill_switch_active must be a boolean")
 
     reasons: list[str] = []
-    if candidate.kill_switch_active:
+    if kill_switch_active:
         reasons.append("KILL_SWITCH_ACTIVE")
-    if candidate.current_drawdown_percent >= candidate.max_drawdown_percent:
+    if current_drawdown_percent >= max_drawdown_percent:
         reasons.append("DRAWDOWN_LIMIT_REACHED")
     age: float | None = None
     if candidate.observed_at is None:
@@ -142,19 +158,19 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
         reasons.append("RISK_BUDGET_EXCEEDED")
     # A caller-provided confidence score is not a calibrated probability.
     # A positive floor requires an explicit score; missing scores fail closed.
-    if candidate.minimum_confidence > 0:
+    if minimum_confidence > 0:
         if candidate.confidence_score is None:
             reasons.append("CONFIDENCE_SCORE_MISSING")
-        elif candidate.confidence_score < candidate.minimum_confidence:
+        elif candidate.confidence_score < minimum_confidence:
             reasons.append("CONFIDENCE_BELOW_MINIMUM")
 
-    costs = candidate.fee_bps + candidate.slippage_bps + candidate.other_cost_bps
+    costs = candidate.fee_bps + candidate.slippage_bps + other_cost_bps
     net = candidate.gross_edge_bps - costs
     if not _is_finite_number(costs) or not _is_finite_number(net):
         raise ValueError("derived edge arithmetic must remain finite")
     if costs >= candidate.gross_edge_bps:
         reasons.append("COSTS_OVERWHELM_GROSS_EDGE")
-    if net <= candidate.minimum_net_edge_bps:
+    if net <= minimum_net_edge_bps:
         reasons.append("NET_EDGE_BELOW_MINIMUM")
 
     return SuitabilityDecision(
