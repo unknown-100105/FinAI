@@ -1307,3 +1307,20 @@ Commits: engine `748799642934f8b6a8567bb56d05133f49705da1`; tests `86d722dcb084f
 | Walk-forward fold-return dispersion | Added median absolute deviation (MAD) beside population standard deviation and range | Deterministic assertion recomputes MAD from returned fold returns | Existing walk-forward API summary; no new endpoint or dependency | Pending for this new head | Descriptive statistic over 2–5 folds only; not calibrated uncertainty, annualized risk or future-performance evidence |
 
 The MAD is the median absolute distance from the median fold return and reduces sensitivity to one extreme fold relative to standard deviation. See TRADING_INTELLIGENCE.md. No local test run is claimed.
+
+
+## Dec 20 — exact-head CI evidence for robust fold-return dispersion
+
+Exact tested branch head before this evidence-only update: `ad0d4127c7f591f41a0525dd926cb16e8aad1b4d`.
+
+- Push Core Validation: **success**.
+- Push Full Python Regression: **success**.
+- Push Knowledge Substrate Research: **success**.
+- Pull-request Core Validation: **success**.
+- Pull-request Full Python Regression: **success**.
+- Pull-request Knowledge Substrate Research: **success**.
+- Pull-request Research Schema Checks: **success**.
+- Pull-request Concept Bottleneck Research: **success**.
+- Pull-request Agent Skills Validation: **success**.
+
+This verifies the implementation and regression suite at the exact SHA above under the repository's current CI workflows. It does not constitute local execution on the user's Windows machine, live-feed validation, hosted inference availability, brokerage integration, or production-readiness evidence. The documentation update itself creates a new head and must receive its own exact-head CI before that new head is marked verified. PR #27 remains draft/open/unmerged; `main` is untouched.
