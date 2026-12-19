@@ -943,10 +943,14 @@ class StrategySuitabilityCompareRequest(FinAIRequestModel):
 def evaluate_strategy_suitability(payload:StrategySuitabilityRequest):
  """Fail-closed research/paper suitability decision; never an order authorization."""
  try:
+  # Use one server clock instant for both the gate and its evidence diagnostics.
+  # A second clock read could cross a freshness boundary and make the response
+  # disagree with the decision made moments earlier.
+  evaluated_at=datetime.now(timezone.utc)
   decision=evaluate_suitability(SuitabilityInput(
    strategy_id=payload.strategy_id,
    observed_at=payload.observed_at,
-   evaluated_at=datetime.now(timezone.utc),
+   evaluated_at=evaluated_at,
    max_age_seconds=payload.max_age_seconds,
    gross_edge_bps=payload.gross_edge_bps,
    fee_bps=payload.fee_bps,
@@ -960,7 +964,7 @@ def evaluate_strategy_suitability(payload:StrategySuitabilityRequest):
    event_context_available=(
     payload.event_context_available
     and payload.event_context_observed_at is not None
-    and -30 <= (datetime.now(timezone.utc)-payload.event_context_observed_at.astimezone(timezone.utc)).total_seconds()
+    and -30 <= (evaluated_at-payload.event_context_observed_at.astimezone(timezone.utc)).total_seconds()
     <= payload.max_event_context_age_seconds
    ),
    minimum_net_edge_bps=payload.minimum_net_edge_bps,
