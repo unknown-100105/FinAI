@@ -1251,3 +1251,13 @@ Parent `40fba1f401fb30f3fe3dfdc69ee5a4446eab4ff7` Full Python Regression failed 
 - **Regression:** a deterministic advancing-clock test asserts exactly one clock read and identical market/event evidence ages at the inclusive boundary.
 - **Safety:** timestamps remain caller-supplied and unauthenticated; the change makes the response internally consistent but does not verify a feed, authorize an order, or change paper/live execution policy.
 - **Verification:** committed; exact-head GitHub Actions must pass before this tranche is marked verified. No local test run or Windows runtime check is claimed.
+
+
+## Dec 19 — event-context suitability diagnostics tranche
+
+- Added explicit abstention reason codes for required event context that is unavailable, missing a timestamp, stale, or future-dated.
+- Corrected the `fresh` diagnostic so a recent timestamp cannot be reported as fresh when the caller explicitly marks the event context unavailable.
+- Added API regressions for all four conditions and documented that metadata freshness does not authenticate news coverage or provider provenance.
+- Code commit: `13b42f26d555b6e72b3d176edb26d42ee595f764`; test commit: `b7b1ff47a84ec8408962c88a583f3553468ecc92`; API docs: `86b910d418d1577588c9df1afa09803fd45f1ae2`.
+- Exact current head after this matrix update is recorded by the commit returned below; exact-head CI must pass before this tranche is marked verified. No local execution is claimed.
+- Status: **implemented + regression tests committed; integration is within the existing suitability API; CI pending; provider-authenticated event/news feeds remain external**. Research/paper only; no order authorization.
