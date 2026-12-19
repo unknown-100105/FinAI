@@ -844,3 +844,10 @@ The score remains caller-supplied and explicitly uncalibrated; it is not a proba
 - **Regression:** a deterministic advancing-clock test asserts exactly one clock read and identical market/event evidence ages at the inclusive boundary.
 - **Safety:** timestamps remain caller-supplied and unauthenticated; the change makes the response internally consistent but does not verify a feed, authorize an order, or change paper/live execution policy.
 - **Verification:** committed; exact-head GitHub Actions must pass before this tranche is marked verified. No local test run or Windows runtime check is claimed.
+
+
+## Dec 19 — explicit event-context abstention diagnostics
+
+The strategy-suitability API now distinguishes why required event context failed: EVENT_CONTEXT_UNAVAILABLE, EVENT_CONTEXT_TIMESTAMP_MISSING, EVENT_CONTEXT_TIMESTAMP_IN_FUTURE, and EVENT_CONTEXT_STALE. The event_context_evidence.fresh flag is false whenever the caller says the context is unavailable, even if a timestamp happens to be recent. This keeps the explanation aligned with the fail-closed recommendation.
+
+These are diagnostics over caller-supplied metadata only. They do not establish news coverage, source identity, point-in-time authenticity, or event sentiment. A missing/unconfigured news provider remains an explicit abstention, not a neutral or fabricated event signal. Suitability remains research/paper-only.
