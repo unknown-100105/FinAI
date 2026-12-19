@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from math import isfinite
-from statistics import mean, median
+from statistics import mean, median, pstdev
 from typing import Any, Mapping
 
 from trading_intelligence.backtest import MIN_HISTORY, run_backtest
@@ -134,6 +134,8 @@ def run_walk_forward(payload: Mapping[str, Any]) -> dict[str, Any]:
         "aggregate_return_percent_independent_folds": round(net_total / denominator * 100.0, 4),
         "mean_fold_return_percent": round(mean(returns), 4),
         "median_fold_return_percent": round(median(returns), 4),
+        "fold_return_stddev_percent": round(pstdev(returns), 4),
+        "fold_return_range_percent": round(max(returns) - min(returns), 4),
         "positive_fold_rate_percent": round(sum(1 for value in returns if value > 0) / folds * 100.0, 4),
         "worst_fold_return_percent": round(min(returns), 4),
         "worst_fold_max_drawdown_percent": round(worst_drawdown, 4),
