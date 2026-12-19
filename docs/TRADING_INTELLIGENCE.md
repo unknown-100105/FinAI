@@ -829,3 +829,9 @@ The full Python regression run on parent `40fba1f401fb30f3fe3dfdc69ee5a4446eab4f
 - Scores are bounded to [0, 1], reject booleans/non-finite values, and are explicitly described as uncalibrated caller scores—not probabilities, forecasts or evidence of alpha. Historical calibration diagnostics remain separate; this gate does not fit or apply a calibration mapping.
 - Added domain and API regression coverage for missing, below-threshold, inclusive-threshold, out-of-range and boolean values. The compare endpoint inherits the same gate because it evaluates the same request model.
 - This remains a research/paper suitability screen, not order authorization. Risk limits and the paper ledger remain separate authoritative controls; atomic strategy-to-ledger BUY reservation is still outstanding.
+
+## Dec 19 — confidence-floor parity in candidate comparison
+
+The `/suitability/compare` endpoint now forwards each candidate's optional `confidence_score` and `minimum_confidence` to the same fail-closed domain gate used by `/suitability/evaluate`. A positive confidence floor therefore cannot be bypassed by switching from single-candidate evaluation to comparison: missing scores and below-floor scores are listed as `NO_TRADE` abstentions, while only candidates meeting the floor remain rankable. If every candidate fails, the comparison recommendation is `NO_TRADE`.
+
+The score remains caller-supplied and explicitly uncalibrated; it is not a probability, forecast or alpha estimate. Confidence gating is opt-in (the default floor is zero), and `TRADE_CANDIDATE`/`RESEARCH_CANDIDATE` remain research/paper statuses, never order authorization. Regression tests cover mixed and all-abstain candidate sets.
