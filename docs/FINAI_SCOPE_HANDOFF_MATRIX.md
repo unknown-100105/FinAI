@@ -1324,3 +1324,12 @@ Exact tested branch head before this evidence-only update: `ad0d4127c7f591f41a05
 - Pull-request Agent Skills Validation: **success**.
 
 This verifies the implementation and regression suite at the exact SHA above under the repository's current CI workflows. It does not constitute local execution on the user's Windows machine, live-feed validation, hosted inference availability, brokerage integration, or production-readiness evidence. The documentation update itself creates a new head and must receive its own exact-head CI before that new head is marked verified. PR #27 remains draft/open/unmerged; `main` is untouched.
+
+
+## Dec 20 — even-fold MAD regression coverage
+
+| Area | Implemented | Regression | Integrated | Exact-head CI | Boundary |
+|---|---|---|---|---|---|
+| Walk-forward fold dispersion | Reuses the fold median for median return and MAD calculation | Added a four-fold even-sample regression that recomputes midpoint median and MAD; existing three-fold odd-sample test retained | Existing walk-forward API summary and response contract | Pending for latest head | Descriptive dispersion only; no calibrated uncertainty or future-performance claim |
+
+Code: `6aaf780fc129a25010c8ff3485fd730a49970e6b`. Test: `87af2d5d6a9b8d8ff93588a73ea4c6e13b83318b`. Documentation: `21f85252f4a1b35319deac442c9a279e602d439c`. No local test execution is claimed.
