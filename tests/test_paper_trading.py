@@ -204,3 +204,81 @@ def test_legacy_mixed_case_metadata_is_aggregated_for_status_and_buy_gate(tmp_pa
     with pytest.raises(LedgerError, match="Projected sector exposure"):
         ledger.place_order("CCC", "BUY", 1, 100, sector="TECHNOLOGY", issuer="EXAMPLE GROUP")
     assert len(ledger.orders(100)) == 2
+
+
+def test_suitability_gated_buy_is_checked_atomically_before_paper_fill(tmp_path, monkeypatch):
+    from datetime import datetime, timezone
+
+    ledger = PaperTradingLedger(tmp_path / "suitability-gated.sqlite3", 50000)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+    payload = {
+        "symbol": "NIFTYETF", "side": "BUY", "quantity": 1, "price": 100,
+        "client_order_id": "suitability-gate-001",
+        "suitability": {
+            "strategy_id": "swing", "observed_at": datetime.now(timezone.utc).isoformat(),
+            "max_age_seconds": 60, "gross_edge_bps": 100, "fee_bps": 1,
+            "slippage_bps": 1, "risk_required": 10, "risk_available": 20,
+            "required_metadata": [], "available_metadata": [],
+            "event_context_required": False, "event_context_available": False,
+        },
+    }
+    accepted = client.post("/api/v1/paper-trading/orders/suitability-gated", json=payload)
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json()["order"]["suitability_decision"]["recommendation"] == "TRADE_CANDIDATE"
+    assert len(ledger.orders(20)) == 1
+    replay = client.post("/api/v1/paper-trading/orders/suitability-gated", json=payload)
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["order"]["idempotency_replayed"] is True
+    assert len(ledger.orders(20)) == 1
+
+
+def test_suitability_gated_buy_abstains_without_mutating_paper_ledger(tmp_path, monkeypatch):
+    from datetime import datetime, timezone
+
+    ledger = PaperTradingLedger(tmp_path / "suitability-abstain.sqlite3", 50000)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+    payload = {
+        "symbol": "NIFTYETF", "side": "BUY", "quantity": 1, "price": 100,
+        "client_order_id": "suitability-gate-no-trade",
+        "suitability": {
+            "strategy_id": "breakout", "observed_at": datetime.now(timezone.utc).isoformat(),
+            "max_age_seconds": 60, "gross_edge_bps": 1, "fee_bps": 2,
+            "slippage_bps": 0, "risk_required": 10, "risk_available": 20,
+            "required_metadata": [], "available_metadata": [],
+            "event_context_required": False, "event_context_available": False,
+        },
+    }
+    before = ledger.portfolio()
+    response = client.post("/api/v1/paper-trading/orders/suitability-gated", json=payload)
+    assert response.status_code == 400
+    assert "COSTS_OVERWHELM_GROSS_EDGE" in response.json()["detail"]
+    assert ledger.portfolio() == before
+    assert ledger.orders(20) == []
+
+
+def test_suitability_gated_buy_rejects_kill_switch_and_non_buy(tmp_path, monkeypatch):
+    from datetime import datetime, timezone
+
+    ledger = PaperTradingLedger(tmp_path / "suitability-controls.sqlite3", 50000)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+    evidence = {
+        "strategy_id": "momentum", "observed_at": datetime.now(timezone.utc).isoformat(),
+        "max_age_seconds": 60, "gross_edge_bps": 100, "fee_bps": 1,
+        "slippage_bps": 1, "risk_required": 10, "risk_available": 20,
+        "required_metadata": [], "available_metadata": [],
+        "event_context_required": False, "event_context_available": False,
+        "kill_switch_active": True,
+    }
+    payload = {
+        "symbol": "NIFTYETF", "side": "BUY", "quantity": 1, "price": 100,
+        "client_order_id": "suitability-kill-switch", "suitability": evidence,
+    }
+    rejected = client.post("/api/v1/paper-trading/orders/suitability-gated", json=payload)
+    assert rejected.status_code == 400
+    assert ledger.orders(20) == []
+    wrong_side = client.post(
+        "/api/v1/paper-trading/orders/suitability-gated",
+        json={**payload, "side": "SELL", "client_order_id": "suitability-sell"},
+    )
+    assert wrong_side.status_code == 422
+    assert ledger.orders(20) == []

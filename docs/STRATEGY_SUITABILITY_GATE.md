@@ -75,3 +75,10 @@ scanner and serialized paper-order integration is still outstanding.
 The scanner's shared numeric normalizer now catches `OverflowError` from converting Python's unbounded integers to float and returns the same bounded `ValueError` contract as other malformed numeric inputs. This closes a narrow API/domain consistency gap: a hostile or accidental very-large integer can no longer escape as an unhandled arithmetic exception before the scanner's validation response is formed.
 
 Regression coverage passes an oversized integer as an expected-edge input. This is input-hardening only; it does not change suitability scores, infer edge, authenticate market observations or authorize orders. Exact-head CI is required before this change is marked verified.
+
+
+## Dec 19 — atomic suitability-gated paper BUY path
+
+A new POST `/api/v1/paper-trading/orders/suitability-gated` workflow accepts a required, strictly validated suitability evidence object and a required idempotency key. The ledger evaluates the shared fail-closed suitability primitive **after acquiring SQLite's `BEGIN IMMEDIATE` write transaction and before changing cash, positions, or orders**. The same transaction then applies the existing pause, notional, concentration, cash and persisted stop-risk controls before committing the simulated fill. A rejected suitability decision rolls the transaction back and leaves the ledger unchanged.
+
+The idempotency fingerprint includes the canonical suitability payload, so a retry with changed edge, freshness, risk, confidence or event-context evidence conflicts instead of replaying a different intent. The existing manual paper-order endpoint remains available for explicit manual simulation and is not represented as a suitability-approved strategy order. The new path is still **paper-only**: observations and metadata are caller-supplied and unauthenticated; passing the gate does not prove a real edge, calibrate confidence, authorize a broker order, or validate venue contracts. Live brokerage remains disabled.

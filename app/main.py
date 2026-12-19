@@ -207,6 +207,30 @@ class ReversePortfolioStressRequest(FinanceRequestModel):
     holding_shocks: dict[str, FiniteFloat] = Field(default_factory=dict)
 
 
+class PaperSuitabilityEvidence(FinanceRequestModel):
+    """Caller-supplied research evidence checked again inside the ledger transaction."""
+    model_config = {"extra": "forbid"}
+    strategy_id: str = Field(min_length=1, max_length=128)
+    observed_at: Optional[str] = Field(default=None, min_length=19, max_length=64)
+    max_age_seconds: FiniteFloat = Field(default=300, ge=0, le=86400)
+    gross_edge_bps: FiniteFloat = Field(ge=-100000, le=100000)
+    fee_bps: FiniteFloat = Field(default=0, ge=0, le=100000)
+    slippage_bps: FiniteFloat = Field(default=0, ge=0, le=100000)
+    other_cost_bps: FiniteFloat = Field(default=0, ge=0, le=100000)
+    risk_required: FiniteFloat = Field(default=0, ge=0, le=1e12)
+    risk_available: FiniteFloat = Field(default=0, ge=0, le=1e12)
+    required_metadata: list[str] = Field(default_factory=list, max_length=32)
+    available_metadata: list[str] = Field(default_factory=list, max_length=32)
+    event_context_required: bool = False
+    event_context_available: bool = False
+    minimum_net_edge_bps: FiniteFloat = Field(default=0, ge=0, le=100000)
+    kill_switch_active: bool = False
+    current_drawdown_percent: FiniteFloat = Field(default=0, ge=0, le=100)
+    max_drawdown_percent: FiniteFloat = Field(default=100, ge=0, le=100)
+    confidence_score: Optional[FiniteFloat] = Field(default=None, ge=0, le=1)
+    minimum_confidence: FiniteFloat = Field(default=0, ge=0, le=1)
+
+
 class PaperOrderRequest(FinanceRequestModel):
     symbol: str = Field(min_length=1, max_length=16)
     side: Literal["BUY", "SELL"]
@@ -217,6 +241,12 @@ class PaperOrderRequest(FinanceRequestModel):
     sector: Optional[str] = Field(default=None, min_length=1, max_length=80)
     issuer: Optional[str] = Field(default=None, min_length=1, max_length=80)
     stop_price: Optional[Decimal] = Field(default=None, gt=0, le=Decimal("1000000000000"))
+    suitability: Optional[PaperSuitabilityEvidence] = None
+
+
+class PaperSuitabilityGatedOrderRequest(PaperOrderRequest):
+    client_order_id: str = Field(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9._:-]+$")
+    suitability: PaperSuitabilityEvidence
 
 
 class PaperStopRiskBudgetRequest(FinanceRequestModel):
@@ -1066,6 +1096,7 @@ def paper_place_order(payload: PaperOrderRequest) -> dict[str, Any]:
             sector=payload.sector,
             issuer=payload.issuer,
             stop_price=payload.stop_price,
+            suitability=payload.suitability.model_dump() if payload.suitability is not None else None,
         )
     except IdempotencyConflictError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -1089,6 +1120,14 @@ def paper_place_order(payload: PaperOrderRequest) -> dict[str, Any]:
             # Alert storage is auxiliary and must never block a valid paper fill.
             alert_evaluation = {"status": "UNAVAILABLE", "reason": type(exc).__name__}
     return {"status": "FILLED_SIMULATED", "order": order, "portfolio": get_paper_ledger().portfolio(), "alert_evaluation": alert_evaluation}
+
+
+@app.post("/api/v1/paper-trading/orders/suitability-gated")
+def paper_place_suitability_gated_order(payload: PaperSuitabilityGatedOrderRequest) -> dict[str, Any]:
+    """Create a paper BUY only after the suitability gate passes in the ledger transaction."""
+    if payload.side != "BUY":
+        raise HTTPException(status_code=422, detail="The suitability-gated order path accepts BUY orders only.")
+    return paper_place_order(payload)
 
 
 @app.post("/api/v1/paper-trading/risk-budget/preview")

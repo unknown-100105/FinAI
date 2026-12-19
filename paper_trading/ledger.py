@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import sqlite3
+import json
 import unicodedata
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 CENT = Decimal("0.01")
 QUANTITY_STEP = Decimal("0.00000001")
@@ -853,6 +854,7 @@ class PaperTradingLedger:
         self, symbol: str, side: str, quantity: Any, price: Any,
         fee_rate: Any = Decimal("0.001"), *, client_order_id: str | None = None,
         sector: Any = None, issuer: Any = None, stop_price: Any = None,
+        suitability: Mapping[str, Any] | None = None,
     ) -> dict[str, Any]:
         symbol = self._normalize_symbol(symbol)
         side = str(side).strip().upper()
@@ -890,8 +892,24 @@ class PaperTradingLedger:
                         f"{request_hash}|sector={incoming_sector or ''}|issuer={incoming_issuer or ''}"
                     )
                     request_hash = hashlib.sha256(classification_identity.encode("utf-8")).hexdigest()
+                if suitability_payload is not None:
+                    request_hash = hashlib.sha256(f"{request_hash}|suitability={suitability_identity}".encode("utf-8")).hexdigest()
         except (ValueError, LedgerError) as exc:
             raise LedgerError(str(exc)) from None
+        suitability_payload: dict[str, Any] | None = None
+        suitability_identity: str | None = None
+        if suitability is not None:
+            if not isinstance(suitability, Mapping):
+                raise LedgerError("Suitability evidence must be an object.")
+            try:
+                suitability_payload = dict(suitability)
+                suitability_identity = json.dumps(suitability_payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+            except (TypeError, ValueError):
+                raise LedgerError("Suitability evidence must contain JSON-safe finite values.") from None
+            if side != "BUY":
+                raise LedgerError("Suitability evidence is accepted only for BUY paper orders.")
+            if client_order_id is None:
+                raise LedgerError("A client_order_id is required for suitability-gated paper orders.")
         stored_fee_rate = format(rate.normalize(), "f") if client_order_id is not None and rate else ("0" if client_order_id is not None else None)
         gross = _money(qty * unit_price)
         fees = _money(gross * rate)
@@ -917,7 +935,53 @@ class PaperTradingLedger:
                         "realized_pl": existing["realized_pl"], "cash_balance": existing["cash_balance_after"],
                         "client_order_id": client_order_id, "status": "FILLED_SIMULATED",
                         "idempotency_replayed": True,
+                        "suitability_decision": {"recommendation": "IDEMPOTENT_REPLAY", "reasons": []} if suitability_payload is not None else None,
                     }
+            suitability_decision: dict[str, Any] | None = None
+            if suitability_payload is not None:
+                # The gate runs after BEGIN IMMEDIATE and before any ledger mutation.
+                from trading_intelligence.suitability_gate import SuitabilityInput, evaluate_suitability
+                try:
+                    raw_observed = suitability_payload.get("observed_at")
+                    observed_at = datetime.fromisoformat(raw_observed.replace("Z", "+00:00")) if isinstance(raw_observed, str) else None
+                    decision = evaluate_suitability(SuitabilityInput(
+                        strategy_id=suitability_payload.get("strategy_id"),
+                        observed_at=observed_at,
+                        evaluated_at=datetime.now(timezone.utc),
+                        max_age_seconds=suitability_payload.get("max_age_seconds"),
+                        gross_edge_bps=suitability_payload.get("gross_edge_bps"),
+                        fee_bps=suitability_payload.get("fee_bps"),
+                        slippage_bps=suitability_payload.get("slippage_bps"),
+                        other_cost_bps=suitability_payload.get("other_cost_bps"),
+                        risk_required=suitability_payload.get("risk_required"),
+                        risk_available=suitability_payload.get("risk_available"),
+                        required_metadata=tuple(suitability_payload.get("required_metadata", [])),
+                        available_metadata=tuple(suitability_payload.get("available_metadata", [])),
+                        event_context_required=suitability_payload.get("event_context_required"),
+                        event_context_available=suitability_payload.get("event_context_available"),
+                        minimum_net_edge_bps=suitability_payload.get("minimum_net_edge_bps"),
+                        kill_switch_active=suitability_payload.get("kill_switch_active"),
+                        current_drawdown_percent=suitability_payload.get("current_drawdown_percent"),
+                        max_drawdown_percent=suitability_payload.get("max_drawdown_percent"),
+                        confidence_score=suitability_payload.get("confidence_score"),
+                        minimum_confidence=suitability_payload.get("minimum_confidence"),
+                    ))
+                except (ValueError, TypeError, OverflowError, AttributeError) as exc:
+                    raise LedgerError(f"Invalid suitability evidence: {exc}") from None
+                suitability_decision = {
+                    "recommendation": decision.recommendation,
+                    "reasons": list(decision.reasons),
+                    "gross_edge_bps": decision.gross_edge_bps,
+                    "estimated_cost_bps": decision.estimated_cost_bps,
+                    "net_edge_bps": decision.net_edge_bps,
+                    "evidence_age_seconds": decision.evidence_age_seconds,
+                    "risk_required": decision.risk_required,
+                    "risk_available": decision.risk_available,
+                    "semantics": "caller-supplied research evidence; not authenticated market data or order advice",
+                }
+                if decision.recommendation != "TRADE_CANDIDATE":
+                    raise LedgerError("Suitability gate rejected paper BUY: " + ", ".join(decision.reasons))
+
             control = con.execute(
                 "SELECT enabled, reason, risk_reducing_sells FROM paper_trading_control WHERE control_id=1"
             ).fetchone()
@@ -1067,6 +1131,7 @@ class PaperTradingLedger:
                 "issuer": effective_issuer,
                 "status": "FILLED_SIMULATED",
                 "idempotency_replayed": False,
+                "suitability_decision": suitability_decision,
             }
         except Exception:
             con.rollback()
