@@ -821,3 +821,11 @@ The direct OHLC backtest entry point now rejects a dataset whose latest timezone
 ## Dec 19 — walk-forward test collection overflow fix
 
 The full Python regression run on parent `40fba1f401fb30f3fe3dfdc69ee5a4446eab4ff7` failed during pytest collection, before test execution: pytest attempted to stringify the `10**10000` invalid-capital fixture to generate a parameter ID and hit Python's 4,300-digit integer-string conversion limit. The production validation path was not reached. The regression now assigns explicit short IDs with `pytest.param(..., id=...)`, preserving the same huge-integer input and assertion. This changes only test collection metadata, not the walk-forward validation behavior. Exact-head CI for the correction is required before verification is claimed.
+
+
+## Dec 19 — opt-in confidence-floor abstention for strategy suitability
+
+- The shared suitability gate accepts an optional caller-provided confidence score and minimum score floor. A positive floor requires a score; missing or below-floor scores produce explicit `NO_TRADE` reasons. The default floor is zero, preserving existing callers.
+- Scores are bounded to [0, 1], reject booleans/non-finite values, and are explicitly described as uncalibrated caller scores—not probabilities, forecasts or evidence of alpha. Historical calibration diagnostics remain separate; this gate does not fit or apply a calibration mapping.
+- Added domain and API regression coverage for missing, below-threshold, inclusive-threshold, out-of-range and boolean values. The compare endpoint inherits the same gate because it evaluates the same request model.
+- This remains a research/paper suitability screen, not order authorization. Risk limits and the paper ledger remain separate authoritative controls; atomic strategy-to-ledger BUY reservation is still outstanding.

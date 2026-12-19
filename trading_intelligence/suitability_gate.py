@@ -32,6 +32,8 @@ class SuitabilityInput:
     kill_switch_active: bool = False
     current_drawdown_percent: float = 0.0
     max_drawdown_percent: float = 100.0
+    confidence_score: float | None = None
+    minimum_confidence: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -94,11 +96,17 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
     for name in ("max_age_seconds", "fee_bps", "slippage_bps",
                  "other_cost_bps", "risk_required", "risk_available",
                  "minimum_net_edge_bps", "current_drawdown_percent",
-                 "max_drawdown_percent"):
+                 "max_drawdown_percent", "minimum_confidence"):
         _finite_nonnegative(name, getattr(candidate, name))
 
     if candidate.current_drawdown_percent > 100 or candidate.max_drawdown_percent > 100:
         raise ValueError("drawdown percentages must be between 0 and 100")
+    if candidate.minimum_confidence > 1:
+        raise ValueError("minimum_confidence must be between 0 and 1")
+    if candidate.confidence_score is not None:
+        _finite_nonnegative("confidence_score", candidate.confidence_score)
+        if candidate.confidence_score > 1:
+            raise ValueError("confidence_score must be between 0 and 1")
 
     for name in ("required_metadata", "available_metadata"):
         values = getattr(candidate, name)
@@ -132,6 +140,13 @@ def evaluate_suitability(candidate: SuitabilityInput) -> SuitabilityDecision:
         reasons.append("REQUIRED_EVENT_CONTEXT_UNAVAILABLE")
     if candidate.risk_required > candidate.risk_available:
         reasons.append("RISK_BUDGET_EXCEEDED")
+    # A caller-provided confidence score is not a calibrated probability.
+    # A positive floor requires an explicit score; missing scores fail closed.
+    if candidate.minimum_confidence > 0:
+        if candidate.confidence_score is None:
+            reasons.append("CONFIDENCE_SCORE_MISSING")
+        elif candidate.confidence_score < candidate.minimum_confidence:
+            reasons.append("CONFIDENCE_BELOW_MINIMUM")
 
     costs = candidate.fee_bps + candidate.slippage_bps + candidate.other_cost_bps
     net = candidate.gross_edge_bps - costs

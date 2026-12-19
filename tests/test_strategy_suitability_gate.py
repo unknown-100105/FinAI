@@ -185,3 +185,23 @@ def test_unbounded_python_integers_are_rejected_as_numeric_inputs(field):
 def test_unbounded_python_integer_gross_edge_is_rejected_cleanly():
     with pytest.raises(ValueError, match="gross_edge_bps must be a finite number"):
         evaluate_suitability(candidate(gross_edge_bps=10 ** 1000))
+
+
+def test_confidence_floor_is_opt_in_and_missing_score_abstains():
+    missing = evaluate_suitability(candidate(minimum_confidence=0.6))
+    below = evaluate_suitability(candidate(confidence_score=0.59, minimum_confidence=0.6))
+    passing = evaluate_suitability(candidate(confidence_score=0.6, minimum_confidence=0.6))
+    assert missing.recommendation == "NO_TRADE"
+    assert "CONFIDENCE_SCORE_MISSING" in missing.reasons
+    assert below.recommendation == "NO_TRADE"
+    assert "CONFIDENCE_BELOW_MINIMUM" in below.reasons
+    assert passing.recommendation == "TRADE_CANDIDATE"
+
+
+@pytest.mark.parametrize("changes", [
+    {"confidence_score": -0.01}, {"confidence_score": 1.01},
+    {"minimum_confidence": 1.01}, {"confidence_score": True},
+])
+def test_confidence_values_must_be_bounded_finite_non_boolean_scores(changes):
+    with pytest.raises(ValueError):
+        evaluate_suitability(candidate(**changes))

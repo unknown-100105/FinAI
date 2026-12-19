@@ -892,6 +892,8 @@ class StrategySuitabilityRequest(FinAIRequestModel):
  event_context_observed_at:datetime|None=None
  max_event_context_age_seconds:FiniteFloat=Field(default=900,gt=0,le=86400)
  minimum_net_edge_bps:FiniteFloat=Field(default=0,ge=0,le=100000)
+ confidence_score:FiniteFloat|None=Field(default=None,ge=0,le=1)
+ minimum_confidence:FiniteFloat=Field(default=0,ge=0,le=1)
  kill_switch_active:StrictBool=False
  current_drawdown_percent:FiniteFloat=Field(default=0,ge=0,le=100)
  max_drawdown_percent:FiniteFloat=Field(default=100,ge=0,le=100)
@@ -962,6 +964,8 @@ def evaluate_strategy_suitability(payload:StrategySuitabilityRequest):
     <= payload.max_event_context_age_seconds
    ),
    minimum_net_edge_bps=payload.minimum_net_edge_bps,
+   confidence_score=payload.confidence_score,
+   minimum_confidence=payload.minimum_confidence,
    kill_switch_active=payload.kill_switch_active,
    current_drawdown_percent=payload.current_drawdown_percent,
    max_drawdown_percent=payload.max_drawdown_percent,
@@ -985,7 +989,7 @@ def evaluate_strategy_suitability(payload:StrategySuitabilityRequest):
     "source_authenticated":False,
    },
    "status":"RESEARCH_ONLY",
-   "confidence_semantics":"Deterministic gate; no probability or alpha estimate.",
+   "confidence_semantics":"Caller-supplied uncalibrated score only; not a probability, forecast or alpha estimate.",
    "live_market_data":False,
    "broker_execution":False,
    "disclaimer":"TRADE_CANDIDATE permits further research or paper review only. It is not a trade signal, order authorization or guarantee. All evidence and cost inputs remain caller-supplied and unverified.",

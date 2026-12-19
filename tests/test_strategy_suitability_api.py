@@ -216,3 +216,16 @@ def test_suitability_api_rejects_signed_edge_outside_documented_bounds():
         json=payload(gross_edge_bps=100000.01),
     )
     assert below.status_code == above.status_code == 422
+
+
+def test_suitability_api_supports_opt_in_confidence_floor_without_calling_it_probability():
+    missing = client.post("/api/v1/trading-intelligence/suitability/evaluate", json=payload(minimum_confidence=0.7))
+    below = client.post("/api/v1/trading-intelligence/suitability/evaluate", json=payload(confidence_score=0.69, minimum_confidence=0.7))
+    passing = client.post("/api/v1/trading-intelligence/suitability/evaluate", json=payload(confidence_score=0.7, minimum_confidence=0.7))
+    assert missing.status_code == below.status_code == passing.status_code == 200
+    assert missing.json()["recommendation"] == "NO_TRADE"
+    assert "CONFIDENCE_SCORE_MISSING" in missing.json()["reasons"]
+    assert below.json()["recommendation"] == "NO_TRADE"
+    assert "CONFIDENCE_BELOW_MINIMUM" in below.json()["reasons"]
+    assert passing.json()["recommendation"] == "TRADE_CANDIDATE"
+    assert "uncalibrated score" in passing.json()["confidence_semantics"].lower()
