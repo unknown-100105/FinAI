@@ -172,3 +172,16 @@ def test_strategy_identifier_accepts_bounded_unicode_identifier():
 def test_finite_inputs_that_overflow_derived_edge_arithmetic_are_rejected(changes):
     with pytest.raises(ValueError, match="derived edge arithmetic must remain finite"):
         evaluate_suitability(candidate(**changes))
+
+
+@pytest.mark.parametrize("field", ["max_age_seconds", "fee_bps", "slippage_bps", "risk_required", "risk_available"])
+def test_unbounded_python_integers_are_rejected_as_numeric_inputs(field):
+    # math.isfinite() raises OverflowError when asked to convert a huge int;
+    # the public domain boundary must normalize that into its documented error.
+    with pytest.raises(ValueError, match="finite non-negative number"):
+        evaluate_suitability(candidate(**{field: 10 ** 1000}))
+
+
+def test_unbounded_python_integer_gross_edge_is_rejected_cleanly():
+    with pytest.raises(ValueError, match="gross_edge_bps must be a finite number"):
+        evaluate_suitability(candidate(gross_edge_bps=10 ** 1000))
