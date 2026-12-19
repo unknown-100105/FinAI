@@ -229,3 +229,36 @@ def test_suitability_api_supports_opt_in_confidence_floor_without_calling_it_pro
     assert "CONFIDENCE_BELOW_MINIMUM" in below.json()["reasons"]
     assert passing.json()["recommendation"] == "TRADE_CANDIDATE"
     assert "uncalibrated score" in passing.json()["confidence_semantics"].lower()
+
+def test_suitability_compare_applies_opt_in_confidence_floor_to_each_candidate():
+    response = client.post(
+        "/api/v1/trading-intelligence/suitability/compare",
+        json={"candidates": [
+            payload(strategy_id="low_confidence", confidence_score=0.59, minimum_confidence=0.6),
+            payload(strategy_id="missing_confidence", minimum_confidence=0.6),
+            payload(strategy_id="accepted_confidence", confidence_score=0.8, minimum_confidence=0.6),
+        ]},
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["recommendation"] == "RESEARCH_CANDIDATE"
+    assert [item["strategy_id"] for item in result["ranked_candidates"]] == ["accepted_confidence"]
+    abstentions = {item["strategy_id"]: item["reasons"] for item in result["abstentions"]}
+    assert "CONFIDENCE_BELOW_MINIMUM" in abstentions["low_confidence"]
+    assert "CONFIDENCE_SCORE_MISSING" in abstentions["missing_confidence"]
+
+
+def test_suitability_compare_returns_no_trade_when_all_candidates_fail_confidence_floor():
+    response = client.post(
+        "/api/v1/trading-intelligence/suitability/compare",
+        json={"candidates": [
+            payload(strategy_id="low_confidence", confidence_score=0.2, minimum_confidence=0.6),
+            payload(strategy_id="missing_confidence", minimum_confidence=0.6),
+        ]},
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["recommendation"] == "NO_TRADE"
+    assert result["ranked_candidates"] == []
+    assert len(result["abstentions"]) == 2
+
