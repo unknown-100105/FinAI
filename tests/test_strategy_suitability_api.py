@@ -300,3 +300,55 @@ def test_suitability_event_and_market_freshness_share_one_server_clock(monkeypat
     assert result["event_context_evidence"]["age_seconds"] == 10
     assert result["event_context_evidence"]["fresh"] is True
     assert result["recommendation"] == "TRADE_CANDIDATE"
+
+def test_required_event_context_reports_missing_stale_and_future_reasons():
+    base = payload(event_context_required=True, event_context_available=True)
+    missing = client.post(
+        "/api/v1/trading-intelligence/suitability/evaluate",
+        json={**base, "event_context_observed_at": None},
+    )
+    stale = client.post(
+        "/api/v1/trading-intelligence/suitability/evaluate",
+        json={
+            **base,
+            "event_context_observed_at": (
+                datetime.now(timezone.utc) - timedelta(seconds=base["max_event_context_age_seconds"] + 1)
+            ).isoformat(),
+        },
+    )
+    future = client.post(
+        "/api/v1/trading-intelligence/suitability/evaluate",
+        json={
+            **base,
+            "event_context_observed_at": (
+                datetime.now(timezone.utc) + timedelta(seconds=31)
+            ).isoformat(),
+        },
+    )
+    for response, reason in (
+        (missing, "EVENT_CONTEXT_TIMESTAMP_MISSING"),
+        (stale, "EVENT_CONTEXT_STALE"),
+        (future, "EVENT_CONTEXT_TIMESTAMP_IN_FUTURE"),
+    ):
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert result["recommendation"] == "NO_TRADE"
+        assert reason in result["reasons"]
+        assert result["event_context_evidence"]["fresh"] is False
+
+
+def test_required_event_context_unavailable_never_reports_fresh():
+    response = client.post(
+        "/api/v1/trading-intelligence/suitability/evaluate",
+        json=payload(
+            event_context_required=True,
+            event_context_available=False,
+            event_context_observed_at=datetime.now(timezone.utc).isoformat(),
+        ),
+    )
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["recommendation"] == "NO_TRADE"
+    assert "EVENT_CONTEXT_UNAVAILABLE" in result["reasons"]
+    assert result["event_context_evidence"]["fresh"] is False
+
