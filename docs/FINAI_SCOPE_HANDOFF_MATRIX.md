@@ -1261,3 +1261,12 @@ Parent `40fba1f401fb30f3fe3dfdc69ee5a4446eab4ff7` Full Python Regression failed 
 - Code commit: `13b42f26d555b6e72b3d176edb26d42ee595f764`; test commit: `b7b1ff47a84ec8408962c88a583f3553468ecc92`; API docs: `86b910d418d1577588c9df1afa09803fd45f1ae2`.
 - Exact current head after this matrix update is recorded by the commit returned below; exact-head CI must pass before this tranche is marked verified. No local execution is claimed.
 - Status: **implemented + regression tests committed; integration is within the existing suitability API; CI pending; provider-authenticated event/news feeds remain external**. Research/paper only; no order authorization.
+
+
+## Dec 19 — event-context CI fixture repair
+
+- GitHub Actions on parent head `a9e1066128bd8c670dbe77eaa5645f688c9bb6ec` exposed one regression-fixture defect in `tests/test_strategy_suitability_api.py`: the new stale-event test read `max_event_context_age_seconds` from a shared payload that did not set the optional field. Both backend-keyless and full Python regression failed at the same test with `KeyError`; the remaining 1,429 backend-keyless tests and 1,981 full-suite tests passed.
+- Fixed the fixture by setting the explicit 60-second event-context freshness threshold in the shared payload. No production gate or validation behavior was weakened.
+- Test fix commit: `c94d9ee4ccf9be8b6901d4edf2a862a517c974ec`.
+- **Status:** fixture repair committed; exact-head Core Validation and Full Python Regression are pending. Do not treat the parent failure as a production-code failure, but do not claim the repair verified until exact-head workflows pass. No local execution or Windows runtime verification is claimed.
+- Event timestamps remain caller-supplied/unauthenticated; freshness does not establish news coverage, feed provenance or order authorization. PR #27 remains draft/open/unmerged; `main` untouched.
