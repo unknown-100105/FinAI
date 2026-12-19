@@ -126,6 +126,7 @@ def run_walk_forward(payload: Mapping[str, Any]) -> dict[str, Any]:
         })
 
     denominator = capital * folds  # Independent capital allocation per fold; not compounded.
+    fold_median = median(returns)
     summary = {
         "fold_count": folds,
         "total_trades": trade_total,
@@ -133,9 +134,9 @@ def run_walk_forward(payload: Mapping[str, Any]) -> dict[str, Any]:
         "net_pnl_sum_independent_folds": round(net_total, 2),
         "aggregate_return_percent_independent_folds": round(net_total / denominator * 100.0, 4),
         "mean_fold_return_percent": round(mean(returns), 4),
-        "median_fold_return_percent": round(median(returns), 4),
+        "median_fold_return_percent": round(fold_median, 4),
         "fold_return_stddev_percent": round(pstdev(returns), 4),
-        "fold_return_median_abs_deviation_percent": round(median(abs(value - median(returns)) for value in returns), 4),
+        "fold_return_median_abs_deviation_percent": round(median(abs(value - fold_median) for value in returns), 4),
         "fold_return_range_percent": round(max(returns) - min(returns), 4),
         "positive_fold_rate_percent": round(sum(1 for value in returns if value > 0) / folds * 100.0, 4),
         "worst_fold_return_percent": round(min(returns), 4),
