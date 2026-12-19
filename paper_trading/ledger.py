@@ -944,10 +944,32 @@ class PaperTradingLedger:
                 try:
                     raw_observed = suitability_payload.get("observed_at")
                     observed_at = datetime.fromisoformat(raw_observed.replace("Z", "+00:00")) if isinstance(raw_observed, str) else None
+                    evaluated_at = datetime.now(timezone.utc)
+                    raw_event_observed = suitability_payload.get("event_context_observed_at")
+                    event_observed_at = (
+                        datetime.fromisoformat(raw_event_observed.replace("Z", "+00:00"))
+                        if isinstance(raw_event_observed, str) else None
+                    )
+                    event_max_age = suitability_payload.get("max_event_context_age_seconds", 900)
+                    event_age = (
+                        (evaluated_at - event_observed_at.astimezone(timezone.utc)).total_seconds()
+                        if event_observed_at is not None
+                        and event_observed_at.tzinfo is not None
+                        and event_observed_at.utcoffset() is not None
+                        else None
+                    )
+                    event_context_fresh = (
+                        bool(suitability_payload.get("event_context_available"))
+                        and event_age is not None
+                        and isinstance(event_max_age, (int, float))
+                        and not isinstance(event_max_age, bool)
+                        and 0 < event_max_age <= 86400
+                        and -30 <= event_age <= event_max_age
+                    )
                     decision = evaluate_suitability(SuitabilityInput(
                         strategy_id=suitability_payload.get("strategy_id"),
                         observed_at=observed_at,
-                        evaluated_at=datetime.now(timezone.utc),
+                        evaluated_at=evaluated_at,
                         max_age_seconds=suitability_payload.get("max_age_seconds"),
                         gross_edge_bps=suitability_payload.get("gross_edge_bps"),
                         fee_bps=suitability_payload.get("fee_bps"),
@@ -958,7 +980,9 @@ class PaperTradingLedger:
                         required_metadata=tuple(suitability_payload.get("required_metadata", [])),
                         available_metadata=tuple(suitability_payload.get("available_metadata", [])),
                         event_context_required=suitability_payload.get("event_context_required"),
-                        event_context_available=suitability_payload.get("event_context_available"),
+                        # Recompute freshness inside the transaction; a caller's
+                        # availability boolean alone is not sufficient evidence.
+                        event_context_available=event_context_fresh,
                         minimum_net_edge_bps=suitability_payload.get("minimum_net_edge_bps"),
                         kill_switch_active=suitability_payload.get("kill_switch_active"),
                         current_drawdown_percent=suitability_payload.get("current_drawdown_percent"),
@@ -977,6 +1001,15 @@ class PaperTradingLedger:
                     "evidence_age_seconds": decision.evidence_age_seconds,
                     "risk_required": decision.risk_required,
                     "risk_available": decision.risk_available,
+                    "event_context_evidence": {
+                        "required": bool(suitability_payload.get("event_context_required")),
+                        "caller_available": bool(suitability_payload.get("event_context_available")),
+                        "observed_at": raw_event_observed,
+                        "age_seconds": event_age,
+                        "max_age_seconds": event_max_age,
+                        "fresh": event_context_fresh,
+                        "source_authenticated": False,
+                    },
                     "semantics": "caller-supplied research evidence; not authenticated market data or order advice",
                 }
                 if decision.recommendation != "TRADE_CANDIDATE":
