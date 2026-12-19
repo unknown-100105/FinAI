@@ -877,6 +877,20 @@ class PaperTradingLedger:
             raise LedgerError("Fee rate must be between 0 and 2 percent.")
         if client_order_id is not None and not valid_client_order_id(client_order_id):
             raise LedgerError("Client order id must be 1–64 ASCII letters, digits, dots, hyphens, underscores or colons.")
+        suitability_payload: dict[str, Any] | None = None
+        suitability_identity: str | None = None
+        if suitability is not None:
+            if not isinstance(suitability, Mapping):
+                raise LedgerError("Suitability evidence must be an object.")
+            try:
+                suitability_payload = dict(suitability)
+                suitability_identity = json.dumps(suitability_payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+            except (TypeError, ValueError):
+                raise LedgerError("Suitability evidence must contain JSON-safe finite values.") from None
+            if side != "BUY":
+                raise LedgerError("Suitability evidence is accepted only for BUY paper orders.")
+            if client_order_id is None:
+                raise LedgerError("A client_order_id is required for suitability-gated paper orders.")
         try:
             request_hash = order_request_fingerprint(symbol, side, qty, unit_price, rate) if client_order_id is not None else None
             if request_hash is not None:
@@ -896,20 +910,6 @@ class PaperTradingLedger:
                     request_hash = hashlib.sha256(f"{request_hash}|suitability={suitability_identity}".encode("utf-8")).hexdigest()
         except (ValueError, LedgerError) as exc:
             raise LedgerError(str(exc)) from None
-        suitability_payload: dict[str, Any] | None = None
-        suitability_identity: str | None = None
-        if suitability is not None:
-            if not isinstance(suitability, Mapping):
-                raise LedgerError("Suitability evidence must be an object.")
-            try:
-                suitability_payload = dict(suitability)
-                suitability_identity = json.dumps(suitability_payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
-            except (TypeError, ValueError):
-                raise LedgerError("Suitability evidence must contain JSON-safe finite values.") from None
-            if side != "BUY":
-                raise LedgerError("Suitability evidence is accepted only for BUY paper orders.")
-            if client_order_id is None:
-                raise LedgerError("A client_order_id is required for suitability-gated paper orders.")
         stored_fee_rate = format(rate.normalize(), "f") if client_order_id is not None and rate else ("0" if client_order_id is not None else None)
         gross = _money(qty * unit_price)
         fees = _money(gross * rate)
