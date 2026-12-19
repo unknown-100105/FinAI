@@ -70,6 +70,16 @@ def test_walk_forward_is_deterministic_and_chronological():
     assert result["summary"]["fold_return_median_abs_deviation_percent"] == round(expected_mad, 4)
 
 
+def test_walk_forward_mad_uses_even_sample_median():
+    result = run_walk_forward(payload(folds=4))
+    returns = [fold["return_percent"] for fold in result["folds"]]
+    center = (sorted(returns)[1] + sorted(returns)[2]) / 2
+    deviations = sorted(abs(value - center) for value in returns)
+    expected_mad = (deviations[1] + deviations[2]) / 2
+    assert result["summary"]["median_fold_return_percent"] == round(center, 4)
+    assert result["summary"]["fold_return_median_abs_deviation_percent"] == round(expected_mad, 4)
+
+
 def test_fold_trade_timestamps_never_escape_oos_window():
     result = run_walk_forward(payload())
     for fold in result["folds"]:
