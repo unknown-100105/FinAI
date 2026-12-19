@@ -68,3 +68,10 @@ scanner and serialized paper-order integration is still outstanding.
 - **Integration boundary:** edge, cost, risk, metadata and observation timestamp are still caller-supplied; the API does not authenticate data or infer expected returns. It is not yet atomically wired into scanner ranking or the paper-order transaction. Do not use it as live trade permission.
 - Commits: API `6556d1f948ec103d7781c6fdebf5e4f585983973`; tests `49c9d607b48f6f3638cdfa60b7d1d1c59669a337`; Core workflow `d721e1e430b8e21994c54e85735241b3daafc651`.
 - Exact-head CI is triggered by the workflow update; pending until the exact head's push and PR checks finish. No local execution or Windows runtime testing is claimed.
+
+
+## Dec 19 — oversized-integer scanner validation
+
+The scanner's shared numeric normalizer now catches `OverflowError` from converting Python's unbounded integers to float and returns the same bounded `ValueError` contract as other malformed numeric inputs. This closes a narrow API/domain consistency gap: a hostile or accidental very-large integer can no longer escape as an unhandled arithmetic exception before the scanner's validation response is formed.
+
+Regression coverage passes an oversized integer as an expected-edge input. This is input-hardening only; it does not change suitability scores, infer edge, authenticate market observations or authorize orders. Exact-head CI is required before this change is marked verified.
