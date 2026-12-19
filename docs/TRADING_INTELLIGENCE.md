@@ -835,3 +835,12 @@ The full Python regression run on parent `40fba1f401fb30f3fe3dfdc69ee5a4446eab4f
 The `/suitability/compare` endpoint now forwards each candidate's optional `confidence_score` and `minimum_confidence` to the same fail-closed domain gate used by `/suitability/evaluate`. A positive confidence floor therefore cannot be bypassed by switching from single-candidate evaluation to comparison: missing scores and below-floor scores are listed as `NO_TRADE` abstentions, while only candidates meeting the floor remain rankable. If every candidate fails, the comparison recommendation is `NO_TRADE`.
 
 The score remains caller-supplied and explicitly uncalibrated; it is not a probability, forecast or alpha estimate. Confidence gating is opt-in (the default floor is zero), and `TRADE_CANDIDATE`/`RESEARCH_CANDIDATE` remain research/paper statuses, never order authorization. Regression tests cover mixed and all-abstain candidate sets.
+
+
+## Dec 19 — single-clock suitability evidence consistency
+
+- **Implementation:** `/suitability/evaluate` now captures one server UTC instant and uses it for both the market-observation gate and the event-context freshness diagnostic.
+- **Why:** previously the gate and the response diagnostic each called the clock separately. At a freshness boundary, the decision and the displayed age/freshness could disagree by the time elapsed between those calls.
+- **Regression:** a deterministic advancing-clock test asserts exactly one clock read and identical market/event evidence ages at the inclusive boundary.
+- **Safety:** timestamps remain caller-supplied and unauthenticated; the change makes the response internally consistent but does not verify a feed, authorize an order, or change paper/live execution policy.
+- **Verification:** committed; exact-head GitHub Actions must pass before this tranche is marked verified. No local test run or Windows runtime check is claimed.
