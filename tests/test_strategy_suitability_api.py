@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi.testclient import TestClient
 
 from app.main import app
+import app.trading_intelligence_api as trading_api
 
 client = TestClient(app)
 NOW = datetime.now(timezone.utc)
@@ -262,3 +263,40 @@ def test_suitability_compare_returns_no_trade_when_all_candidates_fail_confidenc
     assert result["ranked_candidates"] == []
     assert len(result["abstentions"]) == 2
 
+
+
+
+def test_suitability_event_and_market_freshness_share_one_server_clock(monkeypatch):
+    fixed_now = datetime(2026, 12, 19, 8, 0, tzinfo=timezone.utc)
+
+    class AdvancingDateTime(datetime):
+        calls = 0
+
+        @classmethod
+        def now(cls, tz=None):
+            cls.calls += 1
+            # If the endpoint reads the clock twice, the two evidence ages
+            # differ and can straddle a freshness boundary.
+            value = fixed_now + timedelta(seconds=cls.calls - 1)
+            return value if tz is None else value.astimezone(tz)
+
+    monkeypatch.setattr(trading_api, "datetime", AdvancingDateTime)
+    observed = (fixed_now - timedelta(seconds=10)).isoformat()
+    response = client.post(
+        "/api/v1/trading-intelligence/suitability/evaluate",
+        json=payload(
+            observed_at=observed,
+            event_context_required=True,
+            event_context_available=True,
+            event_context_observed_at=observed,
+            max_event_context_age_seconds=10,
+        ),
+    )
+
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert AdvancingDateTime.calls == 1
+    assert result["evidence_age_seconds"] == 10
+    assert result["event_context_evidence"]["age_seconds"] == 10
+    assert result["event_context_evidence"]["fresh"] is True
+    assert result["recommendation"] == "TRADE_CANDIDATE"
