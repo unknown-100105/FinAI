@@ -78,7 +78,7 @@ def test_lost_card_exposes_high_risk_action_plan():
     assert plan["confirmation_required"] is True
 
 
-def test_ambiguous_payment_does_not_execute():
+def test_ambiguous_payment_is_auth_gated_and_no_tool_runs():
 
     engine = FinAIHybridEngine()
 
@@ -88,13 +88,11 @@ def test_ambiguous_payment_does_not_execute():
 
     plan = result["execution_plan"]
 
-    assert plan["decision"] in {
-        "CLARIFY",
-        "REJECT",
-    }
-
-    assert plan["execution_class"] == "NONE"
-    assert plan["capability"] in {
-        "none",
-        "unknown",
-    }
+    # A plan may identify the intended lookup capability, but the base
+    # orchestrator must stop before tool execution without authentication.
+    assert plan["decision"] == "EXECUTE"
+    assert plan["execution_class"] == "TOOL_LOOKUP"
+    assert plan["authentication_required"] is True
+    assert result["status"] == "AUTH_REQUIRED"
+    assert result["policy"]["status"] == "AUTH_REQUIRED"
+    assert result["tool"] is None

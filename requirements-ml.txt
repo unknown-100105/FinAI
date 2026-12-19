@@ -1,0 +1,6 @@
+# Optional local-model training/inference stack. Prefer Linux/WSL for CUDA workflows.
+torch>=2.4
+transformers>=4.44
+peft>=0.12
+accelerate>=0.34
+bitsandbytes>=0.43

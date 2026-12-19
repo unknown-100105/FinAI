@@ -217,6 +217,38 @@ def test_risk_report_with_history():
     )
 
 
+def test_historical_var_cvar_nearest_rank_and_tied_tail():
+    returns = [0.10, 0.05, 0.02, 0.0, -0.01, -0.02, -0.03, -0.04, -0.05, -0.06]
+    result = PortfolioEngine.historical_var_cvar(returns, 0.80)
+    assert result["var_percent"] == pytest.approx(4.0)
+    assert result["cvar_percent"] == pytest.approx(5.0)
+    assert result["tail_observations"] == 3
+
+
+def test_historical_var_cvar_includes_ties_at_tail_threshold():
+    result = PortfolioEngine.historical_var_cvar([-0.05, -0.05, -0.04, 0.0, 0.10], 0.80)
+    assert result["var_percent"] == pytest.approx(5.0)
+    assert result["cvar_percent"] == pytest.approx(5.0)
+    assert result["tail_observations"] == 2
+
+
+def test_historical_var_cvar_rejects_invalid_confidence_and_nonfinite_returns():
+    with pytest.raises(ValueError):
+        PortfolioEngine.historical_var_cvar([0.01, 0.02], 1.0)
+    with pytest.raises(ValueError):
+        PortfolioEngine.historical_var_cvar([0.01, float("nan")], 0.95)
+
+
+def test_risk_report_exposes_95_and_99_percent_loss_metrics():
+    result = PortfolioEngine.risk_report(assets=portfolio(), periodic_returns=[0.01, -0.005, 0.008, -0.012, 0.006, 0.004])
+    risk = result["historical_risk"]
+    assert risk["historical_var_95_percent"] == pytest.approx(1.2)
+    assert risk["historical_cvar_95_percent"] == pytest.approx(1.2)
+    assert risk["historical_var_99_percent"] == pytest.approx(1.2)
+    assert risk["historical_cvar_99_percent"] == pytest.approx(1.2)
+    assert risk["sample_warning"]
+
+
 def test_empty_portfolio():
 
     with pytest.raises(ValueError):

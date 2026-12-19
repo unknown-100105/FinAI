@@ -1,13 +1,18 @@
 ﻿from __future__ import annotations
 
+from datetime import datetime, timezone
+
 import re
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
+from urllib.parse import urlsplit
 
 import faiss
 import numpy as np
+
+from rag.temporal_metadata import assess_document_temporal
 
 
 @dataclass(frozen=True)
@@ -20,6 +25,32 @@ class RetrievedDocument:
     lexical_score: Optional[float] = None
     semantic_score: Optional[float] = None
     fused_score: float = 0.0
+    retrieval_method: str = "hybrid_rrf"
+    retrieval_warning: Optional[str] = None
+    url: Optional[str] = None
+    temporal: Optional[dict] = None
+
+
+def _safe_source_url(value: Optional[str]) -> Optional[str]:
+    if not isinstance(value, str):
+        return None
+    candidate = value.strip()
+    if not candidate:
+        return None
+    try:
+        parsed = urlsplit(candidate)
+        hostname = parsed.hostname
+        # Accessing .port validates malformed ports and range boundaries.
+        parsed_port = parsed.port
+    except ValueError:
+        return None
+    if parsed.scheme not in {"http", "https"} or not hostname:
+        return None
+    if parsed.username or parsed.password:
+        return None
+    if parsed_port is not None and not (1 <= parsed_port <= 65535):
+        return None
+    return candidate
 
 
 class HybridRetriever:
@@ -31,6 +62,7 @@ class HybridRetriever:
         document_ids_path: str | Path,
         embedding_adapter=None,
         rrf_k: int = 60,
+        freshness_window_days: float = 180.0,
     ):
         self.db_path = Path(db_path)
         self.faiss_index_path = Path(
@@ -48,6 +80,9 @@ class HybridRetriever:
             )
 
         self.rrf_k = rrf_k
+        # Temporal metadata is advisory and does not affect RRF ordering.
+        assess_document_temporal(None, freshness_window_days=freshness_window_days)
+        self.freshness_window_days = freshness_window_days
 
         self._index = None
         self._document_ids = None
@@ -128,6 +163,7 @@ class HybridRetriever:
                     d.title,
                     d.source,
                     d.date,
+                    d.url,
                     d.text,
                     bm25(documents_fts) AS score
                 FROM documents_fts
@@ -152,8 +188,9 @@ class HybridRetriever:
                     "title": row[1] or "",
                     "source": row[2] or "",
                     "date": row[3] or "",
-                    "text": row[4] or "",
-                    "score": float(-row[5]),
+                    "url": _safe_source_url(row[4]),
+                    "text": row[5] or "",
+                    "score": float(-row[6]),
                 }
             )
 
@@ -237,6 +274,7 @@ class HybridRetriever:
                     title,
                     source,
                     date,
+                    url,
                     text
                 FROM documents
                 WHERE id IN ({placeholders})
@@ -249,7 +287,8 @@ class HybridRetriever:
                 "title": row[1] or "",
                 "source": row[2] or "",
                 "date": row[3] or "",
-                "text": row[4] or "",
+                "url": _safe_source_url(row[4]),
+                "text": row[5] or "",
             }
             for row in rows
         }
@@ -281,6 +320,7 @@ class HybridRetriever:
         query: str,
         top_k: int = 5,
         candidate_k: Optional[int] = None,
+        as_of: Optional[datetime] = None,
     ) -> List[RetrievedDocument]:
 
         if top_k <= 0:
@@ -297,15 +337,54 @@ class HybridRetriever:
         if candidate_k < top_k:
             candidate_k = top_k
 
+        reference = as_of or datetime.now(timezone.utc)
+        if reference.tzinfo is None or reference.utcoffset() is None:
+            raise ValueError("as_of must be timezone-aware.")
+
         lexical = self._fts_search(
             query,
             candidate_k,
         )
 
-        semantic = self._semantic_search(
-            query,
-            candidate_k,
+        # Semantic retrieval is optional. If the model/index fails, preserve
+        # the FTS5 evidence and make the fallback visible in returned metadata.
+        semantic_error = None
+        try:
+            semantic = self._semantic_search(
+                query,
+                candidate_k,
+            )
+        except Exception as exc:
+            semantic = []
+            semantic_error = type(exc).__name__
+
+        if lexical and semantic:
+            retrieval_method = "hybrid_rrf"
+        elif lexical:
+            retrieval_method = "lexical_rrf"
+        elif semantic:
+            retrieval_method = "semantic_rrf"
+        else:
+            retrieval_method = "no_results"
+
+        if semantic_error and lexical:
+            retrieval_warning = (
+                f"Semantic retrieval unavailable ({semantic_error}); lexical-only fallback used."
         )
+        elif semantic_error:
+            retrieval_warning = (
+                f"Semantic retrieval unavailable ({semantic_error}) and lexical retrieval returned no evidence."
+            )
+        elif not semantic and lexical:
+            retrieval_warning = (
+                "Semantic retrieval returned no candidates; lexical-only fallback used."
+            )
+        elif semantic and not lexical:
+            retrieval_warning = (
+                "Lexical retrieval returned no candidates; semantic-only results returned."
+            )
+        else:
+            retrieval_warning = None
 
         merged = {}
 
@@ -322,6 +401,7 @@ class HybridRetriever:
                     "title": item["title"],
                     "source": item["source"],
                     "date": item["date"],
+                    "url": item.get("url"),
                     "text": item["text"],
                     "lexical_score": None,
                     "semantic_score": None,
@@ -351,6 +431,7 @@ class HybridRetriever:
                     "title": "",
                     "source": "",
                     "date": "",
+                    "url": None,
                     "text": "",
                     "lexical_score": None,
                     "semantic_score": None,
@@ -373,6 +454,7 @@ class HybridRetriever:
                         "title": item["title"],
                         "source": item["source"],
                         "date": item["date"],
+                        "url": item.get("url"),
                         "text": item["text"],
                     }
                 )
@@ -399,6 +481,14 @@ class HybridRetriever:
                 fused_score=item[
                     "fused_score"
                 ],
+                retrieval_method=retrieval_method,
+                retrieval_warning=retrieval_warning,
+                url=item.get("url"),
+                temporal=assess_document_temporal(
+                    item["date"],
+                    as_of=reference,
+                    freshness_window_days=self.freshness_window_days,
+                ),
             )
             for item in ranked[:top_k]
         ]
