@@ -61,9 +61,10 @@ def test_walk_forward_is_deterministic_and_chronological():
     assert result["summary"]["net_pnl_sum_independent_folds"] == round(
         sum(fold["net_pnl"] for fold in result["folds"]), 2
     )
-    assert result["summary"]["mean_fold_return_percent"] == round(
-        sum(fold["return_percent"] for fold in result["folds"]) / 3, 4
-    )
+    fold_returns = [fold["return_percent"] for fold in result["folds"]]
+    assert result["summary"]["mean_fold_return_percent"] == round(sum(fold_returns) / 3, 4)
+    assert result["summary"]["fold_return_range_percent"] == round(max(fold_returns) - min(fold_returns), 4)
+    assert result["summary"]["fold_return_stddev_percent"] >= 0
 
 
 def test_fold_trade_timestamps_never_escape_oos_window():
