@@ -1279,3 +1279,13 @@ Parent `40fba1f401fb30f3fe3dfdc69ee5a4446eab4ff7` Full Python Regression failed 
 - Test commit: `3e388a8ea82cfdff9b0575667eb062ed12b5fcbf`.
 - Exact-head CI is pending for this correction. The parent SHA's backend-keyless and full Python jobs each had one failing assertion in this test (1,429 and 1,981 passing tests respectively); frontend build, Windows launcher parse, RAG/keyless, knowledge substrate, research schema, concept bottleneck and agent skills checks passed.
 - This corrects test semantics only; the request validation contract remains strict. Caller-provided event timestamps are not authenticated, and no news provider, live feed or order authorization is implied. PR #27 remains draft/open/unmerged; `main` untouched.
+
+
+## Dec 19 — atomic suitability-gated paper BUY integration
+
+- Added `POST /api/v1/paper-trading/orders/suitability-gated` with required suitability evidence and an idempotency key; the existing manual paper-order endpoint remains backward-compatible.
+- The shared suitability primitive is evaluated under the ledger's SQLite `BEGIN IMMEDIATE` transaction before any cash/position/order mutation. The same transaction then enforces existing pause, notional, concentration, cash and stop-risk checks. `NO_TRADE` rolls back without a fill.
+- The idempotency fingerprint includes canonical suitability evidence; changed evidence under the same client order ID conflicts. The response includes the deterministic gate reasons and explicitly labels the evidence caller-supplied/unauthenticated.
+- Added API regressions for accepted fill/replay, cost-overwhelmed abstention with unchanged ledger state, kill-switch rejection and non-BUY rejection.
+- Code commits: `ad4cd2475a53a8bf52d97733872edfb0aa7d181f` and ordering correction `f623ebb3950f1064972aec6241bdaadeaff0155e`. **Exact-head CI is pending; do not mark this tranche verified until workflows pass.** No local test run is claimed.
+- Boundary: manual paper orders remain available without strategy evidence; this is not an authenticated feed pipeline, not broker authorization, and not live execution. PR #27 remains draft/open/unmerged; `main` untouched.
