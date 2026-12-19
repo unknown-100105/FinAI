@@ -13,3 +13,10 @@ Deep copying adds memory and CPU overhead proportional to the objects passed to 
 ## Status
 
 The isolation regression is covered by `tests/test_chronological_evaluation.py`. It must be verified on the exact PR head by GitHub Actions before being marked verified. No claim is made here about OHLC order/position lifecycle integration, point-in-time universes, corporate actions, real-feed provenance, or strategy profitability.
+
+
+## Dec 20 — walk-forward fold-return dispersion
+
+- The walk-forward summary now reports population standard deviation and range (max minus min) of the per-fold net return percentages, alongside the existing mean, median, positive-fold rate and worst-fold return.
+- These describe cross-fold variability for the fixed strategy and the supplied sample. They are not annualized volatility, a Sharpe ratio, confidence intervals, or evidence of stable future returns. Fold lengths can differ by the final remainder, and each fold uses independent reset capital.
+- Regression coverage asserts the range and non-negative population dispersion are present and deterministic. Exact-head CI is required before this tranche is verified.
