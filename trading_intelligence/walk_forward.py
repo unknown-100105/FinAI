@@ -140,6 +140,8 @@ def run_walk_forward(payload: Mapping[str, Any]) -> dict[str, Any]:
         "fold_downside_rms_percent": round((mean(min(0.0, value) ** 2 for value in returns) ** 0.5), 4),
         "fold_return_range_percent": round(max(returns) - min(returns), 4),
         "positive_fold_rate_percent": round(sum(1 for value in returns if value > 0) / folds * 100.0, 4),
+        "negative_fold_count": sum(1 for value in returns if value < 0),
+        "negative_fold_rate_percent": round(sum(1 for value in returns if value < 0) / folds * 100.0, 4),
         "worst_fold_return_percent": round(min(returns), 4),
         "worst_fold_max_drawdown_percent": round(worst_drawdown, 4),
         "total_costs_sum_independent_folds": round(costs_total, 2),
