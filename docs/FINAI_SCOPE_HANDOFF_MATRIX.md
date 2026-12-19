@@ -1235,3 +1235,10 @@ Parent `40fba1f401fb30f3fe3dfdc69ee5a4446eab4ff7` Full Python Regression failed 
 - Added API regressions for boolean values nested in `periodic_returns`, `sector_shocks` and `monthly_expenses`.
 - Commits: recursive validator [5827e8c](https://github.com/unknown-100105/FinAI/commit/5827e8c76221706a8dd85b582455bd74f55c89cf); tests [8dbf31f](https://github.com/unknown-100105/FinAI/commit/8dbf31f8260facae8e48f586029cd76b9a6f2934).
 - Exact-head CI remains pending for the documentation head. No local test execution is claimed.
+
+## Dec 19 — suitability comparison confidence parity
+
+- **Implemented:** multi-candidate `/suitability/compare` now applies the same optional caller-confidence floor as single-candidate `/suitability/evaluate`; missing or below-floor scores abstain and cannot appear in ranked candidates.
+- **Regression coverage added:** mixed candidate set (one eligible, two abstentions) and all-candidates-abstain case.
+- **Safety semantics:** score remains caller-supplied and uncalibrated; default floor zero preserves prior behavior. A research candidate is not order authorization.
+- **Verification:** code, tests and docs are committed; exact-head Actions status must be checked for the final head before calling this tranche CI-verified. No local execution or Windows runtime testing is claimed.
