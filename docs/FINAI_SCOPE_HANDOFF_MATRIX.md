@@ -1298,3 +1298,12 @@ Parent `40fba1f401fb30f3fe3dfdc69ee5a4446eab4ff7` Full Python Regression failed 
 | Walk-forward return consistency diagnostics | Population standard deviation and max–min range of fold net-return percentages added to summary | Deterministic regression asserts range and non-negative dispersion | Existing `/api/v1/trading-intelligence/walk-forward` response and research UI data path; no new endpoint | Pending on latest documentation/matrix head | Descriptive cross-fold dispersion only; not annualized volatility, Sharpe, confidence interval, calibrated uncertainty or future-performance evidence |
 
 Commits: engine `748799642934f8b6a8567bb56d05133f49705da1`; tests `86d722dcb084f6e359c3a2c8807993d34928eb1b`; contract docs `ff0bd459318b855c11af14b6c6ccf5175f26a456`. No local test execution is claimed. PR #27 remains draft/open/unmerged; `main` untouched.
+
+
+## Dec 20 — robust fold-return dispersion diagnostic
+
+| Area | Implemented | Regression | Integrated | Exact-head CI | Boundary |
+|---|---|---|---|---|---|
+| Walk-forward fold-return dispersion | Added median absolute deviation (MAD) beside population standard deviation and range | Deterministic assertion recomputes MAD from returned fold returns | Existing walk-forward API summary; no new endpoint or dependency | Pending for this new head | Descriptive statistic over 2–5 folds only; not calibrated uncertainty, annualized risk or future-performance evidence |
+
+The MAD is the median absolute distance from the median fold return and reduces sensitivity to one extreme fold relative to standard deviation. See TRADING_INTELLIGENCE.md. No local test run is claimed.

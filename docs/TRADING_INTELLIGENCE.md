@@ -860,3 +860,8 @@ These are diagnostics over caller-supplied metadata only. They do not establish 
 - Missing, stale, naive, future-beyond-tolerance or invalid-age event evidence fails closed before ledger mutation. The persisted order decision records the caller timestamp, calculated age and source_authenticated=false.
 - Regression covers a stale event context rejected with no order/position mutation and a fresh caller-supplied event context accepted as a paper candidate.
 - This improves atomic consistency, not source authenticity: caller timestamps and event facts remain unauthenticated. No live order path is involved.
+
+
+## Walk-forward fold dispersion (Dec 20)
+
+The walk-forward summary reports population standard deviation, range and median absolute deviation (MAD) of the per-fold net-return percentages. MAD is the median absolute distance from the median fold return and is less sensitive than standard deviation to a single unusually large fold. These are descriptive dispersion summaries over the configured small number of consecutive folds; they are not annualized volatility, a Sharpe ratio, confidence intervals, a probability of loss, or evidence of future performance. Interpret them alongside fold count, dates, trades, costs and the worst-fold return. The implementation uses no external statistics dependency.

@@ -65,6 +65,9 @@ def test_walk_forward_is_deterministic_and_chronological():
     assert result["summary"]["mean_fold_return_percent"] == round(sum(fold_returns) / 3, 4)
     assert result["summary"]["fold_return_range_percent"] == round(max(fold_returns) - min(fold_returns), 4)
     assert result["summary"]["fold_return_stddev_percent"] >= 0
+    median_return = sorted(fold_returns)[1]
+    expected_mad = sorted(abs(value - median_return) for value in fold_returns)[1]
+    assert result["summary"]["fold_return_median_abs_deviation_percent"] == round(expected_mad, 4)
 
 
 def test_fold_trade_timestamps_never_escape_oos_window():
