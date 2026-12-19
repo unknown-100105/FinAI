@@ -223,6 +223,8 @@ class PaperSuitabilityEvidence(FinanceRequestModel):
     available_metadata: list[str] = Field(default_factory=list, max_length=32)
     event_context_required: bool = False
     event_context_available: bool = False
+    event_context_observed_at: Optional[str] = Field(default=None, min_length=19, max_length=64)
+    max_event_context_age_seconds: FiniteFloat = Field(default=900, gt=0, le=86400)
     minimum_net_edge_bps: FiniteFloat = Field(default=0, ge=0, le=100000)
     kill_switch_active: bool = False
     current_drawdown_percent: FiniteFloat = Field(default=0, ge=0, le=100)
