@@ -130,3 +130,35 @@ def test_walk_forward_api_rejects_extra_fields_and_short_history():
     assert client.post("/api/v1/trading-intelligence/walk-forward", json=extra).status_code == 422
     short = payload(bars=candles(59))
     assert client.post("/api/v1/trading-intelligence/walk-forward", json=short).status_code == 422
+
+
+def test_walk_forward_folds_partition_every_oos_bar_without_gaps_or_overlap():
+    p = payload(folds=4)
+    result = run_walk_forward(p)
+    folds = result["folds"]
+    expected_oos = p["bars"][p["warmup_bars"]:]
+    assert folds[0]["test_start"] == expected_oos[0]["timestamp"]
+    assert folds[-1]["test_end"] == expected_oos[-1]["timestamp"]
+    assert sum(fold["out_of_sample_bars"] for fold in folds) == len(expected_oos)
+    for previous, current in zip(folds, folds[1:]):
+        previous_end = datetime.fromisoformat(previous["test_end"])
+        current_start = datetime.fromisoformat(current["test_start"])
+        assert current_start > previous_end
+        previous_index = next(
+            i for i, bar in enumerate(p["bars"])
+            if bar["timestamp"] == previous["test_end"]
+        )
+        assert p["bars"][previous_index + 1]["timestamp"] == current["test_start"]
+
+
+def test_walk_forward_worst_fold_and_positive_fold_rate_match_fold_rows():
+    result = run_walk_forward(payload())
+    returns = [fold["return_percent"] for fold in result["folds"]]
+    summary = result["summary"]
+    assert summary["worst_fold_return_percent"] == min(returns)
+    assert summary["positive_fold_rate_percent"] == round(
+        sum(value > 0 for value in returns) / len(returns) * 100.0, 4
+    )
+    assert summary["worst_fold_max_drawdown_percent"] == max(
+        fold["max_drawdown_percent"] for fold in result["folds"]
+    )
