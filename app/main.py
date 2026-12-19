@@ -237,6 +237,11 @@ class PaperRiskBudgetCandidate(FinanceRequestModel):
     observed_spread_bps: Optional[FiniteFloat] = Field(default=None, ge=0, le=10000)
     max_spread_bps: Optional[FiniteFloat] = Field(default=None, gt=0, le=10000)
     stop_execution_cost_bps: FiniteFloat = Field(default=0, ge=0, le=10000)
+    # Optional candidate market-data quality metadata. Strict freshness is
+    # enabled at request level so legacy paper-preview callers remain compatible.
+    data_status: Literal["VALID", "STALE", "MISSING", "UNAVAILABLE"] = "VALID"
+    observed_at: Optional[str] = Field(default=None, min_length=19, max_length=64)
+    max_data_age_seconds: FiniteFloat = Field(default=300, gt=0, le=86400)
     # Candidate-specific cap can only tighten the request-wide ceiling.
     max_position_percent: Optional[FiniteFloat] = Field(default=None, gt=0, le=100)
     # Classifications are user-supplied; required when the corresponding persisted cap is active.
@@ -251,6 +256,7 @@ class PaperRiskBudgetPreviewRequest(FinanceRequestModel):
     # the persisted ledger and rejects a caller value that disagrees with it.
     open_risk_amount: Optional[FiniteFloat] = Field(default=None, ge=0, le=1e12)
     max_position_percent: FiniteFloat = Field(default=20, gt=0, le=100)
+    require_freshness_metadata: bool = Field(default=False, strict=True)
     candidates: list[PaperRiskBudgetCandidate] = Field(min_length=1, max_length=100)
 
 
@@ -1221,6 +1227,7 @@ def paper_risk_budget_preview(payload: PaperRiskBudgetPreviewRequest) -> dict[st
                 "portfolio_risk_percent": payload.portfolio_risk_percent,
                 "open_risk_amount": float(ledger_open_risk),
                 "max_position_percent": payload.max_position_percent,
+                "require_freshness_metadata": payload.require_freshness_metadata,
                 "max_group_exposure_percent": concentration["max_sector_exposure_percent"],
                 "existing_group_exposure_amounts": existing_sector_amounts,
                 "current_drawdown_percent": guard.get("current_drawdown_percent", 0),
@@ -1237,6 +1244,7 @@ def paper_risk_budget_preview(payload: PaperRiskBudgetPreviewRequest) -> dict[st
                 "portfolio_risk_percent": payload.portfolio_risk_percent,
                 "open_risk_amount": float(ledger_open_risk),
                 "max_position_percent": payload.max_position_percent,
+                "require_freshness_metadata": payload.require_freshness_metadata,
                 "current_drawdown_percent": guard.get("current_drawdown_percent", 0),
                 "max_drawdown_percent": guard.get("max_drawdown_percent", 0),
                 "kill_switch_active": not controls.get("enabled", False) or guard.get("status") == "TRIGGERED",

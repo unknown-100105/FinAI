@@ -89,3 +89,12 @@ The domain allocator rejects Python booleans anywhere a numeric financial value 
 ## Tick-size validation precision correction (Dec 15, 2026)
 
 The risk-budget allocator validates entry and stop prices against the caller-supplied tick size using decimal-string arithmetic (Decimal(str(price)) % Decimal(str(tick_size))). It deliberately avoids a tolerance proportional to the number of ticks: that tolerance grows with price and can accept materially off-tick values for very high-notional instruments. Regression coverage includes a half-tick stop near the maximum supported price and exact decimal increments such as 0.3 on a 0.1 tick. This validates arithmetic against supplied metadata only; it does not authenticate an exchange instrument master or establish that the supplied tick size is correct.
+
+
+## Paper risk-preview candidate freshness gate (Dec 19, 2026)
+
+The paper-ledger risk-budget preview can now opt into strict candidate freshness by setting `require_freshness_metadata: true`. Each candidate must include a timezone-aware ISO-8601 `observed_at` timestamp; the existing allocator rejects missing, stale and materially future-dated observations with `NO_TRADE`. Candidate `data_status` and `max_data_age_seconds` are forwarded to the shared deterministic allocator.
+
+The flag defaults to false for backwards compatibility, so existing clients are not silently broken. This is a caller-supplied timestamp/quality assertion, not authenticated feed provenance, exchange sequence validation or proof that the data is correct. The preview remains non-reserving and creates zero orders; it does not close the atomic preview-to-order gap. Do not use this as a live broker pre-trade check.
+
+Regression coverage verifies strict missing-timestamp rejection, stale-data abstention, a fresh timestamp remaining eligible for paper sizing, and invalid policy/naive timestamp rejection.

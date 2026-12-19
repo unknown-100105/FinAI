@@ -381,3 +381,66 @@ def test_paper_risk_preview_rejects_incomplete_spread_gate_pair(tmp_path, monkey
         }],
     })
     assert response.status_code == 422
+
+
+def test_paper_risk_preview_can_require_candidate_observation_timestamps(tmp_path, monkeypatch):
+    ledger = PaperTradingLedger(tmp_path / "strict-freshness-preview.sqlite3", 10_000)
+    monkeypatch.setattr(main, "_paper_ledger", ledger)
+    base = {
+        "portfolio_risk_percent": 1,
+        "require_freshness_metadata": True,
+        "candidates": [{
+            "symbol": "FRESH", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 100, "estimated_cost_bps": 5,
+        }],
+    }
+
+    missing = client.post("/api/v1/paper-trading/risk-budget/preview", json=base)
+    assert missing.status_code == 422
+    assert "observed_at is required" in missing.text
+
+    stale = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        **base,
+        "candidates": [{
+            **base["candidates"][0],
+            "observed_at": "2026-12-18T00:00:00+00:00",
+            "max_data_age_seconds": 60,
+        }],
+    })
+    assert stale.status_code == 200, stale.text
+    assert stale.json()["allocations"][0]["decision"] == "NO_TRADE"
+    assert stale.json()["allocations"][0]["reason"] == "DATA_STALE"
+    assert stale.json()["orders_created"] == 0
+
+    fresh = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        **base,
+        "candidates": [{
+            **base["candidates"][0],
+            "observed_at": __import__("datetime").datetime.now(
+                __import__("datetime").timezone.utc
+            ).isoformat(),
+            "max_data_age_seconds": 60,
+        }],
+    })
+    assert fresh.status_code == 200, fresh.text
+    assert fresh.json()["allocations"][0]["decision"] == "PAPER_SIZING_CANDIDATE"
+    assert fresh.json()["orders_created"] == 0
+
+
+def test_paper_risk_preview_rejects_invalid_freshness_policy_and_timestamp(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "_paper_ledger", PaperTradingLedger(tmp_path / "bad-freshness.sqlite3", 10_000))
+    invalid_policy = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        "portfolio_risk_percent": 1,
+        "require_freshness_metadata": 1,
+        "candidates": [{"symbol": "ABC", "entry_price": 100, "stop_price": 95, "expected_edge_bps": 100}],
+    })
+    invalid_timestamp = client.post("/api/v1/paper-trading/risk-budget/preview", json={
+        "portfolio_risk_percent": 1,
+        "require_freshness_metadata": True,
+        "candidates": [{
+            "symbol": "ABC", "entry_price": 100, "stop_price": 95,
+            "expected_edge_bps": 100, "observed_at": "2026-12-19T12:00:00",
+        }],
+    })
+    assert invalid_policy.status_code == 422
+    assert invalid_timestamp.status_code == 422
