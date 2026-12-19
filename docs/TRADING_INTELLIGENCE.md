@@ -870,3 +870,8 @@ The walk-forward summary reports population standard deviation, range and median
 ### Even-fold robust dispersion regression (Dec 20)
 
 The walk-forward summary computes the fold-return median once and uses that same center for median absolute deviation (MAD). Regression coverage now includes both three-fold (odd sample) and four-fold (even sample) evaluation, recomputing the expected median and MAD from returned fold values. This specifically exercises the conventional midpoint median for an even number of folds. These remain descriptive diagnostics over a small fold sample, not calibrated uncertainty or a forecast. Code commit: `6aaf780fc129a25010c8ff3485fd730a49970e6b`; regression commit: `87af2d5d6a9b8d8ff93588a73ea4c6e13b83318b`. Exact-head CI for the latest branch head is pending.
+
+
+## Walk-forward downside fold-return RMS (Dec 20)
+
+The walk-forward summary also reports `fold_downside_rms_percent`: the root mean square of negative per-fold net-return percentages, with positive folds contributing zero. This is a descriptive downside-only dispersion measure over the configured 2–5 folds, not annualized downside deviation, expected shortfall, probability of loss, a confidence interval or a forecast. Interpret it alongside the worst-fold return, fold count, dates, trades and modeled costs. It is calculated from the already-reported fold returns and adds no dependency or model fit.
