@@ -160,3 +160,15 @@ def test_strategy_identifier_accepts_bounded_unicode_identifier():
     result = evaluate_suitability(candidate(strategy_id="trend_தமிழ்"))
     assert result.strategy_id == "trend_தமிழ்"
     assert result.recommendation == "TRADE_CANDIDATE"
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"fee_bps": 1e308, "slippage_bps": 1e308},
+        {"gross_edge_bps": -1e308, "fee_bps": 1e308},
+    ],
+)
+def test_finite_inputs_that_overflow_derived_edge_arithmetic_are_rejected(changes):
+    with pytest.raises(ValueError, match="derived edge arithmetic must remain finite"):
+        evaluate_suitability(candidate(**changes))
