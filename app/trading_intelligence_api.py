@@ -1142,6 +1142,8 @@ def compare_strategy_suitability(payload:StrategySuitabilityCompareRequest):
      <= candidate.max_event_context_age_seconds
     ),
     minimum_net_edge_bps=candidate.minimum_net_edge_bps,
+    confidence_score=candidate.confidence_score,
+    minimum_confidence=candidate.minimum_confidence,
     kill_switch_active=candidate.kill_switch_active,
     current_drawdown_percent=candidate.current_drawdown_percent,
     max_drawdown_percent=candidate.max_drawdown_percent,
