@@ -5,6 +5,7 @@ No provider is configured by default. Transport adapters own network timeouts.
 """
 from __future__ import annotations
 from dataclasses import dataclass
+from math import isfinite
 from time import monotonic
 from typing import Any, Callable, Mapping
 
@@ -30,8 +31,10 @@ class ProviderPool:
             raise ValueError("failure_threshold must be a positive integer")
         if type(max_attempts_per_provider) is not int or max_attempts_per_provider < 1:
             raise ValueError("max_attempts_per_provider must be a positive integer")
-        if isinstance(cooldown_seconds, bool) or cooldown_seconds <= 0:
-            raise ValueError("cooldown_seconds must be positive")
+        if isinstance(cooldown_seconds, bool) or not isinstance(cooldown_seconds, (int, float)) or not isfinite(cooldown_seconds) or cooldown_seconds <= 0:
+            raise ValueError("cooldown_seconds must be a finite positive number")
+        if not callable(clock):
+            raise TypeError("clock must be callable")
         self.failure_threshold = failure_threshold
         self.cooldown_seconds = float(cooldown_seconds)
         self.max_attempts_per_provider = max_attempts_per_provider

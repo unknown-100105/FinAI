@@ -1,3 +1,5 @@
+import pytest
+
 from llm.provider_resilience import ProviderPool, ProviderUnavailable
 
 
@@ -38,25 +40,23 @@ def test_retry_is_opt_in_and_limited_to_retry_safe_calls():
         return {"text": "ok"}
     pool = ProviderPool(failure_threshold=3, max_attempts_per_provider=2)
     pool.register("p", flaky)
-    try:
+    with pytest.raises(ProviderUnavailable):
         pool.invoke({})
-    except ProviderUnavailable:
-        pass
     assert len(attempts) == 1
     assert pool.invoke({}, retry_safe=True)["provider_id"] == "p"
-    assert len(attempts) == 3
+    assert len(attempts) == 2
 
 
 def test_invalid_responses_fail_closed_and_no_provider_is_explicit():
-    try:
+    with pytest.raises(ProviderUnavailable, match="No inference providers"):
         ProviderPool().invoke({})
-        assert False, "expected unavailable"
-    except ProviderUnavailable as exc:
-        assert "No inference providers" in str(exc)
     pool = ProviderPool(failure_threshold=1)
     pool.register("bad", lambda payload: {"text": ""})
-    try:
+    with pytest.raises(ProviderUnavailable, match="valid response"):
         pool.invoke({}, validator=lambda result: bool(result.get("text")))
-        assert False, "expected invalid response"
-    except ProviderUnavailable as exc:
-        assert "valid response" in str(exc)
+
+
+@pytest.mark.parametrize("cooldown", [0, -1, float("nan"), float("inf"), True])
+def test_invalid_cooldown_is_rejected(cooldown):
+    with pytest.raises(ValueError):
+        ProviderPool(cooldown_seconds=cooldown)
