@@ -145,6 +145,7 @@ def run_walk_forward(payload: Mapping[str, Any]) -> dict[str, Any]:
             "exposure_percent": round(oos_exposure, 4),
             "total_costs": round(fold_costs, 2),
             "buy_hold_price_return_percent": round(benchmark, 4),
+            "buy_hold_return_percent": round(benchmark, 4),  # Backward-compatible alias.
             "excess_return_vs_buy_hold_price_percent": round(excess_return, 4),
         })
 
