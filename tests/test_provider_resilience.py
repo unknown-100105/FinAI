@@ -411,4 +411,4 @@ def test_failed_provider_cannot_mutate_payload_seen_by_fallback():
     assert result["provider_id"] == "secondary"
     assert received == [{"prompt": "original", "nested": {"items": ["safe"]}}]
     # The caller's object is not modified by the provider pool either.
-    assert original == {"prompt": "original", "nested": {"items": ["safe"])}
+    assert original == {"prompt": "original", "nested": {"items": ["safe"]}}
