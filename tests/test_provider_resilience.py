@@ -198,3 +198,40 @@ def test_failed_half_open_probe_reopens_circuit_and_fails_over():
     assert pool.invoke({})["provider_id"] == "secondary"
     assert calls == ["primary", "secondary", "primary", "secondary"]
     assert pool.status()["primary"]["circuit"] == "OPEN"
+
+def test_unreached_half_open_provider_is_not_left_reserved_after_earlier_success():
+    now = [0.0]
+    calls = []
+    pool = ProviderPool(failure_threshold=1, cooldown_seconds=2, clock=lambda: now[0])
+
+    def unhealthy(payload):
+        calls.append("primary")
+        raise TimeoutError("initial outage")
+
+    def secondary(payload):
+        calls.append("secondary")
+        raise TimeoutError("secondary outage")
+
+    pool.register("primary", unhealthy)
+    pool.register("secondary", secondary)
+    with pytest.raises(ProviderUnavailable):
+        pool.invoke({})
+    assert pool.status()["primary"]["circuit"] == "OPEN"
+    assert pool.status()["secondary"]["circuit"] == "OPEN"
+
+    # The primary recovers. Once cooldown expires it succeeds before the
+    # secondary is reached; the secondary must not be reserved speculatively.
+    pool.register("primary", lambda payload: calls.append("primary-recovered") or {"text": "ok"})
+    now[0] += 3
+    result = pool.invoke({})
+    assert result["provider_id"] == "primary"
+    assert pool.status()["secondary"]["circuit"] == "CLOSED"
+
+    # Removing the recovered primary allows the secondary to be probed on a
+    # later request; it must not be stuck behind a leaked HALF_OPEN flag.
+    pool.unregister("primary")
+    with pytest.raises(ProviderUnavailable):
+        pool.invoke({})
+    assert calls[-1] == "secondary"
+    assert pool.status()["secondary"]["circuit"] == "OPEN"
+
