@@ -41,6 +41,25 @@ def run_walk_forward(payload: Mapping[str, Any]) -> dict[str, Any]:
         raise ValueError(f"Warmup bars must be an integer between {MIN_HISTORY} and {MAX_WARMUP_BARS}.")
     if len(raw) > 2000:
         raise ValueError("Walk-forward accepts at most 2000 candles.")
+
+    # Rolling-origin folds only have meaning when the input is a strictly
+    # chronological series. Do not silently sort: sorting can hide upstream
+    # timestamp/data-integrity defects and alter the user's intended sequence.
+    previous_timestamp = None
+    for index, bar in enumerate(raw):
+        if not isinstance(bar, Mapping):
+            raise ValueError(f"Walk-forward candle at index {index} must be an object.")
+        timestamp = bar.get("timestamp")
+        if not isinstance(timestamp, str):
+            raise ValueError(f"Walk-forward candle at index {index} needs a timestamp string.")
+        try:
+            parsed_timestamp = _parse_timestamp(timestamp)
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            raise ValueError(f"Walk-forward candle at index {index} has an invalid timezone-aware timestamp.") from None
+        if previous_timestamp is not None and parsed_timestamp <= previous_timestamp:
+            raise ValueError("Walk-forward candle timestamps must be strictly increasing with no duplicates.")
+        previous_timestamp = parsed_timestamp
+
     out_of_sample_count = len(raw) - warmup
     if out_of_sample_count < folds * MIN_TEST_BARS_PER_FOLD:
         raise ValueError(
