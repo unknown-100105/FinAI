@@ -181,3 +181,11 @@ No local test execution is claimed. Keep PR #27 draft/open/unmerged and main unt
 | Provider response telemetry | Per-provider request attempts, successful/failed response counts, last adapter-call latency and mean adapter-call latency; metrics survive successful circuit recovery | Deterministic-clock regressions cover primary failure/fallback metrics, privacy-safe exception reporting, recovery counters and mean latency | Existing server-side ProviderPool.status() response; no new endpoint or provider dependency | Pending for this documentation/matrix head | Process-local adapter-call measurements, not durable monitoring, network-only latency, throughput, quota accounting or distributed health |
 
 Code: `c542d5502ef5764f543e68acb2a721e3305ed773`. Tests: `eb712df909a071fe2efbd8b864c66574e2631ed5`. Provider contract docs: `789f8382df1221daab17ee673085baecb534f816`. Metrics include synchronous adapter execution and response validation/serialization. No local test execution is claimed. No hosted provider is configured; real network behavior remains unverified.
+
+## Dec 20 — bounded provider request payloads
+
+| Area | Implemented | Regression | Integrated | Exact-head CI | Boundary |
+|---|---|---|---|---|---|
+| Provider request boundary | JSON-normalizes request mappings once, rejects non-finite/non-JSON values, enforces configurable 1 MiB default request-byte ceiling, and passes the same normalized object snapshot to every failover adapter | Tests cover custom Mapping normalization, NaN/arbitrary object rejection before invocation, oversized request rejection, and invalid limit configuration | Existing `ProviderPool.invoke` failover path; no new provider or paid dependency | Pending on the current head until all required push and PR workflows finish | Not a secret scanner, authorization/schema layer, prompt-injection defense or transport streaming limit; callers must exclude secrets and configure adapter-side auth, timeout and quotas |
+
+Implementation: `6861dbbb768c461475a99ddb6fd2da84afa6ec96`. Tests: `8fbf5dfe2490ddafb68ad192a7ff617c42c641fc`. Contract documentation: `531d231910c84eb1255fdc4715581bdd326817a8`. No local test execution is claimed. Exact-head CI is required before marking this tranche verified. PR #27 remains draft/open/unmerged; `main` untouched.
