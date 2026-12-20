@@ -27,3 +27,12 @@ Compatibility follow-up: the legacy `buy_hold_return_percent` fold field remains
 | Walk-forward benchmark comparator test determinism | Reuses the exact candle snapshot passed to the walk-forward engine when independently recomputing fold buy-and-hold price returns | Fixes fixture timestamp drift that caused `StopIteration` while preserving the independent comparator assertions | Existing walk-forward test suite; production engine/API unchanged | Pending on repair head `2d152d87485134b1db8f05fb0b5947c1fd529b49` | Prior-head CI had one failing test; repair is not verified until all exact-head required workflows pass |
 
 Prior-head evidence: Core Validation push/PR runs 50565503257 and 50565505284; Full Python Regression push/PR runs 50565503297 and 50565505228. Each failed only at the comparator regression because the test recreated the time-dependent candle fixture inside the loop; other listed jobs including frontend build, RAG keyless and Windows launcher parse passed. The new test reuses one input payload. No local test execution is claimed.
+
+
+## Dec 20 — historical market-data quality diagnostics
+
+| Area | Implemented | Regression | Integrated | Exact-head CI | Boundary |
+|---|---|---|---|---|---|
+| Historical dataset quality | New quality assessor checks checksum, bar count, timestamp offset/future date, timeframe-relative staleness and large gaps | Unit tests cover clean research-only data, checksum failure, future timestamp, stale daily data, gap degradation and invalid metadata; API tests cover fresh and stale endpoint responses | `GET /api/v1/trading-intelligence/market-data/datasets/{dataset_id}/quality` | Pending for the new head | User-supplied historical data can never be marked live-eligible; freshness/checksum do not authenticate source prices, corporate actions, venue rules or universe membership |
+
+Implementation commits: `6a893b7ec246e093359efddd13d6c084359f5943`, `4f850f06ef4971d19e9f06caec89d53a447dc059`. Tests: `6bdc5e0079572f556fe1d454721453e18df25eee`, `83e1153060cdb8b8b7a0d00ff209b66373897c91`. Contract documentation: `6663c7156470480cd2d52be6c6483e59a294348e`. No local test execution is claimed.
