@@ -8,3 +8,5 @@ Walk-forward folds now expose the raw buy-and-hold **price** return for each exa
 Interpretation limits are deliberate: the comparator is a simple first-open-to-last-close price move. It is not a total-return index and excludes dividends, benchmark transaction costs, taxes, financing and investability constraints. Excess return is therefore a descriptive comparison, not alpha, risk-adjusted performance or proof of an exploitable edge. The fold metrics retain independent capital resets and must not be read as compounded portfolio returns. Data remain caller-supplied and unauthenticated.
 
 Implementation commit: `cbffb579230ac7aba89a375a52b9ec669fff8604`. Regression commit: `b322d4386e655e9bf8215cd711e62fd7f8354ae1`. Exact-head CI is pending until all checks for the final head complete.
+
+Compatibility note: the existing `buy_hold_return_percent` fold field is retained as a backward-compatible alias of `buy_hold_price_return_percent`; new consumers should prefer the explicit price-return name.
