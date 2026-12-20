@@ -153,7 +153,7 @@ def test_half_open_circuit_allows_only_one_concurrent_probe():
 
     def primary(payload):
         calls.append("primary")
-        if not entered.is_set():
+        if len(calls) == 1:
             raise TimeoutError("initial outage")
         entered.set()
         assert release.wait(timeout=2)
