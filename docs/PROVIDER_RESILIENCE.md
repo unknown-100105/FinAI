@@ -36,3 +36,8 @@ The recovery regression also covers a failed half-open probe: the reservation is
 The pool no longer reserves half-open probes while constructing the provider snapshot. A provider is claimed only when invocation reaches it, and the circuit state is rechecked under the lock immediately before the adapter call. This avoids a subtle lockout: if an earlier provider succeeds and returns, a later recovered provider must not be left permanently marked HALF_OPEN without ever receiving a probe. The new regression opens two circuits, recovers the first provider, confirms early success leaves the second unreserved, then removes the first and proves the second can be probed on a subsequent call.
 
 The reservation remains single-probe and process-local. Adapter transport timeout/backoff, distributed coordination, active health checks, quotas and real hosted inference remain outside this dependency-free primitive.
+
+ 
+### Bounded, JSON-safe provider responses — 2026-12-20
+
+The pool now enforces a configurable positive max_response_bytes limit (default 1 MiB) and requires provider results to serialize as finite JSON before task validation. Oversized, non-JSON and non-finite responses are treated as provider failures and follow the same circuit/failover path; no truncated or partially parsed output is returned. This is a defensive in-process response bound, not a substitute for transport-level streaming limits, request timeouts, schema validation or upstream quota enforcement. Tests cover oversized output with secondary failover, NaN/custom-object rejection and invalid byte-limit configuration.
