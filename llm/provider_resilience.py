@@ -4,8 +4,10 @@ Adapters are injected by the hosting application; credentials are not stored.
 No provider is configured by default. Transport adapters own network timeouts.
 """
 from __future__ import annotations
+
 from dataclasses import dataclass
 from math import isfinite
+from threading import RLock
 from time import monotonic
 from typing import Any, Callable, Mapping
 
@@ -22,7 +24,14 @@ class _Circuit:
 
 
 class ProviderPool:
-    """Ordered failover with bounded retries and per-provider circuit breakers."""
+    """Ordered failover with bounded retries and thread-safe circuit state.
+
+    Registry/circuit mutations are protected by a short-held lock. Provider
+    adapters execute outside the lock so a slow network call cannot block
+    status reads or registration changes. An invocation uses a snapshot of
+    the registered providers; unregistering an adapter does not cancel a
+    request already in flight.
+    """
 
     def __init__(self, *, failure_threshold: int = 2, cooldown_seconds: float = 30.0,
                  max_attempts_per_provider: int = 1,
@@ -39,6 +48,7 @@ class ProviderPool:
         self.cooldown_seconds = float(cooldown_seconds)
         self.max_attempts_per_provider = max_attempts_per_provider
         self._clock = clock
+        self._lock = RLock()
         self._providers: dict[str, Callable[[Mapping[str, Any]], Mapping[str, Any]]] = {}
         self._circuits: dict[str, _Circuit] = {}
 
@@ -48,27 +58,31 @@ class ProviderPool:
             raise ValueError("provider_id must contain 1–80 characters")
         if not callable(invoke):
             raise TypeError("provider adapter must be callable")
-        self._providers[key] = invoke
-        self._circuits.setdefault(key, _Circuit())
+        with self._lock:
+            self._providers[key] = invoke
+            self._circuits.setdefault(key, _Circuit())
 
     def unregister(self, provider_id: str) -> None:
-        self._providers.pop(str(provider_id), None)
-        self._circuits.pop(str(provider_id), None)
+        key = str(provider_id)
+        with self._lock:
+            self._providers.pop(key, None)
+            self._circuits.pop(key, None)
 
     def status(self) -> dict[str, dict[str, Any]]:
         now = self._clock()
-        return {key: {"configured": True,
-                      "circuit": "OPEN" if state.opened_until > now else "CLOSED",
-                      "consecutive_failures": state.failures,
-                      "last_error_type": state.last_error}
-                for key, state in self._circuits.items()}
+        with self._lock:
+            return {key: {"configured": True,
+                          "circuit": "OPEN" if state.opened_until > now else "CLOSED",
+                          "consecutive_failures": state.failures,
+                          "last_error_type": state.last_error}
+                    for key, state in self._circuits.items()}
 
-    def _failure(self, key: str, exc: Exception) -> None:
-        state = self._circuits[key]
-        state.failures += 1
-        state.last_error = type(exc).__name__
-        if state.failures >= self.failure_threshold:
-            state.opened_until = self._clock() + self.cooldown_seconds
+    def _failure(self, state: _Circuit, exc: Exception) -> None:
+        with self._lock:
+            state.failures += 1
+            state.last_error = type(exc).__name__
+            if state.failures >= self.failure_threshold:
+                state.opened_until = self._clock() + self.cooldown_seconds
 
     def invoke(self, payload: Mapping[str, Any], *, retry_safe: bool = False,
                validator: Callable[[Mapping[str, Any]], bool] | None = None) -> dict[str, Any]:
@@ -79,13 +93,19 @@ class ProviderPool:
         """
         if not isinstance(payload, Mapping):
             raise TypeError("payload must be a mapping")
-        if not self._providers:
+        with self._lock:
+            providers = tuple(
+                (key, adapter, self._circuits[key])
+                for key, adapter in self._providers.items()
+                if key in self._circuits and self._circuits[key].opened_until <= self._clock()
+            )
+            configured = bool(self._providers)
+        if not configured:
             raise ProviderUnavailable("No inference providers are configured")
+
         attempts_per_provider = self.max_attempts_per_provider if retry_safe else 1
         attempted: list[str] = []
-        for key, adapter in tuple(self._providers.items()):
-            if self._circuits[key].opened_until > self._clock():
-                continue
+        for key, adapter, circuit in providers:
             for _ in range(attempts_per_provider):
                 attempted.append(key)
                 try:
@@ -97,9 +117,11 @@ class ProviderPool:
                     if result.get("error") or result.get("status") == "error":
                         raise ValueError("provider returned an error response")
                 except Exception as exc:
-                    self._failure(key, exc)
+                    self._failure(circuit, exc)
                     continue
-                self._circuits[key] = _Circuit()
+                with self._lock:
+                    if self._circuits.get(key) is circuit:
+                        self._circuits[key] = _Circuit()
                 return {"provider_id": key, "result": dict(result),
                         "attempts": len(attempted),
                         "degraded": bool(attempted and attempted[0] != key)}
