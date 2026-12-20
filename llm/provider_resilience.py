@@ -118,6 +118,12 @@ class ProviderPool:
                         raise ValueError("provider returned an error response")
                 except Exception as exc:
                     self._failure(circuit, exc)
+                    # Do not keep retrying a provider after this failure has
+                    # opened its circuit. Fail over immediately instead.
+                    with self._lock:
+                        circuit_open = circuit.opened_until > self._clock()
+                    if circuit_open:
+                        break
                     continue
                 with self._lock:
                     if self._circuits.get(key) is circuit:
