@@ -93,3 +93,22 @@ All nine associated push/PR runs are completed successfully for the exact code/d
 Test commit: `8c709fb71ebb48f172513342e5931f304f4b2410`. Contract note: `21217719db2a43296e2921eb747bdc661ef49e24`. No local test execution is claimed.
 
 Exact-head CI immediately before this regression was green on `bd3eeb9de21511234e43041e3f08c17506a8f0bb`: push Core [50586152871](https://github.com/unknown-100105/FinAI/actions/runs/50586152871), Full Python [50586152825](https://github.com/unknown-100105/FinAI/actions/runs/50586152825), Knowledge [50586152826](https://github.com/unknown-100105/FinAI/actions/runs/50586152826); PR Core [50586153922](https://github.com/unknown-100105/FinAI/actions/runs/50586153922), Full Python [50586153921](https://github.com/unknown-100105/FinAI/actions/runs/50586153921), Knowledge [50586153911](https://github.com/unknown-100105/FinAI/actions/runs/50586153911), Research Schema [50586153906](https://github.com/unknown-100105/FinAI/actions/runs/50586153906), Concept Bottleneck [50586153901](https://github.com/unknown-100105/FinAI/actions/runs/50586153901), Agent Skills [50586153952](https://github.com/unknown-100105/FinAI/actions/runs/50586153952) — all completed / success. Those results do not verify the new test commit. PR #27 remains draft/open/unmerged; `main` untouched.
+
+
+## Dec 20 — UTC chronology regression exact-head CI confirmation (12:59 IST)
+
+The code/test commit `8c709fb71ebb48f172513342e5931f304f4b2410` and handoff-matrix commit `6c81dce59aae848ecb4ca6e6162520c1e607fad8` are covered by the following exact-head workflow runs on SHA `6c81dce59aae848ecb4ca6e6162520c1e607fad8`:
+
+| Event | Workflow | Run | Result |
+|---|---|---:|---|
+| push | Core Validation | [50591083712](https://github.com/unknown-100105/FinAI/actions/runs/50591083712) | completed / success |
+| push | Full Python Regression | [50591083693](https://github.com/unknown-100105/FinAI/actions/runs/50591083693) | completed / success |
+| push | Knowledge Substrate | [50591083766](https://github.com/unknown-100105/FinAI/actions/runs/50591083766) | completed / success |
+| pull_request | Core Validation | [50591087378](https://github.com/unknown-100105/FinAI/actions/runs/50591087378) | completed / success |
+| pull_request | Full Python Regression | [50591087414](https://github.com/unknown-100105/FinAI/actions/runs/50591087414) | completed / success |
+| pull_request | Knowledge Substrate | [50591087398](https://github.com/unknown-100105/FinAI/actions/runs/50591087398) | completed / success |
+| pull_request | Research Schema Checks | [50591087354](https://github.com/unknown-100105/FinAI/actions/runs/50591087354) | completed / success |
+| pull_request | Concept Bottleneck Research | [50591087358](https://github.com/unknown-100105/FinAI/actions/runs/50591087358) | completed / success |
+| pull_request | Agent Skills Validation | [50591087372](https://github.com/unknown-100105/FinAI/actions/runs/50591087372) | completed / success |
+
+All nine workflows completed successfully for the exact branch/PR head above. Combined commit status returned no legacy status contexts; GitHub Actions workflow-run results are the CI evidence. This closes the previously pending CI gate for the UTC-equivalent duplicate-instant regression. The checks validate software contracts only; they do not authenticate data, prove strategy profitability, validate live market feeds or broker integrations, or verify Windows runtime on the user's machine. No local test execution is claimed.
