@@ -125,3 +125,20 @@ def test_concurrent_registry_changes_and_status_reads_are_safe():
     assert all(not worker.is_alive() for worker in workers)
     assert failures == []
     assert set(pool.status()).issubset({f"provider-{index}" for index in range(7)})
+
+def test_retry_stops_when_failure_opens_provider_circuit_and_fails_over():
+    calls = []
+    pool = ProviderPool(failure_threshold=1, max_attempts_per_provider=4)
+
+    def failing_primary(payload):
+        calls.append("primary")
+        raise TimeoutError("provider unavailable")
+
+    pool.register("primary", failing_primary)
+    pool.register("secondary", lambda payload: calls.append("secondary") or {"text": "ok"})
+    result = pool.invoke({}, retry_safe=True)
+
+    assert result["provider_id"] == "secondary"
+    assert result["attempts"] == 2
+    assert calls == ["primary", "secondary"]
+    assert pool.status()["primary"]["circuit"] == "OPEN"
