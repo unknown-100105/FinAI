@@ -235,3 +235,34 @@ def test_unreached_half_open_provider_is_not_left_reserved_after_earlier_success
     assert calls[-1] == "secondary"
     assert pool.status()["secondary"]["circuit"] == "OPEN"
 
+
+ 
+def test_provider_response_size_limit_fails_closed_and_fails_over():
+    pool = ProviderPool(failure_threshold=1, max_response_bytes=24)
+    pool.register("oversized", lambda payload: {"text": "x" * 100})
+    pool.register("fallback", lambda payload: {"text": "ok"})
+
+    result = pool.invoke({})
+
+    assert result["provider_id"] == "fallback"
+    assert pool.status()["oversized"]["circuit"] == "OPEN"
+
+
+@pytest.mark.parametrize("response", [
+    {"score": float("nan")},
+    {"payload": object()},
+])
+def test_non_finite_or_non_json_provider_responses_fail_closed(response):
+    pool = ProviderPool(failure_threshold=1)
+    pool.register("invalid", lambda payload: response)
+
+    with pytest.raises(ProviderUnavailable, match="valid response"):
+        pool.invoke({})
+
+    assert pool.status()["invalid"]["circuit"] == "OPEN"
+
+
+@pytest.mark.parametrize("limit", [0, -1, True, 1.5])
+def test_invalid_provider_response_byte_limit_is_rejected(limit):
+    with pytest.raises(ValueError, match="max_response_bytes"):
+        ProviderPool(max_response_bytes=limit)
