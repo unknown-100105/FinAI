@@ -142,3 +142,41 @@ def test_retry_stops_when_failure_opens_provider_circuit_and_fails_over():
     assert result["attempts"] == 2
     assert calls == ["primary", "secondary"]
     assert pool.status()["primary"]["circuit"] == "OPEN"
+
+
+def test_half_open_circuit_allows_only_one_concurrent_probe():
+    now = [10.0]
+    entered = threading.Event()
+    release = threading.Event()
+    calls = []
+    pool = ProviderPool(failure_threshold=1, cooldown_seconds=5, clock=lambda: now[0])
+
+    def primary(payload):
+        calls.append("primary")
+        if not entered.is_set():
+            raise TimeoutError("initial outage")
+        entered.set()
+        assert release.wait(timeout=2)
+        return {"text": "recovered"}
+
+    pool.register("primary", primary)
+    pool.register("secondary", lambda payload: calls.append("secondary") or {"text": "fallback"})
+    assert pool.invoke({})["provider_id"] == "secondary"
+    now[0] += 6
+
+    first_result = []
+    worker = threading.Thread(target=lambda: first_result.append(pool.invoke({})))
+    worker.start()
+    assert entered.wait(timeout=2)
+    assert pool.status()["primary"]["circuit"] == "HALF_OPEN"
+
+    # A second request must not race the in-flight recovery probe.
+    second = pool.invoke({})
+    assert second["provider_id"] == "secondary"
+    assert calls.count("primary") == 2  # initial failure + one probe only
+
+    release.set()
+    worker.join(timeout=2)
+    assert not worker.is_alive()
+    assert first_result[0]["provider_id"] == "primary"
+    assert pool.status()["primary"]["circuit"] == "CLOSED"
