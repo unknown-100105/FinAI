@@ -6,6 +6,7 @@ No provider is configured by default. Transport adapters own network timeouts.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 from math import isfinite
 from threading import RLock
 from time import monotonic
@@ -35,7 +36,7 @@ class ProviderPool:
     """
 
     def __init__(self, *, failure_threshold: int = 2, cooldown_seconds: float = 30.0,
-                 max_attempts_per_provider: int = 1,
+                 max_attempts_per_provider: int = 1, max_response_bytes: int = 1_048_576,
                  clock: Callable[[], float] = monotonic) -> None:
         if type(failure_threshold) is not int or failure_threshold < 1:
             raise ValueError("failure_threshold must be a positive integer")
@@ -43,11 +44,14 @@ class ProviderPool:
             raise ValueError("max_attempts_per_provider must be a positive integer")
         if isinstance(cooldown_seconds, bool) or not isinstance(cooldown_seconds, (int, float)) or not isfinite(cooldown_seconds) or cooldown_seconds <= 0:
             raise ValueError("cooldown_seconds must be a finite positive number")
+        if type(max_response_bytes) is not int or max_response_bytes < 1:
+            raise ValueError("max_response_bytes must be a positive integer")
         if not callable(clock):
             raise TypeError("clock must be callable")
         self.failure_threshold = failure_threshold
         self.cooldown_seconds = float(cooldown_seconds)
         self.max_attempts_per_provider = max_attempts_per_provider
+        self.max_response_bytes = max_response_bytes
         self._clock = clock
         self._lock = RLock()
         self._providers: dict[str, Callable[[Mapping[str, Any]], Mapping[str, Any]]] = {}
@@ -141,6 +145,15 @@ class ProviderPool:
                     result = adapter(payload)
                     if not isinstance(result, Mapping):
                         raise TypeError("provider response must be an object")
+                    try:
+                        encoded = json.dumps(
+                            result, ensure_ascii=False, allow_nan=False,
+                            separators=(",", ":"),
+                        ).encode("utf-8")
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError("provider response must be finite JSON data") from exc
+                    if len(encoded) > self.max_response_bytes:
+                        raise ValueError("provider response exceeds configured byte limit")
                     if validator is not None and validator(result) is not True:
                         raise ValueError("provider response failed validation")
                     if result.get("error") or result.get("status") == "error":
