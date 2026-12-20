@@ -139,7 +139,7 @@ class ProviderPool:
         # adapter boundary; every endpoint receives the same JSON snapshot.
         try:
             request_bytes = json.dumps(
-                payload, ensure_ascii=False, allow_nan=False,
+                dict(payload), ensure_ascii=False, allow_nan=False,
                 separators=(",", ":"),
             ).encode("utf-8")
         except (TypeError, ValueError) as exc:
