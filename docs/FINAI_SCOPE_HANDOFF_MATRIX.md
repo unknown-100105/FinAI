@@ -82,3 +82,14 @@ The verified code includes strict rejection of any future-dated historical bar, 
 | PR Full Python Regression | [50581124961](https://github.com/unknown-100105/FinAI/actions/runs/50581124961) — completed / success |
 
 All nine associated push/PR runs are completed successfully for the exact code/documentation head above. This refresh closes the prior documentation-only CI-pending note in the PR description: the handoff-matrix evidence commit is now covered by Core, Full Python Regression, Knowledge Substrate, Research Schema, Concept Bottleneck and Agent Skills workflows. No local test execution is claimed. CI verifies software contracts only; it does not establish strategy profitability, market-data authenticity, external provider uptime, hosted inference capacity, broker safety or Windows runtime on the user's machine. PR #27 remains draft/open/unmerged and `main` remains untouched.
+
+
+## Dec 20 — UTC-equivalent duplicate timestamp regression
+
+| Area | Implemented | Regression | Integrated | Exact-head CI | Boundary |
+|---|---|---|---|---|---|
+| Walk-forward UTC instant uniqueness | Existing chronology validation normalizes every timezone-aware timestamp to UTC before enforcing strict increase | New test supplies adjacent timestamps with different offsets but the same UTC instant (+05:30 and UTC); expects fail-closed rejection | Existing walk-forward engine and Core/Full Python regression test suites; no production code or dependencies changed | Pending for the new test/documentation head | Confirms timestamp uniqueness only; does not authenticate the source clock or price observations |
+
+Test commit: `8c709fb71ebb48f172513342e5931f304f4b2410`. Contract note: `21217719db2a43296e2921eb747bdc661ef49e24`. No local test execution is claimed.
+
+Exact-head CI immediately before this regression was green on `bd3eeb9de21511234e43041e3f08c17506a8f0bb`: push Core [50586152871](https://github.com/unknown-100105/FinAI/actions/runs/50586152871), Full Python [50586152825](https://github.com/unknown-100105/FinAI/actions/runs/50586152825), Knowledge [50586152826](https://github.com/unknown-100105/FinAI/actions/runs/50586152826); PR Core [50586153922](https://github.com/unknown-100105/FinAI/actions/runs/50586153922), Full Python [50586153921](https://github.com/unknown-100105/FinAI/actions/runs/50586153921), Knowledge [50586153911](https://github.com/unknown-100105/FinAI/actions/runs/50586153911), Research Schema [50586153906](https://github.com/unknown-100105/FinAI/actions/runs/50586153906), Concept Bottleneck [50586153901](https://github.com/unknown-100105/FinAI/actions/runs/50586153901), Agent Skills [50586153952](https://github.com/unknown-100105/FinAI/actions/runs/50586153952) — all completed / success. Those results do not verify the new test commit. PR #27 remains draft/open/unmerged; `main` untouched.
