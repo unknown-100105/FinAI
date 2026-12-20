@@ -122,7 +122,10 @@ def run_walk_forward(payload: Mapping[str, Any]) -> dict[str, Any]:
         gross_losses += float(metrics["gross_loss"])
         worst_drawdown = max(worst_drawdown, float(metrics["max_drawdown_percent"]))
         # Use the actual OOS interval for the benchmark, not the warmup.
+        # Raw buy-and-hold price return is a transparent comparator, not a
+        # tradable benchmark: it excludes benchmark fees, dividends and taxes.
         benchmark = (float(test_bars[-1]["close"]) / float(test_bars[0]["open"]) - 1.0) * 100.0
+        excess_return = fold_return - benchmark
         exposure_bars = sum(int(trade["holding_bars"]) for trade in oos_trades)
         oos_exposure = exposure_bars / len(test_bars) * 100.0
         summaries.append({
@@ -141,11 +144,13 @@ def run_walk_forward(payload: Mapping[str, Any]) -> dict[str, Any]:
             "max_drawdown_percent": metrics["max_drawdown_percent"],
             "exposure_percent": round(oos_exposure, 4),
             "total_costs": round(fold_costs, 2),
-            "buy_hold_return_percent": round(benchmark, 4),
+            "buy_hold_price_return_percent": round(benchmark, 4),
+            "excess_return_vs_buy_hold_price_percent": round(excess_return, 4),
         })
 
     denominator = capital * folds  # Independent capital allocation per fold; not compounded.
     fold_median = median(returns)
+    excess_returns = [float(fold["excess_return_vs_buy_hold_price_percent"]) for fold in summaries]
     summary = {
         "fold_count": folds,
         "total_trades": trade_total,
@@ -162,6 +167,11 @@ def run_walk_forward(payload: Mapping[str, Any]) -> dict[str, Any]:
         "negative_fold_count": sum(1 for value in returns if value < 0),
         "negative_fold_rate_percent": round(sum(1 for value in returns if value < 0) / folds * 100.0, 4),
         "worst_fold_return_percent": round(min(returns), 4),
+        "mean_excess_return_vs_buy_hold_price_percent": round(mean(excess_returns), 4),
+        "median_excess_return_vs_buy_hold_price_percent": round(median(excess_returns), 4),
+        "positive_excess_fold_rate_percent": round(
+            sum(1 for value in excess_returns if value > 0) / folds * 100.0, 4
+        ),
         "worst_fold_max_drawdown_percent": round(worst_drawdown, 4),
         "total_costs_sum_independent_folds": round(costs_total, 2),
         "aggregate_gross_profit": round(gross_wins, 2),
