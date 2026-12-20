@@ -16,3 +16,5 @@ Code: `cc2fa3d8974ccbc56dcf8e8322d68b7112464894`. Tests: `7d29387e970f36a03acd95
 | Walk-forward benchmark-relative diagnostics | Per-fold raw buy-and-hold price return, net strategy excess return, mean/median excess and positive-excess fold rate | Recomputes every fold comparator and all three summary values from the OOS candle intervals | Existing walk-forward engine/API response; no new dependency | Pending for the final commit | Price-only comparator excludes dividends, fees, taxes, financing and investability; not alpha or a total-return benchmark |
 
 Code: `cbffb579230ac7aba89a375a52b9ec669fff8604`. Tests: `b322d4386e655e9bf8215cd711e62fd7f8354ae1`. Contract docs: `bd4204557b9074b50dab555d6b8d7c9384ac6a38`. No local test execution is claimed.
+
+Compatibility follow-up: the legacy `buy_hold_return_percent` fold field remains available as an alias; prefer `buy_hold_price_return_percent` for new consumers. API compatibility regression included. Alias commit: `b8e6e688305565628686513a1a7db7da76df7d3b`; regression commit: `3ffde675336ea5487c506de0b380b88449bcab59`.
