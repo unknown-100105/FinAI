@@ -110,12 +110,9 @@ class ProviderPool:
                 circuit = self._circuits.get(key)
                 if circuit is None or circuit.opened_until > now:
                     continue
-                # After cooldown, permit exactly one half-open probe. Other
-                # concurrent invocations skip this provider until it resolves.
-                if circuit.failures >= self.failure_threshold:
-                    if circuit.probe_in_flight:
-                        continue
-                    circuit.probe_in_flight = True
+                # Do not reserve half-open probes while merely building the
+                # snapshot. A prior provider may succeed and return early;
+                # eager reservation would strand later providers in HALF_OPEN.
                 available.append((key, adapter, circuit))
             providers = tuple(available)
             configured = bool(self._providers)
@@ -125,6 +122,19 @@ class ProviderPool:
         attempts_per_provider = self.max_attempts_per_provider if retry_safe else 1
         attempted: list[str] = []
         for key, adapter, circuit in providers:
+            # Claim a half-open probe only when this provider is actually
+            # reached. Re-check state under the lock because another request
+            # may have opened or reserved the circuit since the snapshot.
+            with self._lock:
+                if self._circuits.get(key) is not circuit:
+                    continue
+                now = self._clock()
+                if circuit.opened_until > now:
+                    continue
+                if circuit.failures >= self.failure_threshold:
+                    if circuit.probe_in_flight:
+                        continue
+                    circuit.probe_in_flight = True
             for _ in range(attempts_per_provider):
                 attempted.append(key)
                 try:
