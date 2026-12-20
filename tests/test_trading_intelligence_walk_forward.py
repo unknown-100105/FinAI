@@ -70,6 +70,35 @@ def test_walk_forward_is_deterministic_and_chronological():
     assert result["summary"]["fold_return_median_abs_deviation_percent"] == round(expected_mad, 4)
 
 
+def test_walk_forward_reports_fold_excess_return_against_raw_buy_hold_price():
+    result = run_walk_forward(payload(folds=4))
+    folds = result["folds"]
+    excess = []
+    for fold in folds:
+        expected_buy_hold = (
+            (float(next(
+                bar["close"] for bar in payload(folds=4)["bars"]
+                if bar["timestamp"] == fold["test_end"]
+            )) / float(next(
+                bar["open"] for bar in payload(folds=4)["bars"]
+                if bar["timestamp"] == fold["test_start"]
+            )) - 1.0) * 100.0
+        )
+        assert fold["buy_hold_price_return_percent"] == round(expected_buy_hold, 4)
+        expected_excess = round(fold["return_percent"] - expected_buy_hold, 4)
+        assert fold["excess_return_vs_buy_hold_price_percent"] == expected_excess
+        excess.append(expected_excess)
+
+    summary = result["summary"]
+    assert summary["mean_excess_return_vs_buy_hold_price_percent"] == round(sum(excess) / len(excess), 4)
+    assert summary["median_excess_return_vs_buy_hold_price_percent"] == round(
+        (sorted(excess)[1] + sorted(excess)[2]) / 2, 4
+    )
+    assert summary["positive_excess_fold_rate_percent"] == round(
+        sum(value > 0 for value in excess) / len(excess) * 100.0, 4
+    )
+
+
 def test_walk_forward_mad_uses_even_sample_median():
     result = run_walk_forward(payload(folds=4))
     returns = [fold["return_percent"] for fold in result["folds"]]
