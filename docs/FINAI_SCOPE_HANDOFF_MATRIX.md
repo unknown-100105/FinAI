@@ -164,3 +164,12 @@ Additional regression: failed half-open recovery releases the probe reservation,
 | Provider half-open reservation lifecycle | Reserve a recovery probe only when invocation reaches that provider; recheck the circuit under lock immediately before calling its adapter | Opens primary and secondary circuits, recovers the primary, verifies early success does not strand the secondary in HALF_OPEN, then removes primary and confirms secondary is probed | llm/provider_resilience.py, tests/test_provider_resilience.py, docs/PROVIDER_RESILIENCE.md | Pending on the final head | Circuit state is process-local. No hosted endpoint, transport timeout/backoff, active health probe, quota enforcement or distributed coordination is included. |
 
 Implementation: commit 3a6a1a98f736ebab8990138bf5b6c3d0d7ea3790. Regression: commit 8fd7cf84d05ce6c8178e9d7713c16655e0e21330. No local test execution is claimed.
+
+ 
+## Dec 20 — bounded provider response validation
+
+| Area | Implemented | Regression | Integrated | Exact-head CI | Boundary |
+|---|---|---|---|---|---|
+| Provider response resource and JSON safety | Configurable positive response-byte ceiling (default 1 MiB); finite JSON serialization is required before caller validation; invalid/oversized outputs count as provider failures and fail over | Covers oversized primary response with successful secondary fallback, NaN/custom-object rejection, circuit opening and invalid byte-limit configuration | llm/provider_resilience.py, tests/test_provider_resilience.py, docs/PROVIDER_RESILIENCE.md | Pending for the exact implementation head; no parent-head CI is attributed to this change | In-process serialized-response bound only; transport streaming limits, timeouts, schema validation, quotas, hosted endpoint configuration and distributed circuit coordination remain external. |
+
+No local test execution is claimed. Keep PR #27 draft/open/unmerged and main untouched.
