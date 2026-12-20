@@ -375,3 +375,17 @@ def test_invalid_provider_request_byte_limit_is_rejected(limit):
     with pytest.raises(ValueError, match="max_request_bytes"):
         ProviderPool(max_request_bytes=limit)
 
+def test_provider_response_is_normalized_before_validation_and_return():
+    pool = ProviderPool()
+    observed = []
+
+    class CustomMapping(dict):
+        pass
+
+    pool.register("provider", lambda payload: CustomMapping(text="ok", nested={"value": 2}))
+    result = pool.invoke({}, validator=lambda value: observed.append(value) or type(value) is dict)
+
+    assert type(result["result"]) is dict
+    assert type(result["result"]["nested"]) is dict
+    assert observed == [{"text": "ok", "nested": {"value": 2}}]
+
