@@ -221,3 +221,17 @@ def test_walk_forward_rejects_unordered_duplicate_or_invalid_timestamps(mutation
         bars[60]["timestamp"] = None
     with pytest.raises(ValueError, match=message):
         run_walk_forward(payload(bars=bars))
+
+
+def test_walk_forward_rejects_duplicate_instants_with_different_timezone_offsets():
+    p = payload()
+    bars = p["bars"]
+    instant = datetime.fromisoformat(bars[70]["timestamp"])
+    # Two distinct ISO strings can encode the same UTC instant. The chronology
+    # gate must normalize offsets before checking strict monotonicity.
+    bars[70]["timestamp"] = instant.astimezone(
+        timezone(timedelta(hours=5, minutes=30))
+    ).isoformat()
+    bars[71]["timestamp"] = instant.astimezone(timezone.utc).isoformat()
+    with pytest.raises(ValueError, match="strictly increasing"):
+        run_walk_forward(p)
