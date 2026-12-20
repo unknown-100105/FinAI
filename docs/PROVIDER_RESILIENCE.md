@@ -28,3 +28,5 @@ A retry-safe request now stops retrying the current provider immediately when a 
 After a provider cooldown expires, the pool now reserves a single half-open probe under the registry lock. Concurrent invocations skip that provider while its recovery probe is in flight and continue to later providers. A successful probe closes and resets the circuit; a failed probe clears the reservation and reopens the circuit for another cooldown. Status reports `HALF_OPEN` while the probe is active.
 
 This prevents a recovery burst from sending multiple simultaneous requests to a provider that has just recovered or is still unhealthy. It does not provide distributed coordination across multiple application processes; each process has its own in-memory circuit state. The regression blocks one recovery probe and verifies a concurrent request fails over without invoking the primary again.
+
+The recovery regression also covers a failed half-open probe: the reservation is released, the circuit reopens for a new cooldown, and the same invocation fails over to the secondary provider. This behavior remains process-local.
