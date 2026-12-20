@@ -266,3 +266,62 @@ def test_non_finite_or_non_json_provider_responses_fail_closed(response):
 def test_invalid_provider_response_byte_limit_is_rejected(limit):
     with pytest.raises(ValueError, match="max_response_bytes"):
         ProviderPool(max_response_bytes=limit)
+
+
+def test_status_reports_privacy_safe_latency_and_response_counts():
+    now = [20.0]
+    pool = ProviderPool(failure_threshold=2, clock=lambda: now[0])
+
+    def slow_success(payload):
+        now[0] += 0.25
+        return {"text": "ok"}
+
+    def failed(payload):
+        now[0] += 0.5
+        raise TimeoutError("do not expose this message")
+
+    pool.register("primary", failed)
+    pool.register("secondary", slow_success)
+    result = pool.invoke({})
+    assert result["provider_id"] == "secondary"
+    status = pool.status()
+    assert status["primary"]["request_attempts"] == 1
+    assert status["primary"]["failed_responses"] == 1
+    assert status["primary"]["successful_responses"] == 0
+    assert status["primary"]["last_latency_seconds"] == 0.5
+    assert status["primary"]["mean_latency_seconds"] == 0.5
+    assert status["primary"]["last_error_type"] == "TimeoutError"
+    assert "do not expose" not in str(status)
+    assert status["secondary"]["request_attempts"] == 1
+    assert status["secondary"]["successful_responses"] == 1
+    assert status["secondary"]["failed_responses"] == 0
+    assert status["secondary"]["last_latency_seconds"] == 0.25
+    assert status["secondary"]["mean_latency_seconds"] == 0.25
+
+
+def test_successful_recovery_resets_circuit_but_preserves_metrics():
+    now = [0.0]
+    pool = ProviderPool(failure_threshold=1, cooldown_seconds=2, clock=lambda: now[0])
+    calls = []
+
+    def recovering(payload):
+        calls.append(1)
+        if len(calls) == 1:
+            raise TimeoutError()
+        now[0] += 0.1
+        return {"text": "recovered"}
+
+    pool.register("primary", recovering)
+    with pytest.raises(ProviderUnavailable):
+        pool.invoke({})
+    assert pool.status()["primary"]["failed_responses"] == 1
+    now[0] += 3
+    result = pool.invoke({})
+    assert result["provider_id"] == "primary"
+    status = pool.status()["primary"]
+    assert status["circuit"] == "CLOSED"
+    assert status["consecutive_failures"] == 0
+    assert status["request_attempts"] == 2
+    assert status["successful_responses"] == 1
+    assert status["failed_responses"] == 1
+    assert status["mean_latency_seconds"] == pytest.approx(0.05)
