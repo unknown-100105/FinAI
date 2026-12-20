@@ -54,3 +54,7 @@ Latency measures the synchronous adapter invocation plus in-process response val
 The provider pool now JSON-normalizes each request before the first adapter is invoked. Requests must serialize as finite JSON objects and remain within a configurable `max_request_bytes` ceiling (default 1 MiB). The normalized snapshot—not the caller's original Mapping object—is passed consistently to every failover endpoint. Non-JSON values, NaN/Infinity, and oversized requests fail before any provider call and do not increment provider-attempt telemetry or trip a provider circuit.
 
 This is an in-process request-boundary guard, not a secret scanner, authorization layer, transport streaming cap, prompt-injection defense or network timeout. Callers must still exclude credentials and unnecessary personal/portfolio data, enforce task-specific schemas and configure server-side authentication/quotas. Tests cover custom Mapping normalization, non-JSON/non-finite rejection, byte-limit rejection and invalid limit configuration.
+
+### Normalized provider response contract — 2026-12-20
+
+After finite-JSON serialization and the response-byte check, the provider response is now decoded into a plain JSON object before task validation and return. Validators therefore see the same normalized representation that callers receive; custom Mapping subclasses and nested objects cannot leak through as non-JSON runtime types. Non-object JSON responses fail closed. This complements the request normalization and keeps both sides of the adapter boundary JSON-shaped.
