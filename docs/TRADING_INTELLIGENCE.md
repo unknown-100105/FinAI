@@ -10,3 +10,10 @@ Interpretation limits are deliberate: the comparator is a simple first-open-to-l
 Implementation commit: `cbffb579230ac7aba89a375a52b9ec669fff8604`. Regression commit: `b322d4386e655e9bf8215cd711e62fd7f8354ae1`. Exact-head CI is pending until all checks for the final head complete.
 
 Compatibility note: the existing `buy_hold_return_percent` fold field is retained as a backward-compatible alias of `buy_hold_price_return_percent`; new consumers should prefer the explicit price-return name.
+
+
+## Dec 20 CI repair — deterministic walk-forward benchmark comparator regression
+
+The exact-head push Core Validation and Full Python Regression runs at the prior head exposed one regression in the new benchmark-relative test (the engine and API passed their other tests): the test rebuilt `payload(folds=4)` inside each fold iteration. The fixture generator assigns current timestamps, so each rebuilt payload represented a different candle snapshot; searching those new bars for timestamps returned by the original result raised `StopIteration`. The test now constructs one payload, reuses its immutable bar list for the expected comparator, and recomputes each fold's buy-and-hold price return against the exact input used by the engine. This is a test determinism correction; production calculation behavior is unchanged.
+
+Repair commit: `2d152d87485134b1db8f05fb0b5947c1fd529b49`. The repair has been pushed to the PR branch; exact-head Actions results are pending. Prior-head failures: Core Validation push run [50565503257](https://github.com/unknown-100105/FinAI/actions/runs/50565503257) and PR run [50565505284](https://github.com/unknown-100105/FinAI/actions/runs/50565505284); Full Python Regression push run [50565503297](https://github.com/unknown-100105/FinAI/actions/runs/50565503297) and PR run [50565505228](https://github.com/unknown-100105/FinAI/actions/runs/50565505228). The logs reported this same single failing test (1443 passed in Core; 1997 passed in Full Python) and successful frontend build, RAG keyless and Windows launcher parse jobs. These prior-head runs are not evidence for the repair SHA. No local test run is claimed.
