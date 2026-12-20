@@ -112,3 +112,22 @@ The code/test commit `8c709fb71ebb48f172513342e5931f304f4b2410` and handoff-matr
 | pull_request | Agent Skills Validation | [50591087372](https://github.com/unknown-100105/FinAI/actions/runs/50591087372) | completed / success |
 
 All nine workflows completed successfully for the exact branch/PR head above. Combined commit status returned no legacy status contexts; GitHub Actions workflow-run results are the CI evidence. This closes the previously pending CI gate for the UTC-equivalent duplicate-instant regression. The checks validate software contracts only; they do not authenticate data, prove strategy profitability, validate live market feeds or broker integrations, or verify Windows runtime on the user's machine. No local test execution is claimed.
+
+
+## Dec 20 — exact-head CI confirmation (13:56 IST)
+
+The current branch and draft PR #27 head is `158963d97912e0a5adf16f195659c7c2355467b0`. All nine GitHub Actions runs below report `completed / success` for that exact SHA:
+
+| Event | Workflow | Run | Result |
+|---|---|---:|---|
+| pull_request | FinAI Core Validation | [50596672255](https://github.com/unknown-100105/FinAI/actions/runs/50596672255) | success — backend-keyless, RAG-keyless, frontend build and Windows launcher parse jobs |
+| pull_request | FinAI Full Python Regression | [50596672302](https://github.com/unknown-100105/FinAI/actions/runs/50596672302) | success — full offline Python suite and regression report upload |
+| pull_request | FinAI Knowledge Substrate Research | [50596672307](https://github.com/unknown-100105/FinAI/actions/runs/50596672307) | success — provenance tests and deterministic synthetic benchmark |
+| pull_request | FinAI Concept Bottleneck Research | [50596672230](https://github.com/unknown-100105/FinAI/actions/runs/50596672230) | success — concept tests and English/multilingual fixture benchmark |
+| pull_request | FinAI Research Schema Checks | [50596672423](https://github.com/unknown-100105/FinAI/actions/runs/50596672423) | success — dependency-free research schema tests |
+| pull_request | Agent Skills Validation | [50596672225](https://github.com/unknown-100105/FinAI/actions/runs/50596672225) | success — skill metadata and structure validation |
+| push | FinAI Core Validation | [50596668003](https://github.com/unknown-100105/FinAI/actions/runs/50596668003) | success |
+| push | FinAI Full Python Regression | [50596668010](https://github.com/unknown-100105/FinAI/actions/runs/50596668010) | success |
+| push | FinAI Knowledge Substrate Research | [50596668046](https://github.com/unknown-100105/FinAI/actions/runs/50596668046) | success |
+
+This closes the exact-head CI gap noted in the PR description for the documentation evidence commit. CI verifies automated software contracts and the configured fixture/research workflows only. It does not verify authenticated/live market data, external news, hosted inference capacity or provider failover, broker connectivity, strategy profitability, full exchange margin/settlement/tax rules, or Windows interactive runtime on the user's machine. No local test execution is claimed. PR #27 remains draft/open/unmerged; `main` is untouched.
