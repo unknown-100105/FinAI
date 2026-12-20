@@ -131,3 +131,9 @@ The current branch and draft PR #27 head is `158963d97912e0a5adf16f195659c7c2355
 | push | FinAI Knowledge Substrate Research | [50596668046](https://github.com/unknown-100105/FinAI/actions/runs/50596668046) | success |
 
 This closes the exact-head CI gap noted in the PR description for the documentation evidence commit. CI verifies automated software contracts and the configured fixture/research workflows only. It does not verify authenticated/live market data, external news, hosted inference capacity or provider failover, broker connectivity, strategy profitability, full exchange margin/settlement/tax rules, or Windows interactive runtime on the user's machine. No local test execution is claimed. PR #27 remains draft/open/unmerged; `main` is untouched.
+
+## Dec 20 — provider pool concurrency safety
+
+| Area | Implemented | Regression | Integrated | Exact-head CI | Boundary |
+|---|---|---|---|---|---|
+| Server-side inference provider pool | Registry/circuit state protected by a short-held re-entrant lock; adapters execute outside the lock; in-flight calls use a stable registration snapshot | Covers unregister during an in-flight call and concurrent register/unregister/status reads, in addition to failover, circuit cooldown and retry-safety cases | `llm/provider_resilience.py`, `tests/test_provider_resilience.py`, `docs/PROVIDER_RESILIENCE.md` | Pending for branch head `c9b5c2a68cd6891659cc706f09c5e0f3c7bd4760`; do not infer verification from parent-head CI | This is an injectable primitive only. No hosted endpoint, network timeout/backoff implementation, platform inference capacity, credentials or guaranteed-free inference is configured. Unregister does not cancel an already-running adapter call. |
