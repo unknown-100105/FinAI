@@ -166,3 +166,23 @@ def test_walk_forward_worst_fold_and_positive_fold_rate_match_fold_rows():
     assert summary["worst_fold_max_drawdown_percent"] == max(
         fold["max_drawdown_percent"] for fold in result["folds"]
     )
+
+
+@pytest.mark.parametrize("mutation, message", [
+    ("reverse", "strictly increasing"),
+    ("duplicate", "strictly increasing"),
+    ("naive", "timezone-aware timestamp"),
+    ("missing", "timestamp string"),
+])
+def test_walk_forward_rejects_unordered_duplicate_or_invalid_timestamps(mutation, message):
+    bars = candles()
+    if mutation == "reverse":
+        bars[60], bars[61] = bars[61], bars[60]
+    elif mutation == "duplicate":
+        bars[61]["timestamp"] = bars[60]["timestamp"]
+    elif mutation == "naive":
+        bars[60]["timestamp"] = "2026-01-01T00:00:00"
+    else:
+        bars[60]["timestamp"] = None
+    with pytest.raises(ValueError, match=message):
+        run_walk_forward(payload(bars=bars))
