@@ -200,9 +200,12 @@ class ProviderPool:
                         raise ValueError("provider response must be finite JSON data") from exc
                     if len(encoded) > self.max_response_bytes:
                         raise ValueError("provider response exceeds configured byte limit")
-                    if validator is not None and validator(result) is not True:
+                    normalized_result = json.loads(encoded.decode("utf-8"))
+                    if not isinstance(normalized_result, dict):
+                        raise TypeError("provider response must serialize to a JSON object")
+                    if validator is not None and validator(normalized_result) is not True:
                         raise ValueError("provider response failed validation")
-                    if result.get("error") or result.get("status") == "error":
+                    if normalized_result.get("error") or normalized_result.get("status") == "error":
                         raise ValueError("provider returned an error response")
                 except Exception as exc:
                     self._failure(circuit, exc, max(0.0, self._clock() - started_at))
@@ -214,7 +217,7 @@ class ProviderPool:
                         break
                     continue
                 self._success(circuit, max(0.0, self._clock() - started_at))
-                return {"provider_id": key, "result": dict(result),
+                return {"provider_id": key, "result": normalized_result,
                         "attempts": len(attempted),
                         "degraded": bool(attempted and attempted[0] != key)}
         tried = ", ".join(dict.fromkeys(attempted)) or "none; circuits open"
