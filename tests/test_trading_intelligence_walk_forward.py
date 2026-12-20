@@ -85,6 +85,7 @@ def test_walk_forward_reports_fold_excess_return_against_raw_buy_hold_price():
             )) - 1.0) * 100.0
         )
         assert fold["buy_hold_price_return_percent"] == round(expected_buy_hold, 4)
+        assert fold["buy_hold_return_percent"] == fold["buy_hold_price_return_percent"]
         expected_excess = round(fold["return_percent"] - expected_buy_hold, 4)
         assert fold["excess_return_vs_buy_hold_price_percent"] == expected_excess
         excess.append(expected_excess)
