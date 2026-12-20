@@ -21,6 +21,7 @@ class _Circuit:
     failures: int = 0
     opened_until: float = 0.0
     last_error: str | None = None
+    probe_in_flight: bool = False
 
 
 class ProviderPool:
@@ -71,16 +72,25 @@ class ProviderPool:
     def status(self) -> dict[str, dict[str, Any]]:
         now = self._clock()
         with self._lock:
-            return {key: {"configured": True,
-                          "circuit": "OPEN" if state.opened_until > now else "CLOSED",
-                          "consecutive_failures": state.failures,
-                          "last_error_type": state.last_error}
-                    for key, state in self._circuits.items()}
+            return {
+                key: {
+                    "configured": True,
+                    "circuit": (
+                        "OPEN" if state.opened_until > now
+                        else "HALF_OPEN" if state.probe_in_flight
+                        else "CLOSED"
+                    ),
+                    "consecutive_failures": state.failures,
+                    "last_error_type": state.last_error,
+                }
+                for key, state in self._circuits.items()
+            }
 
     def _failure(self, state: _Circuit, exc: Exception) -> None:
         with self._lock:
             state.failures += 1
             state.last_error = type(exc).__name__
+            state.probe_in_flight = False
             if state.failures >= self.failure_threshold:
                 state.opened_until = self._clock() + self.cooldown_seconds
 
@@ -94,11 +104,20 @@ class ProviderPool:
         if not isinstance(payload, Mapping):
             raise TypeError("payload must be a mapping")
         with self._lock:
-            providers = tuple(
-                (key, adapter, self._circuits[key])
-                for key, adapter in self._providers.items()
-                if key in self._circuits and self._circuits[key].opened_until <= self._clock()
-            )
+            now = self._clock()
+            available = []
+            for key, adapter in self._providers.items():
+                circuit = self._circuits.get(key)
+                if circuit is None or circuit.opened_until > now:
+                    continue
+                # After cooldown, permit exactly one half-open probe. Other
+                # concurrent invocations skip this provider until it resolves.
+                if circuit.failures >= self.failure_threshold:
+                    if circuit.probe_in_flight:
+                        continue
+                    circuit.probe_in_flight = True
+                available.append((key, adapter, circuit))
+            providers = tuple(available)
             configured = bool(self._providers)
         if not configured:
             raise ProviderUnavailable("No inference providers are configured")
