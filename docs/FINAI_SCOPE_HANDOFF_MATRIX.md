@@ -173,3 +173,11 @@ Implementation: commit 3a6a1a98f736ebab8990138bf5b6c3d0d7ea3790. Regression: com
 | Provider response resource and JSON safety | Configurable positive response-byte ceiling (default 1 MiB); finite JSON serialization is required before caller validation; invalid/oversized outputs count as provider failures and fail over | Covers oversized primary response with successful secondary fallback, NaN/custom-object rejection, circuit opening and invalid byte-limit configuration | llm/provider_resilience.py, tests/test_provider_resilience.py, docs/PROVIDER_RESILIENCE.md | Pending for the exact implementation head; no parent-head CI is attributed to this change | In-process serialized-response bound only; transport streaming limits, timeouts, schema validation, quotas, hosted endpoint configuration and distributed circuit coordination remain external. |
 
 No local test execution is claimed. Keep PR #27 draft/open/unmerged and main untouched.
+
+## Dec 20 — provider health telemetry and latency diagnostics
+
+| Area | Implemented | Regression | Integrated | Exact-head CI | Boundary |
+|---|---|---|---|---|---|
+| Provider response telemetry | Per-provider request attempts, successful/failed response counts, last adapter-call latency and mean adapter-call latency; metrics survive successful circuit recovery | Deterministic-clock regressions cover primary failure/fallback metrics, privacy-safe exception reporting, recovery counters and mean latency | Existing server-side ProviderPool.status() response; no new endpoint or provider dependency | Pending for this documentation/matrix head | Process-local adapter-call measurements, not durable monitoring, network-only latency, throughput, quota accounting or distributed health |
+
+Code: `c542d5502ef5764f543e68acb2a721e3305ed773`. Tests: `eb712df909a071fe2efbd8b864c66574e2631ed5`. Provider contract docs: `789f8382df1221daab17ee673085baecb534f816`. Metrics include synchronous adapter execution and response validation/serialization. No local test execution is claimed. No hosted provider is configured; real network behavior remains unverified.
