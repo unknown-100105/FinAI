@@ -29,6 +29,7 @@ from trading_intelligence.suitability_gate import SuitabilityInput, evaluate_sui
 from trading_intelligence.ipo_analysis import analyze_ipo_diligence
 from trading_intelligence.calibration import evaluate_probability_calibration
 from trading_intelligence.market_data_store import HistoricalOhlcvStore, MarketDataStoreError
+from trading_intelligence.market_data_quality import assess_dataset_quality
 from datetime import datetime, timezone
 import unicodedata
 router=APIRouter(prefix="/api/v1/trading-intelligence",tags=["trading-intelligence"])
@@ -672,6 +673,18 @@ def get_market_data_dataset(dataset_id:str):
  if not result["checksum_verified"]:
   raise HTTPException(status_code=409,detail="Stored dataset checksum verification failed.")
  return result
+
+
+@router.get("/market-data/datasets/{dataset_id}/quality")
+def get_market_data_quality(dataset_id:str):
+ """Assess local dataset integrity/freshness without asserting source authenticity."""
+ try:
+  result=_market_data_store().get_dataset(dataset_id)
+ except MarketDataStoreError as exc:
+  status_code=404 if "not found" in str(exc).lower() else 422
+  raise HTTPException(status_code=status_code,detail=str(exc)) from None
+ quality=assess_dataset_quality({**result["dataset"],"checksum_verified":result["checksum_verified"]})
+ return {"dataset_id":dataset_id,"quality":quality}
 
 
 @router.get("/status")
