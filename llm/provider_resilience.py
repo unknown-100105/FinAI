@@ -1,0 +1,107 @@
+"""Dependency-free server-side provider failover primitive.
+
+Adapters are injected by the hosting application; credentials are not stored.
+No provider is configured by default. Transport adapters own network timeouts.
+"""
+from __future__ import annotations
+from dataclasses import dataclass
+from time import monotonic
+from typing import Any, Callable, Mapping
+
+
+class ProviderUnavailable(RuntimeError):
+    """Raised when every configured provider is unavailable or invalid."""
+
+
+@dataclass
+class _Circuit:
+    failures: int = 0
+    opened_until: float = 0.0
+    last_error: str | None = None
+
+
+class ProviderPool:
+    """Ordered failover with bounded retries and per-provider circuit breakers."""
+
+    def __init__(self, *, failure_threshold: int = 2, cooldown_seconds: float = 30.0,
+                 max_attempts_per_provider: int = 1,
+                 clock: Callable[[], float] = monotonic) -> None:
+        if type(failure_threshold) is not int or failure_threshold < 1:
+            raise ValueError("failure_threshold must be a positive integer")
+        if type(max_attempts_per_provider) is not int or max_attempts_per_provider < 1:
+            raise ValueError("max_attempts_per_provider must be a positive integer")
+        if isinstance(cooldown_seconds, bool) or cooldown_seconds <= 0:
+            raise ValueError("cooldown_seconds must be positive")
+        self.failure_threshold = failure_threshold
+        self.cooldown_seconds = float(cooldown_seconds)
+        self.max_attempts_per_provider = max_attempts_per_provider
+        self._clock = clock
+        self._providers: dict[str, Callable[[Mapping[str, Any]], Mapping[str, Any]]] = {}
+        self._circuits: dict[str, _Circuit] = {}
+
+    def register(self, provider_id: str, invoke: Callable) -> None:
+        key = str(provider_id).strip()
+        if not key or len(key) > 80:
+            raise ValueError("provider_id must contain 1–80 characters")
+        if not callable(invoke):
+            raise TypeError("provider adapter must be callable")
+        self._providers[key] = invoke
+        self._circuits.setdefault(key, _Circuit())
+
+    def unregister(self, provider_id: str) -> None:
+        self._providers.pop(str(provider_id), None)
+        self._circuits.pop(str(provider_id), None)
+
+    def status(self) -> dict[str, dict[str, Any]]:
+        now = self._clock()
+        return {key: {"configured": True,
+                      "circuit": "OPEN" if state.opened_until > now else "CLOSED",
+                      "consecutive_failures": state.failures,
+                      "last_error_type": state.last_error}
+                for key, state in self._circuits.items()}
+
+    def _failure(self, key: str, exc: Exception) -> None:
+        state = self._circuits[key]
+        state.failures += 1
+        state.last_error = type(exc).__name__
+        if state.failures >= self.failure_threshold:
+            state.opened_until = self._clock() + self.cooldown_seconds
+
+    def invoke(self, payload: Mapping[str, Any], *, retry_safe: bool = False,
+               validator: Callable[[Mapping[str, Any]], bool] | None = None) -> dict[str, Any]:
+        """Fail over in registration order; retry only explicitly safe operations.
+
+        The caller must keep secrets out of payloads and provide adapters that
+        enforce transport timeouts, quotas, authentication and backoff.
+        """
+        if not isinstance(payload, Mapping):
+            raise TypeError("payload must be a mapping")
+        if not self._providers:
+            raise ProviderUnavailable("No inference providers are configured")
+        attempts_per_provider = self.max_attempts_per_provider if retry_safe else 1
+        attempted: list[str] = []
+        for key, adapter in tuple(self._providers.items()):
+            if self._circuits[key].opened_until > self._clock():
+                continue
+            for _ in range(attempts_per_provider):
+                attempted.append(key)
+                try:
+                    result = adapter(payload)
+                    if not isinstance(result, Mapping):
+                        raise TypeError("provider response must be an object")
+                    if validator is not None and validator(result) is not True:
+                        raise ValueError("provider response failed validation")
+                    if result.get("error") or result.get("status") == "error":
+                        raise ValueError("provider returned an error response")
+                except Exception as exc:
+                    self._failure(key, exc)
+                    continue
+                self._circuits[key] = _Circuit()
+                return {"provider_id": key, "result": dict(result),
+                        "attempts": len(attempted),
+                        "degraded": bool(attempted and attempted[0] != key)}
+        tried = ", ".join(dict.fromkeys(attempted)) or "none; circuits open"
+        raise ProviderUnavailable(
+            "No configured inference provider returned a valid response "
+            f"(attempted: {tried})"
+        )
