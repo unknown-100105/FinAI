@@ -188,7 +188,11 @@ class ProviderPool:
                         circuit.request_attempts += 1
                 started_at = self._clock()
                 try:
-                    result = adapter(normalized_payload)
+                    # Give each endpoint an independent JSON copy. A buggy or hostile
+                    # primary adapter must not mutate the request seen by fallback
+                    # providers after it fails.
+                    adapter_payload = json.loads(request_bytes.decode("utf-8"))
+                    result = adapter(adapter_payload)
                     if not isinstance(result, Mapping):
                         raise TypeError("provider response must be an object")
                     try:
