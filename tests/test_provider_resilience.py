@@ -325,3 +325,53 @@ def test_successful_recovery_resets_circuit_but_preserves_metrics():
     assert status["successful_responses"] == 1
     assert status["failed_responses"] == 1
     assert status["mean_latency_seconds"] == pytest.approx(0.05)
+
+def test_request_payload_is_normalized_before_provider_invocation():
+    pool = ProviderPool()
+    observed = []
+
+    class CustomMapping(dict):
+        pass
+
+    source = CustomMapping(text="hello", nested={"value": 3})
+    pool.register("provider", lambda payload: observed.append(payload) or {"text": "ok"})
+    pool.invoke(source)
+    source["text"] = "mutated after invocation"
+
+    assert observed == [{"text": "hello", "nested": {"value": 3}}]
+    assert type(observed[0]) is dict
+
+
+@pytest.mark.parametrize("payload", [
+    {"score": float("nan")},
+    {"object": object()},
+])
+def test_non_json_or_non_finite_requests_fail_before_provider_call(payload):
+    calls = []
+    pool = ProviderPool()
+    pool.register("provider", lambda value: calls.append(value) or {"text": "should not run"})
+
+    with pytest.raises(ValueError, match="finite JSON"):
+        pool.invoke(payload)
+
+    assert calls == []
+    assert pool.status()["provider"]["request_attempts"] == 0
+
+
+def test_oversized_request_fails_before_provider_call():
+    calls = []
+    pool = ProviderPool(max_request_bytes=24)
+    pool.register("provider", lambda payload: calls.append(payload) or {"text": "should not run"})
+
+    with pytest.raises(ValueError, match="request exceeds"):
+        pool.invoke({"prompt": "x" * 100})
+
+    assert calls == []
+    assert pool.status()["provider"]["request_attempts"] == 0
+
+
+@pytest.mark.parametrize("limit", [0, -1, True, 1.5])
+def test_invalid_provider_request_byte_limit_is_rejected(limit):
+    with pytest.raises(ValueError, match="max_request_bytes"):
+        ProviderPool(max_request_bytes=limit)
+
