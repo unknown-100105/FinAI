@@ -58,3 +58,10 @@ This is an in-process request-boundary guard, not a secret scanner, authorizatio
 ### Normalized provider response contract — 2026-12-20
 
 After finite-JSON serialization and the response-byte check, the provider response is now decoded into a plain JSON object before task validation and return. Validators therefore see the same normalized representation that callers receive; custom Mapping subclasses and nested objects cannot leak through as non-JSON runtime types. Non-object JSON responses fail closed. This complements the request normalization and keeps both sides of the adapter boundary JSON-shaped.
+
+
+### Isolated request snapshots across failover — 2026-12-20
+
+Every adapter attempt now receives a fresh JSON-decoded copy of the already validated and size-bounded request snapshot. A provider that mutates its input before timing out or returning an invalid response cannot alter the request subsequently delivered to a fallback provider. The caller's original mapping is also left untouched. A regression mutates both top-level and nested fields in the primary adapter, then verifies the secondary receives the original values.
+
+This is defensive isolation between in-process adapters; it is not a sandbox against arbitrary adapter code, and it does not replace process isolation, authentication, secret minimization or transport controls.
