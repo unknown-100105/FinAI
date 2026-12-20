@@ -41,3 +41,10 @@ The reservation remains single-probe and process-local. Adapter transport timeou
 ### Bounded, JSON-safe provider responses — 2026-12-20
 
 The pool now enforces a configurable positive max_response_bytes limit (default 1 MiB) and requires provider results to serialize as finite JSON before task validation. Oversized, non-JSON and non-finite responses are treated as provider failures and follow the same circuit/failover path; no truncated or partially parsed output is returned. This is a defensive in-process response bound, not a substitute for transport-level streaming limits, request timeouts, schema validation or upstream quota enforcement. Tests cover oversized output with secondary failover, NaN/custom-object rejection and invalid byte-limit configuration.
+
+
+### Privacy-safe provider telemetry — 2026-12-20
+
+Provider status now reports per-process attempt count, successful/failed response counts, last adapter-call latency and arithmetic mean adapter-call latency. Metrics are updated for failed validation/transport attempts as well as successful responses, and remain available across a successful circuit recovery. Status continues to expose only the exception class, never exception text or payload content.
+
+Latency measures the synchronous adapter invocation plus in-process response validation/serialization; it is not end-to-end network latency unless the adapter's invocation includes the complete transport lifecycle. It is process-local, resets on process restart/unregister, and is not a durable monitoring or billing/quota system. No throughput or resource benchmark is claimed.
