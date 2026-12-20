@@ -180,3 +180,21 @@ def test_half_open_circuit_allows_only_one_concurrent_probe():
     assert not worker.is_alive()
     assert first_result[0]["provider_id"] == "primary"
     assert pool.status()["primary"]["circuit"] == "CLOSED"
+
+
+def test_failed_half_open_probe_reopens_circuit_and_fails_over():
+    now = [0.0]
+    calls = []
+    pool = ProviderPool(failure_threshold=1, cooldown_seconds=3, clock=lambda: now[0])
+
+    def unhealthy(payload):
+        calls.append("primary")
+        raise TimeoutError("still unavailable")
+
+    pool.register("primary", unhealthy)
+    pool.register("secondary", lambda payload: calls.append("secondary") or {"text": "ok"})
+    assert pool.invoke({})["provider_id"] == "secondary"
+    now[0] += 4
+    assert pool.invoke({})["provider_id"] == "secondary"
+    assert calls == ["primary", "secondary", "primary", "secondary"]
+    assert pool.status()["primary"]["circuit"] == "OPEN"
