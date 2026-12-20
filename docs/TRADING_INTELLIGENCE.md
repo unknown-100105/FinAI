@@ -26,3 +26,8 @@ Added `GET /api/v1/trading-intelligence/market-data/datasets/{dataset_id}/qualit
 The endpoint always returns `eligible_for_live_signals: false` and `live_data: false`. Freshness is not source authentication; checksum integrity is not evidence that the source prices, corporate actions, universe membership or venue specifications are correct. The freshness threshold is four timeframe intervals (with a five-minute minimum), a conservative diagnostic rather than a market-session calendar.
 
 Implementation: `6a893b7ec246e093359efddd13d6c084359f5943` and API integration `4f850f06ef4971d19e9f06caec89d53a447dc059`. Unit tests: `6bdc5e0079572f556fe1d454721453e18df25eee`; API tests are added in the current tranche. Exact-head CI is required before marking this integrated path verified.
+
+
+## Dec 20 — UTC-normalized duplicate-instant regression
+
+Added a regression proving that two differently formatted ISO-8601 timestamps representing the same UTC instant are rejected as duplicate walk-forward observations. The first timestamp uses an explicit +05:30 offset and the next uses UTC; comparing timestamp strings lexically would miss this duplicate, while the engine's UTC normalization correctly rejects it. This strengthens the existing strict chronology gate without changing runtime behavior. Test commit: `8c709fb71ebb48f172513342e5931f304f4b2410`. Exact-head CI for the test commit is pending; no local test execution is claimed.
