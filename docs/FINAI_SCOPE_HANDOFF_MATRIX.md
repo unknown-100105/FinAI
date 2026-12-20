@@ -44,3 +44,23 @@ Implementation commits: `6a893b7ec246e093359efddd13d6c084359f5943`, `4f850f06ef4
 | Historical market-data chronology gate | Any latest bar timestamp later than the evaluation clock is now blocked; no five-minute grace window can admit look-ahead observations | Added regressions for observations 1 second and 4 minutes in the future; both must block backtests | Existing historical dataset quality assessor and quality API | Pending for the final commit | Caller timestamps remain unauthenticated; this does not validate source identity, point-in-time universes, corporate actions or live-feed integrity |
 
 Implementation: `569f3d51d1bc275b6c1e68f9759ce8b6cf16c296`. Regression: `f8faca5e8b14594e5f289d88ba592418e29274da`. No local test execution is claimed. Exact-head CI is required before marking this change verified.
+
+
+## Dec 20 — exact-head verification for historical-data and walk-forward tranche
+
+| Evidence | Result |
+|---|---|
+| Exact branch SHA | `63a97bab4511c24222a76ac4a78bdf920e0efc6f` |
+| Push Core Validation | [50575838097](https://github.com/unknown-100105/FinAI/actions/runs/50575838097) — success |
+| Push Full Python Regression | [50575838118](https://github.com/unknown-100105/FinAI/actions/runs/50575838118) — success |
+| Push Knowledge Substrate | [50575838086](https://github.com/unknown-100105/FinAI/actions/runs/50575838086) — success |
+| PR Core Validation | [50575839418](https://github.com/unknown-100105/FinAI/actions/runs/50575839418) — success |
+| PR Full Python Regression | [50575839432](https://github.com/unknown-100105/FinAI/actions/runs/50575839432) — success |
+| PR Knowledge Substrate | [50575839445](https://github.com/unknown-100105/FinAI/actions/runs/50575839445) — success |
+| PR Research Schema Checks | [50575839504](https://github.com/unknown-100105/FinAI/actions/runs/50575839504) — success |
+| PR Concept Bottleneck Research | [50575839413](https://github.com/unknown-100105/FinAI/actions/runs/50575839413) — success |
+| PR Agent Skills Validation | [50575839601](https://github.com/unknown-100105/FinAI/actions/runs/50575839601) — success |
+
+All nine push/PR workflow runs returned `completed / success` for the exact SHA above. This verifies the branch's automated workflow contracts at that commit; it does not verify user-machine Windows runtime, authenticated market feeds, external provider availability, profitability or production readiness. No local test execution is claimed.
+
+The verified code includes strict rejection of any future-dated historical bar, checksummed historical-dataset quality diagnostics, chronological walk-forward input validation, fold-level buy-and-hold price comparator/excess-return diagnostics and fold-dispersion summaries. Historical data remain research-only; no live-signal eligibility is granted.
