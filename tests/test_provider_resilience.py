@@ -1,4 +1,5 @@
 import threading
+from collections import UserDict
 
 import pytest
 
@@ -330,10 +331,7 @@ def test_request_payload_is_normalized_before_provider_invocation():
     pool = ProviderPool()
     observed = []
 
-    class CustomMapping(dict):
-        pass
-
-    source = CustomMapping(text="hello", nested={"value": 3})
+    source = UserDict(text="hello", nested={"value": 3})
     pool.register("provider", lambda payload: observed.append(payload) or {"text": "ok"})
     pool.invoke(source)
     source["text"] = "mutated after invocation"
