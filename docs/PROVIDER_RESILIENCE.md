@@ -17,3 +17,7 @@ The concurrency contract is deliberate: a slow adapter cannot hold the registry 
 The primitive is not wired to a hosted endpoint: the project has no platform-operated inference capacity or authorized provider credentials. It is exercised with deterministic fixtures only. It does not create a free hosted inference service. The ₹0 application path remains deterministic, fixture-backed and usable without this pool.
 
 Tests in `tests/test_provider_resilience.py` cover fallback, circuit cooldown, retry opt-in, malformed responses, empty configuration, unregister during an in-flight request, and concurrent registry/status operations. Exact-head CI is required before calling the tranche verified.
+
+### Retry/circuit interaction regression — 2026-12-20
+
+A retry-safe request now stops retrying the current provider immediately when a failed attempt crosses the circuit-breaker threshold. It then proceeds to the next configured provider. This prevents a retry loop from continuing to call an endpoint after the same invocation has opened its circuit. A regression verifies that a four-attempt retry budget produces exactly one primary call followed by secondary failover when the threshold is one. Retry-safe remains an explicit caller assertion; transport timeouts, exponential backoff, quotas and provider health probes remain adapter responsibilities.
