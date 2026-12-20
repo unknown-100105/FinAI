@@ -1,6 +1,6 @@
 ## Provider resilience primitive — 2026-12-20
 
-The new llm/provider_resilience.py module adds a dependency-free server-side provider pool for deployments that inject configured adapters. It supports ordered failover, per-provider circuit breakers, bounded retry attempts, explicit retry-safety opt-in, response validation and non-secret health status.
+The dependency-free `llm/provider_resilience.py` module adds a server-side provider pool for deployments that inject configured adapters. It supports ordered failover, per-provider circuit breakers, bounded retry attempts, explicit retry-safety opt-in, response validation and non-secret health status.
 
 | Requirement | Implementation | Boundary |
 |---|---|---|
@@ -8,9 +8,12 @@ The new llm/provider_resilience.py module adds a dependency-free server-side pro
 | Circuit behavior | Consecutive failures open a circuit for a bounded cooldown | Failure tracking, not an active network health probe |
 | Retry | Bounded retry for caller-marked retry-safe requests | No automatic sleep/backoff; transport adapters own timeout/backoff and quota semantics |
 | Validation | Mapping response + optional caller validator; error envelopes rejected | Task-specific schema validation remains caller responsibility |
-| Security | No credentials stored; no exception message returned in status | Caller must minimize payload and keep secrets server-side |
+| Concurrency | A re-entrant lock protects registry and circuit-state mutations; adapter calls run outside the lock | In-flight calls use a registration snapshot; unregister does not cancel an active request |
+| Security | No credentials stored; exception messages are not returned in status | Caller must minimize payload and keep secrets server-side |
 | Graceful degradation | Tries next configured provider; reports fallback provider and degraded flag | No configured provider yields explicit unavailable, never synthetic output |
 
-The primitive is not yet wired to a hosted endpoint: the project has no platform-operated inference capacity or authorized provider credentials. It is exercised with deterministic fixtures only. It does not create a free hosted inference service. The ₹0 application path remains deterministic, fixture-backed and usable without this pool.
+The concurrency contract is deliberate: a slow adapter cannot hold the registry lock, status reads remain available, and a concurrent unregister cannot invalidate the circuit object held by an in-flight invocation. A successful in-flight call does not recreate a provider that was unregistered while it ran.
 
-Tests in tests/test_provider_resilience.py cover fallback, circuit cooldown, retry opt-in, malformed responses and empty configuration. Exact-head CI is required before calling the tranche verified.
+The primitive is not wired to a hosted endpoint: the project has no platform-operated inference capacity or authorized provider credentials. It is exercised with deterministic fixtures only. It does not create a free hosted inference service. The ₹0 application path remains deterministic, fixture-backed and usable without this pool.
+
+Tests in `tests/test_provider_resilience.py` cover fallback, circuit cooldown, retry opt-in, malformed responses, empty configuration, unregister during an in-flight request, and concurrent registry/status operations. Exact-head CI is required before calling the tranche verified.
