@@ -71,16 +71,21 @@ def test_walk_forward_is_deterministic_and_chronological():
 
 
 def test_walk_forward_reports_fold_excess_return_against_raw_buy_hold_price():
-    result = run_walk_forward(payload(folds=4))
+    # Reuse the exact input snapshot: candles() generates fresh timestamps on
+    # every call, so rebuilding the payload inside the loop compares different
+    # datasets and makes the test nondeterministically fail with StopIteration.
+    p = payload(folds=4)
+    result = run_walk_forward(p)
     folds = result["folds"]
+    bars = p["bars"]
     excess = []
     for fold in folds:
         expected_buy_hold = (
             (float(next(
-                bar["close"] for bar in payload(folds=4)["bars"]
+                bar["close"] for bar in bars
                 if bar["timestamp"] == fold["test_end"]
             )) / float(next(
-                bar["open"] for bar in payload(folds=4)["bars"]
+                bar["open"] for bar in bars
                 if bar["timestamp"] == fold["test_start"]
             )) - 1.0) * 100.0
         )
