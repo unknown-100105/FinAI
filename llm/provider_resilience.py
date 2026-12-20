@@ -23,6 +23,10 @@ class _Circuit:
     opened_until: float = 0.0
     last_error: str | None = None
     probe_in_flight: bool = False
+    request_attempts: int = 0
+    successful_responses: int = 0
+    total_latency_seconds: float = 0.0
+    last_latency_seconds: float | None = None
 
 
 class ProviderPool:
@@ -86,17 +90,37 @@ class ProviderPool:
                     ),
                     "consecutive_failures": state.failures,
                     "last_error_type": state.last_error,
+                    "request_attempts": state.request_attempts,
+                    "successful_responses": state.successful_responses,
+                    "failed_responses": state.request_attempts - state.successful_responses,
+                    "last_latency_seconds": state.last_latency_seconds,
+                    "mean_latency_seconds": (
+                        state.total_latency_seconds / state.request_attempts
+                        if state.request_attempts else None
+                    ),
                 }
                 for key, state in self._circuits.items()
             }
 
-    def _failure(self, state: _Circuit, exc: Exception) -> None:
+    def _failure(self, state: _Circuit, exc: Exception, latency: float) -> None:
         with self._lock:
             state.failures += 1
             state.last_error = type(exc).__name__
             state.probe_in_flight = False
+            state.total_latency_seconds += latency
+            state.last_latency_seconds = latency
             if state.failures >= self.failure_threshold:
                 state.opened_until = self._clock() + self.cooldown_seconds
+
+    def _success(self, state: _Circuit, latency: float) -> None:
+        with self._lock:
+            state.failures = 0
+            state.opened_until = 0.0
+            state.last_error = None
+            state.probe_in_flight = False
+            state.successful_responses += 1
+            state.total_latency_seconds += latency
+            state.last_latency_seconds = latency
 
     def invoke(self, payload: Mapping[str, Any], *, retry_safe: bool = False,
                validator: Callable[[Mapping[str, Any]], bool] | None = None) -> dict[str, Any]:
@@ -141,6 +165,10 @@ class ProviderPool:
                     circuit.probe_in_flight = True
             for _ in range(attempts_per_provider):
                 attempted.append(key)
+                with self._lock:
+                    if self._circuits.get(key) is circuit:
+                        circuit.request_attempts += 1
+                started_at = self._clock()
                 try:
                     result = adapter(payload)
                     if not isinstance(result, Mapping):
@@ -159,7 +187,7 @@ class ProviderPool:
                     if result.get("error") or result.get("status") == "error":
                         raise ValueError("provider returned an error response")
                 except Exception as exc:
-                    self._failure(circuit, exc)
+                    self._failure(circuit, exc, max(0.0, self._clock() - started_at))
                     # Do not keep retrying a provider after this failure has
                     # opened its circuit. Fail over immediately instead.
                     with self._lock:
@@ -167,9 +195,7 @@ class ProviderPool:
                     if circuit_open:
                         break
                     continue
-                with self._lock:
-                    if self._circuits.get(key) is circuit:
-                        self._circuits[key] = _Circuit()
+                self._success(circuit, max(0.0, self._clock() - started_at))
                 return {"provider_id": key, "result": dict(result),
                         "attempts": len(attempted),
                         "degraded": bool(attempted and attempted[0] != key)}
