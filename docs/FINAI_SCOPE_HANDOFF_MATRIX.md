@@ -18,3 +18,12 @@ Code: `cc2fa3d8974ccbc56dcf8e8322d68b7112464894`. Tests: `7d29387e970f36a03acd95
 Code: `cbffb579230ac7aba89a375a52b9ec669fff8604`. Tests: `b322d4386e655e9bf8215cd711e62fd7f8354ae1`. Contract docs: `bd4204557b9074b50dab555d6b8d7c9384ac6a38`. No local test execution is claimed.
 
 Compatibility follow-up: the legacy `buy_hold_return_percent` fold field remains available as an alias; prefer `buy_hold_price_return_percent` for new consumers. API compatibility regression included. Alias commit: `b8e6e688305565628686513a1a7db7da76df7d3b`; regression commit: `3ffde675336ea5487c506de0b380b88449bcab59`.
+
+
+## Dec 20 — exact-head CI repair in progress
+
+| Area | Implemented | Regression | Integrated | Exact-head CI | Boundary |
+|---|---|---|---|---|---|
+| Walk-forward benchmark comparator test determinism | Reuses the exact candle snapshot passed to the walk-forward engine when independently recomputing fold buy-and-hold price returns | Fixes fixture timestamp drift that caused `StopIteration` while preserving the independent comparator assertions | Existing walk-forward test suite; production engine/API unchanged | Pending on repair head `2d152d87485134b1db8f05fb0b5947c1fd529b49` | Prior-head CI had one failing test; repair is not verified until all exact-head required workflows pass |
+
+Prior-head evidence: Core Validation push/PR runs 50565503257 and 50565505284; Full Python Regression push/PR runs 50565503297 and 50565505228. Each failed only at the comparator regression because the test recreated the time-dependent candle fixture inside the loop; other listed jobs including frontend build, RAG keyless and Windows launcher parse passed. The new test reuses one input payload. No local test execution is claimed.
