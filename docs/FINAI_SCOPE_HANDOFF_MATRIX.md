@@ -64,3 +64,21 @@ Implementation: `569f3d51d1bc275b6c1e68f9759ce8b6cf16c296`. Regression: `f8faca5
 All nine push/PR workflow runs returned `completed / success` for the exact SHA above. This verifies the branch's automated workflow contracts at that commit; it does not verify user-machine Windows runtime, authenticated market feeds, external provider availability, profitability or production readiness. No local test execution is claimed.
 
 The verified code includes strict rejection of any future-dated historical bar, checksummed historical-dataset quality diagnostics, chronological walk-forward input validation, fold-level buy-and-hold price comparator/excess-return diagnostics and fold-dispersion summaries. Historical data remain research-only; no live-signal eligibility is granted.
+
+
+## Dec 20 — exact-head verification refresh (10:58 IST)
+
+| Evidence | Result |
+|---|---|
+| Exact branch / PR head | `7f8718cee92f75ffd20b1f3a58f220f5f0977652` |
+| Push Knowledge Substrate | [50581123385](https://github.com/unknown-100105/FinAI/actions/runs/50581123385) — completed / success |
+| Push Core Validation | [50581123386](https://github.com/unknown-100105/FinAI/actions/runs/50581123386) — completed / success |
+| Push Full Python Regression | [50581123401](https://github.com/unknown-100105/FinAI/actions/runs/50581123401) — completed / success |
+| PR Concept Bottleneck Research | [50581124913](https://github.com/unknown-100105/FinAI/actions/runs/50581124913) — completed / success |
+| PR Research Schema Checks | [50581124951](https://github.com/unknown-100105/FinAI/actions/runs/50581124951) — completed / success |
+| PR Core Validation | [50581124909](https://github.com/unknown-100105/FinAI/actions/runs/50581124909) — completed / success |
+| PR Agent Skills Validation | [50581124872](https://github.com/unknown-100105/FinAI/actions/runs/50581124872) — completed / success |
+| PR Knowledge Substrate | [50581124941](https://github.com/unknown-100105/FinAI/actions/runs/50581124941) — completed / success |
+| PR Full Python Regression | [50581124961](https://github.com/unknown-100105/FinAI/actions/runs/50581124961) — completed / success |
+
+All nine associated push/PR runs are completed successfully for the exact code/documentation head above. This refresh closes the prior documentation-only CI-pending note in the PR description: the handoff-matrix evidence commit is now covered by Core, Full Python Regression, Knowledge Substrate, Research Schema, Concept Bottleneck and Agent Skills workflows. No local test execution is claimed. CI verifies software contracts only; it does not establish strategy profitability, market-data authenticity, external provider uptime, hosted inference capacity, broker safety or Windows runtime on the user's machine. PR #27 remains draft/open/unmerged and `main` remains untouched.
