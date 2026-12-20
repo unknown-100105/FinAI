@@ -36,3 +36,11 @@ Prior-head evidence: Core Validation push/PR runs 50565503257 and 50565505284; F
 | Historical dataset quality | New quality assessor checks checksum, bar count, timestamp offset/future date, timeframe-relative staleness and large gaps | Unit tests cover clean research-only data, checksum failure, future timestamp, stale daily data, gap degradation and invalid metadata; API tests cover fresh and stale endpoint responses | `GET /api/v1/trading-intelligence/market-data/datasets/{dataset_id}/quality` | Pending for the new head | User-supplied historical data can never be marked live-eligible; freshness/checksum do not authenticate source prices, corporate actions, venue rules or universe membership |
 
 Implementation commits: `6a893b7ec246e093359efddd13d6c084359f5943`, `4f850f06ef4971d19e9f06caec89d53a447dc059`. Tests: `6bdc5e0079572f556fe1d454721453e18df25eee`, `83e1153060cdb8b8b7a0d00ff209b66373897c91`. Contract documentation: `6663c7156470480cd2d52be6c6483e59a294348e`. No local test execution is claimed.
+
+## Dec 20 — strict future-timestamp rejection
+
+| Area | Implemented | Regression | Integrated | Exact-head CI | Boundary |
+|---|---|---|---|---|---|
+| Historical market-data chronology gate | Any latest bar timestamp later than the evaluation clock is now blocked; no five-minute grace window can admit look-ahead observations | Added regressions for observations 1 second and 4 minutes in the future; both must block backtests | Existing historical dataset quality assessor and quality API | Pending for the final commit | Caller timestamps remain unauthenticated; this does not validate source identity, point-in-time universes, corporate actions or live-feed integrity |
+
+Implementation: `569f3d51d1bc275b6c1e68f9759ce8b6cf16c296`. Regression: `f8faca5e8b14594e5f289d88ba592418e29274da`. No local test execution is claimed. Exact-head CI is required before marking this change verified.
