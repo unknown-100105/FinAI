@@ -387,3 +387,28 @@ def test_provider_response_is_normalized_before_validation_and_return():
     assert type(result["result"]["nested"]) is dict
     assert observed == [{"text": "ok", "nested": {"value": 2}}]
 
+
+
+def test_failed_provider_cannot_mutate_payload_seen_by_fallback():
+    received = []
+
+    def mutating_primary(payload):
+        payload["prompt"] = "tampered"
+        payload["nested"]["items"].append("injected")
+        raise TimeoutError("primary failed after mutation")
+
+    def secondary(payload):
+        received.append(payload)
+        return {"text": "fallback"}
+
+    pool = ProviderPool(failure_threshold=1)
+    pool.register("primary", mutating_primary)
+    pool.register("secondary", secondary)
+
+    original = {"prompt": "original", "nested": {"items": ["safe"]}}
+    result = pool.invoke(original)
+
+    assert result["provider_id"] == "secondary"
+    assert received == [{"prompt": "original", "nested": {"items": ["safe"]}}]
+    # The caller's object is not modified by the provider pool either.
+    assert original == {"prompt": "original", "nested": {"items": ["safe"])}
