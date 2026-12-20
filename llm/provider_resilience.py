@@ -40,14 +40,16 @@ class ProviderPool:
     """
 
     def __init__(self, *, failure_threshold: int = 2, cooldown_seconds: float = 30.0,
-                 max_attempts_per_provider: int = 1, max_response_bytes: int = 1_048_576,
-                 clock: Callable[[], float] = monotonic) -> None:
+                 max_attempts_per_provider: int = 1, max_request_bytes: int = 1_048_576,
+                 max_response_bytes: int = 1_048_576, clock: Callable[[], float] = monotonic) -> None:
         if type(failure_threshold) is not int or failure_threshold < 1:
             raise ValueError("failure_threshold must be a positive integer")
         if type(max_attempts_per_provider) is not int or max_attempts_per_provider < 1:
             raise ValueError("max_attempts_per_provider must be a positive integer")
         if isinstance(cooldown_seconds, bool) or not isinstance(cooldown_seconds, (int, float)) or not isfinite(cooldown_seconds) or cooldown_seconds <= 0:
             raise ValueError("cooldown_seconds must be a finite positive number")
+        if type(max_request_bytes) is not int or max_request_bytes < 1:
+            raise ValueError("max_request_bytes must be a positive integer")
         if type(max_response_bytes) is not int or max_response_bytes < 1:
             raise ValueError("max_response_bytes must be a positive integer")
         if not callable(clock):
@@ -55,6 +57,7 @@ class ProviderPool:
         self.failure_threshold = failure_threshold
         self.cooldown_seconds = float(cooldown_seconds)
         self.max_attempts_per_provider = max_attempts_per_provider
+        self.max_request_bytes = max_request_bytes
         self.max_response_bytes = max_response_bytes
         self._clock = clock
         self._lock = RLock()
@@ -131,6 +134,21 @@ class ProviderPool:
         """
         if not isinstance(payload, Mapping):
             raise TypeError("payload must be a mapping")
+        # Normalize once before any provider is called. This rejects arbitrary
+        # objects/non-finite numbers and bounds memory/network work at the
+        # adapter boundary; every endpoint receives the same JSON snapshot.
+        try:
+            request_bytes = json.dumps(
+                payload, ensure_ascii=False, allow_nan=False,
+                separators=(",", ":"),
+            ).encode("utf-8")
+        except (TypeError, ValueError) as exc:
+            raise ValueError("provider request must be finite JSON data") from exc
+        if len(request_bytes) > self.max_request_bytes:
+            raise ValueError("provider request exceeds configured byte limit")
+        normalized_payload = json.loads(request_bytes.decode("utf-8"))
+        if not isinstance(normalized_payload, dict):
+            raise ValueError("provider request must serialize to a JSON object")
         with self._lock:
             now = self._clock()
             available = []
@@ -170,7 +188,7 @@ class ProviderPool:
                         circuit.request_attempts += 1
                 started_at = self._clock()
                 try:
-                    result = adapter(payload)
+                    result = adapter(normalized_payload)
                     if not isinstance(result, Mapping):
                         raise TypeError("provider response must be an object")
                     try:
