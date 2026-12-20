@@ -30,3 +30,9 @@ After a provider cooldown expires, the pool now reserves a single half-open prob
 This prevents a recovery burst from sending multiple simultaneous requests to a provider that has just recovered or is still unhealthy. It does not provide distributed coordination across multiple application processes; each process has its own in-memory circuit state. The regression blocks one recovery probe and verifies a concurrent request fails over without invoking the primary again.
 
 The recovery regression also covers a failed half-open probe: the reservation is released, the circuit reopens for a new cooldown, and the same invocation fails over to the secondary provider. This behavior remains process-local.
+
+### Lazy half-open reservation — 2026-12-20
+
+The pool no longer reserves half-open probes while constructing the provider snapshot. A provider is claimed only when invocation reaches it, and the circuit state is rechecked under the lock immediately before the adapter call. This avoids a subtle lockout: if an earlier provider succeeds and returns, a later recovered provider must not be left permanently marked HALF_OPEN without ever receiving a probe. The new regression opens two circuits, recovers the first provider, confirms early success leaves the second unreserved, then removes the first and proves the second can be probed on a subsequent call.
+
+The reservation remains single-probe and process-local. Adapter transport timeout/backoff, distributed coordination, active health checks, quotas and real hosted inference remain outside this dependency-free primitive.
