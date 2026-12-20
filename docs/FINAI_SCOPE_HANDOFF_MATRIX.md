@@ -189,3 +189,11 @@ Code: `c542d5502ef5764f543e68acb2a721e3305ed773`. Tests: `eb712df909a071fe2efbd8
 | Provider request boundary | JSON-normalizes request mappings once, rejects non-finite/non-JSON values, enforces configurable 1 MiB default request-byte ceiling, and passes the same normalized object snapshot to every failover adapter | Tests cover custom Mapping normalization, NaN/arbitrary object rejection before invocation, oversized request rejection, and invalid limit configuration | Existing `ProviderPool.invoke` failover path; no new provider or paid dependency | Pending on the current head until all required push and PR workflows finish | Not a secret scanner, authorization/schema layer, prompt-injection defense or transport streaming limit; callers must exclude secrets and configure adapter-side auth, timeout and quotas |
 
 Implementation: `6861dbbb768c461475a99ddb6fd2da84afa6ec96`. Tests: `8fbf5dfe2490ddafb68ad192a7ff617c42c641fc`. Contract documentation: `531d231910c84eb1255fdc4715581bdd326817a8`. No local test execution is claimed. Exact-head CI is required before marking this tranche verified. PR #27 remains draft/open/unmerged; `main` untouched.
+
+## Dec 20 — normalized provider response contract
+
+| Area | Implemented | Regression | Integrated | Exact-head CI | Boundary |
+|---|---|---|---|---|---|
+| Provider response normalization | Finite JSON response is size-checked, decoded to a plain JSON object, validated in that normalized form and returned without custom Mapping/runtime objects | Regression verifies nested/custom Mapping response becomes plain dict before validator and caller; prior NaN, non-JSON and size-limit tests remain | Existing provider failover path; no external provider configured | Pending on current head | Does not provide semantic model-output correctness; caller still needs task-specific schema/content checks and provenance |
+
+Implementation: `1b315221d1a18c759deb35fe2903f610ef3c9d97`. Tests: `773b36aa5d64d4834562ebe96950cb3cd2e91104`. Contract docs: `c9147282f5900a483853b70abbddb6d3b02e6c01`. No local test execution is claimed.
