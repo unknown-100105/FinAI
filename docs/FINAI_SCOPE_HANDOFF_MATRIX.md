@@ -156,3 +156,11 @@ Code commit: `2d5717f713aa0b6bc026582992ecd3040257b57b`; regression commit: `a74
 Implementation commit: `460422fcfa31b9e410173864ad18afdda3fa55b3`. Regression commits: `d2f0d63c8a2d442b0bfbd4197370216db256a545`, `22c0ea38d3046a3a382257735a98bf07db5d9bdf`. Contract documentation: `b56677d8325de11a739c70e1f90749a3a78fcd69`. No local test execution is claimed.
 
 Additional regression: failed half-open recovery releases the probe reservation, reopens the circuit for another cooldown, and fails over to the secondary adapter. Test commit `7de4f4315d091695a8bf03961534645fe9016c51`; docs commit `7805b8e68899034ef3161b42c48141a640b176eb`.
+
+## Dec 20 — lazy half-open provider reservation
+
+| Area | Implemented | Regression | Integrated | Exact-head CI | Boundary |
+|---|---|---|---|---|---|
+| Provider half-open reservation lifecycle | Reserve a recovery probe only when invocation reaches that provider; recheck the circuit under lock immediately before calling its adapter | Opens primary and secondary circuits, recovers the primary, verifies early success does not strand the secondary in HALF_OPEN, then removes primary and confirms secondary is probed | llm/provider_resilience.py, tests/test_provider_resilience.py, docs/PROVIDER_RESILIENCE.md | Pending on the final head | Circuit state is process-local. No hosted endpoint, transport timeout/backoff, active health probe, quota enforcement or distributed coordination is included. |
+
+Implementation: commit 3a6a1a98f736ebab8990138bf5b6c3d0d7ea3790. Regression: commit 8fd7cf84d05ce6c8178e9d7713c16655e0e21330. No local test execution is claimed.
