@@ -1,3 +1,5 @@
+import threading
+
 import pytest
 
 from llm.provider_resilience import ProviderPool, ProviderUnavailable
@@ -33,11 +35,13 @@ def test_open_circuit_is_skipped_until_cooldown_expires():
 
 def test_retry_is_opt_in_and_limited_to_retry_safe_calls():
     attempts = []
+
     def flaky(payload):
         attempts.append(1)
         if len(attempts) == 1:
             raise TimeoutError()
         return {"text": "ok"}
+
     pool = ProviderPool(failure_threshold=3, max_attempts_per_provider=2)
     pool.register("p", flaky)
     with pytest.raises(ProviderUnavailable):
@@ -60,3 +64,64 @@ def test_invalid_responses_fail_closed_and_no_provider_is_explicit():
 def test_invalid_cooldown_is_rejected(cooldown):
     with pytest.raises(ValueError):
         ProviderPool(cooldown_seconds=cooldown)
+
+
+def test_unregister_during_inflight_call_does_not_corrupt_circuit_state():
+    entered = threading.Event()
+    release = threading.Event()
+    pool = ProviderPool()
+
+    def slow_adapter(payload):
+        entered.set()
+        assert release.wait(timeout=2)
+        return {"text": "completed"}
+
+    pool.register("slow", slow_adapter)
+    results = []
+    errors = []
+
+    def invoke():
+        try:
+            results.append(pool.invoke({}))
+        except Exception as exc:  # surfaced to the test thread
+            errors.append(exc)
+
+    worker = threading.Thread(target=invoke)
+    worker.start()
+    assert entered.wait(timeout=2)
+    pool.unregister("slow")
+    assert pool.status() == {}
+    release.set()
+    worker.join(timeout=2)
+
+    assert not worker.is_alive()
+    assert errors == []
+    assert results[0]["provider_id"] == "slow"
+    assert results[0]["result"]["text"] == "completed"
+    assert pool.status() == {}
+
+
+def test_concurrent_registry_changes_and_status_reads_are_safe():
+    pool = ProviderPool()
+    failures = []
+
+    def mutate():
+        try:
+            for index in range(200):
+                key = f"provider-{index % 7}"
+                pool.register(key, lambda payload: {"text": "ok"})
+                pool.status()
+                if index % 2:
+                    pool.unregister(key)
+        except Exception as exc:
+            failures.append(exc)
+
+    workers = [threading.Thread(target=mutate) for _ in range(4)]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join(timeout=3)
+
+    assert all(not worker.is_alive() for worker in workers)
+    assert failures == []
+    assert set(pool.status()).issubset({f"provider-{index}" for index in range(7)})
