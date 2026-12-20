@@ -48,3 +48,9 @@ The pool now enforces a configurable positive max_response_bytes limit (default 
 Provider status now reports per-process attempt count, successful/failed response counts, last adapter-call latency and arithmetic mean adapter-call latency. Metrics are updated for failed validation/transport attempts as well as successful responses, and remain available across a successful circuit recovery. Status continues to expose only the exception class, never exception text or payload content.
 
 Latency measures the synchronous adapter invocation plus in-process response validation/serialization; it is not end-to-end network latency unless the adapter's invocation includes the complete transport lifecycle. It is process-local, resets on process restart/unregister, and is not a durable monitoring or billing/quota system. No throughput or resource benchmark is claimed.
+
+### Bounded, normalized request payloads — 2026-12-20
+
+The provider pool now JSON-normalizes each request before the first adapter is invoked. Requests must serialize as finite JSON objects and remain within a configurable `max_request_bytes` ceiling (default 1 MiB). The normalized snapshot—not the caller's original Mapping object—is passed consistently to every failover endpoint. Non-JSON values, NaN/Infinity, and oversized requests fail before any provider call and do not increment provider-attempt telemetry or trip a provider circuit.
+
+This is an in-process request-boundary guard, not a secret scanner, authorization layer, transport streaming cap, prompt-injection defense or network timeout. Callers must still exclude credentials and unnecessary personal/portfolio data, enforce task-specific schemas and configure server-side authentication/quotas. Tests cover custom Mapping normalization, non-JSON/non-finite rejection, byte-limit rejection and invalid limit configuration.
