@@ -48,7 +48,9 @@ def assess_dataset_quality(
     current = current.astimezone(timezone.utc)
     latest = latest.astimezone(timezone.utc)
     age_seconds = (current - latest).total_seconds()
-    future = age_seconds < -300
+    # Any future-dated observation is unusable for historical evaluation. A
+    # five-minute tolerance could otherwise admit look-ahead data as recent.
+    future = age_seconds < 0
     interval_seconds = TIMEFRAMES[timeframe][0]
     stale_after_seconds = max(float(interval_seconds) * 4.0, 300.0)
     stale = age_seconds > stale_after_seconds
