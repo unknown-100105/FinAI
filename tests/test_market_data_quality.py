@@ -44,6 +44,16 @@ def test_future_timestamp_blocks_dataset_use():
     assert "latest_bar_timestamp_is_in_the_future" in result["blockers"]
 
 
+@pytest.mark.parametrize("future_delta", [timedelta(seconds=1), timedelta(minutes=4)])
+def test_even_slightly_future_timestamp_blocks_historical_dataset(future_delta):
+    result = assess_dataset_quality(
+        metadata(last_timestamp=(NOW + future_delta).isoformat()), now=NOW
+    )
+    assert result["status"] == "BLOCKED"
+    assert result["checks"]["future_timestamp"] is True
+    assert result["eligible_for_backtest"] is False
+    assert "latest_bar_timestamp_is_in_the_future" in result["blockers"]
+
 def test_stale_daily_dataset_is_not_fresh_for_signal_generation():
     result = assess_dataset_quality(
         metadata(last_timestamp=(NOW - timedelta(days=10)).isoformat()), now=NOW
