@@ -197,3 +197,12 @@ Implementation: `6861dbbb768c461475a99ddb6fd2da84afa6ec96`. Tests: `8fbf5dfe2490
 | Provider response normalization | Finite JSON response is size-checked, decoded to a plain JSON object, validated in that normalized form and returned without custom Mapping/runtime objects | Regression verifies nested/custom Mapping response becomes plain dict before validator and caller; prior NaN, non-JSON and size-limit tests remain | Existing provider failover path; no external provider configured | Pending on current head | Does not provide semantic model-output correctness; caller still needs task-specific schema/content checks and provenance |
 
 Implementation: `1b315221d1a18c759deb35fe2903f610ef3c9d97`. Tests: `773b36aa5d64d4834562ebe96950cb3cd2e91104`. Contract docs: `c9147282f5900a483853b70abbddb6d3b02e6c01`. No local test execution is claimed.
+
+
+## Dec 20 — provider failover request isolation
+
+| Area | Implemented | Regression | Integrated | Exact-head CI | Boundary |
+|---|---|---|---|---|---|
+| Provider request isolation | Each adapter attempt receives a fresh JSON copy of the validated, bounded request snapshot; failed primary mutations cannot contaminate fallback input | Mutating primary changes top-level and nested fields then raises; secondary receives the original request and caller input remains unchanged | ProviderPool.invoke shared provider failover primitive | Pending on this head | In-process adapter isolation only; not a sandbox, auth layer, secret scanner, transport limit or distributed provider service |
+
+Code: 5d72b02bbf1e8cabba862e1044dfb3bd51c90362. Regression: 38ee067ef7e73f8a7915bd04823a3280972edb97 plus assertion correction 93ba68428ee74e0aebe31400d011275433d8f2c7. Contract docs: 5f91fe38de17e8b12717616686a985cd3fe2e237. No local test execution is claimed; exact-head CI is required before marking verified. PR #27 remains draft/open/unmerged; main untouched.
