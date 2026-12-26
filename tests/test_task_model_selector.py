@@ -23,6 +23,9 @@ def test_explanation_uses_grounded_template_without_hosted_inference():
     assert result["selected_engine"] == "evidence_grounded_response"
     assert result["availability"] == "DEGRADED_TEMPLATE_ONLY"
     assert result["canonical_selection"]["selected_engine"] == "EVIDENCE_GROUNDED_TEMPLATE"
+    assert result["hosted_inference_required"] is False
+    assert result["hosted_inference_used"] is False
+    assert result["remote_data_consent_required"] is False
 
 
 def test_hosted_specialist_is_only_selected_when_configured():
@@ -30,6 +33,9 @@ def test_hosted_specialist_is_only_selected_when_configured():
     assert result["status"] == "RECOMMENDED"
     assert result["selected_engine"] == "hosted_multilingual_llm"
     assert result["canonical_selection"]["selected_engine"] == "HOSTED_MULTILINGUAL_LLM"
+    assert result["hosted_inference_required"] is False
+    assert result["hosted_inference_used"] is True
+    assert result["remote_data_consent_required"] is True
 
 
 def test_offline_profile_never_claims_hosted_sentiment():
