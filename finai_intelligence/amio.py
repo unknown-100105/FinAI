@@ -62,6 +62,7 @@ class AMIO:
                     "health check, quota guarantee, or model-quality assessment."
                 ),
             },
+            "remote_data_consent_required": decision["selected_engine"] == REMOTE_ENGINE,
             "inference_performed": False,
         }
 
@@ -73,16 +74,23 @@ class AMIO:
         profile: str = "RECOMMENDED",
         validator=None,
         retry_safe: bool = False,
+        remote_data_consent: bool = False,
     ) -> dict[str, Any]:
         """Invoke an eligible provider only for an explicitly remote task.
 
-        Callers must obtain user/operator consent for remote data transfer and
-        must keep secrets out of payloads. Trading/risk tasks are never routed
-        to this provider pool by this method.
+        Remote transfer is denied unless the caller supplies the literal boolean
+        True for this invocation. Consent is per-call, is not persisted, and is
+        not a substitute for showing the user which provider and data will be
+        sent. Callers must still minimize payloads and keep secrets out of them.
+        Trading/risk tasks are never routed to this provider pool by this method.
         """
         decision = self.route(task, profile)
         if decision["selected_engine"] != REMOTE_ENGINE:
             raise ValueError("AMIO selected a non-remote engine; provider invocation is not permitted.")
+        if remote_data_consent is not True:
+            raise PermissionError(
+                "Explicit remote_data_consent=True is required before AMIO sends payload data to a hosted provider."
+            )
         if self._provider_pool is None or not decision["provider_eligibility"]["eligible_provider_ids"]:
             raise RuntimeError("No eligible inference provider is configured.")
         result = self._provider_pool.invoke(
@@ -98,5 +106,6 @@ class AMIO:
             "result": result["result"],
             "attempts": result["attempts"],
             "degraded": result["degraded"],
+            "remote_data_consent": "GRANTED_FOR_THIS_INVOCATION",
             "live_trading_enabled": False,
         }
