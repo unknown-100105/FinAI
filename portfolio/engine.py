@@ -3,6 +3,19 @@ from statistics import mean, stdev
 from typing import Dict, List, Optional
 
 
+def _finite_number(value, label: str) -> float:
+    """Convert an untrusted numeric input and reject booleans/NaN/infinity."""
+    if isinstance(value, bool):
+        raise ValueError(f"{label} must be a finite numeric value.")
+    try:
+        result = float(value)
+    except (TypeError, ValueError, OverflowError):
+        raise ValueError(f"{label} must be a finite numeric value.") from None
+    if not isfinite(result):
+        raise ValueError(f"{label} must be a finite numeric value.")
+    return result
+
+
 class PortfolioEngine:
 
     @staticmethod
@@ -22,8 +35,8 @@ class PortfolioEngine:
 
             name = str(asset["name"])
 
-            quantity = float(asset["quantity"])
-            current_price = float(asset["current_price"])
+            quantity = _finite_number(asset["quantity"], f"Quantity for {name}")
+            current_price = _finite_number(asset["current_price"], f"Current price for {name}")
 
             if quantity < 0:
                 raise ValueError(
@@ -36,11 +49,13 @@ class PortfolioEngine:
                 )
 
             market_value = quantity * current_price
+            if not isfinite(market_value):
+                raise ValueError(f"Market value for {name} exceeds the supported numeric range.")
 
             cost_basis = asset.get("cost_basis")
 
             if cost_basis is not None:
-                cost_basis = float(cost_basis)
+                cost_basis = _finite_number(cost_basis, f"Cost basis for {name}")
 
                 if cost_basis < 0:
                     raise ValueError(
@@ -54,6 +69,8 @@ class PortfolioEngine:
 
             total_value += market_value
             total_cost += cost_basis
+            if not isfinite(total_value) or not isfinite(total_cost):
+                raise ValueError("Portfolio totals exceed the supported numeric range.")
 
             positions.append({
                 "name": name,
@@ -155,7 +172,7 @@ class PortfolioEngine:
             )
 
         values = [
-            float(value)
+            _finite_number(value, "Return")
             for value in periodic_returns
         ]
 
@@ -184,9 +201,10 @@ class PortfolioEngine:
             )
 
         values = [
-            float(value)
+            _finite_number(value, "Return")
             for value in periodic_returns
         ]
+        risk_free_rate_annual = _finite_number(risk_free_rate_annual, "Annual risk-free rate")
 
         mean_periodic_return = mean(values)
 
@@ -232,9 +250,12 @@ class PortfolioEngine:
 
         for periodic_return in periodic_returns:
 
-            wealth *= (
-                1 + float(periodic_return)
-            )
+            numeric_return = _finite_number(periodic_return, "Return")
+            if numeric_return < -1:
+                raise ValueError("A periodic return cannot be less than -100 percent.")
+            wealth *= (1 + numeric_return)
+            if not isfinite(wealth):
+                raise ValueError("Return series exceeds the supported numeric range.")
 
             if wealth > peak:
                 peak = wealth
