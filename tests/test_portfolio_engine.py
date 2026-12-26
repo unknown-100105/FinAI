@@ -275,3 +275,33 @@ def test_insufficient_returns():
         PortfolioEngine.annualized_volatility(
             [0.01]
         )
+
+
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf"), True])
+def test_valuation_rejects_nonfinite_and_boolean_numeric_inputs(bad_value):
+    assets = [{"name": "BadAsset", "quantity": 1, "current_price": bad_value}]
+    with pytest.raises(ValueError):
+        PortfolioEngine.valuation(assets)
+
+
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf"), True])
+def test_valuation_rejects_invalid_cost_basis(bad_value):
+    assets = [{"name": "BadAsset", "quantity": 1, "current_price": 100, "cost_basis": bad_value}]
+    with pytest.raises(ValueError):
+        PortfolioEngine.valuation(assets)
+
+
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf"), True])
+def test_risk_metrics_reject_nonfinite_or_boolean_returns(bad_value):
+    with pytest.raises(ValueError):
+        PortfolioEngine.annualized_volatility([0.01, bad_value])
+
+
+def test_sharpe_rejects_nonfinite_risk_free_rate():
+    with pytest.raises(ValueError):
+        PortfolioEngine.sharpe_ratio([0.01, -0.005], risk_free_rate_annual=float("nan"))
+
+
+def test_maximum_drawdown_rejects_return_below_total_loss():
+    with pytest.raises(ValueError):
+        PortfolioEngine.maximum_drawdown([0.01, -1.01])
