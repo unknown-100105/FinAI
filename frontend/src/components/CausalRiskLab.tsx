@@ -320,6 +320,10 @@ export default function CausalRiskLab({ assets = [] }: { assets?: HoldingInput[]
       </div>
 
       {error && <div className="module-error">{error}</div>}
+      {error && !result && <div className="causal-fallback-note">
+        <ShieldAlert size={14}/>
+        <span><b>Illustrative local preview only.</b> The values below use a simple frontend formula because the API did not return a result. They are not produced by the structural model and must not be interpreted as validated causal effects or forecasts.</span>
+      </div>}
 
       {tailDependence?.status === "FALLBACK" && (
         <div className="causal-fallback-note">

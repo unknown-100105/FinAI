@@ -12,7 +12,6 @@ import numpy as np
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, FiniteFloat
 
-from causal_risk.consensus import build_consensus_graph
 from causal_risk.discovery import notears_linear
 from causal_risk.dynamic_discovery import discover_lagged_graph
 from causal_risk.engine import graph_snapshot, run_counterfactual
