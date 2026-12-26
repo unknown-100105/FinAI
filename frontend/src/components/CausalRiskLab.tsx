@@ -9,10 +9,13 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import {
+  discoverCausalGraph,
   getCausalArchitecture,
   getCausalGraph,
   runCounterfactual,
   type CausalGraph,
+  type CausalGraphDiscoveryPayload,
+  type CausalGraphDiscoveryResult,
   type CounterfactualResult,
 } from "../api/causalRisk";
 import "./CausalRiskLab.css";
@@ -122,6 +125,22 @@ function rebalanceAllocation(current: PortfolioProfile, key: AllocationKey, requ
 
 type HoldingInput = { name: string; quantity: number; current_price: number; asset_class?: string };
 
+const DISCOVERY_EXAMPLE: CausalGraphDiscoveryPayload = {
+  node_ids: ["rates", "credit", "equity"],
+  samples: [
+    [0.10, 0.04, -0.02], [0.15, 0.07, 0.01], [0.08, 0.02, 0.04],
+    [0.22, 0.11, -0.03], [0.18, 0.09, 0.02], [0.05, 0.01, 0.06],
+    [-0.04, -0.02, 0.08], [0.12, 0.05, 0.00], [0.20, 0.10, -0.05],
+    [0.16, 0.08, 0.03], [0.02, 0.00, 0.07], [0.14, 0.06, 0.01],
+    [0.24, 0.12, -0.04], [0.09, 0.03, 0.04], [0.06, 0.02, 0.05],
+    [0.19, 0.09, -0.01],
+  ],
+  lambda1: 0.02,
+  threshold: 0.05,
+  lags: 1,
+  alpha: 1.0,
+};
+
 export default function CausalRiskLab({ assets = [] }: { assets?: HoldingInput[] }) {
   const [s, setS] = useState<S>(defaults);
   const [portfolioMode, setPortfolioMode] = useState("balanced");
@@ -137,6 +156,10 @@ export default function CausalRiskLab({ assets = [] }: { assets?: HoldingInput[]
   const [result, setResult] = useState<CounterfactualResult | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState("");
+  const [discoveryInput, setDiscoveryInput] = useState(() => JSON.stringify(DISCOVERY_EXAMPLE, null, 2));
+  const [discoveryResult, setDiscoveryResult] = useState<CausalGraphDiscoveryResult | null>(null);
+  const [discoveryError, setDiscoveryError] = useState("");
+  const [discoveryBusy, setDiscoveryBusy] = useState(false);
 
   // oxlint-disable-next-line react/set-state-in-effect -- Loads the remote graph and architecture asynchronously; local storage is initialized separately.
   useEffect(() => {
@@ -204,6 +227,41 @@ export default function CausalRiskLab({ assets = [] }: { assets?: HoldingInput[]
     } finally {
       setRunning(false);
     }
+  };
+
+  const discoverGraph = async () => {
+    setDiscoveryError("");
+    setDiscoveryResult(null);
+    let payload: CausalGraphDiscoveryPayload;
+    try {
+      const parsed: unknown = JSON.parse(discoveryInput);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("Enter a JSON object containing samples and optional node_ids.");
+      }
+      const candidate = parsed as Partial<CausalGraphDiscoveryPayload>;
+      if (!Array.isArray(candidate.samples) || candidate.samples.length < 10) {
+        throw new Error("Provide at least 10 time-ordered sample rows.");
+      }
+      payload = candidate as CausalGraphDiscoveryPayload;
+    } catch (parseError) {
+      setDiscoveryError(parseError instanceof Error ? parseError.message : "Invalid discovery JSON.");
+      return;
+    }
+    setDiscoveryBusy(true);
+    try {
+      const next = await discoverCausalGraph(payload);
+      setDiscoveryResult(next);
+    } catch (requestError) {
+      setDiscoveryError(requestError instanceof Error ? requestError.message : "Graph discovery failed.");
+    } finally {
+      setDiscoveryBusy(false);
+    }
+  };
+
+  const resetDiscovery = () => {
+    setDiscoveryInput(JSON.stringify(DISCOVERY_EXAMPLE, null, 2));
+    setDiscoveryResult(null);
+    setDiscoveryError("");
   };
 
   const reset = () => {
@@ -483,6 +541,65 @@ export default function CausalRiskLab({ assets = [] }: { assets?: HoldingInput[]
           </div>
         </section>
       )}
+
+      <section className="causal-panel causal-discovery-panel">
+        <div className="causal-panel-head">
+          <div>
+            <div className="causal-label">07 · Data-driven research</div>
+            <h2>Discover a candidate dependency graph</h2>
+            <p>Paste aligned, time-ordered numeric observations. The example is synthetic; replace it with a dataset whose source, units, frequency and timestamps you have verified.</p>
+          </div>
+          <span className="causal-badge"><Network size={12}/> Caller-supplied data</span>
+        </div>
+        <label className="causal-discovery-label" htmlFor="causal-discovery-json">Discovery request JSON</label>
+        <textarea
+          id="causal-discovery-json"
+          className="causal-discovery-input"
+          value={discoveryInput}
+          onChange={(event) => setDiscoveryInput(event.target.value)}
+          rows={13}
+          spellCheck={false}
+        />
+        <div className="causal-discovery-actions">
+          <button className="causal-run" onClick={() => void discoverGraph()} disabled={discoveryBusy}>
+            <Play size={13}/>{discoveryBusy ? "Discovering…" : "Discover candidate graph"}
+          </button>
+          <button className="causal-reset" onClick={resetDiscovery} disabled={discoveryBusy}>
+            <RotateCcw size={13}/>Reset example
+          </button>
+        </div>
+        <p className="causal-discovery-help">Expected fields: samples (at least 10 rows), optional node_ids, lambda1, threshold, lags and alpha. Rows are treated as chronological. The algorithm does not check whether the data is correctly timestamped or leakage-free.</p>
+        {discoveryError && <div className="module-error" role="alert">{discoveryError}</div>}
+        {discoveryResult && (
+          <div className="causal-discovery-results">
+            <div className="causal-discovery-metrics">
+              <div><span>Observations</span><strong>{discoveryResult.n_samples}</strong></div>
+              <div><span>Variables</span><strong>{discoveryResult.n_variables}</strong></div>
+              <div><span>NOTEARS baseline</span><strong>{discoveryResult.contemporaneous.status.replaceAll("_", " ")}</strong></div>
+              <div><span>Lagged screening</span><strong>{discoveryResult.temporal.status.replaceAll("_", " ")}</strong></div>
+            </div>
+            <div className="causal-discovery-edge-columns">
+              <div>
+                <h3>Contemporaneous candidate edges</h3>
+                {discoveryResult.contemporaneous.edges.length === 0
+                  ? <p className="causal-discovery-help">No edges survived the configured threshold.</p>
+                  : <ul>{discoveryResult.contemporaneous.edges.map((edge, index) =>
+                    <li key={index}><b>{edge.source} → {edge.target}</b><span>{edge.weight.toFixed(4)}</span></li>
+                  )}</ul>}
+              </div>
+              <div>
+                <h3>Lagged candidate edges</h3>
+                {discoveryResult.temporal.edges.length === 0
+                  ? <p className="causal-discovery-help">No lagged edges survived the configured threshold.</p>
+                  : <ul>{discoveryResult.temporal.edges.map((edge, index) =>
+                    <li key={index}><b>{edge.source} → {edge.target}</b><span>lag {edge.lag} · {edge.weight.toFixed(4)}</span></li>
+                  )}</ul>}
+              </div>
+            </div>
+            <p className="causal-discovery-boundary">{discoveryResult.semantics} This candidate graph is displayed for review only. It does not replace the fixed graph used by the counterfactual simulator.</p>
+          </div>
+        )}
+      </section>
 
       <footer className="causal-note">
         <AlertTriangle size={14}/>

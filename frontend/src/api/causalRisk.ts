@@ -107,3 +107,40 @@ export function runCounterfactual(body: {
     body: JSON.stringify(body),
   });
 }
+
+
+export type CausalGraphDiscoveryPayload = {
+  samples: number[][];
+  node_ids?: string[];
+  lambda1?: number;
+  threshold?: number;
+  lags?: number;
+  alpha?: number;
+};
+
+export type CausalGraphDiscoveryResult = {
+  status: string;
+  n_samples: number;
+  n_variables: number;
+  node_ids: string[];
+  contemporaneous: {
+    method: string;
+    status: string;
+    acyclicity: number;
+    edges: Array<{source: string; target: string; weight: number; lag: number; modality: string}>;
+  };
+  temporal: {
+    method: string;
+    status: string;
+    lags: number;
+    edges: Array<{source: string; target: string; weight: number; lag: number; modality: string}>;
+  };
+  semantics: string;
+};
+
+export function discoverCausalGraph(body: CausalGraphDiscoveryPayload) {
+  return getJson<CausalGraphDiscoveryResult>("/api/v1/causal-risk/discover/graph", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
