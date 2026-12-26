@@ -9,6 +9,7 @@ import BudgetPlanner from "./components/BudgetPlanner";
 import KnowledgeSearch from "./components/KnowledgeSearch";
 import StressTestPanel from "./components/StressTestPanel";
 import CyclicStressResearchPanel from "./components/CyclicStressResearchPanel";
+import CausalRiskLab from "./components/CausalRiskLab";
 import PortfolioRebalancePlanner from "./components/PortfolioRebalancePlanner";
 import TradingIntelligencePanel from "./components/TradingIntelligencePanel";
 import OptionsLab from "./components/OptionsLab";
@@ -19,7 +20,7 @@ import SavedPortfolioWorkspace from "./components/SavedPortfolioWorkspace";
 import "./components/SavedPortfolioWorkspace.css";
 import { api, type PaperOrder, type PaperPortfolio, type PaperStatistics, type PaperTradingControl, type KnowledgeDocumentTemporal, type SystemReadiness } from "./api/client";
 
-type Tab = "overview" | "chat" | "knowledge" | "calculators" | "budget" | "portfolio" | "paper" | "study" | "trading" | "options" | "models";
+type Tab = "overview" | "chat" | "knowledge" | "calculators" | "budget" | "portfolio" | "paper" | "study" | "trading" | "causal" | "options" | "models";
 type Calc = "emi" | "sip" | "compound";
 type ChatSource = { title: string; url: string; evidenceId?: string; contentSha256?: string; temporal?: KnowledgeDocumentTemporal | null };
 type Message = { role: "user" | "assistant"; text: string; details?: string; sources?: ChatSource[] };
@@ -309,6 +310,7 @@ export default function App() {
     {id: "budget", label: "Budget planner", icon: PieChart},
     {id: "portfolio", label: "Portfolio", icon: Wallet},
     {id: "trading", label: "Trading Intelligence", icon: Activity},
+    {id: "causal", label: "Causal Risk Lab", icon: BrainCircuit},
     {id: "models", label: "Models & technology", icon: BrainCircuit},
     {id: "options", label: "Options Lab", icon: BarChart3},
     {id: "paper", label: "Paper trading", icon: Coins},
@@ -333,6 +335,7 @@ export default function App() {
         </div>
         <div className="chat-card"><div className="chat-messages">{messages.map((message,index)=><div key={index} className={message.role==="user"?"message user-message":"message assistant-message"}><div className="message-label">{message.role==="user"?"You":"FinAI"}{message.details&&<span>{message.details}</span>}</div><div className="message-bubble">{message.text}</div>{message.sources&&message.sources.length>0&&<div className="chat-message-sources"><strong>Retrieved sources</strong>{message.sources.map((source,sourceIndex)=><div className="chat-source" key={`${source.url}-${sourceIndex}`}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.title} <ExternalLink size={12}/></a>{source.temporal&&<span className={`chat-source-freshness state-${source.temporal.freshness_state.toLowerCase()}`}>{source.temporal.freshness_state}{source.temporal.age_days!==null? (source.temporal.age_days<0? ` · ${Math.abs(source.temporal.age_days).toFixed(0)}d future` : ` · ${source.temporal.age_days.toFixed(0)}d`) : " · age unknown"}</span>}{source.temporal?.warnings?.map((warning,warningIndex)=><small className="chat-source-warning" key={warningIndex}>{warning}</small>)}{source.evidenceId&&<small>Evidence ID {source.evidenceId}</small>}{source.contentSha256&&<small title={source.contentSha256}>SHA-256 {source.contentSha256.slice(0,16)}…</small>}</div>)}</div>}</div>)}{sending&&<div className="message assistant-message"><div className="message-label">FinAI</div><div className="message-bubble loading-dots">Thinking locally…</div></div>}</div><form className="chat-composer" onSubmit={sendMessage}><input value={chatInput} onChange={event=>setChatInput(event.target.value)} placeholder="Ask about EMI, SIP, inflation, diversification…" aria-label="Chat message"/><button type="submit" disabled={sending||!chatInput.trim()}><Send size={16}/> Send</button></form></div><div className="suggestion-row">{["What is diversification?","EMI for ₹10 lakh at 8.5% for 20 years","SIP 5000 at 12% for 10 years"].map(suggestion=><button key={suggestion} onClick={()=>setChatInput(suggestion)}>{suggestion}</button>)}</div></section>}
         {tab==="trading"&&<TradingIntelligencePanel/>}
+        {tab==="causal"&&<CausalRiskLab assets={portfolioRows}/>}
         {tab==="models"&&<ModelTechnologyExplorer/>}
         {tab==="options"&&<OptionsLab/>}
         {tab==="knowledge"&&<KnowledgeSearch/>}

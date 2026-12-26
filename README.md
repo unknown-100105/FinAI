@@ -97,3 +97,17 @@ Project-specific Agent Skills for quantitative research, backtesting and risk, f
 
 
 The programming-language review and migration criteria are documented in [docs/PROGRAMMING_LANGUAGE_ARCHITECTURE_AUDIT.md](docs/PROGRAMMING_LANGUAGE_ARCHITECTURE_AUDIT.md). The current stack remains Python/FastAPI, React/TypeScript and SQLite/SQL; native-language migrations require measured bottlenecks and numerical-equivalence tests.
+
+
+## Causal Risk Lab (research-only)
+
+The Causal Risk Lab is available in the workspace navigation on the
+`work/finai-consolidation` branch. It supports hypothetical counterfactual
+scenarios on an explicitly assumed linear structural graph, caller-supplied
+sample discovery (NOTEARS-style linear baseline and lagged Ridge screening),
+stability checks, graph validation and reproducible tail-scenario sampling.
+
+It does **not** establish causal identification, validated market prediction,
+or investment alpha. The local Lab does not fetch market-proxy data or silently
+invent empirical correlations. See [Causal Risk Lab](docs/CAUSAL_RISK_LAB.md)
+for the API, usage and validation boundaries.
