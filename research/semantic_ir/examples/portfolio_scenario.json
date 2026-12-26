@@ -1,0 +1,13 @@
+{
+  "schema_version": "0.1",
+  "language": "en",
+  "source_text": "If inflation rises, how may my bond holdings be affected?",
+  "entities": [
+    {"entity_id": "inflation", "entity_type": "macro_factor", "canonical_name": "Inflation", "attributes": {}},
+    {"entity_id": "bond_portfolio", "entity_type": "asset_class", "canonical_name": "Bond holdings", "attributes": {"portfolio_scope": "user"}}
+  ],
+  "events": [
+    {"event_id": "scenario_1", "event_type": "stress_scenario", "roles": {"condition": "@inflation", "object": "@bond_portfolio", "purpose": "impact_analysis"}, "attributes": {"direction": "increase", "question_type": "counterfactual"}}
+  ],
+  "metadata": {"status": "annotated_example_not_parsed", "notes": "Fixture illustrates the representation only; it does not predict or establish financial outcomes."}
+}

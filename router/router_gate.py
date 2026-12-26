@@ -1,5 +1,8 @@
 ﻿from pathlib import Path
-import joblib
+try:
+    import joblib
+except ImportError:  # Core offline router can operate without a trained model.
+    joblib = None
 import re
 
 
@@ -43,7 +46,15 @@ class FinAIRouterGate:
         high_margin=0.20,
         medium_margin=0.08,
     ):
-        self.model = joblib.load(model_path)
+        # The trained classifier is an optional local artifact and is not checked
+        # into Git. Fall back to conservative keyword routing for keyless/offline
+        # installs instead of failing during application startup.
+        self.model = None
+        if joblib is not None and Path(model_path).exists():
+            try:
+                self.model = joblib.load(model_path)
+            except Exception:
+                self.model = None
 
         self.high_confidence = high_confidence
         self.medium_confidence = medium_confidence
@@ -51,8 +62,9 @@ class FinAIRouterGate:
         self.high_margin = high_margin
         self.medium_margin = medium_margin
 
-        self.classes = list(
-            self.model.named_steps["classifier"].classes_
+        self.classes = (
+            list(self.model.named_steps["classifier"].classes_)
+            if self.model is not None else []
         )
 
     def _basic_ood(self, text):
@@ -75,6 +87,60 @@ class FinAIRouterGate:
 
         return False, None
 
+    def _heuristic_route(self, text):
+        """Low-resource fallback for a few explicit support/finance intents.
+
+        It never infers a transaction authorization. Sensitive intents still flow
+        through the policy engine, authentication and confirmation gates.
+        """
+        normalized = text.lower()
+        rules = [
+            ("CARD_STOLEN", r"\b(?:stolen|steal|theft)\b.*\bcard\b|\bcard\b.*\b(?:stolen|steal|theft)\b"),
+            ("CARD_LOST", r"\b(?:lost|misplaced)\b.*\bcard\b|\bcard\b.*\b(?:lost|misplaced)\b"),
+            ("CARD_BLOCK", r"\b(?:block|freeze|disable)\b.*\bcard\b|\bcard\b.*\b(?:block|freeze|disable)\b"),
+            ("ACCOUNT_COMPROMISED", r"\b(?:hacked|compromised|unauthorized access)\b"),
+            ("FRAUD_REPORT", r"\b(?:fraud|fraudulent|suspicious activity|unauthori[sz]ed transaction)\b"),
+            ("UPI_PAYMENT_FAILED", r"\bupi\b.*\b(?:failed|failure|declined)\b"),
+            ("BANK_TRANSFER_FAILED", r"\b(?:bank transfer|neft|rtgs|imps)\b.*\b(?:failed|failure|declined)\b"),
+            ("PAYMENT_PENDING", r"\b(?:payment|upi|transfer)\b.*\b(?:pending|not received|not credited)\b"),
+            ("PAYMENT_FAILED", r"\bpayment\b.*\b(?:failed|failure|declined)\b"),
+            ("REFUND_PENDING", r"\brefund\b.*\b(?:pending|processing|not received)\b"),
+            ("KYC_DOCUMENTS", r"\b(?:kyc|know your customer)\b.*\b(?:documents?|documentations?|proofs?)\b|\b(?:documents?|proofs?)\b.*\b(?:kyc|know your customer)\b"),
+            ("TRANSACTION_HISTORY", r"\b(?:transaction history|recent transactions|statement)\b"),
+            ("ACCOUNT_BALANCE", r"\b(?:account balance|balance in my account|available balance)\b"),
+            ("EMI_QUERY", r"\b(?:emi|loan installment|loan instalment)\b"),
+            ("INTEREST_QUERY", r"\b(?:compound interest|compounding interest)\b"),
+            ("SIP_QUERY", r"\b(?:sip|systematic investment plan)\b"),
+            ("SUPPORT_REQUEST", r"\b(?:customer support|help me|support request)\b"),
+        ]
+        for intent, pattern in rules:
+            if re.search(pattern, normalized):
+                high_risk = intent in HIGH_RISK_INTENTS
+                return {
+                    "intent": intent,
+                    "raw_prediction": intent,
+                    "confidence": 0.95,
+                    "margin": 0.95,
+                    "decision": "ROUTE",
+                    "risk_level": "high" if high_risk else "medium",
+                    "requires_clarification": False,
+                    "reason": "offline_keyword_fallback",
+                    "top_k": [{"intent": intent, "confidence": 0.95}],
+                    "model_status": "unavailable",
+                }
+        return {
+            "intent": "UNKNOWN",
+            "raw_prediction": None,
+            "confidence": 0.0,
+            "margin": 0.0,
+            "decision": "UNKNOWN",
+            "risk_level": "low",
+            "requires_clarification": True,
+            "reason": "offline_fallback_no_match",
+            "top_k": [],
+            "model_status": "unavailable",
+        }
+
     def route(self, text):
 
         text = str(text).strip()
@@ -93,6 +159,9 @@ class FinAIRouterGate:
                 "reason": ood_reason,
                 "top_k": [],
             }
+
+        if self.model is None:
+            return self._heuristic_route(text)
 
         probabilities = self.model.predict_proba([text])[0]
 

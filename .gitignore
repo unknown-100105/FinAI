@@ -75,3 +75,7 @@ xai/traces/
 # ============================================================
 *.faiss
 *.npy
+
+# Frontend generated dependencies and builds
+frontend/node_modules/
+frontend/dist/

@@ -1,0 +1,4 @@
+# Optional CPU retrieval stack (install only when using the FAISS RAG subsystem).
+numpy>=1.26,<3.0
+faiss-cpu>=1.8,<2.0
+scikit-learn>=1.4,<2.0

@@ -14,6 +14,7 @@ if str(ROOT) not in sys.path:
 import faiss
 import numpy as np
 from llm.qwen_embedding_adapter import QwenEmbeddingAdapter
+from llm.device_policy import resolve_embedding_device
 
 
 DB_PATH = Path("data/rag/finai_rag.db")
@@ -105,7 +106,7 @@ def main() -> None:
     print("\nLoading embedding model...")
 
     adapter = QwenEmbeddingAdapter(
-        device="cuda",
+        device=resolve_embedding_device(),
         max_seq_length=MAX_SEQ_LENGTH,
     )
 

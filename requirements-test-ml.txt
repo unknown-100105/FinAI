@@ -1,0 +1,8 @@
+# Lightweight optional ML dependencies for mock-based/offline test collection.
+# This intentionally excludes bitsandbytes and does not load or download models.
+torch>=2.4
+transformers>=4.44,<5.0
+peft>=0.12,<1.0
+accelerate>=0.34,<2.0
+sentence-transformers>=3.0,<5.0
+huggingface-hub>=0.24,<2.0

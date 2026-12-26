@@ -53,7 +53,7 @@ def build_test_database(tmp_path: Path):
             "",
             "",
             "2025-01-01",
-            "",
+            "https://example.org/loan-guide",
             "Home loan interest rates affect monthly repayment.",
             "",
             "",
@@ -68,7 +68,7 @@ def build_test_database(tmp_path: Path):
             "",
             "",
             "2025-01-02",
-            "",
+            "javascript:alert(1)",
             "UPI fraud detection and transaction security.",
             "",
             "",
@@ -196,6 +196,7 @@ def test_fts_search(tmp_path):
     assert results
     assert results[0]["document_id"] == 1
     assert "Home Loan Interest" in results[0]["title"]
+    assert results[0]["url"] == "https://example.org/loan-guide"
 
 
 def test_semantic_search(tmp_path):
@@ -223,6 +224,7 @@ def test_semantic_search(tmp_path):
     assert results
     assert results[0]["document_id"] == 1
     assert results[0]["score"] > 0.9
+    assert results[0]["url"] == "https://example.org/loan-guide"
 
 
 def test_hybrid_retrieval_merges_results(tmp_path):
@@ -256,6 +258,8 @@ def test_hybrid_retrieval_merges_results(tmp_path):
     ]
 
     assert 1 in ids
+    assert any(result.document_id == 1 and result.url == "https://example.org/loan-guide" for result in results)
+    assert all(result.url is None or result.url.startswith("https://") for result in results)
 
     for result in results:
         assert result.fused_score > 0
@@ -346,3 +350,86 @@ def test_faiss_id_count_mismatch_fails(tmp_path):
             "loan",
             top_k=3,
         )
+
+class BrokenEmbeddingAdapter:
+    def embed(self, texts, **kwargs):
+        raise RuntimeError("simulated model load failure")
+
+
+def test_retrieve_falls_back_to_lexical_when_embedding_adapter_missing(tmp_path):
+    db_path = build_test_database(tmp_path)
+    retriever = HybridRetriever(
+        db_path=db_path,
+        faiss_index_path=tmp_path / "missing.faiss",
+        document_ids_path=tmp_path / "missing.npy",
+        embedding_adapter=None,
+    )
+
+    results = retriever.retrieve("loan interest", top_k=3, candidate_k=3)
+
+    assert results
+    assert results[0].document_id == 1
+    assert results[0].retrieval_method == "lexical_rrf"
+    assert all(result.semantic_score is None for result in results)
+    assert all("lexical-only fallback" in result.retrieval_warning for result in results)
+
+
+def test_retrieve_falls_back_to_lexical_when_semantic_model_fails(tmp_path):
+    db_path = build_test_database(tmp_path)
+    index_path, ids_path = build_test_faiss(tmp_path)
+    retriever = HybridRetriever(
+        db_path=db_path,
+        faiss_index_path=index_path,
+        document_ids_path=ids_path,
+        embedding_adapter=BrokenEmbeddingAdapter(),
+    )
+
+    results = retriever.retrieve("loan interest", top_k=3, candidate_k=3)
+
+    assert results
+    assert results[0].retrieval_method == "lexical_rrf"
+    assert all("RuntimeError" in result.retrieval_warning for result in results)
+
+from datetime import datetime, timezone
+
+
+def test_retrieval_temporal_metadata_is_advisory_and_does_not_reorder(tmp_path):
+    db_path = build_test_database(tmp_path)
+    index_path, ids_path = build_test_faiss(tmp_path)
+    retriever = HybridRetriever(
+        db_path=db_path,
+        faiss_index_path=index_path,
+        document_ids_path=ids_path,
+        embedding_adapter=FakeEmbeddingAdapter(),
+    )
+    baseline = retriever.retrieve("loan interest", top_k=3, candidate_k=3)
+    dated = retriever.retrieve(
+        "loan interest",
+        top_k=3,
+        candidate_k=3,
+        as_of=datetime(2026, 12, 2, 12, 0, tzinfo=timezone.utc),
+    )
+    assert [item.document_id for item in dated] == [item.document_id for item in baseline]
+    document = next(item for item in dated if item.document_id == 1)
+    assert document.temporal["freshness_state"] == "STALE"
+    assert document.temporal["age_days"] == 700.5
+    assert document.temporal["date_verified"] is False
+    assert document.temporal["validity_state"] == "UNSPECIFIED"
+    assert document.temporal["warnings"]
+    assert document.temporal["freshness_window_days"] == 180
+
+
+def test_retrieval_rejects_naive_as_of_datetime(tmp_path):
+    from datetime import datetime
+
+    db_path = build_test_database(tmp_path)
+    retriever = HybridRetriever(
+        db_path=db_path,
+        faiss_index_path=tmp_path / "missing.faiss",
+        document_ids_path=tmp_path / "missing.npy",
+        embedding_adapter=None,
+    )
+    import pytest
+
+    with pytest.raises(ValueError, match="timezone-aware"):
+        retriever.retrieve("loan", as_of=datetime(2026, 12, 2, 12))

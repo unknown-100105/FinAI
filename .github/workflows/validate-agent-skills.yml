@@ -1,0 +1,32 @@
+name: Agent Skills Validation
+
+on:
+  push:
+    branches:
+      - work/finai-completion-research
+    paths:
+      - ".github/skills/**"
+      - "scripts/validate_agent_skills.py"
+      - ".github/workflows/validate-agent-skills.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/skills/**"
+      - "scripts/validate_agent_skills.py"
+      - ".github/workflows/validate-agent-skills.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-agent-skills:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Validate Agent Skills metadata and structure
+        run: python scripts/validate_agent_skills.py

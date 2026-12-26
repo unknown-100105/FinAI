@@ -1,0 +1,19 @@
+{
+  "scenario_name": "Illustrative supplier and credit shock",
+  "nodes": [
+    {"id": "banking", "value": 1200000},
+    {"id": "payments", "value": 650000},
+    {"id": "small_business", "value": 480000},
+    {"id": "retail", "value": 300000}
+  ],
+  "edges": [
+    {"source": "banking", "target": "payments", "transmission_percent": 35, "relation": "credit-dependency"},
+    {"source": "payments", "target": "small_business", "transmission_percent": 40, "relation": "settlement-exposure"},
+    {"source": "small_business", "target": "retail", "transmission_percent": 25, "relation": "supplier-link"},
+    {"source": "banking", "target": "small_business", "transmission_percent": 10, "relation": "direct-credit"}
+  ],
+  "direct_shocks": {
+    "banking": -30,
+    "retail": -8
+  }
+}
