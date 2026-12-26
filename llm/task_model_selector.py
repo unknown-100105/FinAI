@@ -190,6 +190,44 @@ MODEL_TAXONOMY = [
 ]
 
 
+# Explicit model-family inventory requested for FinAI. This is deliberately
+# separate from the 32 broad intelligence categories above. Catalogue status
+# never implies weights, adapters, provider access or benchmark validation.
+MODEL_FAMILY_CATALOG = [
+    ("LLM", "partial_foundation", "General language generation; registry/gateway foundations exist, but provider readiness and end-to-end quality are not established."),
+    ("SLM", "catalogue_only", "Small language models for low-resource local or edge tasks; concrete versioned candidates and measurements are pending."),
+    ("VLM", "research_only", "Vision-language models for charts and financial documents; no production visual ingestion pipeline is established."),
+    ("MLLM", "research_only", "Multimodal language models; no validated multimodal runtime is established."),
+    ("LRM", "candidate_only", "Large reasoning models; candidate registry/specification is not proof of runtime integration or reasoning quality."),
+    ("MoE", "catalogue_only", "Mixture-of-experts architectures; no integrated MoE runtime is established."),
+    ("Finance-domain LLM", "partial_foundation", "Finance-specific model registry and training foundations exist; reproducible quality and deployment evidence remain pending."),
+    ("Multilingual LLM", "partial_foundation", "Five-language baseline and routing foundations exist; language-wise end-to-end evaluation remains pending."),
+    ("Code LLM", "developer_tooling_only", "Coding assistants are developer tools, not FinAI financial inference dependencies."),
+    ("Encoder-only language models", "catalogue_only", "BERT-family classification/embedding candidates; no selected validated model is asserted."),
+    ("Encoder-decoder language models", "catalogue_only", "T5/FLAN-T5-style text transformation candidates; no selected validated model is asserted."),
+    ("Embedding models", "partial_foundation", "Embedding adapter/registry and FAISS retrieval foundations exist; selected model is not enabled by default and must be benchmarked."),
+    ("Reranker models", "partial_foundation", "Reranker registry/specialist interface exists; production adapter and measured retrieval improvement remain pending."),
+    ("Transformer sequence models", "research_candidate", "Evaluate only against chronological statistical baselines."),
+    ("SSM / Mamba", "research_only", "Sequence state-space alternatives; no integrated or benchmarked FinAI runtime is established."),
+    ("RNN / LSTM / GRU / CNN", "research_candidate", "Deep-learning candidates require task-specific holdout gains and resource evidence."),
+    ("Classical ML models", "research_candidate", "Tree ensembles, linear models and SVM candidates require leakage-safe comparisons."),
+    ("Statistical/econometric models", "partial_baseline", "Descriptive volatility and selected statistical foundations exist; forecasting quality and calibration are not claimed."),
+    ("Time-series foundation models", "catalogue_only", "Chronos, TimeGPT, PatchTST, TFT, N-BEATS and N-HiTS are candidates only; licensing, hosting and benchmark decisions pending."),
+    ("Graph neural networks", "research_only", "GCN, GAT, GraphSAGE, TGN and TGAT are research candidates, not validated production predictors."),
+    ("Causal models / SCM", "research_only", "Causal/counterfactual prototypes exist; identification and causal-effect validation remain pending."),
+    ("Bayesian/probabilistic models", "research_candidate", "Require calibrated uncertainty and proper scoring evaluation."),
+    ("Reinforcement learning models", "research_only", "Simulation and offline evaluation only; no live trading authority."),
+    ("Multi-agent models", "research_only", "Agent collaboration is a research track; scalable SwarmTrade runtime is not established."),
+    ("World models", "research_only", "No learned market environment transition model or calibrated world simulator is established."),
+    ("Anomaly detection models", "partial_baseline", "Robust statistical anomaly baseline exists; labelled fraud/anomaly ML validation remains pending."),
+    ("Generative models", "partial_foundation", "Optional grounded language generation foundations exist; not a financial source of truth."),
+    ("Computer vision models", "not_implemented", "OCR, chart vision and document visual understanding are not established end-to-end."),
+    ("Speech/audio models", "not_implemented", "Voice input/output is not part of the verified core runtime."),
+    ("Neuro-symbolic models", "research_candidate", "Combine deterministic policy/rules and learned components only with measurable task need."),
+    ("Self-learning/adaptive models", "research_only", "No autonomous online model or strategy self-modification is permitted."),
+]
+
+
 def model_taxonomy() -> dict[str, Any]:
     """Return the complete reference catalogue with explicit scope boundaries."""
     return {
