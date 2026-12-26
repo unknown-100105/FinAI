@@ -122,6 +122,7 @@ export type AmioRouteDecision = TradingModelSelection & {
     is_live_health_proof: false;
     note: string;
   };
+  remote_data_consent_required: boolean;
   inference_performed: false;
 };
 
