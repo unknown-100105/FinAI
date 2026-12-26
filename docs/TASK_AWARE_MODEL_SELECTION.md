@@ -11,7 +11,9 @@ The API is:
 - `GET /api/v1/models/profiles`
 - `GET /api/v1/models/recommendation?task=risk&profile=recommended`
 
-Supported task keys: `risk`, `forecast`, `retrieval`, `explanation`, `sentiment`. Supported profile keys: `recommended`, `fast`, `research`, `offline`.
+Supported compatibility task keys: `risk`, `volatility`, `forecast`, `retrieval`, `explanation`, `sentiment`, `strategy_suitability`, `options`, `arbitrage`, `backtest`, and `event_context`. Supported profile keys: `recommended`, `fast`, `research`, `offline`.
+
+The legacy lowercase API is now a compatibility adapter over the canonical `finai_intelligence.model_selection` task registry. Its response retains the historical lowercase `selected_engine` alias and includes the full `canonical_selection` object. The canonical registry is the sole source of task policy and engine selection. Forecasting and retrieval are first-class canonical tasks; `sentiment` and `event_context` both map to the source-gated `EVENT_CONTEXT` route.
 
 ## Decision table
 
@@ -42,3 +44,19 @@ Python implements the selector alongside the existing FastAPI/model registry bec
 ## Cost and safety
 
 The selector makes no network calls and incurs no provider cost. Keyless deterministic and retrieval functions remain available. Live brokerage execution remains disabled. The output is advisory metadata; it never places orders.
+
+
+## Selector consolidation — Dec 27, 2026
+
+The older `llm.task_model_selector.recommend_engine` no longer owns an independent
+engine/task decision table. It translates the lowercase v1 compatibility task
+names into `finai_intelligence.model_selection.select_engine` calls and maps
+the selected engine to a historical display alias. The returned
+`canonical_selection` field preserves the authoritative task, profile,
+alternatives, evidence level and validation contract.
+
+The canonical selector now includes explicit `FORECASTING` and `RETRIEVAL`
+routes. Forecasting starts from a statistical baseline and requires rolling-origin
+and holdout validation. Retrieval starts from local evidence retrieval; optional
+semantic ranking is not implied to be enabled or better without measured
+retrieval metrics. No provider is probed by either read-only recommendation API.
