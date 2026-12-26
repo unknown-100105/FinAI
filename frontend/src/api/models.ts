@@ -36,10 +36,17 @@ export type ModelTechnologyCategory = {
   rationale: string;
 };
 
+export type ModelFamilyCatalogEntry = {
+  family: string;
+  status: string;
+  rationale: string;
+};
+
 export type ModelTechnologyTaxonomy = {
   catalogue_only: boolean;
   implementation_rule: string;
   categories: ModelTechnologyCategory[];
+  model_families: ModelFamilyCatalogEntry[];
   unresolved_terms: Record<string, string>;
 };
 
