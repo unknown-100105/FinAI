@@ -25,8 +25,8 @@ function Invoke-FinAICheck {
         $script:PassedChecks.Add($Name)
         Write-Host "[PASS] $Name" -ForegroundColor Green
     } catch {
-        $script:FailedChecks.Add("$Name — $($_.Exception.Message)")
-        Write-Host "[FAIL] $Name — $($_.Exception.Message)" -ForegroundColor Red
+        $script:FailedChecks.Add("$Name - $($_.Exception.Message)")
+        Write-Host "[FAIL] $Name - $($_.Exception.Message)" -ForegroundColor Red
     }
 }
 
