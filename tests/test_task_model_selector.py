@@ -17,16 +17,19 @@ def test_forecast_defaults_to_baseline_not_deep_model():
     assert result["benchmark_evidence"] == "NOT_MEASURED"
 
 
-def test_explanation_degrades_explicitly_without_hosted_inference():
+def test_explanation_uses_grounded_template_without_hosted_inference():
     result = recommend_engine("explanation")
     assert result["status"] == "DEGRADED_NO_PROVIDER"
-    assert result["selected_engine"] == "unavailable"
+    assert result["selected_engine"] == "evidence_grounded_response"
+    assert result["availability"] == "DEGRADED_TEMPLATE_ONLY"
+    assert result["canonical_selection"]["selected_engine"] == "EVIDENCE_GROUNDED_TEMPLATE"
 
 
 def test_hosted_specialist_is_only_selected_when_configured():
     result = recommend_engine("explanation", hosted_inference_available=True)
     assert result["status"] == "RECOMMENDED"
-    assert result["selected_engine"] == "evidence_grounded_response"
+    assert result["selected_engine"] == "hosted_multilingual_llm"
+    assert result["canonical_selection"]["selected_engine"] == "HOSTED_MULTILINGUAL_LLM"
 
 
 def test_offline_profile_never_claims_hosted_sentiment():
@@ -45,6 +48,28 @@ def test_recommendation_exposes_consistent_availability_contract():
     assert recommend_engine("risk")["availability"] == "READY"
     assert recommend_engine("explanation")["availability"] == "DEGRADED_TEMPLATE_ONLY"
     assert recommend_engine("sentiment", "offline", hosted_inference_available=True)["availability"] == "OFFLINE_ONLY"
+
+
+@pytest.mark.parametrize(
+    "legacy_task,canonical_task",
+    [
+        ("risk", "RISK_SIZING"),
+        ("volatility", "VOLATILITY_ESTIMATION"),
+        ("forecast", "FORECASTING"),
+        ("retrieval", "RETRIEVAL"),
+        ("explanation", "MULTILINGUAL_EXPLANATION"),
+        ("sentiment", "EVENT_CONTEXT"),
+        ("strategy_suitability", "STRATEGY_SUITABILITY"),
+        ("options", "OPTIONS_RISK_ANALYSIS"),
+        ("arbitrage", "ARBITRAGE_SCREENING"),
+        ("backtest", "BACKTEST_VALIDATION"),
+        ("event_context", "EVENT_CONTEXT"),
+    ],
+)
+def test_legacy_recommendation_adapter_uses_canonical_task_registry(legacy_task, canonical_task):
+    result = recommend_engine(legacy_task)
+    assert result["canonical_selection"]["task"] == canonical_task
+    assert result["canonical_selection"]["live_trading_enabled"] is False
 
 
 @pytest.mark.parametrize(
