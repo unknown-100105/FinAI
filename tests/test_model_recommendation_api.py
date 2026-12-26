@@ -40,3 +40,20 @@ def test_model_taxonomy_api_preserves_all_32_categories_and_unresolved_terms():
     assert body["unresolved_terms"]["stair"].startswith("Preserved literally")
     assert body["unresolved_terms"]["STAI"].startswith("Unresolved")
     assert body["unresolved_terms"]["EPO"].startswith("Unresolved")
+
+
+def test_model_taxonomy_exposes_explicit_llm_family_inventory_without_overclaiming():
+    response = TestClient(app).get("/api/v1/models/taxonomy")
+    assert response.status_code == 200
+    families = {item["family"]: item for item in response.json()["model_families"]}
+    required = {
+        "LLM", "SLM", "VLM", "MLLM", "LRM", "MoE",
+        "Embedding models", "Reranker models", "SSM / Mamba",
+        "Graph neural networks", "Causal models / SCM",
+        "Reinforcement learning models", "Multi-agent models",
+        "World models", "Computer vision models", "Speech/audio models",
+    }
+    assert required <= set(families)
+    assert families["SLM"]["status"] == "catalogue_only"
+    assert families["World models"]["status"] == "research_only"
+    assert families["Computer vision models"]["status"] == "not_implemented"
