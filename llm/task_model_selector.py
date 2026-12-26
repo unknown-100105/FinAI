@@ -237,6 +237,10 @@ def model_taxonomy() -> dict[str, Any]:
             {"category": name, "status": status, "rationale": rationale}
             for name, status, rationale in MODEL_TAXONOMY
         ],
+        "model_families": [
+            {"family": name, "status": status, "rationale": rationale}
+            for name, status, rationale in MODEL_FAMILY_CATALOG
+        ],
         "unresolved_terms": {
             "stair": "Preserved literally; likely paper-faithful STAIR research scope, not confirmed.",
             "STAI": "Unresolved; not silently renamed.",
