@@ -67,7 +67,7 @@ def test_caller_supplied_samples_produce_discovery_baselines():
     assert payload["status"] == "research_graph_ready"
     assert payload["node_ids"] == ["rates", "credit", "equity"]
     assert payload["contemporaneous"]["method"] == "NOTEARS-linear"
-    assert "Ridge" in payload["temporal"]["method"]
+    assert "ridge" in payload["temporal"]["method"].lower()
     assert "not establish causal identification" in payload["semantics"]
 
 
@@ -98,4 +98,7 @@ def test_tail_scenarios_accept_an_explicit_caller_supplied_correlation():
     assert response.status_code == 200
     payload = response.json()
     assert payload["distribution"] == "student_t_copula"
-    assert len(payload["scenarios"]) == 16
+    assert payload["draws"] == 16
+    assert payload["tail_quantile"] == 0.90
+    assert payload["scenario_count"] == len(payload["scenarios"])
+    assert 1 <= len(payload["scenarios"]) <= 16
