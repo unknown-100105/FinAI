@@ -137,8 +137,9 @@ jobs:
             }
             if (-not $ready) { throw "API and frontend did not both become ready within 90 seconds." }
 
-            & (Join-Path $root "scripts\verify-finai-local.ps1") -RunFocusedTests -BuildFrontend
-            if ($LASTEXITCODE -ne 0) { throw "FinAI local verification script failed with exit code $LASTEXITCODE." }
+            $verifier = Join-Path $root "scripts\verify-finai-local.ps1"
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $verifier -RunFocusedTests -BuildFrontend
+            if ($LASTEXITCODE -ne 0) { throw "Windows PowerShell 5.1 verifier failed with exit code $LASTEXITCODE." }
           } finally {
             if ($frontend -and -not $frontend.HasExited) {
               & taskkill.exe /PID $frontend.Id /T /F | Out-Null
