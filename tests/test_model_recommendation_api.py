@@ -57,3 +57,18 @@ def test_model_taxonomy_exposes_explicit_llm_family_inventory_without_overclaimi
     assert families["SLM"]["status"] == "catalogue_only"
     assert families["World models"]["status"] == "research_only"
     assert families["Computer vision models"]["status"] == "not_implemented"
+
+
+
+def test_model_recommendation_api_uses_grounded_template_for_explanation_without_provider():
+    response = TestClient(app).get(
+        "/api/v1/models/recommendation",
+        params={"task": "explanation"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["selected_engine"] == "evidence_grounded_response"
+    assert body["availability"] == "DEGRADED_TEMPLATE_ONLY"
+    assert body["hosted_inference_required"] is False
+    assert body["remote_data_consent_required"] is False
+    assert body["canonical_selection"]["selected_engine"] == "EVIDENCE_GROUNDED_TEMPLATE"
