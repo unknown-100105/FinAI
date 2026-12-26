@@ -2,6 +2,7 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Query
 from llm.model_registry import MODEL_REGISTRY, enabled_models, models_for_capability
 from llm.task_model_selector import PROFILES, model_taxonomy, recommend_engine
+from finai_intelligence.amio import AMIO
 
 router = APIRouter(prefix="/api/v1/models", tags=["models"])
 
@@ -35,6 +36,19 @@ def model_recommendation(
     """Explain the keyless-first engine choice; never probes or bills a provider."""
     try:
         return recommend_engine(task, profile, hosted_inference_available=False)
+    except ValueError as exc:
+        from fastapi import HTTPException
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+
+
+@router.get("/amio/route")
+def amio_route(
+    task: str = Query(..., min_length=2, max_length=40),
+    profile: str = Query(default="RECOMMENDED", min_length=3, max_length=16),
+) -> Dict[str, Any]:
+    """Return AMIO routing policy without invoking or probing any provider."""
+    try:
+        return AMIO().route(task, profile)
     except ValueError as exc:
         from fastapi import HTTPException
         raise HTTPException(status_code=422, detail=str(exc)) from None
