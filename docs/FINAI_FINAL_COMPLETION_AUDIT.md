@@ -2,7 +2,8 @@
 
 **Audit date:** 2026-12-26  
 **Audited branch:** `work/finai-completion-research`  
-**Audited source head:** `84b325028c3e378bd26c6f06b1ae7b090f9f885c`  
+**Original baseline source head:** `84b325028c3e378bd26c6f06b1ae7b090f9f885c`  
+**Latest verified source head (2026-12-26):** `52d388fbf0df8804a3a767357037d6fa3a194977`  
 **PR:** #27, draft/open/unmerged; base `main`  
 **Scope references:** Issue #26, `docs/AI_MODEL_ECOSYSTEM_AND_ORCHESTRATION.md`, `docs/AI_MODEL_TECHNOLOGY_MATRIX.md`, `docs/FINAI_MASTER_PRODUCT_VISION.md`, `docs/FINAI_SCOPE_HANDOFF_MATRIX.md`.
 
@@ -293,3 +294,15 @@ The gateway has adapter registration, but registry-enabled does not prove a prov
 FinAI has substantial implemented foundations and the six workflows passed on source head `84b3250...`. However, AMIO is not yet a complete unified model orchestration system; the broad LLM/SLM/VLM/MLLM/LRM/MoE/world-model catalogue is not the same as integrated runtime capability; hosted inference and live market data are not configured; SwarmTrade at the discussed scale is not verified; full financial execution realism, Windows runtime, security sign-off and final deliverables remain open.
 
 Keep paper trading as the default, live brokerage disabled, no paid services or billing without explicit authorization, and PR #27 draft/open/unmerged until all release gates are evidenced.
+
+
+## 12. Verification addendum — 2026-12-26
+
+- The explicit model-family catalogue is now included in the response from `GET /api/v1/models/taxonomy` as `model_families`; the earlier implementation had defined the catalogue but omitted it from the returned payload.
+- Regression test `test_model_taxonomy_exposes_explicit_llm_family_inventory_without_overclaiming` now exercises the API response and required family/status values.
+- Corrective commit: `52d388fbf0df8804a3a767357037d6fa3a194977`.
+- Exact-head push CI on that commit: Core Validation **success**, Full Python Regression **success**, Knowledge Substrate Research **success**.
+- Exact-head pull-request CI on that commit: Core Validation, Full Python Regression, Knowledge Substrate Research, Research Schema Checks, Concept Bottleneck Research and Agent Skills Validation — **all success**.
+- The preceding failing head `8c8a1499a02530959ce0bc3b516192b2489ca9c9` exposed the missing response field. The failure was not hidden: Core Validation had 1,459 passed / 1 failed and Full Python Regression had 2,067 passed / 1 failed. The failure was corrected and the exact new head passed the listed workflows.
+- This verifies the tested repository contracts only. It does not complete the outstanding AMIO/provider lifecycle, authenticated market data, venue-specific metadata, strategy-wide robustness, SwarmTrade, full security/deployment review or Windows user-machine validation listed above.
+- PR #27 remains draft/open/unmerged; `main` remains untouched. No live brokerage execution is enabled.
