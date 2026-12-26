@@ -1,4 +1,4 @@
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
+import { API_BASE_URL } from "./base";
 
 export type PaperPosition = {symbol:string;quantity:string;average_cost:string;last_simulated_price:string;market_value:string;cost_basis:string;unrealized_pl:string;sector?:string|null;issuer?:string|null};
 export type PaperOrder = {order_id:number;created_at:string;symbol:string;side:"BUY"|"SELL";quantity:string;price:string;gross_value:string;fees:string;realized_pl:string;client_order_id?:string|null};
@@ -163,7 +163,7 @@ async function request<T>(
   method?: "GET" | "POST" | "PUT" | "DELETE",
 ): Promise<T> {
   const resolvedMethod = method ?? (body === undefined ? "GET" : "POST");
-  const response = await fetch(API_BASE + path, {
+  const response = await fetch(API_BASE_URL + path, {
     method: resolvedMethod,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -732,7 +732,7 @@ export const api = {
   paperJournalCreate: (payload:PaperJournalPayload) => request<{status:string;entry:PaperJournalEntry}>("/api/v1/paper-trading/journal",payload),
   paperJournalUpdate: (journalId:number,payload:PaperJournalUpdatePayload) => request<{status:string;entry:PaperJournalEntry}>("/api/v1/paper-trading/journal/" + journalId + "/update",payload),
   paperAttribution: () => request<PaperJournalAttribution>("/api/v1/paper-trading/attribution"),
-  paperJournalExportUrl: () => API_BASE + "/api/v1/paper-trading/journal/export",
+  paperJournalExportUrl: () => API_BASE_URL + "/api/v1/paper-trading/journal/export",
   paperOrder: (payload: {symbol: string; side: "BUY"|"SELL"; quantity: number; price: number; client_order_id?: string; sector?:string; issuer?:string}) => request<{status: string; order: PaperOrder & {idempotency_replayed?:boolean;sector?:string|null;issuer?:string|null}; portfolio: PaperPortfolio; alert_evaluation:PaperFillAlertEvaluation}>("/api/v1/paper-trading/orders", payload),
   paperReset: (confirm: boolean) => request<{status: string; cash_balance: string; message: string}>("/api/v1/paper-trading/reset", {confirm}),
   paperExportUrl: () => `${API_BASE}/api/v1/paper-trading/export`,
