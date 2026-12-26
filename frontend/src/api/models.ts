@@ -105,3 +105,20 @@ export function getTradingModelSelection(task: ModelTaskId, profile: ModelProfil
   return modelApiGet<TradingModelSelection>("/api/v1/trading-intelligence/model-selection" + query);
 }
 
+
+
+export type AmioRouteDecision = TradingModelSelection & {
+  orchestrator: "AMIO";
+  provider_eligibility: {
+    status: "CONFIGURED_CIRCUIT_CLOSED" | "NO_ELIGIBLE_PROVIDER";
+    eligible_provider_ids: string[];
+    is_live_health_proof: false;
+    note: string;
+  };
+  inference_performed: false;
+};
+
+export function getAmioRoute(task: ModelTaskId, profile: ModelProfileId = "BALANCED") {
+  const query = "?task=" + encodeURIComponent(task) + "&profile=" + encodeURIComponent(profile);
+  return modelApiGet<AmioRouteDecision>("/api/v1/models/amio/route" + query);
+}
