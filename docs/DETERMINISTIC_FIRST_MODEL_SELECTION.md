@@ -16,6 +16,8 @@ The endpoint returns the selected engine family, alternatives, rationale, valida
 
 - Risk sizing always selects deterministic rules. A language model must never calculate quantities, margin, Greeks or override risk controls.
 - Technical screening uses signal-processing/rule baselines. Tree ensembles remain research alternatives until time-split evidence exists.
+- Forecasting has its own statistical-baseline route; compare against naive/seasonal-naive methods using rolling-origin and untouched holdout evaluation.
+- Retrieval has its own local evidence-retrieval route; optional semantic reranking must improve recall/ranking metrics and preserve keyless lexical fallback.
 - Volatility uses statistical/econometric baselines before GARCH or deep sequence models.
 - Portfolio optimization uses constrained operations-research methods with deterministic feasibility checks.
 - Causal/graph and Monte Carlo methods remain research paths until identification, calibration and ablation evidence exists.
@@ -50,7 +52,7 @@ The **Models & technology** workspace is now wired into the React application na
 
 - Uses the existing `GET /api/v1/trading-intelligence/model-selection` endpoint for task/profile recommendations.
 - Uses `GET /api/v1/models/taxonomy` for the complete 32-category reference catalogue and unresolved-term notes.
-- Exposes all 12 registered task routes and the four supported profiles: Recommended / Best for Me (BALANCED), Fast, Research and Offline.
+- Exposes all 14 registered task routes and the four supported profiles: Recommended / Best for Me (BALANCED), Fast, Research and Offline.
 - Displays selected engine/family, evidence level, rationale, validation requirement, alternatives, selection criteria, profile tradeoff, hardware policy and resource measurements.
 - Displays resource values as **Not measured** when the API reports null; it does not invent CPU/RAM/VRAM/latency benchmarks.
 - States that override choices are informational and require server-side validation; they cannot bypass policy/risk controls.
@@ -60,3 +62,18 @@ The **Models & technology** workspace is now wired into the React application na
 The workspace does not download model weights, start a local inference runtime, probe provider health, or call a paid provider. The backend remains the authority for recommendation and provider availability.
 
 **Verification status:** frontend code is committed; exact-head frontend build and related CI are pending. No browser runtime/accessibility verification is claimed by this change.
+
+
+## Canonical task registry expansion — Dec 27, 2026
+
+The authoritative task registry now includes `FORECASTING` and `RETRIEVAL`
+as distinct tasks instead of treating them as legacy-only labels. Forecasting
+selects a statistical baseline with explicit out-of-sample validation
+requirements. Retrieval selects the local evidence-retrieval baseline and
+documents optional semantic ranking as a candidate, not a default runtime
+capability.
+
+The legacy lowercase recommendation endpoint delegates to this canonical
+selector. Its `canonical_selection` response field exposes the same decision
+returned by the newer model-selection endpoint; lowercase engine names remain
+presentation aliases for compatibility.
