@@ -83,6 +83,25 @@ npm run dev
 
 ## 5. Run verification
 
+After starting the backend and frontend in their separate terminals, run the
+read-only local smoke checker from a third PowerShell terminal:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\verify-finai-local.ps1
+```
+
+It checks backend health, API identity, model taxonomy, deterministic AMIO
+and model-selection routes, and the frontend HTTP response. It does not submit
+orders or mutate the local paper-trading ledger.
+
+To also run the focused model/API tests and rebuild the frontend:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\\scripts\\verify-finai-local.ps1 -RunFocusedTests -BuildFrontend
+```
+
+The script returns a non-zero exit code if any requested check fails.
+
 Backend tests, from the repository root with `.venv` activated:
 
 ```powershell
