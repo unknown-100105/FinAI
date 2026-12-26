@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 PROFILES = {
-    "recommended": "Balanced / Recommended",
+    "recommended": "Recommended / Best for Me",
     "fast": "Fast / Low-resource",
     "research": "High-accuracy / Research",
     "offline": "Offline-only",
@@ -118,7 +118,13 @@ def recommend_engine(
         "alternative": "; ".join(decision["alternatives"]),
         "reason": decision["reason"],
         "hosted_inference_available": hosted_inference_available,
-        "hosted_inference_required": task_key in {"explanation", "sentiment", "event_context"},
+        # A grounded template keeps explanations useful without hosted inference.
+        # The compatibility field therefore means required for any usable result,
+        # not merely available as an optional wording specialist.
+        "hosted_inference_required": False,
+        "hosted_inference_used": canonical_engine == "HOSTED_MULTILINGUAL_LLM",
+        "remote_data_consent_required": canonical_engine == "HOSTED_MULTILINGUAL_LLM",
+        "external_event_source_required": task_key in {"sentiment", "event_context"},
         "weights_downloaded_to_client": False,
         "benchmark_evidence": decision["resource_measurement"]["status"],
         "limitations": [
