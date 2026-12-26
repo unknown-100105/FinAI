@@ -79,7 +79,7 @@ Invoke-FinAICheck -Name "Frontend HTTP response" -Action {
 if ($RunFocusedTests) {
     Invoke-FinAICheck -Name "Focused Python contract tests" -Action {
         if (-not (Test-Path $PythonExe)) { throw "Project virtual environment not found at $PythonExe." }
-        & $PythonExe -m pytest -q tests/test_api_bootstrap.py tests/test_model_selection.py tests/test_task_model_selector.py tests/test_model_recommendation_api.py tests/test_amio.py tests/test_amio_api.py
+        & $PythonExe -m pytest -q tests/test_api_bootstrap.py tests/test_model_selection.py tests/test_task_model_selector.py tests/test_model_recommendation_api.py tests/test_amio.py tests/test_amio_api.py tests/test_multilingual_finance_chat.py
         if ($LASTEXITCODE -ne 0) { throw "Focused pytest run exited with code $LASTEXITCODE." }
     }
 }

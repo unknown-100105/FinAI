@@ -326,6 +326,7 @@ export type ReverseStressResult = {
   disclaimer: string;
 };
 export type ChatResponse = APIResponse & {
+  response_language?: "en"|"ta"|"te"|"kn"|"ml";
   model?: {provider:string;model_id:string;api_key_required:boolean};
   local_model_status?: string;
   retrieval_status?: "RETRIEVED"|"NO_MATCH"|"UNAVAILABLE";
@@ -709,7 +710,7 @@ export const api = {
   provenanceRecords: (query = "", limit = 20) => request<ProvenanceStoredListResponse>(`/api/v1/research/provenance/records?q=${encodeURIComponent(query)}&limit=${limit}`),
   provenanceRecord: (evidenceId: string) => request<ProvenanceStoredDetailResponse>(`/api/v1/research/provenance/records/${encodeURIComponent(evidenceId)}`),
 
-  chat: (text: string, language = "English", persona: "neutral"|"hype"|"stern" = "neutral") => request<ChatResponse>("/api/v1/chat", {text, language, persona}),
+  chat: (text: string, language = "Auto-detect", persona: "neutral"|"hype"|"stern" = "neutral") => request<ChatResponse>("/api/v1/chat", {text, language, persona}),
   emi: (payload: {principal: number; annual_rate: number; tenure_months: number}) => request<APIResponse>("/api/v1/finance/emi", payload),
   sip: (payload: {monthly_investment: number; annual_return: number; years: number}) => request<APIResponse>("/api/v1/finance/sip", payload),
   compound: (payload: {principal: number; annual_rate: number; years: number; compounding_frequency: number}) => request<APIResponse>("/api/v1/finance/compound-interest", payload),

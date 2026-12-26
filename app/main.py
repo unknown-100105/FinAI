@@ -513,10 +513,37 @@ def get_paper_journal() -> PaperTradeJournal:
 
 
 def _offline_chat(text: str, language: str, persona: str) -> dict[str, Any]:
+    from finai_intelligence.multilingual_finance import (
+        handle_financial_chat,
+        localized_disclaimer,
+        localized_knowledge_answer,
+        localized_offline_fallback,
+        resolve_language,
+    )
+
     query = text.strip()
     lower = query.lower()
     if not query:
         return {"status": "EMPTY", "intent": "UNKNOWN", "response": "Please enter a question.", "result": None}
+
+    resolved_language = resolve_language(query, language)
+    multilingual_result = handle_financial_chat(query, resolved_language)
+    if multilingual_result is not None:
+        return multilingual_result
+
+    localized_knowledge = localized_knowledge_answer(query, resolved_language)
+    if localized_knowledge is not None:
+        topic, answer = localized_knowledge
+        return {
+            "status": "OFFLINE_ANSWER",
+            "intent": "FINANCIAL_EDUCATION",
+            "response": answer,
+            "result": None,
+            "source": "offline_knowledge_cards",
+            "topic": topic,
+            "response_language": resolved_language,
+            "disclaimer": localized_disclaimer(resolved_language),
+        }
 
     if re.search(r"\b(emi|loan instalment|loan installment|monthly repayment)\b", lower):
         from finance_engine.emi_service import EMIService
@@ -558,12 +585,23 @@ def _offline_chat(text: str, language: str, persona: str) -> dict[str, Any]:
             return {"status": "OFFLINE_ANSWER", "intent": "FINANCIAL_EDUCATION", "response": answer, "result": None, "source": "offline_knowledge_cards", "disclaimer": DISCLAIMER}
 
     response = (
+        localized_offline_fallback(resolved_language)
+        if resolved_language != "en"
+        else
         "FinAI is running in offline demo mode. I can explain common finance concepts and "
         "calculate EMI, SIP and compound-interest projections, or analyze holdings you provide. "
         "Live market feeds, connected bank accounts and configured language models are not available "
         "in this build. Try a question such as “What is diversification?” or open the calculators."
     )
-    return {"status": "OFFLINE_FALLBACK", "intent": "GENERAL_FINANCE", "response": response, "result": None, "source": "offline_fallback", "disclaimer": DISCLAIMER}
+    return {
+        "status": "OFFLINE_FALLBACK",
+        "intent": "GENERAL_FINANCE",
+        "response": response,
+        "result": None,
+        "source": "offline_fallback",
+        "response_language": resolved_language,
+        "disclaimer": localized_disclaimer(resolved_language),
+    }
 
 
 @app.get("/")
@@ -693,6 +731,25 @@ def _chat_with_local_rag_fallback(text: str, language: str, persona: str) -> dic
             ),
         }
 
+    from finai_intelligence.multilingual_finance import (
+        localized_disclaimer,
+        resolve_language,
+        localized_offline_fallback,
+    )
+    language_code = resolve_language(text, language)
+    if language_code != "en":
+        # Do not return English-only retrieved excerpts as though they answered
+        # a non-English query. Without a verified local generation, fail closed
+        # to the localized offline capability boundary.
+        return {
+            **fallback,
+            "response": localized_offline_fallback(language_code),
+            "response_language": language_code,
+            "local_model_status": local_result.get("status", "UNAVAILABLE"),
+            "retrieval_status": "AVAILABLE_BUT_NOT_LOCALIZED" if formatted else ("UNAVAILABLE" if retrieval_error else "NO_MATCH"),
+            "disclaimer": localized_disclaimer(language_code),
+        }
+
     if not formatted:
         return {
             **fallback,
@@ -722,9 +779,20 @@ def _chat_with_local_rag_fallback(text: str, language: str, persona: str) -> dic
 
 @app.post("/api/v1/chat")
 def chat(payload: ChatRequest) -> dict[str, Any]:
+    from finai_intelligence.multilingual_finance import language_label, resolve_language
+
     timestamp = datetime.now(timezone.utc).isoformat()
-    response = _chat_with_local_rag_fallback(payload.text, payload.language, payload.persona)
-    return {"timestamp": timestamp, **response}
+    language_code = resolve_language(payload.text, payload.language)
+    response = _chat_with_local_rag_fallback(
+        payload.text,
+        language_label(language_code),
+        payload.persona,
+    )
+    return {
+        "timestamp": timestamp,
+        "response_language": language_code,
+        **response,
+    }
 
 
 @app.post("/api/v1/finance/emi")

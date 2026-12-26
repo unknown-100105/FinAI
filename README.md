@@ -111,3 +111,13 @@ It does **not** establish causal identification, validated market prediction,
 or investment alpha. The local Lab does not fetch market-proxy data or silently
 invent empirical correlations. See [Causal Risk Lab](docs/CAUSAL_RISK_LAB.md)
 for the API, usage and validation boundaries.
+
+
+## Multilingual offline chat baseline
+
+On the consolidation branch, FinAI's offline chat includes a bounded deterministic
+finance workflow for English, Tamil, Telugu, Kannada and Malayalam. It supports
+localized EMI, SIP and compound-interest prompts, selected offline finance topics,
+and script-based Auto-detect. This is not general-purpose translation or unrestricted
+multilingual conversation; supported phrases and topics are explicit and finite.
+See [five-language chat](docs/MULTILINGUAL_CHAT.md) for supported behavior and limits.
