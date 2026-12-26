@@ -1,9 +1,9 @@
 # FinAI Final Repository Completion Audit (Snapshot)
 
-**Audit date:** 2026-12-26  
+**Audit date:** 2026-12-27  
 **Audited branch:** `work/finai-completion-research`  
 **Original baseline source head:** `84b325028c3e378bd26c6f06b1ae7b090f9f885c`  
-**Latest verified source head (2026-12-26):** `52d388fbf0df8804a3a767357037d6fa3a194977`  
+**Latest verified source head (2026-12-27):** `65af62da8722e84b1c3613e07933bd9970611a9f`  
 **PR:** #27, draft/open/unmerged; base `main`  
 **Scope references:** Issue #26, `docs/AI_MODEL_ECOSYSTEM_AND_ORCHESTRATION.md`, `docs/AI_MODEL_TECHNOLOGY_MATRIX.md`, `docs/FINAI_MASTER_PRODUCT_VISION.md`, `docs/FINAI_SCOPE_HANDOFF_MATRIX.md`.
 
@@ -306,3 +306,31 @@ Keep paper trading as the default, live brokerage disabled, no paid services or 
 - The preceding failing head `8c8a1499a02530959ce0bc3b516192b2489ca9c9` exposed the missing response field. The failure was not hidden: Core Validation had 1,459 passed / 1 failed and Full Python Regression had 2,067 passed / 1 failed. The failure was corrected and the exact new head passed the listed workflows.
 - This verifies the tested repository contracts only. It does not complete the outstanding AMIO/provider lifecycle, authenticated market data, venue-specific metadata, strategy-wide robustness, SwarmTrade, full security/deployment review or Windows user-machine validation listed above.
 - PR #27 remains draft/open/unmerged; `main` remains untouched. No live brokerage execution is enabled.
+
+
+## 13. Engineering improvement and Windows runtime verification — 2026-12-27
+
+### Changes committed on `work/finai-completion-research`
+
+- **AMIO remote-data consent:** `AMIO.invoke` requires the literal boolean `remote_data_consent=True` before any hosted-provider call. Missing, false and non-boolean truthy values reject before provider invocation. The route contract tells callers when remote consent is required. Consent applies to one invocation only; the calling UI still needs to disclose the provider and data categories and obtain the user's choice.
+- **Single model-selection authority:** the legacy lowercase `llm.task_model_selector.recommend_engine` is now a compatibility adapter over `finai_intelligence.model_selection.select_engine`, rather than a second independent engine policy table. The historical lowercase engine display field remains available, while `canonical_selection` exposes the authoritative decision.
+- **Expanded task coverage:** canonical `FORECASTING` and `RETRIEVAL` tasks now have explicit baseline engines, alternatives and evaluation requirements. The Models & Technology explorer and TypeScript task contract expose both routes. Forecasting remains a statistical baseline until out-of-sample evidence supports a more complex model; retrieval remains locally available with optional semantic ranking only as a candidate.
+- **Frontend API origin:** `frontend/src/api/base.ts` is now the single source of the API origin for the frontend clients, defaulting to `http://127.0.0.1:8000`. The duplicated client-specific defaults were removed and the remaining stale constant reference was corrected.
+- **Local verification tooling:** `scripts/verify-finai-local.ps1` checks API health, API identity, model taxonomy, deterministic AMIO/model-selection routes and frontend HTTP readiness. Optional switches run focused tests and the frontend production build. The script does not mutate the paper-trading ledger.
+- **Windows runtime CI:** the Windows job now installs Python and Node dependencies, launches the API and frontend, then invokes the local verification script with focused tests and a production build. This replaces a PowerShell-parser-only check.
+
+### Exact-head verification
+
+Source head: `65af62da8722e84b1c3613e07933bd9970611a9f`.
+
+- Full Python Regression: **2,082 passed, 13 warnings**.
+- Core Validation: **success**; backend-keyless, hybrid-RAG, frontend build and Windows runtime jobs all completed successfully.
+- Knowledge Substrate Research: **success**.
+- Pull-request event workflows: Core Validation, Full Python Regression, Knowledge Substrate Research, Research Schema Checks, Concept Bottleneck Research and Agent Skills Validation — **all success**.
+- Windows runtime job: dependency installation succeeded; API and frontend both started on loopback; all local HTTP/route smoke checks passed; focused Python/API tests **77 passed, 1 warning**; TypeScript and Vite production build succeeded. The smoke script reported **8 passed, 0 failed** checks.
+
+### Remaining verification boundary
+
+The Windows result is on a GitHub-hosted Windows runner, not the owner's laptop. The owner must still pull this exact head and run it on their own Windows installation. This tranche does not configure hosted inference, authenticate external market data, integrate a broker, validate strategy profitability or complete the security/deployment sign-off. AMIO consent enforcement is at the Python invocation boundary; the user-facing consent/disclosure interaction remains a caller responsibility.
+
+PR #27 remains draft/open/unmerged and targets `main`; `main` was not modified. The release decision remains **NOT READY for production**.
