@@ -94,3 +94,6 @@ FinAI's full 32-category AI/model reference catalog, selected-versus-deferred ra
 ## AI agent skills
 
 Project-specific Agent Skills for quantitative research, backtesting and risk, financial AI/ML, market-data engineering, production engineering and GitHub workflows live under [.github/skills/](.github/skills/). Use the smallest relevant skill set for each task. These are reusable agent instructions, not model fine-tuning or proof that a feature is implemented. See [the skills guide](docs/AI_AGENT_SKILLS.md).
+
+
+The programming-language review and migration criteria are documented in [docs/PROGRAMMING_LANGUAGE_ARCHITECTURE_AUDIT.md](docs/PROGRAMMING_LANGUAGE_ARCHITECTURE_AUDIT.md). The current stack remains Python/FastAPI, React/TypeScript and SQLite/SQL; native-language migrations require measured bottlenecks and numerical-equivalence tests.
