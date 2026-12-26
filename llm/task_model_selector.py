@@ -14,141 +14,118 @@ PROFILES = {
     "offline": "Offline-only",
 }
 
-# The taxonomy is deliberately broader than the installed runtime. Only
-# deterministic and lightweight statistical paths are recommended by default.
-TASKS: dict[str, dict[str, Any]] = {
-    "risk": {
-        "engine": "deterministic_risk_budget",
-        "family": "Non-model Intelligence Engines",
-        "purpose": "Position sizing, limits and fail-closed risk decisions",
-        "alternative": "Monte Carlo scenario analysis (research only)",
-        "hosted_required": False,
-        "reason": "Risk arithmetic must be reproducible and must not depend on an LLM.",
-    },
-    "volatility": {
-        "engine": "sample_and_ewma_realized_volatility_estimators",
-        "family": "Statistical Forecasting",
-        "purpose": "Descriptive sample volatility and optional one-step EWMA conditional volatility",
-        "alternative": "GARCH after chronological holdout, parameter sensitivity and calibration checks",
-        "hosted_required": False,
-        "reason": "The sample estimator is the transparent baseline; EWMA is an explicit fixed-decay alternative. Neither is calibrated risk or alpha without out-of-sample evidence.",
-    },
-    "forecast": {
-        "engine": "statistical_baseline",
-        "family": "Statistical Forecasting",
-        "purpose": "Simple time-series baseline and walk-forward evaluation",
-        "alternative": "ARIMA/GARCH or tree ensemble after leakage-safe benchmark",
-        "hosted_required": False,
-        "reason": "Start with interpretable baselines; promote complex models only on measured out-of-sample gains.",
-    },
-    "retrieval": {
-        "engine": "hybrid_fts5_faiss",
-        "family": "Embedding & Retrieval",
-        "purpose": "Local lexical retrieval with optional semantic ranking",
-        "alternative": "Hosted reranker when configured and cost-approved",
-        "hosted_required": False,
-        "reason": "Evidence retrieval remains useful without remote model capacity.",
-    },
-    "explanation": {
-        "engine": "evidence_grounded_response",
-        "family": "Language & Reasoning",
-        "purpose": "Explain deterministic outputs with cited evidence",
-        "alternative": "Server-side specialist LLM when configured",
-        "hosted_required": True,
-        "reason": "Do not fabricate generated explanations when no inference provider is available.",
-    },
-    "sentiment": {
-        "engine": "provider_required",
-        "family": "NLP & Sentiment",
-        "purpose": "News/event sentiment only from configured, timestamped sources",
-        "alternative": "No sentiment input; abstain from event-driven claims",
-        "hosted_required": True,
-        "reason": "No news feed or inference provider is assumed in keyless mode.",
-    },
-
-    "strategy_suitability": {
-        "engine": "deterministic_multi_factor_ranker",
-        "family": "Decision Intelligence",
-        "purpose": "Rank strategies by regime, horizon, liquidity, costs and portfolio constraints",
-        "alternative": "Logistic regression or tree ensemble after chronological calibration",
-        "hosted_required": False,
-        "reason": "A transparent ranker may prioritize candidates, but cannot override data-quality, risk-budget or NO_TRADE gates.",
-    },
-    "options": {
-        "engine": "deterministic_option_payoff_and_greeks",
-        "family": "Financial & Quantitative",
-        "purpose": "Payoff, Greeks and scenario analysis under explicit contract assumptions",
-        "alternative": "Monte Carlo or volatility-surface research after independent validation",
-        "hosted_required": False,
-        "reason": "Option arithmetic and expiry payoff must remain reproducible; unsupported margin and settlement conventions must remain unknown.",
-    },
-    "arbitrage": {
-        "engine": "deterministic_executable_net_edge_gate",
-        "family": "Non-model Intelligence Engines",
-        "purpose": "Screen basis, funding and cross-venue spreads after executable costs",
-        "alternative": "Cointegration and statistical basis research",
-        "hosted_required": False,
-        "reason": "No arbitrage edge is actionable without synchronized quotes, fees, borrow/funding and latency assumptions.",
-    },
-    "backtest": {
-        "engine": "chronological_backtest_validation",
-        "family": "Digital Twin & Simulation",
-        "purpose": "Reproducible simulation with costs and temporal leakage controls",
-        "alternative": "Bootstrap and Monte Carlo robustness research",
-        "hosted_required": False,
-        "reason": "Temporal validation and explicit holdouts are more important than model complexity or headline returns.",
-    },
-    "event_context": {
-        "engine": "unavailable_without_timestamped_event_source",
-        "family": "NLP & Sentiment",
-        "purpose": "Point-in-time news and event context",
-        "alternative": "Abstain from event-driven claims",
-        "hosted_required": True,
-        "reason": "No event feed or hosted inference is assumed; missing sources must not be replaced with invented sentiment.",
-    },
+# Compatibility aliases for the original lowercase recommendation API.
+# Selection policy lives in finai_intelligence.model_selection; this module only
+# translates legacy task/profile names and preserves the original response shape.
+LEGACY_TASK_TO_CANONICAL = {
+    "risk": "RISK_SIZING",
+    "volatility": "VOLATILITY_ESTIMATION",
+    "forecast": "FORECASTING",
+    "retrieval": "RETRIEVAL",
+    "explanation": "MULTILINGUAL_EXPLANATION",
+    "sentiment": "EVENT_CONTEXT",
+    "strategy_suitability": "STRATEGY_SUITABILITY",
+    "options": "OPTIONS_RISK_ANALYSIS",
+    "arbitrage": "ARBITRAGE_SCREENING",
+    "backtest": "BACKTEST_VALIDATION",
+    "event_context": "EVENT_CONTEXT",
 }
 
-def recommend_engine(task: str, profile: str = "recommended", *,
-                     hosted_inference_available: bool = False) -> dict[str, Any]:
+LEGACY_ENGINE_ALIASES = {
+    "DETERMINISTIC_RULE_ENGINE": "deterministic_risk_budget",
+    "STATISTICAL_ECONOMETRIC": "sample_and_ewma_realized_volatility_estimators",
+    "STATISTICAL_FORECAST_BASELINE": "statistical_baseline",
+    "LOCAL_EVIDENCE_RETRIEVAL": "hybrid_fts5_faiss",
+    "EVIDENCE_GROUNDED_TEMPLATE": "evidence_grounded_response",
+    "HOSTED_MULTILINGUAL_LLM": "hosted_multilingual_llm",
+    "DETERMINISTIC_MULTI_FACTOR_RANKER": "deterministic_multi_factor_ranker",
+    "DETERMINISTIC_OPTION_PRICING_AND_GREEKS": "deterministic_option_payoff_and_greeks",
+    "DETERMINISTIC_NET_EDGE_AND_DATA_QUALITY_GATE": "deterministic_executable_net_edge_gate",
+    "CHRONOLOGICAL_VALIDATION_ENGINE": "chronological_backtest_validation",
+    "UNAVAILABLE_WITHOUT_CONFIGURED_EVENT_SOURCE": "unavailable",
+}
+
+LEGACY_TASK_PURPOSES = {
+    "risk": "Position sizing, limits and fail-closed risk decisions",
+    "volatility": "Descriptive sample volatility and optional one-step EWMA conditional volatility",
+    "forecast": "Simple time-series baseline and walk-forward evaluation",
+    "retrieval": "Local lexical retrieval with optional semantic ranking",
+    "explanation": "Explain deterministic outputs with cited evidence",
+    "sentiment": "News/event sentiment only from configured, timestamped sources",
+    "strategy_suitability": "Rank strategies by regime, horizon, liquidity, costs and portfolio constraints",
+    "options": "Payoff, Greeks and scenario analysis under explicit contract assumptions",
+    "arbitrage": "Screen basis, funding and cross-venue spreads after executable costs",
+    "backtest": "Reproducible simulation with costs and temporal leakage controls",
+    "event_context": "Point-in-time news and event context",
+}
+
+
+def recommend_engine(
+    task: str,
+    profile: str = "recommended",
+    *,
+    hosted_inference_available: bool = False,
+) -> dict[str, Any]:
+    """Compatibility response backed by the authoritative model selector.
+
+    The historical lowercase endpoint is retained for existing clients, but
+    task policy, profile tradeoffs and engine selection are delegated to the
+    canonical selector. The legacy engine string is a presentation alias only.
+    """
+    from finai_intelligence.model_selection import select_engine
+
     task_key = str(task).strip().lower()
     profile_key = str(profile).strip().lower()
-    if task_key not in TASKS:
+    if task_key not in LEGACY_TASK_TO_CANONICAL:
         raise ValueError(f"Unsupported task: {task_key}")
     if profile_key not in PROFILES:
         raise ValueError(f"Unsupported profile: {profile_key}")
+    if type(hosted_inference_available) is not bool:
+        raise ValueError("hosted_inference_available must be a boolean")
 
-    spec = TASKS[task_key]
-    unavailable = spec["hosted_required"] and not hosted_inference_available
-    if profile_key == "offline" and spec["hosted_required"]:
-        unavailable = True
-    engine = "unavailable" if unavailable else spec["engine"]
-    status = "DEGRADED_NO_PROVIDER" if unavailable else "RECOMMENDED"
-    if profile_key == "fast" and task_key == "forecast":
-        engine = "statistical_baseline"
-    if profile_key == "research" and task_key == "forecast":
-        engine = "benchmark_candidates_not_auto_promoted"
-    if unavailable:
-        engine = "unavailable"
+    canonical_task = LEGACY_TASK_TO_CANONICAL[task_key]
+    decision = select_engine(
+        canonical_task,
+        profile_key.upper(),
+        hosted_provider_available=hosted_inference_available,
+    )
+    canonical_engine = decision["selected_engine"]
+    availability = decision["availability"]
+    if availability == "OFFLINE_ONLY":
+        legacy_availability = "OFFLINE_ONLY"
+    elif availability == "DEGRADED_TEMPLATE_ONLY":
+        legacy_availability = "DEGRADED_TEMPLATE_ONLY"
+    elif availability == "SOURCE_UNAVAILABLE" or canonical_engine.startswith("UNAVAILABLE_"):
+        legacy_availability = "UNAVAILABLE"
+    elif availability == "RESEARCH_BASELINE_ONLY":
+        legacy_availability = "RESEARCH_BASELINE_ONLY"
+    else:
+        legacy_availability = "READY"
 
+    degraded = (
+        availability in {"DEGRADED_TEMPLATE_ONLY", "SOURCE_UNAVAILABLE"}
+        or canonical_engine.startswith("UNAVAILABLE_")
+    )
     return {
         "task": task_key,
         "profile": profile_key,
         "profile_label": PROFILES[profile_key],
-        "status": status,
-        "availability": ("OFFLINE_ONLY" if profile_key == "offline" else "DEGRADED_TEMPLATE_ONLY" if unavailable and task_key == "explanation" else "UNAVAILABLE" if unavailable else "READY"),
-        "selected_engine": engine,
-        "model_family": spec["family"],
-        "purpose": spec["purpose"],
-        "alternative": spec["alternative"],
-        "reason": spec["reason"],
-        "hosted_inference_available": bool(hosted_inference_available),
-        "hosted_inference_required": bool(spec["hosted_required"]),
+        "status": "DEGRADED_NO_PROVIDER" if degraded else "RECOMMENDED",
+        "availability": legacy_availability,
+        "selected_engine": LEGACY_ENGINE_ALIASES.get(canonical_engine, canonical_engine.lower()),
+        "model_family": decision["engine_family"],
+        "purpose": LEGACY_TASK_PURPOSES[task_key],
+        "alternative": "; ".join(decision["alternatives"]),
+        "reason": decision["reason"],
+        "hosted_inference_available": hosted_inference_available,
+        "hosted_inference_required": task_key in {"explanation", "sentiment", "event_context"},
         "weights_downloaded_to_client": False,
-        "benchmark_evidence": "NOT_MEASURED",
+        "benchmark_evidence": decision["resource_measurement"]["status"],
         "limitations": [
             "Recommendation metadata is not a model benchmark or proof of provider health.",
             "Research models require leakage-safe walk-forward and holdout evaluation before promotion.",
         ],
+        "canonical_selection": decision,
     }
 
 
