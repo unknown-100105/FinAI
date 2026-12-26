@@ -215,3 +215,8 @@ The initial skill content codifies existing project boundaries: deterministic-fi
 ### Profile-name compatibility note (Dec 19, 2026)
 
 The model selector accepts both `RECOMMENDED` (user-facing name) and `BALANCED` (existing API/configuration key). Both normalize to the same deterministic-first profile; this is an alias, not a separate policy. The server remains authoritative for hosted-provider availability, and risk/policy controls cannot be bypassed by profile choice. Added unit regressions compare both outputs and verify the hosted language specialist remains unavailable unless server-side availability is explicitly supplied. No hardware benchmark is implied.
+
+
+## Programming-language architecture audit
+
+The repository-wide file inventory and language-boundary decisions are recorded in [PROGRAMMING_LANGUAGE_ARCHITECTURE_AUDIT.md](PROGRAMMING_LANGUAGE_ARCHITECTURE_AUDIT.md). Python/FastAPI, React/TypeScript and SQLite/SQL remain the selected baseline. Rust is a profiling candidate for isolated computational kernels only; no language rewrite is approved without reproducible benchmark evidence and numerical parity tests. The audit explicitly distinguishes the completed tree inventory from the still-open exhaustive source review and runtime profiling.
