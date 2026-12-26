@@ -55,10 +55,20 @@ jobs:
       - name: Run hybrid retrieval and orchestration contract tests
         run: python -m pytest -q tests/test_hybrid_retriever.py tests/test_hybrid_engine_rag.py tests/test_hybrid_response_integration.py tests/test_hybrid_risk_integration.py tests/test_rag_seed_corpus.py tests/test_rag_source_url_validation.py
 
-  windows-launcher-parse:
+  windows-launcher-runtime:
     runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      FINAI_RATE_LIMIT_PER_MINUTE: "0"
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "20"
       - name: Parse Windows launch and verification scripts
         shell: pwsh
         run: |
@@ -73,5 +83,73 @@ jobs:
             if ($errors.Count -gt 0) {
               $errors | ForEach-Object { Write-Error "$($file): $($_.Message)" }
               exit 1
+            }
+          }
+      - name: Install backend dependencies
+        shell: pwsh
+        run: |
+          python -m venv .venv
+          $python = Join-Path $PWD ".venv\Scripts\python.exe"
+          & $python -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed." }
+          & $python -m pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw "Backend dependency installation failed." }
+      - name: Install frontend dependencies
+        shell: pwsh
+        working-directory: frontend
+        run: |
+          npm.cmd install
+          if ($LASTEXITCODE -ne 0) { throw "Frontend dependency installation failed." }
+      - name: Start local API and frontend, then run Windows smoke checks
+        shell: pwsh
+        run: |
+          $root = $PWD.Path
+          $python = Join-Path $root ".venv\Scripts\python.exe"
+          $backendOut = Join-Path $env:RUNNER_TEMP "finai-backend.stdout.log"
+          $backendErr = Join-Path $env:RUNNER_TEMP "finai-backend.stderr.log"
+          $frontendOut = Join-Path $env:RUNNER_TEMP "finai-frontend.stdout.log"
+          $frontendErr = Join-Path $env:RUNNER_TEMP "finai-frontend.stderr.log"
+          $backend = $null
+          $frontend = $null
+          try {
+            $backend = Start-Process -FilePath $python -ArgumentList @(
+              "-m", "uvicorn", "app.main:app",
+              "--host", "127.0.0.1", "--port", "8000"
+            ) -WorkingDirectory $root -PassThru -RedirectStandardOutput $backendOut -RedirectStandardError $backendErr
+
+            $frontend = Start-Process -FilePath $env:ComSpec -ArgumentList @(
+              "/c", "npm.cmd", "run", "dev", "--", "--host", "127.0.0.1", "--port", "5173", "--strictPort"
+            ) -WorkingDirectory (Join-Path $root "frontend") -PassThru -RedirectStandardOutput $frontendOut -RedirectStandardError $frontendErr
+
+            $ready = $false
+            for ($attempt = 0; $attempt -lt 45; $attempt++) {
+              if ($backend.HasExited) { throw "Backend process exited before becoming healthy." }
+              if ($frontend.HasExited) { throw "Frontend process exited before becoming ready." }
+              try {
+                $health = Invoke-RestMethod -Uri "http://127.0.0.1:8000/health" -TimeoutSec 2
+                $page = Invoke-WebRequest -Uri "http://127.0.0.1:5173" -TimeoutSec 2 -UseBasicParsing
+                if ($health.status -eq "ok" -and $page.StatusCode -eq 200) {
+                  $ready = $true
+                  break
+                }
+              } catch {}
+              Start-Sleep -Seconds 2
+            }
+            if (-not $ready) { throw "API and frontend did not both become ready within 90 seconds." }
+
+            & (Join-Path $root "scripts\verify-finai-local.ps1") -RunFocusedTests -BuildFrontend
+            if ($LASTEXITCODE -ne 0) { throw "FinAI local verification script failed with exit code $LASTEXITCODE." }
+          } finally {
+            if ($frontend -and -not $frontend.HasExited) {
+              & taskkill.exe /PID $frontend.Id /T /F | Out-Null
+            }
+            if ($backend -and -not $backend.HasExited) {
+              Stop-Process -Id $backend.Id -Force -ErrorAction SilentlyContinue
+            }
+            foreach ($log in @($backendOut, $backendErr, $frontendOut, $frontendErr)) {
+              if (Test-Path $log) {
+                Write-Host "----- $log -----"
+                Get-Content $log -Tail 80
+              }
             }
           }
