@@ -65,3 +65,25 @@ After finite-JSON serialization and the response-byte check, the provider respon
 Every adapter attempt now receives a fresh JSON-decoded copy of the already validated and size-bounded request snapshot. A provider that mutates its input before timing out or returning an invalid response cannot alter the request subsequently delivered to a fallback provider. The caller's original mapping is also left untouched. A regression mutates both top-level and nested fields in the primary adapter, then verifies the secondary receives the original values.
 
 This is defensive isolation between in-process adapters; it is not a sandbox against arbitrary adapter code, and it does not replace process isolation, authentication, secret minimization or transport controls.
+
+
+### AMIO remote-data consent gate — 2026-12-27
+
+AMIO now exposes `remote_data_consent_required` in route decisions and requires
+`remote_data_consent=True` on each call to `AMIO.invoke` that selects the hosted
+multilingual LLM engine. The check requires the literal boolean `True`; omitted,
+false and merely truthy values are rejected with `PermissionError` before the
+provider pool is invoked. Successful invocation results identify consent as
+granted for that invocation only.
+
+This is an enforcement boundary in the AMIO Python API, not a complete consent
+workflow or persisted user preference. A calling application must still show
+the user the provider identity and the exact categories of data to be transferred
+before calling AMIO, obtain the user's choice, minimize the payload, and exclude
+credentials/secrets. Consent is not reusable for later requests. Deterministic
+risk/finance tasks remain ineligible for hosted invocation.
+
+Regression coverage verifies that missing, false and non-boolean truthy consent
+never call an injected provider; the authorized explanation path succeeds.
+This does not establish that an application-wide provider pool is configured
+or that hosted inference is integrated into the production request path.
