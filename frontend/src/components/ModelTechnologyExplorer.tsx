@@ -15,6 +15,8 @@ const TASKS: Array<{ id: ModelTaskId; label: string }> = [
   { id: "RISK_SIZING", label: "Risk sizing and position limits" },
   { id: "TECHNICAL_SCREENING", label: "Technical screening and signals" },
   { id: "VOLATILITY_ESTIMATION", label: "Volatility estimation" },
+  { id: "FORECASTING", label: "Time-series forecasting" },
+  { id: "RETRIEVAL", label: "Financial evidence retrieval" },
   { id: "PORTFOLIO_OPTIMIZATION", label: "Portfolio optimization" },
   { id: "SYSTEMIC_RISK", label: "Systemic and causal risk research" },
   { id: "MULTILINGUAL_EXPLANATION", label: "Multilingual finance explanation" },
