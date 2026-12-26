@@ -48,7 +48,7 @@ This is a repository-level architecture and evidence audit, not a claim that eve
 - [x] Fast, Research and Offline profiles represented in selector/runtime UI.
 - [x] Model taxonomy API and Model Technology Explorer exist.
 - [x] Selection rationale, alternatives, limitations and NOT_MEASURED resource fields exist in the primary selector contract.
-- [ ] Consolidate the multiple selector surfaces (`finai_intelligence.model_selection`, `llm.task_model_selector`, API-specific selector) behind one authoritative AMIO contract and remove drift/duplicate policy.
+- [~] Added `finai_intelligence.amio.AMIO` as a deterministic-first facade over the authoritative `finai_intelligence.model_selection` selector and injected `ProviderPool`; regression tests cover keyless fallback, remote-only explanation invocation, risk-engine isolation, open-circuit eligibility and honest health metadata. This is an initial AMIO integration boundary, not yet a fully wired application-wide singleton/API runtime.\n- [ ] Consolidate the remaining legacy `llm.task_model_selector` and API selector surfaces behind the AMIO contract; remove duplicated policy only after compatibility migration tests.
 - [ ] Make AMIO select concrete model IDs/adapters where appropriate, not only broad engine-family labels.
 - [ ] Implement a capability/constraint registry with modality, language, context, structured output, tool use, quantization, license, provider, hardware, data residency and supported task metadata.
 - [ ] Implement policy-weighted multi-objective ranking using task-specific validated accuracy, calibration, latency, throughput, cost, privacy, licensing, provider health and hardware fit.
@@ -286,7 +286,7 @@ The gateway has adapter registration, but registry-enabled does not prove a prov
 - [ ] Reproducible evidence pack, research atlas, v2 architecture decision report and release checklist complete.
 - [ ] PR #27 reviewed and approved before any merge; keep `main` untouched until explicit approval.
 
-## 10. Release decision
+## 10. AMIO implementation tranche (after baseline audit)\n\n- [x] Added `finai_intelligence/amio.py` with an injected-provider orchestration facade.\n- [x] Exported `AMIO` from the `finai_intelligence` package.\n- [x] Added `tests/test_amio.py` for deterministic-only risk routing, optional provider routing for explanation, keyless fallback, open-circuit handling and route-vs-inference distinction.\n- [ ] Wire AMIO into the FastAPI dependency lifecycle and application runtime without creating implicit providers or remote data transfer.\n- [ ] Add task-specific provider schemas, user/operator remote-transfer consent and end-to-end integration tests.\n- [ ] Exact-head CI for this tranche is pending; no test execution is claimed until the new commit's workflows complete.\n\n## 11. Release decision
 
 **Decision: NOT READY for production release at this audit snapshot.**
 
