@@ -45,6 +45,10 @@ LEGACY_ENGINE_ALIASES = {
     "UNAVAILABLE_WITHOUT_CONFIGURED_EVENT_SOURCE": "unavailable",
 }
 
+LEGACY_MODEL_FAMILY_ALIASES = {
+    "Statistical forecasting": "Statistical Forecasting",
+}
+
 LEGACY_TASK_PURPOSES = {
     "risk": "Position sizing, limits and fail-closed risk decisions",
     "volatility": "Descriptive sample volatility and optional one-step EWMA conditional volatility",
@@ -113,7 +117,7 @@ def recommend_engine(
         "status": "DEGRADED_NO_PROVIDER" if degraded else "RECOMMENDED",
         "availability": legacy_availability,
         "selected_engine": LEGACY_ENGINE_ALIASES.get(canonical_engine, canonical_engine.lower()),
-        "model_family": decision["engine_family"],
+        "model_family": LEGACY_MODEL_FAMILY_ALIASES.get(decision["engine_family"], decision["engine_family"]),
         "purpose": LEGACY_TASK_PURPOSES[task_key],
         "alternative": "; ".join(decision["alternatives"]),
         "reason": decision["reason"],
