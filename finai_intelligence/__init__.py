@@ -5,5 +5,6 @@ with the same top-level name from shadowing this repository's namespace
 package in clean CI and user environments.
 """
 from .model_selection import PROFILES, TASKS, select_engine
+from .amio import AMIO
 
-__all__ = ["PROFILES", "TASKS", "select_engine"]
+__all__ = ["AMIO", "PROFILES", "TASKS", "select_engine"]
