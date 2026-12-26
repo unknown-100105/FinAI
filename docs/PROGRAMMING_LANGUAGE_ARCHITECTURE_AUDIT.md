@@ -87,7 +87,11 @@ No language migration may be approved from intuition alone. For each candidate k
 - Keep optional model dependencies out of the keyless baseline.
 - Treat language choice as a subsystem decision, not a repository-wide preference.
 
-## 7. Remaining work / honest status
+## 7. Follow-up source review and correctness work
+
+A follow-up review of `portfolio/engine.py` found that portfolio valuation converted untrusted values to `float` and checked only negative values. NaN and infinity could therefore pass those checks and contaminate valuation totals. The engine now rejects booleans and non-finite quantity, price and cost-basis values, checks arithmetic overflow in market values and aggregate totals, rejects non-finite return observations and risk-free rates, and rejects periodic returns below -100% in drawdown calculations. Regression cases were added in `tests/test_portfolio_engine.py`. These changes are committed on the review branch; exact-head CI is pending and no test pass is claimed yet.
+
+## 8. Remaining work / honest status
 
 The tree inventory is complete for the recorded baseline. Representative files inspected include the strategy backtester, order-book walker, risk allocator, walk-forward evaluator, paper ledger, hybrid retriever, hybrid orchestrator, API entrypoint and React application. The current source inventory shows Python is the dominant language and TypeScript is already used for the UI.
 
