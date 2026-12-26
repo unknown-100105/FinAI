@@ -4,7 +4,7 @@ from finai_intelligence.model_selection import PROFILES, TASKS, select_engine
 
 
 def test_all_registered_tasks_have_primary_and_validation_contracts():
-    assert len(TASKS) == 12
+    assert len(TASKS) == 14
     for task, spec in TASKS.items():
         assert spec["primary"]
         assert spec["validation"]
@@ -167,3 +167,19 @@ def test_recommended_alias_uses_hosted_specialist_only_when_server_confirms_avai
     assert unavailable["selected_engine"] == "EVIDENCE_GROUNDED_TEMPLATE"
     assert available["selected_engine"] == "HOSTED_MULTILINGUAL_LLM"
     assert available["live_trading_enabled"] is False
+
+
+
+def test_forecasting_and_retrieval_are_canonical_task_routes():
+    forecasting = select_engine("forecasting")
+    retrieval = select_engine("retrieval")
+
+    assert forecasting["selected_engine"] == "STATISTICAL_FORECAST_BASELINE"
+    assert forecasting["engine_family"] == "Statistical forecasting"
+    assert forecasting["evidence_level"] == "IMPLEMENTED_BASELINE_NOT_PERFORMANCE_VALIDATED"
+    assert "rolling-origin" in forecasting["validation_required"].lower()
+
+    assert retrieval["selected_engine"] == "LOCAL_EVIDENCE_RETRIEVAL"
+    assert retrieval["engine_family"] == "Embedding & Retrieval"
+    assert retrieval["evidence_level"] == "IMPLEMENTED_LEXICAL_BASELINE_OPTIONAL_SEMANTIC"
+    assert "recall@k" in retrieval["validation_required"].lower()
